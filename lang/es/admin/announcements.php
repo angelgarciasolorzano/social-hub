@@ -17,6 +17,7 @@ return [
         'display' => 'Presentación',
         'button' => 'Botón',
         'history' => 'Historial',
+        'translations' => 'Idiomas',
     ],
 
     'fields' => [
@@ -26,6 +27,8 @@ return [
         'type' => 'Tipo',
         'audience' => 'Audiencia',
         'display' => 'Se muestra como',
+        'category' => 'Categoría',
+        'source_locale' => 'Idioma original',
         'is_dismissible' => 'Los usuarios pueden cerrar el anuncio',
         'starts_at' => 'Fecha de inicio',
         'ends_at' => 'Fecha de finalización',
@@ -44,6 +47,10 @@ return [
         'overlapping_dialogs' => '{1} Hay :count diálogo más en el mismo período.|[2,*] Hay :count diálogos más en el mismo período.',
         'reapproval_notice_heading' => 'Los cambios requieren aprobación',
         'reapproval_notice_description' => 'Al guardar cambios en un anuncio aprobado, volverá a revisión antes de que se muestre el contenido actualizado.',
+        'banner_audience_helper' => 'La barra solo la ven los invitados, en la página de inicio, así que su audiencia siempre es Todos.',
+        'card_image_hint' => 'Los anuncios con imagen se ven mejor como tarjeta de novedad.',
+        'translations_helper' => 'Las traducciones son opcionales. Los usuarios cuyo idioma no tenga traducción ven el texto original.',
+        'translation_requires_title_and_body' => 'Una traducción necesita título y mensaje.',
     ],
 
     'options' => [
@@ -64,15 +71,30 @@ return [
             'without_two_factor' => 'Usuarios sin autenticación en dos pasos',
         ],
         'display' => [
-            'toast' => 'Aviso emergente',
+            'banner' => 'Barra para invitados',
+            'toast' => 'Pila de avisos',
+            'card' => 'Tarjeta de novedad',
             'dialog' => 'Diálogo',
-            'toast_description' => 'Aviso flotante que no interrumpe. Ideal para noticias y avisos rutinarios.',
-            'dialog_description' => 'Ventana que el usuario debe cerrar para continuar. Resérvala para avisos urgentes.',
+            'banner_description' => 'Una barra delgada encima del encabezado de la página de inicio que solo ven los invitados. Ideal para lanzamientos y noticias de una línea.',
+            'toast_description' => 'Avisos breves de solo texto que se muestran de uno en uno con un contador. Ideal para mantenimientos, lentitud y cambios puntuales; sin imagen.',
+            'card_description' => 'Una tarjeta con imagen, categoría y una acción, en la esquina o al inicio del feed. Ideal para funciones nuevas, campañas y encuestas.',
+            'dialog_description' => 'Ventana que el usuario debe cerrar para continuar. Resérvala para avisos críticos que piden una acción.',
+        ],
+        'category' => [
+            'feature' => 'Novedad',
+            'maintenance' => 'Mantenimiento',
+            'security' => 'Seguridad',
+            'community' => 'Comunidad',
+        ],
+        'locale' => [
+            'en' => 'Inglés',
+            'es' => 'Español',
         ],
     ],
 
     'table' => [
         'starts' => 'Inicio',
+        'languages' => 'Idiomas',
         'ends' => 'Finaliza',
         'no_end_date' => 'Sin fecha de finalización',
         'deleted_user' => 'Usuario eliminado',

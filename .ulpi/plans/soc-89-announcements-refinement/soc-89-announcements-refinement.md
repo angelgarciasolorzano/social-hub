@@ -114,7 +114,7 @@ En `lang/{en,es}/admin/announcements.php`:
 * **`form.banner_audience_helper`:** la barra solo la ven invitados, así que la audiencia queda en "Todos".
 * **`form.card_image_hint`:** recomienda la tarjeta cuando hay imagen.
 * **Idiomas:** `fields.source_locale`, `options.locale.{en,es}`, `sections.translations`, `form.translations_helper` (opcional; si falta, se muestra el idioma original), `form.translation_requires_title_and_body` y `table.languages`.
-* Se borran `fields.is_dismissible` y cualquier texto de "no se puede cerrar".
+* `fields.is_dismissible`, `preview.dismissible` y `preview.not_dismissible` **se conservan**: el formulario, el infolist y la vista previa todavía los usan. Se borran en TASK-037.
 
 **Type:** feature  
 **Effort:** S  
@@ -133,7 +133,7 @@ En `lang/{en,es}/admin/announcements.php`:
 
 1. Los dos idiomas tienen las mismas claves; la prueba de paridad pasa.
 2. Hay un nombre para cada caso de `PreferredLocale` en `options.locale`; la prueba falla si falta uno.
-3. No queda ninguna clave `is_dismissible`.
+3. Las claves que el panel todavía usa siguen existiendo, así que ninguna pantalla muestra una clave cruda.
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php`
 
@@ -789,7 +789,7 @@ La request queda huérfana hasta TASK-028.
 **Effort:** S  
 **Agent:** general-purpose  
 **Priority:** P3  
-**Depends on:** TASK-015, TASK-016, TASK-026, TASK-028  
+**Depends on:** TASK-015, TASK-016, TASK-026, TASK-028, TASK-037  
 **Review:** claude
 
 **writeScope:**
@@ -1034,6 +1034,29 @@ En `EditAnnouncement`, `mutateFormDataBeforeFill()` reemplaza `title`, `body` y 
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/EditAnnouncementTest.php`
 
+### TASK-037: Remove the obsolete dismissible texts
+
+Cuando ni el formulario (TASK-013), ni el infolist (TASK-014), ni la vista previa (TASK-016) usan `is_dismissible`, se borran `fields.is_dismissible`, `preview.dismissible` y `preview.not_dismissible` de `lang/{en,es}/admin/announcements.php`.
+
+**Type:** chore  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P3  
+**Depends on:** TASK-013, TASK-014, TASK-016  
+**Review:** claude
+
+**writeScope:**
+
+- `lang/en/admin/announcements.php`
+- `lang/es/admin/announcements.php`
+
+**Acceptance Criteria:**
+
+1. `grep -rn "dismissible" app/Modules/Admin lang` no devuelve nada.
+2. La prueba de paridad del panel sigue pasando.
+
+**validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Translations`
+
 ## Failure Modes
 
 - **Columna borrada antes que el código:** TASK-004 depende de TASK-003, y las pruebas que usan `is_dismissible` se actualizan en la tarea que toca su archivo. Entre TASK-003 y TASK-015 algunas pruebas del panel pueden quedar en rojo; cada tarea corre solo su porción.
@@ -1068,7 +1091,7 @@ En `EditAnnouncement`, `mutateFormDataBeforeFill()` reemplaza `title`, `body` y 
 
 ## Execution Summary
 
-- **Tareas:** 36
+- **Tareas:** 37
 - **Capa 1:** TASK-001, TASK-003, TASK-029
 - **Capa 2:** TASK-002, TASK-030
 - **Capa 3:** TASK-004, TASK-006
@@ -1078,7 +1101,7 @@ En `EditAnnouncement`, `mutateFormDataBeforeFill()` reemplaza `title`, `body` y 
 - **Capa 7:** TASK-010, TASK-015, TASK-035
 - **Capa 8:** TASK-017, TASK-036
 - **Capa 9:** TASK-016, TASK-018
-- **Capa 10:** TASK-019, TASK-020
+- **Capa 10:** TASK-019, TASK-020, TASK-037
 - **Capa 11:** TASK-021, TASK-022
 - **Capa 12:** TASK-023, TASK-025
 - **Capa 13:** TASK-024
@@ -1116,7 +1139,7 @@ En `EditAnnouncement`, `mutateFormDataBeforeFill()` reemplaza `title`, `body` y 
 | TASK-024 | TASK-011, TASK-023 |
 | TASK-025 | TASK-021 |
 | TASK-026 | TASK-012, TASK-023, TASK-024, TASK-025 |
-| TASK-027 | TASK-015, TASK-016, TASK-026, TASK-028 |
+| TASK-027 | TASK-015, TASK-016, TASK-026, TASK-028, TASK-037 |
 | TASK-028 | TASK-024 |
 | TASK-029 | — |
 | TASK-030 | TASK-003 |
@@ -1126,3 +1149,4 @@ En `EditAnnouncement`, `mutateFormDataBeforeFill()` reemplaza `title`, `body` y 
 | TASK-034 | TASK-007, TASK-031, TASK-033 |
 | TASK-035 | TASK-001, TASK-013, TASK-034 |
 | TASK-036 | TASK-035 |
+| TASK-037 | TASK-013, TASK-014, TASK-016 |

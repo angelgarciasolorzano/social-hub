@@ -17,6 +17,7 @@ return [
         'display' => 'Display',
         'button' => 'Button',
         'history' => 'History',
+        'translations' => 'Languages',
     ],
 
     'fields' => [
@@ -26,6 +27,8 @@ return [
         'type' => 'Type',
         'audience' => 'Audience',
         'display' => 'Shown as',
+        'category' => 'Category',
+        'source_locale' => 'Original language',
         'is_dismissible' => 'Users can dismiss it',
         'starts_at' => 'Starts at',
         'ends_at' => 'Ends at',
@@ -44,6 +47,10 @@ return [
         'overlapping_dialogs' => '{1} :count other dialog is shown in the same period.|[2,*] :count other dialogs are shown in the same period.',
         'reapproval_notice_heading' => 'Changes need approval',
         'reapproval_notice_description' => 'Saving changes to an approved announcement sends it back for review before the updated content is shown.',
+        'banner_audience_helper' => 'Only guests see the banner, on the landing page, so its audience is always everyone.',
+        'card_image_hint' => 'Announcements with an image look best as a news card.',
+        'translations_helper' => 'Translations are optional. Users whose language has no translation see the original text.',
+        'translation_requires_title_and_body' => 'A translation needs both a title and a message.',
     ],
 
     'options' => [
@@ -64,15 +71,30 @@ return [
             'without_two_factor' => 'Users without two-factor authentication',
         ],
         'display' => [
-            'toast' => 'Toast',
+            'banner' => 'Guest banner',
+            'toast' => 'Notice stack',
+            'card' => 'News card',
             'dialog' => 'Dialog',
-            'toast_description' => 'A floating notice that does not interrupt. Best for news and routine notices.',
-            'dialog_description' => 'A window the user must close before going on. Keep it for urgent notices.',
+            'banner_description' => 'A thin bar above the landing page header that only guests see. Best for launches and one-line news.',
+            'toast_description' => 'Short text notices shown one at a time with a counter. Best for maintenance, slowdowns and quick changes; no image.',
+            'card_description' => 'A card with an image, its category and an action, in the corner or at the top of the home feed. Best for new features, campaigns and surveys.',
+            'dialog_description' => 'A window the user must close before going on. Keep it for critical notices that need an action.',
+        ],
+        'category' => [
+            'feature' => 'New feature',
+            'maintenance' => 'Maintenance',
+            'security' => 'Security',
+            'community' => 'Community',
+        ],
+        'locale' => [
+            'en' => 'English',
+            'es' => 'Spanish',
         ],
     ],
 
     'table' => [
         'starts' => 'Starts',
+        'languages' => 'Languages',
         'ends' => 'Ends',
         'no_end_date' => 'No end date',
         'deleted_user' => 'Deleted user',

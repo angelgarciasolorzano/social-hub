@@ -78,7 +78,7 @@
     {
       "id": "TASK-001",
       "title": "Add the admin texts for the new displays and categories",
-      "description": "En `lang/{en,es}/admin/announcements.php`:\n\n* **`options.display`:** `banner` (\"Barra para invitados\") y `card` (\"Tarjeta de novedad\"); `toast` pasa a \"Pila de avisos\". Cada una con su `_description`, que dice cuándo usarla (ver contrato \"Cuándo usar cada forma\").\n* **`options.category`:** `feature`, `maintenance`, `security` y `community`, más `fields.category`.\n* **`form.banner_audience_helper`:** la barra solo la ven invitados, así que la audiencia queda en \"Todos\".\n* **`form.card_image_hint`:** recomienda la tarjeta cuando hay imagen.\n* **Idiomas:** `fields.source_locale`, `options.locale.{en,es}`, `sections.translations`, `form.translations_helper` (opcional; si falta, se muestra el idioma original), `form.translation_requires_title_and_body` y `table.languages`.\n* Se borran `fields.is_dismissible` y cualquier texto de \"no se puede cerrar\".",
+      "description": "En `lang/{en,es}/admin/announcements.php`:\n\n* **`options.display`:** `banner` (\"Barra para invitados\") y `card` (\"Tarjeta de novedad\"); `toast` pasa a \"Pila de avisos\". Cada una con su `_description`, que dice cuándo usarla (ver contrato \"Cuándo usar cada forma\").\n* **`options.category`:** `feature`, `maintenance`, `security` y `community`, más `fields.category`.\n* **`form.banner_audience_helper`:** la barra solo la ven invitados, así que la audiencia queda en \"Todos\".\n* **`form.card_image_hint`:** recomienda la tarjeta cuando hay imagen.\n* **Idiomas:** `fields.source_locale`, `options.locale.{en,es}`, `sections.translations`, `form.translations_helper` (opcional; si falta, se muestra el idioma original), `form.translation_requires_title_and_body` y `table.languages`.\n* `fields.is_dismissible`, `preview.dismissible` y `preview.not_dismissible` **se conservan**: el formulario, el infolist y la vista previa todavía los usan. Se borran en TASK-037.",
       "type": "feature",
       "priority": "P0",
       "effort": "S",
@@ -93,7 +93,7 @@
       "acceptanceCriteria": [
         "Los dos idiomas tienen las mismas claves; la prueba de paridad pasa.",
         "Hay un nombre para cada caso de `PreferredLocale` en `options.locale`; la prueba falla si falta uno.",
-        "No queda ninguna clave `is_dismissible`."
+        "Las claves que el panel todavía usa siguen existiendo, así que ninguna pantalla muestra una clave cruda."
       ],
       "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php",
       "filesToDelete": [],
@@ -858,7 +858,8 @@
         "TASK-015",
         "TASK-016",
         "TASK-026",
-        "TASK-028"
+        "TASK-028",
+        "TASK-037"
       ],
       "filesToModify": [
         "docs/architecture/modules/announcement.md",
@@ -1138,6 +1139,36 @@
         "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/EditAnnouncementTest.php"
       ],
       "review": "claude"
+    },
+    {
+      "id": "TASK-037",
+      "title": "Remove the obsolete dismissible texts",
+      "description": "Cuando ni el formulario (TASK-013), ni el infolist (TASK-014), ni la vista previa (TASK-016) usan `is_dismissible`, se borran `fields.is_dismissible`, `preview.dismissible` y `preview.not_dismissible` de `lang/{en,es}/admin/announcements.php`.",
+      "type": "chore",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-013",
+        "TASK-014",
+        "TASK-016"
+      ],
+      "filesToModify": [
+        "lang/en/admin/announcements.php",
+        "lang/es/admin/announcements.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "`grep -rn \"dismissible\" app/Modules/Admin lang` no devuelve nada.",
+        "La prueba de paridad del panel sigue pasando."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Translations",
+      "filesToDelete": [],
+      "writeScope": [
+        "lang/en/admin/announcements.php",
+        "lang/es/admin/announcements.php"
+      ],
+      "review": "claude"
     }
   ],
   "failureModes": [
@@ -1194,7 +1225,7 @@
     ]
   ],
   "executionSummary": {
-    "taskCount": 36,
+    "taskCount": 37,
     "layers": [
       [
         "TASK-001",
@@ -1242,7 +1273,8 @@
       ],
       [
         "TASK-019",
-        "TASK-020"
+        "TASK-020",
+        "TASK-037"
       ],
       [
         "TASK-021",
@@ -1377,7 +1409,8 @@
       "TASK-015",
       "TASK-016",
       "TASK-026",
-      "TASK-028"
+      "TASK-028",
+      "TASK-037"
     ],
     "TASK-028": [
       "TASK-024"
@@ -1410,6 +1443,11 @@
     ],
     "TASK-036": [
       "TASK-035"
+    ],
+    "TASK-037": [
+      "TASK-013",
+      "TASK-014",
+      "TASK-016"
     ]
   }
 }
