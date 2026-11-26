@@ -93,7 +93,8 @@ El módulo de anuncios muestra demasiados avisos, algunos parecen volver tras ce
 
 ### Migración
 
-* TASK-003 borra `is_dismissible` y agrega `category` (default `feature`). Los valores existentes de `display` no cambian.
+* TASK-003 agrega `category` (default `feature`). Los valores existentes de `display` no cambian.
+* TASK-038 borra `is_dismissible` al final, cuando ya nadie la lee.
 * TASK-030 agrega `source_locale` (los existentes quedan en `es`) y convierte `title`, `body` y `button_label` a JSON con `JSON_OBJECT(source_locale, valor)`, sin perder datos y con rollback.
 
 ## Existing Code Leverage
@@ -164,15 +165,11 @@ En `lang/{en,es}/admin/announcements.php`:
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Enums/AnnouncementEnumsTest.php`
 
-### TASK-003: Drop is_dismissible and add the category column
+### TASK-003: Add the category column
 
-Migración nueva en el módulo:
+Migración nueva en el módulo, generada con `make:migration`: agrega `category` (string 32, default `feature`, no nulo) después de `type`; `down()` la borra.
 
-* borra `announcements.is_dismissible`;
-* agrega `category` (string 32, default `feature`, no nulo) después de `type`;
-* `down()` restaura `is_dismissible` (default `true`) y borra `category`.
-
-`AnnouncementMigrationTest` deja de afirmar la columna `is_dismissible`, que ya no existe tras correr todas las migraciones.
+`is_dismissible` **no** se borra aquí: el modelo, la factory, la policy, el resource, el seeder y el panel todavía la usan, y borrarla dejaría en rojo casi todas las pruebas del módulo. Se borra en TASK-038, cuando ya nadie la lee.
 
 **Type:** feature  
 **Effort:** S  
@@ -183,14 +180,13 @@ Migración nueva en el módulo:
 
 **writeScope:**
 
-- `app/Modules/Announcement/Tests/Database/AnnouncementMigrationTest.php`
-- `app/Modules/Announcement/Database/Migrations/2026_11_26_000000_refine_announcements_display_and_category.php` (nuevo)
-- `app/Modules/Announcement/Tests/Database/AnnouncementRefinementMigrationTest.php` (nuevo)
+- `app/Modules/Announcement/Database/Migrations/2026_11_26_194423_add_category_to_announcements_table.php` (nuevo)
+- `app/Modules/Announcement/Tests/Database/AnnouncementCategoryMigrationTest.php` (nuevo)
 
 **Acceptance Criteria:**
 
-1. Tras migrar, `category` existe con default `feature` y `is_dismissible` no existe.
-2. Un rollback de esta migración deja la tabla como antes, con los anuncios existentes en `is_dismissible = true`.
+1. Un anuncio que existía antes de migrar queda con `category = feature`.
+2. El rollback borra solo `category` y conserva los anuncios y `is_dismissible`.
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Database`
 
@@ -789,7 +785,7 @@ La request queda huérfana hasta TASK-028.
 **Effort:** S  
 **Agent:** general-purpose  
 **Priority:** P3  
-**Depends on:** TASK-015, TASK-016, TASK-026, TASK-028, TASK-037  
+**Depends on:** TASK-015, TASK-016, TASK-026, TASK-028, TASK-037, TASK-038  
 **Review:** claude
 
 **writeScope:**
@@ -1057,9 +1053,33 @@ Cuando ni el formulario (TASK-013), ni el infolist (TASK-014), ni la vista previ
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Translations`
 
+### TASK-038: Drop the is_dismissible column
+
+Cuando ningún archivo lee `is_dismissible` (modelo, factory, data, servicio, policy, resource, seeder, panel y textos), una migración nueva la borra; `down()` la restaura con default `true`. Las pruebas de las migraciones viejas dejan de afirmar que la columna existe, y `AnnouncementMigrationTest` prueba el borrado y el rollback.
+
+**Type:** chore  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P2  
+**Depends on:** TASK-004, TASK-006, TASK-007, TASK-008, TASK-009, TASK-012, TASK-015, TASK-037  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Announcement/Tests/Database/AnnouncementMigrationTest.php`
+- `app/Modules/Announcement/Tests/Database/AnnouncementDisplayMigrationTest.php`
+- `app/Modules/Announcement/Database/Migrations/2026_11_27_000000_drop_is_dismissible_from_announcements_table.php` (nuevo)
+
+**Acceptance Criteria:**
+
+1. Tras migrar, `is_dismissible` no existe y `grep -rn is_dismissible app resources` solo encuentra migraciones.
+2. El rollback la restaura con `true` en los anuncios existentes.
+
+**validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests`
+
 ## Failure Modes
 
-- **Columna borrada antes que el código:** TASK-004 depende de TASK-003, y las pruebas que usan `is_dismissible` se actualizan en la tarea que toca su archivo. Entre TASK-003 y TASK-015 algunas pruebas del panel pueden quedar en rojo; cada tarea corre solo su porción.
+- **Columna borrada antes que el código:** `is_dismissible` se borra en TASK-038, después de que el modelo, la data, el servicio, la policy, el resource, el seeder y el panel dejen de usarla. Así cada paso deja el módulo en verde.
 - **Wayfinder sin `sync`:** TASK-024 borra la ruta después de que TASK-023 quite su único uso, así el build del frontend no se rompe.
 - **Dos fuentes de cierres:** si el feed y la esquina usaran estados distintos, el anuncio reaparecería. TASK-018 crea un solo store y TASK-023 decide dónde va la tarjeta.
 - **Pérdida de texto al migrar:** cambiar `title`/`body` a JSON directamente fallaría con texto plano. TASK-030 copia a columnas nuevas antes de borrar, y prueba la ida y el rollback.
@@ -1091,7 +1111,7 @@ Cuando ni el formulario (TASK-013), ni el infolist (TASK-014), ni la vista previ
 
 ## Execution Summary
 
-- **Tareas:** 37
+- **Tareas:** 38
 - **Capa 1:** TASK-001, TASK-003, TASK-029
 - **Capa 2:** TASK-002, TASK-030
 - **Capa 3:** TASK-004, TASK-006
@@ -1102,7 +1122,7 @@ Cuando ni el formulario (TASK-013), ni el infolist (TASK-014), ni la vista previ
 - **Capa 8:** TASK-017, TASK-036
 - **Capa 9:** TASK-016, TASK-018
 - **Capa 10:** TASK-019, TASK-020, TASK-037
-- **Capa 11:** TASK-021, TASK-022
+- **Capa 11:** TASK-021, TASK-022, TASK-038
 - **Capa 12:** TASK-023, TASK-025
 - **Capa 13:** TASK-024
 - **Capa 14:** TASK-026, TASK-028
@@ -1139,7 +1159,7 @@ Cuando ni el formulario (TASK-013), ni el infolist (TASK-014), ni la vista previ
 | TASK-024 | TASK-011, TASK-023 |
 | TASK-025 | TASK-021 |
 | TASK-026 | TASK-012, TASK-023, TASK-024, TASK-025 |
-| TASK-027 | TASK-015, TASK-016, TASK-026, TASK-028, TASK-037 |
+| TASK-027 | TASK-015, TASK-016, TASK-026, TASK-028, TASK-037, TASK-038 |
 | TASK-028 | TASK-024 |
 | TASK-029 | — |
 | TASK-030 | TASK-003 |
@@ -1150,3 +1170,4 @@ Cuando ni el formulario (TASK-013), ni el infolist (TASK-014), ni la vista previ
 | TASK-035 | TASK-001, TASK-013, TASK-034 |
 | TASK-036 | TASK-035 |
 | TASK-037 | TASK-013, TASK-014, TASK-016 |
+| TASK-038 | TASK-004, TASK-006, TASK-007, TASK-008, TASK-009, TASK-012, TASK-015, TASK-037 |

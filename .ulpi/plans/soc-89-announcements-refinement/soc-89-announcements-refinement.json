@@ -65,7 +65,7 @@
     },
     {
       "name": "Migración",
-      "detail": "* TASK-003 borra `is_dismissible` y agrega `category` (default `feature`). Los valores existentes de `display` no cambian.\n* TASK-030 agrega `source_locale` (los existentes quedan en `es`) y convierte `title`, `body` y `button_label` a JSON con `JSON_OBJECT(source_locale, valor)`, sin perder datos y con rollback."
+      "detail": "* TASK-003 agrega `category` (default `feature`). Los valores existentes de `display` no cambian.\n* TASK-038 borra `is_dismissible` al final, cuando ya nadie la lee.\n* TASK-030 agrega `source_locale` (los existentes quedan en `es`) y convierte `title`, `body` y `button_label` a JSON con `JSON_OBJECT(source_locale, valor)`, sin perder datos y con rollback."
     }
   ],
   "existingCodeLeverage": [
@@ -137,30 +137,27 @@
     },
     {
       "id": "TASK-003",
-      "title": "Drop is_dismissible and add the category column",
-      "description": "Migración nueva en el módulo:\n\n* borra `announcements.is_dismissible`;\n* agrega `category` (string 32, default `feature`, no nulo) después de `type`;\n* `down()` restaura `is_dismissible` (default `true`) y borra `category`.\n\n`AnnouncementMigrationTest` deja de afirmar la columna `is_dismissible`, que ya no existe tras correr todas las migraciones.",
+      "title": "Add the category column",
+      "description": "Migración nueva en el módulo, generada con `make:migration`: agrega `category` (string 32, default `feature`, no nulo) después de `type`; `down()` la borra.\n\n`is_dismissible` **no** se borra aquí: el modelo, la factory, la policy, el resource, el seeder y el panel todavía la usan, y borrarla dejaría en rojo casi todas las pruebas del módulo. Se borra en TASK-038, cuando ya nadie la lee.",
       "type": "feature",
       "priority": "P0",
       "effort": "S",
       "agent": "laravel-senior-engineer",
       "dependsOn": [],
-      "filesToModify": [
-        "app/Modules/Announcement/Tests/Database/AnnouncementMigrationTest.php"
-      ],
+      "filesToModify": [],
       "filesToCreate": [
-        "app/Modules/Announcement/Database/Migrations/2026_11_26_000000_refine_announcements_display_and_category.php",
-        "app/Modules/Announcement/Tests/Database/AnnouncementRefinementMigrationTest.php"
+        "app/Modules/Announcement/Database/Migrations/2026_11_26_194423_add_category_to_announcements_table.php",
+        "app/Modules/Announcement/Tests/Database/AnnouncementCategoryMigrationTest.php"
       ],
       "acceptanceCriteria": [
-        "Tras migrar, `category` existe con default `feature` y `is_dismissible` no existe.",
-        "Un rollback de esta migración deja la tabla como antes, con los anuncios existentes en `is_dismissible = true`."
+        "Un anuncio que existía antes de migrar queda con `category = feature`.",
+        "El rollback borra solo `category` y conserva los anuncios y `is_dismissible`."
       ],
       "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Database",
       "filesToDelete": [],
       "writeScope": [
-        "app/Modules/Announcement/Tests/Database/AnnouncementMigrationTest.php",
-        "app/Modules/Announcement/Database/Migrations/2026_11_26_000000_refine_announcements_display_and_category.php",
-        "app/Modules/Announcement/Tests/Database/AnnouncementRefinementMigrationTest.php"
+        "app/Modules/Announcement/Database/Migrations/2026_11_26_194423_add_category_to_announcements_table.php",
+        "app/Modules/Announcement/Tests/Database/AnnouncementCategoryMigrationTest.php"
       ],
       "review": "claude"
     },
@@ -859,7 +856,8 @@
         "TASK-016",
         "TASK-026",
         "TASK-028",
-        "TASK-037"
+        "TASK-037",
+        "TASK-038"
       ],
       "filesToModify": [
         "docs/architecture/modules/announcement.md",
@@ -1169,10 +1167,48 @@
         "lang/es/admin/announcements.php"
       ],
       "review": "claude"
+    },
+    {
+      "id": "TASK-038",
+      "title": "Drop the is_dismissible column",
+      "description": "Cuando ningún archivo lee `is_dismissible` (modelo, factory, data, servicio, policy, resource, seeder, panel y textos), una migración nueva la borra; `down()` la restaura con default `true`. Las pruebas de las migraciones viejas dejan de afirmar que la columna existe, y `AnnouncementMigrationTest` prueba el borrado y el rollback.",
+      "type": "chore",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-004",
+        "TASK-006",
+        "TASK-007",
+        "TASK-008",
+        "TASK-009",
+        "TASK-012",
+        "TASK-015",
+        "TASK-037"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Tests/Database/AnnouncementMigrationTest.php",
+        "app/Modules/Announcement/Tests/Database/AnnouncementDisplayMigrationTest.php"
+      ],
+      "filesToCreate": [
+        "app/Modules/Announcement/Database/Migrations/2026_11_27_000000_drop_is_dismissible_from_announcements_table.php"
+      ],
+      "acceptanceCriteria": [
+        "Tras migrar, `is_dismissible` no existe y `grep -rn is_dismissible app resources` solo encuentra migraciones.",
+        "El rollback la restaura con `true` en los anuncios existentes."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Tests/Database/AnnouncementMigrationTest.php",
+        "app/Modules/Announcement/Tests/Database/AnnouncementDisplayMigrationTest.php",
+        "app/Modules/Announcement/Database/Migrations/2026_11_27_000000_drop_is_dismissible_from_announcements_table.php"
+      ],
+      "review": "claude"
     }
   ],
   "failureModes": [
-    "**Columna borrada antes que el código:** TASK-004 depende de TASK-003, y las pruebas que usan `is_dismissible` se actualizan en la tarea que toca su archivo. Entre TASK-003 y TASK-015 algunas pruebas del panel pueden quedar en rojo; cada tarea corre solo su porción.",
+    "**Columna borrada antes que el código:** `is_dismissible` se borra en TASK-038, después de que el modelo, la data, el servicio, la policy, el resource, el seeder y el panel dejen de usarla. Así cada paso deja el módulo en verde.",
     "**Wayfinder sin `sync`:** TASK-024 borra la ruta después de que TASK-023 quite su único uso, así el build del frontend no se rompe.",
     "**Dos fuentes de cierres:** si el feed y la esquina usaran estados distintos, el anuncio reaparecería. TASK-018 crea un solo store y TASK-023 decide dónde va la tarjeta.",
     "**Pérdida de texto al migrar:** cambiar `title`/`body` a JSON directamente fallaría con texto plano. TASK-030 copia a columnas nuevas antes de borrar, y prueba la ida y el rollback.",
@@ -1225,7 +1261,7 @@
     ]
   ],
   "executionSummary": {
-    "taskCount": 37,
+    "taskCount": 38,
     "layers": [
       [
         "TASK-001",
@@ -1278,7 +1314,8 @@
       ],
       [
         "TASK-021",
-        "TASK-022"
+        "TASK-022",
+        "TASK-038"
       ],
       [
         "TASK-023",
@@ -1410,7 +1447,8 @@
       "TASK-016",
       "TASK-026",
       "TASK-028",
-      "TASK-037"
+      "TASK-037",
+      "TASK-038"
     ],
     "TASK-028": [
       "TASK-024"
@@ -1448,6 +1486,16 @@
       "TASK-013",
       "TASK-014",
       "TASK-016"
+    ],
+    "TASK-038": [
+      "TASK-004",
+      "TASK-006",
+      "TASK-007",
+      "TASK-008",
+      "TASK-009",
+      "TASK-012",
+      "TASK-015",
+      "TASK-037"
     ]
   }
 }
