@@ -461,14 +461,14 @@
     {
       "id": "TASK-014",
       "title": "Show the category in the admin infolist and table",
-      "description": "* **Infolist:** quita `is_dismissible`; agrega `category` como badge junto a `display`.\n* **Tabla:** columna y filtro de `category`; el filtro de `display` lista las 4 formas; columna `languages` con un badge por idioma de `PreferredLocale` (gris si falta). La columna `title` busca con `whereTranslationLike('title', ...)` en todos los idiomas y ordena por `title->` del idioma del panel.\n* **Infolist:** una pestaña por idioma con `getTranslation()`.",
+      "description": "* **Infolist:** quita `is_dismissible`; agrega `category` como badge junto a `display`.\n* **Tabla:** columna y filtro de `category`; el filtro de `display` lista las 4 formas.\n\nLo de idiomas (columna `languages`, búsqueda con `whereTranslationLike` y pestañas por idioma en el infolist) pasa a TASK-041, porque necesita TASK-031. `ViewAnnouncementTest` cambia la etiqueta esperada de \"Users can dismiss it\" por \"Category\".",
       "type": "feature",
       "priority": "P2",
-      "effort": "M",
+      "effort": "S",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
         "TASK-001",
-        "TASK-031"
+        "TASK-004"
       ],
       "filesToModify": [
         "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementInfolist.php",
@@ -477,7 +477,7 @@
       ],
       "filesToCreate": [],
       "acceptanceCriteria": [
-        "La lista filtra por categoría y por la forma `card`, y marca qué idiomas faltan.",
+        "La lista filtra por categoría y por la forma `card`.",
         "Ningún componente del panel lee `is_dismissible`."
       ],
       "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php",
@@ -860,7 +860,8 @@
         "TASK-026",
         "TASK-028",
         "TASK-037",
-        "TASK-038"
+        "TASK-038",
+        "TASK-041"
       ],
       "filesToModify": [
         "docs/architecture/modules/announcement.md",
@@ -1273,6 +1274,37 @@
         "app/Modules/Announcement/Tests/Seeders/AnnouncementSeederTest.php"
       ],
       "review": "claude"
+    },
+    {
+      "id": "TASK-041",
+      "title": "Show the translations in the admin infolist and table",
+      "description": "Con `HasTranslations` en el modelo (TASK-031):\n\n* **Tabla:** columna `languages` con un badge por idioma de `PreferredLocale` (gris si falta). La columna `title` busca con `whereTranslationLike('title', ...)` en todos los idiomas y ordena por `title->` del idioma del panel.\n* **Infolist:** una pestaña por idioma con `getTranslation()`.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-014",
+        "TASK-031"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementInfolist.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "La lista marca qué idiomas faltan y encuentra un anuncio por su título en inglés.",
+        "Ordenar por título no falla con anuncios sin traducción."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementInfolist.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php"
+      ],
+      "review": "claude"
     }
   ],
   "failureModes": [
@@ -1329,7 +1361,7 @@
     ]
   ],
   "executionSummary": {
-    "taskCount": 40,
+    "taskCount": 41,
     "layers": [
       [
         "TASK-001",
@@ -1350,6 +1382,7 @@
         "TASK-008",
         "TASK-009",
         "TASK-013",
+        "TASK-014",
         "TASK-033"
       ],
       [
@@ -1359,11 +1392,11 @@
         "TASK-031"
       ],
       [
-        "TASK-014",
         "TASK-017",
         "TASK-032",
         "TASK-034",
-        "TASK-040"
+        "TASK-040",
+        "TASK-041"
       ],
       [
         "TASK-015",
@@ -1460,7 +1493,7 @@
     ],
     "TASK-014": [
       "TASK-001",
-      "TASK-031"
+      "TASK-004"
     ],
     "TASK-015": [
       "TASK-014",
@@ -1515,7 +1548,8 @@
       "TASK-026",
       "TASK-028",
       "TASK-037",
-      "TASK-038"
+      "TASK-038",
+      "TASK-041"
     ],
     "TASK-028": [
       "TASK-024"
@@ -1573,6 +1607,10 @@
     ],
     "TASK-040": [
       "TASK-012",
+      "TASK-031"
+    ],
+    "TASK-041": [
+      "TASK-014",
       "TASK-031"
     ]
   }

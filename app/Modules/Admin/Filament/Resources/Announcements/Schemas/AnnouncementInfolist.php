@@ -6,12 +6,12 @@ namespace App\Modules\Admin\Filament\Resources\Announcements\Schemas;
 
 use App\Modules\Admin\Filament\Resources\Announcements\Tables\AnnouncementsTable;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Support\Translation\TranslatedText;
-use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\SpatieMediaLibraryImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
@@ -67,9 +67,11 @@ class AnnouncementInfolist
                             ->color('gray')
                             ->formatStateUsing(fn (AnnouncementDisplay $state): string => $state->label())
                             ->icon(fn (AnnouncementDisplay $state): Heroicon => AnnouncementsTable::displayIcon($state)),
-                        IconEntry::make('is_dismissible')
-                            ->label(TranslatedText::of('admin/announcements.fields.is_dismissible'))
-                            ->boolean(),
+                        TextEntry::make('category')
+                            ->label(TranslatedText::of('admin/announcements.fields.category'))
+                            ->badge()
+                            ->color('gray')
+                            ->formatStateUsing(fn (AnnouncementCategory $state): string => $state->label()),
                         TextEntry::make('starts_at')
                             ->label(TranslatedText::of('admin/announcements.fields.starts_at'))
                             ->dateTime(),

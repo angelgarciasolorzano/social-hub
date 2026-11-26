@@ -113,7 +113,7 @@ describe('with the announcements manager role', function (): void {
             'Users without two-factor authentication',
             ['Content', 'Display', 'Button', 'History'],
             [
-                'Title', 'Message', 'Image', 'Type', 'Audience', 'Shown as', 'Users can dismiss it',
+                'Title', 'Message', 'Image', 'Type', 'Audience', 'Shown as', 'Category',
                 'Starts at', 'Ends at', 'Button text', 'Button link', 'Created by', 'Created at', 'Updated at',
             ],
         ],
@@ -124,7 +124,7 @@ describe('with the announcements manager role', function (): void {
             ['Contenido', 'Presentación', 'Botón', 'Historial'],
             [
                 'Título', 'Mensaje', 'Imagen', 'Tipo', 'Audiencia', 'Se muestra como',
-                'Los usuarios pueden cerrar el anuncio', 'Fecha de inicio', 'Fecha de finalización',
+                'Categoría', 'Fecha de inicio', 'Fecha de finalización',
                 'Texto del botón', 'Enlace del botón', 'Creado por', 'Fecha de creación', 'Última actualización',
             ],
         ],

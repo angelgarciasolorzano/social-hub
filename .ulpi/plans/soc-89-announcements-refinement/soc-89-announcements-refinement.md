@@ -462,14 +462,15 @@ En `AnnouncementForm`:
 ### TASK-014: Show the category in the admin infolist and table
 
 * **Infolist:** quita `is_dismissible`; agrega `category` como badge junto a `display`.
-* **Tabla:** columna y filtro de `category`; el filtro de `display` lista las 4 formas; columna `languages` con un badge por idioma de `PreferredLocale` (gris si falta). La columna `title` busca con `whereTranslationLike('title', ...)` en todos los idiomas y ordena por `title->` del idioma del panel.
-* **Infolist:** una pestaña por idioma con `getTranslation()`.
+* **Tabla:** columna y filtro de `category`; el filtro de `display` lista las 4 formas.
+
+Lo de idiomas (columna `languages`, búsqueda con `whereTranslationLike` y pestañas por idioma en el infolist) pasa a TASK-041, porque necesita TASK-031. `ViewAnnouncementTest` cambia la etiqueta esperada de "Users can dismiss it" por "Category".
 
 **Type:** feature  
-**Effort:** M  
+**Effort:** S  
 **Agent:** laravel-senior-engineer  
 **Priority:** P2  
-**Depends on:** TASK-001, TASK-031  
+**Depends on:** TASK-001, TASK-004  
 **Review:** claude
 
 **writeScope:**
@@ -480,7 +481,7 @@ En `AnnouncementForm`:
 
 **Acceptance Criteria:**
 
-1. La lista filtra por categoría y por la forma `card`, y marca qué idiomas faltan.
+1. La lista filtra por categoría y por la forma `card`.
 2. Ningún componente del panel lee `is_dismissible`.
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php`
@@ -801,7 +802,7 @@ La request queda huérfana hasta TASK-028.
 **Effort:** S  
 **Agent:** general-purpose  
 **Priority:** P3  
-**Depends on:** TASK-015, TASK-016, TASK-026, TASK-028, TASK-037, TASK-038  
+**Depends on:** TASK-015, TASK-016, TASK-026, TASK-028, TASK-037, TASK-038, TASK-041  
 **Review:** claude
 
 **writeScope:**
@@ -1145,6 +1146,33 @@ Con `HasTranslations` en el modelo (TASK-031), el seeder escribe los anuncios en
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Seeders`
 
+### TASK-041: Show the translations in the admin infolist and table
+
+Con `HasTranslations` en el modelo (TASK-031):
+
+* **Tabla:** columna `languages` con un badge por idioma de `PreferredLocale` (gris si falta). La columna `title` busca con `whereTranslationLike('title', ...)` en todos los idiomas y ordena por `title->` del idioma del panel.
+* **Infolist:** una pestaña por idioma con `getTranslation()`.
+
+**Type:** feature  
+**Effort:** M  
+**Agent:** laravel-senior-engineer  
+**Priority:** P2  
+**Depends on:** TASK-014, TASK-031  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementInfolist.php`
+- `app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php`
+- `app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php`
+
+**Acceptance Criteria:**
+
+1. La lista marca qué idiomas faltan y encuentra un anuncio por su título en inglés.
+2. Ordenar por título no falla con anuncios sin traducción.
+
+**validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages`
+
 ## Failure Modes
 
 - **Columna borrada antes que el código:** `is_dismissible` se borra en TASK-038, después de que el modelo, la data, el servicio, la policy, el resource, el seeder y el panel dejen de usarla. Así cada paso deja el módulo en verde.
@@ -1179,13 +1207,13 @@ Con `HasTranslations` en el modelo (TASK-031), el seeder escribe los anuncios en
 
 ## Execution Summary
 
-- **Tareas:** 40
+- **Tareas:** 41
 - **Capa 1:** TASK-001, TASK-003, TASK-029
 - **Capa 2:** TASK-002, TASK-030
 - **Capa 3:** TASK-004, TASK-006
-- **Capa 4:** TASK-005, TASK-007, TASK-008, TASK-009, TASK-013, TASK-033
+- **Capa 4:** TASK-005, TASK-007, TASK-008, TASK-009, TASK-013, TASK-014, TASK-033
 - **Capa 5:** TASK-010, TASK-011, TASK-012, TASK-031
-- **Capa 6:** TASK-014, TASK-017, TASK-032, TASK-034, TASK-040
+- **Capa 6:** TASK-017, TASK-032, TASK-034, TASK-040, TASK-041
 - **Capa 7:** TASK-015, TASK-018, TASK-035
 - **Capa 8:** TASK-019, TASK-020, TASK-036
 - **Capa 9:** TASK-016, TASK-021, TASK-022
@@ -1213,7 +1241,7 @@ Con `HasTranslations` en el modelo (TASK-031), el seeder escribe los anuncios en
 | TASK-011 | TASK-008 |
 | TASK-012 | TASK-004, TASK-005 |
 | TASK-013 | TASK-001, TASK-006 |
-| TASK-014 | TASK-001, TASK-031 |
+| TASK-014 | TASK-001, TASK-004 |
 | TASK-015 | TASK-014, TASK-034 |
 | TASK-016 | TASK-002, TASK-031, TASK-036 |
 | TASK-017 | TASK-010 |
@@ -1226,7 +1254,7 @@ Con `HasTranslations` en el modelo (TASK-031), el seeder escribe los anuncios en
 | TASK-024 | TASK-011, TASK-023 |
 | TASK-025 | TASK-021 |
 | TASK-026 | TASK-012, TASK-023, TASK-024, TASK-025, TASK-040 |
-| TASK-027 | TASK-015, TASK-016, TASK-026, TASK-028, TASK-037, TASK-038 |
+| TASK-027 | TASK-015, TASK-016, TASK-026, TASK-028, TASK-037, TASK-038, TASK-041 |
 | TASK-028 | TASK-024 |
 | TASK-029 | — |
 | TASK-030 | TASK-003 |
@@ -1240,3 +1268,4 @@ Con `HasTranslations` en el modelo (TASK-031), el seeder escribe los anuncios en
 | TASK-038 | TASK-037, TASK-039 |
 | TASK-039 | TASK-006, TASK-007, TASK-008, TASK-009, TASK-011, TASK-012, TASK-013, TASK-014, TASK-015, TASK-016, TASK-024 |
 | TASK-040 | TASK-012, TASK-031 |
+| TASK-041 | TASK-014, TASK-031 |

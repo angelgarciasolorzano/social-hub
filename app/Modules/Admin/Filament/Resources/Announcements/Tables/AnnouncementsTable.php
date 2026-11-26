@@ -10,6 +10,7 @@ use App\Modules\Admin\Filament\Resources\Announcements\Actions\RejectAnnouncemen
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\SubmitAnnouncementForReviewAction;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
@@ -65,6 +66,12 @@ class AnnouncementsTable
                     ->badge()
                     ->formatStateUsing(fn (AnnouncementType $state): string => $state->label())
                     ->color(fn (AnnouncementType $state): string => self::typeColor($state)),
+                TextColumn::make('category')
+                    ->label(TranslatedText::of('admin/announcements.fields.category'))
+                    ->badge()
+                    ->color('gray')
+                    ->formatStateUsing(fn (AnnouncementCategory $state): string => $state->label())
+                    ->toggleable(),
                 TextColumn::make('audience')
                     ->label(TranslatedText::of('admin/announcements.fields.audience'))
                     ->formatStateUsing(fn (AnnouncementAudience $state): string => $state->label()),
@@ -94,6 +101,9 @@ class AnnouncementsTable
                 SelectFilter::make('type')
                     ->label(TranslatedText::of('admin/announcements.filters.type'))
                     ->options(self::typeOptions()),
+                SelectFilter::make('category')
+                    ->label(TranslatedText::of('admin/announcements.fields.category'))
+                    ->options(self::categoryOptions()),
                 SelectFilter::make('audience')
                     ->label(TranslatedText::of('admin/announcements.filters.audience'))
                     ->options(self::audienceOptions()),
@@ -282,6 +292,20 @@ class AnnouncementsTable
         }
 
         return $statusOptions;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function categoryOptions(): array
+    {
+        $categoryOptions = [];
+
+        foreach (AnnouncementCategory::cases() as $announcementCategory) {
+            $categoryOptions[$announcementCategory->value] = $announcementCategory->label();
+        }
+
+        return $categoryOptions;
     }
 
     /**

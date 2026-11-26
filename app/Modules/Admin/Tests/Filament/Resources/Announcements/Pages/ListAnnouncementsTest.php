@@ -10,6 +10,7 @@ use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
@@ -258,6 +259,28 @@ describe('with the announcements manager role', function (): void {
 
         expect(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class))
             ->toBe([FilamentTableRecords::recordKey($announcement)]);
+    });
+
+    it('filters the list by category and by the news card presentation', function (): void {
+        $announcement = listAnnouncementFactory()->ofCategory(AnnouncementCategory::Security)->createOne();
+        $card = listAnnouncementFactory()->asCard()->createOne();
+        listAnnouncementFactory()->createOne();
+
+        $testable = announcementsListPage()->set('tableFilters.category', ['value' => AnnouncementCategory::Security->value]);
+        $byCard = announcementsListPage()->set('tableFilters.display', ['value' => AnnouncementDisplay::Card->value]);
+
+        expect(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class))
+            ->toBe([FilamentTableRecords::recordKey($announcement)])
+            ->and(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($byCard), Announcement::class))
+            ->toBe([FilamentTableRecords::recordKey($card)]);
+    });
+
+    it('shows the category of each announcement', function (): void {
+        listAnnouncementFactory()->ofCategory(AnnouncementCategory::Maintenance)->createOne();
+
+        announcementsListPage()
+            ->assertSee('Category')
+            ->assertSee('Maintenance');
     });
 
     it('shows how each announcement is shown', function (): void {
