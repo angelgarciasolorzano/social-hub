@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Resources\AnnouncementBannerResource;
@@ -38,8 +39,8 @@ function announcementBannerPayload(Announcement $announcement, ?User $user = nul
 it('serializes exactly the fields the banner shows', function (): void {
     $announcement = bannerAnnouncementFactory()
         ->ofType(AnnouncementType::Warning)
+        ->ofCategory(AnnouncementCategory::Maintenance)
         ->withButton()
-        ->notDismissible()
         ->asDialog()
         ->createOne(['body' => '<p>Mantenimiento a las <strong>22:00</strong>.</p>']);
 
@@ -48,22 +49,16 @@ it('serializes exactly the fields the banner shows', function (): void {
         'title' => $announcement->title,
         'bodyHtml' => '<p>Mantenimiento a las <strong>22:00</strong>.</p>',
         'type' => 'warning',
+        'category' => 'maintenance',
         'display' => 'dialog',
         'buttonLabel' => $announcement->button_label,
         'buttonUrl' => $announcement->button_url,
-        'isDismissible' => false,
         'imageUrl' => null,
     ]);
 });
 
-it('sends the stored dismissible flag to guests and signed-in users alike', function (): void {
-    $announcement = bannerAnnouncementFactory()->createOne();
-    $notDismissible = bannerAnnouncementFactory()->notDismissible()->createOne();
-
-    expect(announcementBannerPayload($announcement)['isDismissible'])->toBeTrue()
-        ->and(announcementBannerPayload($announcement, createUser())['isDismissible'])->toBeTrue()
-        ->and(announcementBannerPayload($notDismissible)['isDismissible'])->toBeFalse()
-        ->and(announcementBannerPayload($notDismissible, createUser())['isDismissible'])->toBeFalse();
+it('sends a new feature as the category by default', function (): void {
+    expect(announcementBannerPayload(bannerAnnouncementFactory()->createOne())['category'])->toBe('feature');
 });
 
 it('sends a toast by default', function (): void {
@@ -73,7 +68,7 @@ it('sends a toast by default', function (): void {
 it('never exposes the author, audience or dates', function (): void {
     $payload = announcementBannerPayload(bannerAnnouncementFactory()->createOne());
 
-    expect($payload)->not->toHaveKeys(['createdBy', 'created_by', 'creator', 'audience', 'startsAt', 'endsAt', 'starts_at', 'ends_at']);
+    expect($payload)->not->toHaveKeys(['createdBy', 'created_by', 'creator', 'audience', 'startsAt', 'endsAt', 'starts_at', 'ends_at', 'isDismissible', 'is_dismissible']);
 });
 
 it('includes the image url when the announcement has an image', function (): void {

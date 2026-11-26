@@ -57,7 +57,8 @@ it('shares only the running banner with a guest on the login page', function ():
             ->has('announcements', 1)
             ->where('announcements.0.id', $announcement->id)
             ->has('announcements.0', fn (Assert $assert): Assert => $assert
-                ->hasAll(['id', 'title', 'bodyHtml', 'type', 'display', 'buttonLabel', 'buttonUrl', 'isDismissible', 'imageUrl'])
+                ->hasAll(['id', 'title', 'bodyHtml', 'type', 'category', 'display', 'buttonLabel', 'buttonUrl', 'imageUrl'])
+                ->missing('isDismissible')
             )
         );
 });

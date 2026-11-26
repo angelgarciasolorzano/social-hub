@@ -328,6 +328,8 @@ En `Announcement`:
 
 `AnnouncementBannerResource` quita `isDismissible` y agrega `category` (valor del enum; el frontend lo traduce). El PHPDoc del array se actualiza.
 
+Además, fuera de su alcance: `SharedAnnouncementsTest` espera las claves nuevas, y en el frontend el tipo `Announcement` cambia `isDismissible` por `category` y `useAnnouncementDismiss` pierde la rama de `sessionStorage`. Sin eso, al faltar `isDismissible` todos los cierres quedarían solo en la pestaña.
+
 **Type:** feature  
 **Effort:** S  
 **Agent:** laravel-senior-engineer  
@@ -559,7 +561,7 @@ Grupo nuevo `announcement/system` en `lang/{en,es}/announcement/system.php`:
 
 ### TASK-018: Share the dismissal state across announcement views
 
-* **Tipos:** `AnnouncementDisplay` agrega `BANNER` y `CARD`; `Announcement` agrega `category` y quita `isDismissible`; nuevo `AnnouncementCategory`.
+* **Tipos:** `AnnouncementDisplay` agrega `BANNER` y `CARD` (`category`, `AnnouncementCategory` y el borrado de `isDismissible` ya los hizo TASK-009).
 * **Store:** `announcementDismissalStorage.ts` pasa a ser un store con `subscribe` para `useSyncExternalStore`, con los ids cerrados en la visita y los de invitado en `localStorage`. Se borran las funciones de `sessionStorage` y de sincronización.
 * **Hook:** `useAnnouncementDismiss` lee el store, oculta al instante, acepta varios cierres seguidos (una cola en lugar de `if (processing) return`), devuelve el id al store si el servidor falla y muestra errores con `t('announcement/system.errors.*')`. Expone los anuncios agrupados por forma.
 

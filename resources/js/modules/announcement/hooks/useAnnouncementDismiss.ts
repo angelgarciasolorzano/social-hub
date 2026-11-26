@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { type Announcement, AnnouncementDisplay } from "@/modules/announcement/types/announcement";
 import {
   addGuestDismissedId,
-  addSessionDismissedId,
   readGuestDismissedIds,
   readSessionDismissedIds,
 } from "@/modules/announcement/utils/announcementDismissalStorage";
@@ -30,8 +29,8 @@ interface UseAnnouncementDismissReturn {
 
 /**
  * Keep the shared announcements and the session state in sync across visits, and close an announcement where it
- * belongs: on the server for a signed-in user and a dismissible announcement (it disappears at once and comes back
- * if the request fails), in `localStorage` for a guest, and in `sessionStorage` when it cannot be dismissed.
+ * belongs: on the server for a signed-in user (it disappears at once and comes back if the request fails) and in
+ * `localStorage` for a guest.
  *
  * @param initialAnnouncements The `announcements` prop of the first page.
  * @param initialIsAuthenticated Whether the first page has a signed-in user.
@@ -100,13 +99,6 @@ export function useAnnouncementDismiss(
 
   const closeAnnouncement = useCallback<(announcement: Announcement) => void>(
     (announcement) => {
-      if (!announcement.isDismissible) {
-        addSessionDismissedId(announcement.id);
-        closeLocally(announcement.id);
-
-        return;
-      }
-
       if (!isAuthenticated) {
         addGuestDismissedId(announcement.id);
         closeLocally(announcement.id);

@@ -6,6 +6,16 @@ export const AnnouncementType = {
 
 export type AnnouncementTypeValues = (typeof AnnouncementType)[keyof typeof AnnouncementType];
 
+export const AnnouncementCategory = {
+  COMMUNITY: "community",
+  FEATURE: "feature",
+  MAINTENANCE: "maintenance",
+  SECURITY: "security",
+} as const;
+
+export type AnnouncementCategoryValues =
+  (typeof AnnouncementCategory)[keyof typeof AnnouncementCategory];
+
 export const AnnouncementDisplay = {
   DIALOG: "dialog",
   TOAST: "toast",
@@ -18,10 +28,10 @@ export interface Announcement {
   bodyHtml: string;
   buttonLabel: null | string;
   buttonUrl: null | string;
+  category: AnnouncementCategoryValues;
   display: AnnouncementDisplayValues;
   id: number;
   imageUrl: null | string;
-  isDismissible: boolean;
   title: string;
   type: AnnouncementTypeValues;
 }

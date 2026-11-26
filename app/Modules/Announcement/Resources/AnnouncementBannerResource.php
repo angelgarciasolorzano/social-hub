@@ -11,8 +11,8 @@ use Override;
 
 /**
  * An announcement as the application banner shows it: only what the user sees, with the body
- * already sanitized. The author, audience and dates stay on the server. `isDismissible` is the stored
- * value for everyone: the frontend decides where a close is kept (the server, or the browser for a guest).
+ * already sanitized. The author, audience and dates stay on the server. Every announcement can be closed:
+ * the frontend keeps a user's close on the server and a guest's in the browser.
  *
  * @mixin Announcement
  */
@@ -26,10 +26,10 @@ class AnnouncementBannerResource extends JsonResource
      *     title: string,
      *     bodyHtml: string,
      *     type: string,
+     *     category: string,
      *     display: string,
      *     buttonLabel: string|null,
      *     buttonUrl: string|null,
-     *     isDismissible: bool,
      *     imageUrl: string|null
      * }
      */
@@ -43,10 +43,10 @@ class AnnouncementBannerResource extends JsonResource
             'title' => $this->title,
             'bodyHtml' => $this->safeBodyHtml(),
             'type' => $this->type->value,
+            'category' => $this->category->value,
             'display' => $this->display->value,
             'buttonLabel' => $this->button_label,
             'buttonUrl' => $this->button_url,
-            'isDismissible' => $this->is_dismissible,
             'imageUrl' => $imageUrl === '' ? null : $imageUrl,
         ];
     }
