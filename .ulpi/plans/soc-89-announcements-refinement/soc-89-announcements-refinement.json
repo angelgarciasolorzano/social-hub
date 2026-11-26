@@ -761,7 +761,7 @@
     {
       "id": "TASK-024",
       "title": "Remove the guest dismissal sync endpoint",
-      "description": "Los cierres de invitado solo aplican a la barra, que un usuario no ve, así que ya no se sincronizan:\n\n* se borra la ruta `announcements.dismissals.sync` y el método `sync` del controlador (con su import);\n* se borra `AnnouncementDismissalSyncTest` (borrado de prueba aprobado con este plan);\n* se regenera Wayfinder.\n\nLa request queda huérfana hasta TASK-028.",
+      "description": "Los cierres de invitado solo aplican a la barra, que un usuario no ve, así que ya no se sincronizan:\n\n* se borra la ruta `announcements.dismissals.sync` y el método `sync` del controlador (con su import);\n* se borra `AnnouncementDismissalSyncTest` (borrado de prueba aprobado con este plan);\n* se regenera Wayfinder.\n\nEl método `dismiss` guarda el cierre directamente, sin el helper que compartía con `sync`. **Se hizo junto con TASK-028.**",
       "type": "chore",
       "priority": "P2",
       "effort": "S",
@@ -886,7 +886,7 @@
     {
       "id": "TASK-028",
       "title": "Delete the orphaned dismissal sync request",
-      "description": "Se borra `AnnouncementDismissalSyncRequest`, que ya nadie usa tras TASK-024. PHPStan y Rector confirman que no quedan referencias.",
+      "description": "Se borra `AnnouncementDismissalSyncRequest`, que ya nadie usa tras TASK-024. PHPStan y Rector confirman que no quedan referencias. **Hecha junto con TASK-024.**",
       "type": "chore",
       "priority": "P3",
       "effort": "S",

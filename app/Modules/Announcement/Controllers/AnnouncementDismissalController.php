@@ -6,7 +6,6 @@ namespace App\Modules\Announcement\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Announcement\Models\Announcement;
-use App\Modules\Announcement\Requests\AnnouncementDismissalSyncRequest;
 use App\User\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,47 +32,12 @@ class AnnouncementDismissalController extends Controller
     {
         $user = $this->authenticatedUser($request);
 
-        $this->storeDismissals($user, [$announcement->id]);
+        DB::table('announcement_dismissals')->insertOrIgnore([
+            'announcement_id' => $announcement->id,
+            'user_id' => $user->id,
+            'created_at' => now(),
+        ]);
 
         return response()->json(['dismissed' => true]);
-    }
-
-    /**
-     * Store the announcements a guest closed in this browser before signing in. Only the ones the user may still
-     * dismiss are kept, in one query with the same rule as `AnnouncementPolicy::dismiss`; the rest may have ended or
-     * changed since, so they are skipped without an error.
-     */
-    public function sync(AnnouncementDismissalSyncRequest $announcementDismissalSyncRequest): JsonResponse
-    {
-        $user = $this->authenticatedUser($announcementDismissalSyncRequest);
-
-        $dismissedIds = Announcement::query()
-            ->dismissibleBy($user)
-            ->whereKey($announcementDismissalSyncRequest->announcementIds())
-            ->orderBy('id')
-            ->get(['id'])
-            ->map(fn (Announcement $announcement): int => $announcement->id)
-            ->all();
-
-        $this->storeDismissals($user, $dismissedIds);
-
-        return response()->json(['dismissed' => $dismissedIds]);
-    }
-
-    /**
-     * Record the dismissals, ignoring the ones the user already has.
-     *
-     * @param  array<int, int>  $announcementIds
-     */
-    private function storeDismissals(User $user, array $announcementIds): void
-    {
-        DB::table('announcement_dismissals')->insertOrIgnore(array_map(
-            fn (int $announcementId): array => [
-                'announcement_id' => $announcementId,
-                'user_id' => $user->id,
-                'created_at' => now(),
-            ],
-            $announcementIds,
-        ));
     }
 }

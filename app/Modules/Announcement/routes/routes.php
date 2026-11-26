@@ -12,8 +12,4 @@ Route::controller(AnnouncementDismissalController::class)
         Route::post('{announcement}/dismiss', [AnnouncementDismissalController::class, 'dismiss'])
             ->middleware(['auth', 'throttle:20,1,announcements.dismiss'])
             ->name('dismiss');
-
-        Route::post('dismissals', [AnnouncementDismissalController::class, 'sync'])
-            ->middleware(['auth', 'verified', 'throttle:10,1,announcements.dismissals.sync'])
-            ->name('dismissals.sync');
     });

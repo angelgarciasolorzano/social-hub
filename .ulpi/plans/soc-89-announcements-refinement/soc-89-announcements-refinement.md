@@ -733,7 +733,7 @@ Los cierres de invitado solo aplican a la barra, que un usuario no ve, así que 
 * se borra `AnnouncementDismissalSyncTest` (borrado de prueba aprobado con este plan);
 * se regenera Wayfinder.
 
-La request queda huérfana hasta TASK-028.
+El método `dismiss` guarda el cierre directamente, sin el helper que compartía con `sync`. **Se hizo junto con TASK-028.**
 
 **Type:** chore  
 **Effort:** S  
@@ -834,7 +834,7 @@ La request queda huérfana hasta TASK-028.
 
 ### TASK-028: Delete the orphaned dismissal sync request
 
-Se borra `AnnouncementDismissalSyncRequest`, que ya nadie usa tras TASK-024. PHPStan y Rector confirman que no quedan referencias.
+Se borra `AnnouncementDismissalSyncRequest`, que ya nadie usa tras TASK-024. PHPStan y Rector confirman que no quedan referencias. **Hecha junto con TASK-024.**
 
 **Type:** chore  
 **Effort:** S  
