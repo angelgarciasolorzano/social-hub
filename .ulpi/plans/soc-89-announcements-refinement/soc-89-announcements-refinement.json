@@ -549,7 +549,7 @@
     {
       "id": "TASK-017",
       "title": "Add the frontend announcement texts",
-      "description": "Grupo nuevo `announcement/system` en `lang/{en,es}/announcement/system.php`:\n\n* `region`, `close`, `close_named` (`:title`), `close_all`, `counter` (`:current` de `:total`), `previous`, `next`, `not_now`, `understood`, `badge_new`, `learn_more`;\n* `categories.*` y `types.*`;\n* `errors.dismiss_failed` y `errors.too_many_attempts`.\n\n`HandleInertiaRequests` agrega el grupo a `ALWAYS_SHARED_TRANSLATION_GROUPS`, porque los anuncios se ven en todas las páginas.",
+      "description": "Grupo nuevo `announcement/system` en `lang/{en,es}/announcement/system.php`:\n\n* `region`, `close`, `close_named` (`:title`), `close_all`, `counter` (`:current` de `:total`), `previous`, `next`, `not_now`, `understood`, `badge_new`, `learn_more`;\n* `categories.*` y `types.*`;\n* `errors.dismiss_failed` y `errors.too_many_attempts`.\n\n`HandleInertiaRequests` agrega el grupo a `ALWAYS_SHARED_TRANSLATION_GROUPS`, porque los anuncios se ven en todas las páginas.\n\nAdemás: `AnnouncementTranslationKeysTest` (nuevo, la paridad de cada módulo vive en el módulo) y `SettingPageTranslationsTest`, que lista los grupos que recibe cada página.",
       "type": "feature",
       "priority": "P1",
       "effort": "S",
@@ -568,7 +568,7 @@
         "Toda página recibe `translations['announcement/system']` en el idioma del usuario.",
         "La prueba de paridad del frontend falla si falta una clave en `es`."
       ],
-      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact tests/Feature/Translation/FrontendTranslationKeysTest.php tests/Feature/Translation/FrontendTranslationsTest.php",
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Translations tests/Feature/Translation",
       "filesToDelete": [],
       "writeScope": [
         "app/Http/Middleware/HandleInertiaRequests.php",

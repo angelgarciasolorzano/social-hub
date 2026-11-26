@@ -546,6 +546,8 @@ Grupo nuevo `announcement/system` en `lang/{en,es}/announcement/system.php`:
 
 `HandleInertiaRequests` agrega el grupo a `ALWAYS_SHARED_TRANSLATION_GROUPS`, porque los anuncios se ven en todas las páginas.
 
+Además: `AnnouncementTranslationKeysTest` (nuevo, la paridad de cada módulo vive en el módulo) y `SettingPageTranslationsTest`, que lista los grupos que recibe cada página.
+
 **Type:** feature  
 **Effort:** S  
 **Agent:** laravel-senior-engineer  
@@ -564,7 +566,7 @@ Grupo nuevo `announcement/system` en `lang/{en,es}/announcement/system.php`:
 1. Toda página recibe `translations['announcement/system']` en el idioma del usuario.
 2. La prueba de paridad del frontend falla si falta una clave en `es`.
 
-**validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact tests/Feature/Translation/FrontendTranslationKeysTest.php tests/Feature/Translation/FrontendTranslationsTest.php`
+**validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Translations tests/Feature/Translation`
 
 ### TASK-018: Share the dismissal state across announcement views
 

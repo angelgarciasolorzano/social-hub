@@ -22,11 +22,12 @@ class HandleInertiaRequests extends Middleware
     /**
      * Translation groups every page receives, on top of the ones its controller registers in
      * FrontendTranslations. `dates` feeds the date helpers that several modules use; `friendship/button`
-     * and `home/sidebar` feed the friendship button and the sidebars of every page with `HomeLayout`.
+     * and `home/sidebar` feed the friendship button and the sidebars of every page with `HomeLayout`;
+     * `announcement/system` feeds the system announcements, which any page can show.
      *
      * @var list<string>
      */
-    private const array ALWAYS_SHARED_TRANSLATION_GROUPS = ['dates', 'friendship/button', 'home/sidebar'];
+    private const array ALWAYS_SHARED_TRANSLATION_GROUPS = ['dates', 'friendship/button', 'home/sidebar', 'announcement/system'];
 
     /**
      * The root template that's loaded on the first page visit.
