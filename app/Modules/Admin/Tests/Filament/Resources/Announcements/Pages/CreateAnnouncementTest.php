@@ -11,6 +11,7 @@ use App\Modules\Admin\Filament\Resources\Announcements\Pages\CreateAnnouncement;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
@@ -35,7 +36,6 @@ function filledCreateAnnouncementPage(array $overrides = []): Testable
         'audience' => AnnouncementAudience::Authenticated->value,
         'starts_at' => now()->subHour()->format('Y-m-d H:i:s'),
         'ends_at' => now()->addDay()->format('Y-m-d H:i:s'),
-        'is_dismissible' => true,
         ...$overrides,
     ];
 
@@ -170,7 +170,7 @@ describe('with the announcements manager role', function (): void {
             [
                 'Content', 'Title', 'Message', 'Image', 'Display', 'Type', 'Audience', 'Shown as',
                 'Starts at', 'Ends at', 'Leave empty to keep it until it is unpublished.',
-                'Users can dismiss it', 'Button', 'Has button',
+                'Category', 'Button', 'Has button',
             ],
             [
                 'Button text', 'Button link',
@@ -185,7 +185,7 @@ describe('with the announcements manager role', function (): void {
             [
                 'Contenido', 'Título', 'Mensaje', 'Imagen', 'Presentación', 'Tipo', 'Audiencia', 'Se muestra como',
                 'Fecha de inicio', 'Fecha de finalización', 'Déjalo vacío para mantenerlo publicado hasta que se desactive.',
-                'Los usuarios pueden cerrar el anuncio', 'Botón', 'Incluir botón',
+                'Categoría', 'Botón', 'Incluir botón',
             ],
             [
                 'Texto del botón', 'Enlace del botón',
@@ -303,6 +303,56 @@ describe('with the announcements manager role', function (): void {
 
         $testable->set('data.type', AnnouncementType::Info->value)
             ->assertSet('data.display', AnnouncementDisplay::Toast->value);
+    });
+
+    it('suggests a news card once an image is uploaded and keeps the dialog for a critical announcement', function (): void {
+        Storage::fake('public');
+
+        Livewire::test(CreateAnnouncement::class)
+            ->set('data.image', [UploadedFile::fake()->image('banner.jpg')])
+            ->assertSet('data.display', AnnouncementDisplay::Card->value)
+            ->set('data.type', AnnouncementType::Critical->value)
+            ->assertSet('data.display', AnnouncementDisplay::Dialog->value)
+            ->set('data.type', AnnouncementType::Info->value)
+            ->assertSet('data.display', AnnouncementDisplay::Card->value);
+    });
+
+    it('does not change a presentation the administrator picked when an image is uploaded', function (): void {
+        Storage::fake('public');
+
+        Livewire::test(CreateAnnouncement::class)
+            ->set('data.display', AnnouncementDisplay::Toast->value)
+            ->set('data.image', [UploadedFile::fake()->image('banner.jpg')])
+            ->assertSet('data.display', AnnouncementDisplay::Toast->value)
+            ->assertSee('look best as a news card');
+    });
+
+    it('saves the chosen category and a new feature when none is chosen', function (): void {
+        filledCreateAnnouncementPage(['category' => AnnouncementCategory::Maintenance->value])
+            ->call('create')
+            ->assertHasNoErrors();
+
+        filledCreateAnnouncementPage(['title' => 'Otro anuncio'])
+            ->call('create')
+            ->assertHasNoErrors();
+
+        expect(Announcement::query()->where('title', 'Mantenimiento programado')->sole()->category)->toBe(AnnouncementCategory::Maintenance)
+            ->and(Announcement::query()->where('title', 'Otro anuncio')->sole()->category)->toBe(AnnouncementCategory::Feature);
+    });
+
+    it('saves a banner for everyone even when another audience was chosen before', function (): void {
+        filledCreateAnnouncementPage()
+            ->assertSet('data.audience', AnnouncementAudience::Authenticated->value)
+            ->set('data.display', AnnouncementDisplay::Banner->value)
+            ->assertSet('data.audience', AnnouncementAudience::All->value)
+            ->assertSee('Only guests see the banner')
+            ->call('create')
+            ->assertHasNoErrors();
+
+        $announcement = Announcement::query()->sole();
+
+        expect($announcement->display)->toBe(AnnouncementDisplay::Banner)
+            ->and($announcement->audience)->toBe(AnnouncementAudience::All);
     });
 
     it('keeps the presentation the administrator picked when the type changes', function (): void {

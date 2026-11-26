@@ -10,6 +10,7 @@ use App\Modules\Admin\Filament\Resources\Announcements\Pages\EditAnnouncement;
 use App\Modules\Admin\Filament\Resources\Announcements\Pages\ListAnnouncements;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
@@ -362,6 +363,20 @@ describe('with the announcements manager role', function (): void {
 
         expect($announcement->refresh()->display)->toBe(AnnouncementDisplay::Dialog)
             ->and($announcement->type)->toBe(AnnouncementType::Info);
+    });
+
+    it('changes the category and sends an approved announcement back to review', function (): void {
+        $announcement = editAnnouncementFactory()->createOne();
+
+        editAnnouncementPage($announcement)
+            ->assertSet('data.category', AnnouncementCategory::Feature->value)
+            ->set('data.category', AnnouncementCategory::Security->value)
+            ->assertSee('Changes need approval')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect($announcement->refresh()->category)->toBe(AnnouncementCategory::Security)
+            ->and($announcement->status)->toBe(AnnouncementStatus::InReview);
     });
 
     it('does not count the announcement being edited as an overlapping dialog', function (): void {

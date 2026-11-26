@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Resources\Announcements\Schemas;
 
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
@@ -74,7 +75,12 @@ class AnnouncementForm
                             ->collection(Announcement::IMAGE_MEDIA_COLLECTION)
                             ->image()
                             ->maxSize(self::IMAGE_MAX_SIZE_KILOBYTES)
-                            ->live(),
+                            ->live()
+                            ->afterStateUpdated(function (Get $get, Set $set, mixed $state): void {
+                                if (! $get->boolean('display_was_chosen')) {
+                                    $set('display', self::suggestedDisplay($get('type'), $state)->value);
+                                }
+                            }),
                     ]),
                 Section::make(TranslatedText::of('admin/announcements.sections.display'))
                     ->columns(2)
@@ -87,15 +93,25 @@ class AnnouncementForm
                             ->live()
                             ->afterStateUpdated(function (Get $get, Set $set, mixed $state): void {
                                 if (! $get->boolean('display_was_chosen')) {
-                                    $set('display', self::suggestedDisplay($state)->value);
+                                    $set('display', self::suggestedDisplay($state, $get('image'))->value);
                                 }
                             }),
+                        Select::make('category')
+                            ->label(TranslatedText::of('admin/announcements.fields.category'))
+                            ->options(self::categoryOptions())
+                            ->default(AnnouncementCategory::Feature->value)
+                            ->required()
+                            ->live(),
                         Select::make('audience')
                             ->label(TranslatedText::of('admin/announcements.fields.audience'))
                             ->options(self::audienceOptions())
                             ->default(AnnouncementAudience::All->value)
                             ->required()
-                            ->live(),
+                            ->live()
+                            ->disabled(fn (Get $get): bool => self::isBanner($get('display')))
+                            ->helperText(fn (Get $get): ?string => self::isBanner($get('display'))
+                                ? TranslatedText::of('admin/announcements.form.banner_audience_helper')
+                                : null),
                         Radio::make('display')
                             ->label(TranslatedText::of('admin/announcements.fields.display'))
                             ->options(self::displayOptions())
@@ -103,9 +119,16 @@ class AnnouncementForm
                             ->default(AnnouncementDisplay::Toast->value)
                             ->required()
                             ->live()
-                            ->afterStateUpdated(function (Set $set): void {
+                            ->afterStateUpdated(function (Set $set, mixed $state): void {
                                 $set('display_was_chosen', true);
+
+                                if (self::isBanner($state)) {
+                                    $set('audience', AnnouncementAudience::All->value);
+                                }
                             })
+                            ->helperText(fn (Get $get): ?string => self::hasImage($get('image')) && ! self::isDisplay($get('display'), AnnouncementDisplay::Card)
+                                ? TranslatedText::of('admin/announcements.form.card_image_hint')
+                                : null)
                             ->hint(fn (Get $get, ?Announcement $record): ?string => self::overlappingDialogsHint($get, $record))
                             ->hintIcon(fn (Get $get, ?Announcement $record): ?Heroicon => self::overlappingDialogsHint($get, $record) === null ? null : Heroicon::ExclamationTriangle)
                             ->hintColor('warning'),
@@ -125,10 +148,6 @@ class AnnouncementForm
                             ->helperText(TranslatedText::of('admin/announcements.form.ends_at_helper'))
                             ->after('starts_at')
                             ->live(onBlur: true),
-                        Toggle::make('is_dismissible')
-                            ->label(TranslatedText::of('admin/announcements.fields.is_dismissible'))
-                            ->default(true)
-                            ->live(),
                     ]),
                 Section::make(TranslatedText::of('admin/announcements.sections.button'))
                     ->columns(2)
@@ -172,9 +191,9 @@ class AnnouncementForm
         return trim(self::stringState($get('title'))) !== $announcement->title
             || self::stringState($get('body')) !== $announcement->body
             || ! self::enumStateMatches($get('type'), $announcement->type)
+            || ! self::enumStateMatches($get('category'), $announcement->category)
             || ! self::enumStateMatches($get('audience'), $announcement->audience)
             || ! self::enumStateMatches($get('display'), $announcement->display)
-            || $get->boolean('is_dismissible') !== $announcement->is_dismissible
             || ($hasButton ? self::nullableStringState($get('button_label')) : null) !== $announcement->button_label
             || ($hasButton ? self::nullableStringState($get('button_url')) : null) !== $announcement->button_url
             || self::imageStateChanged($get('image'), $announcement);
@@ -275,14 +294,43 @@ class AnnouncementForm
     }
 
     /**
-     * The presentation suggested for a type until the administrator picks one: a dialog for critical
-     * announcements, a toast for the rest.
+     * The presentation suggested until the administrator picks one: a dialog for critical announcements, a news
+     * card when there is an image, and a toast for the rest.
      */
-    private static function suggestedDisplay(mixed $type): AnnouncementDisplay
+    private static function suggestedDisplay(mixed $type, mixed $image): AnnouncementDisplay
     {
         $announcementType = $type instanceof AnnouncementType ? $type : AnnouncementType::tryFrom(\is_string($type) ? $type : '');
 
-        return $announcementType === AnnouncementType::Critical ? AnnouncementDisplay::Dialog : AnnouncementDisplay::Toast;
+        return match (true) {
+            $announcementType === AnnouncementType::Critical => AnnouncementDisplay::Dialog,
+            self::hasImage($image) => AnnouncementDisplay::Card,
+            default => AnnouncementDisplay::Toast,
+        };
+    }
+
+    /**
+     * Whether the image upload holds a file, already stored or just uploaded. The field takes a single file, so its
+     * state is the file itself, or an array keyed by upload id while it is being hydrated.
+     */
+    private static function hasImage(mixed $state): bool
+    {
+        return filled($state);
+    }
+
+    /**
+     * Whether the form's display state is the given presentation, whether it holds the case or its value.
+     */
+    private static function isDisplay(mixed $state, AnnouncementDisplay $announcementDisplay): bool
+    {
+        return $state === $announcementDisplay || $state === $announcementDisplay->value;
+    }
+
+    /**
+     * Whether the form is set to the guest banner, which always targets everyone.
+     */
+    private static function isBanner(mixed $state): bool
+    {
+        return self::isDisplay($state, AnnouncementDisplay::Banner);
     }
 
     /**
@@ -291,8 +339,7 @@ class AnnouncementForm
      */
     private static function overlappingDialogsHint(Get $get, ?Announcement $record): ?string
     {
-        $display = $get('display');
-        $isDialog = $display === AnnouncementDisplay::Dialog || $display === AnnouncementDisplay::Dialog->value;
+        $isDialog = self::isDisplay($get('display'), AnnouncementDisplay::Dialog);
         $startsAt = self::dateFrom($get('starts_at'));
 
         if (! $isDialog || ! $startsAt instanceof CarbonImmutable) {
@@ -357,6 +404,20 @@ class AnnouncementForm
         }
 
         return $typeOptions;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function categoryOptions(): array
+    {
+        $categoryOptions = [];
+
+        foreach (AnnouncementCategory::cases() as $announcementCategory) {
+            $categoryOptions[$announcementCategory->value] = $announcementCategory->label();
+        }
+
+        return $categoryOptions;
     }
 
     /**
