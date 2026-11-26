@@ -1,0 +1,1415 @@
+{
+  "title": "SOC-89 — Refine system announcements (guest banner, dismissible, redesign)",
+  "slug": "soc-89-announcements-refinement",
+  "linear": "SOC-89",
+  "mode": "EXPANSION",
+  "review": "claude",
+  "overview": "El módulo de anuncios muestra demasiados avisos, algunos parecen volver tras cerrarlos y el diseño no sigue el sistema (shadcn neutral). Este plan aplica el lienzo de Claude Design \"Rediseño de anuncios · social-hub\":\n\n* **Todos los anuncios se pueden cerrar:** se elimina `is_dismissible`.\n* **Invitados:** solo la barra A encima del header de la landing.\n* **Usuarios:** el admin elige la forma de cada anuncio:\n  * pila con contador (B2) para avisos breves;\n  * tarjeta de esquina (B3) para novedades con imagen y categoría, que en el inicio se muestra dentro del feed (D);\n  * dialog (C), como máximo uno.\n* **Categoría nueva** del anuncio, visible en la tarjeta.\n* **Contenido en varios idiomas con `spatie/laravel-translatable`:** `title`, `body` y `button_label` pasan a JSON por idioma, más un `source_locale`. Cada visitante ve el anuncio en su idioma y, si falta la traducción, en el original. Los idiomas salen de `PreferredLocale`, así que agregar uno no requiere cambiar el módulo.\n* **Topes por forma** en el servidor, cierre optimista con varios cierres seguidos, textos en i18n y seeder determinista.\n* **Panel:** formulario, infolist, tabla y vista previa al día.",
+  "scopeChallenge": {
+    "exists": [
+      "`Announcement::visibleTo()` filtra aprobados, vigentes, audiencia y cerrados, y corta en `MAX_VISIBLE = 3` sin mirar la forma.",
+      "`AnnouncementDisplay` tiene `toast` y `dialog`; el formulario sugiere dialog para el tipo crítico.",
+      "El frontend cierra en el servidor (usuario), en `localStorage` (invitado, sincronizado al iniciar sesión) o en `sessionStorage` (no descartables).",
+      "Los componentes usan fondos sky/amber/red y textos en español escritos a mano."
+    ],
+    "reuse": [
+      "La consulta `availableTo` y la policy `dismiss` (sin la condición de `is_dismissible`).",
+      "`AnnouncementBannerResource` con `safeBodyHtml()` y la imagen de MediaLibrary.",
+      "`useTranslation()` y `FrontendTranslations` para el grupo nuevo.",
+      "`Dialog`, `Button` y `Badge` de shadcn."
+    ],
+    "new": [
+      "Formas `banner` y `card`, el enum `AnnouncementCategory` y la columna `category`.",
+      "`Announcement::shownTo()` con topes por forma.",
+      "La dependencia `spatie/laravel-translatable`, `source_locale`, las columnas de contenido en JSON y las pestañas por idioma del formulario.",
+      "Un store de cierres compartido entre la pila, la tarjeta, el feed, el dialog y la barra.",
+      "Los componentes `AnnouncementBanner`, `AnnouncementStack`, `AnnouncementCornerCard` y `AnnouncementFeedCard`."
+    ]
+  },
+  "prerequisites": [
+    "Issue SOC-89 en Linear; lienzo \"Rediseño de anuncios · social-hub\" aprobado (A, B2, B3, C y D).",
+    "Chromium instalado para `composer test:browser`.",
+    "Base local resembrada con `php artisan migrate:fresh --seed` para revisar a mano tras TASK-012."
+  ],
+  "nonGoals": [
+    "Anuncios en tiempo real por Reverb: se siguen leyendo en cada visita.",
+    "Programar o segmentar por usuario concreto, o métricas de vistas y clics.",
+    "Mostrar la barra a usuarios con sesión.",
+    "Cambiar el flujo de aprobación (SOC-64) o los permisos del panel.",
+    "Conservar los cierres de invitado al iniciar sesión.",
+    "Traducción automática (IA o servicio externo): el admin escribe cada traducción. Se puede sumar después como un botón \"Sugerir traducción\" en la pestaña.",
+    "Imagen o URL del botón por idioma: son compartidas.",
+    "Agregar un tercer idioma a la app: el plan solo garantiza que el módulo lo tome sin cambios.",
+    "El plugin `lara-zeus/spatie-translatable`: es de terceros, su README admite limitaciones con campos complejos y no menciona `RichEditor` ni MediaLibrary. Las pestañas se hacen a mano."
+  ],
+  "contracts": [
+    {
+      "name": "Cuándo usar cada forma",
+      "detail": "* **Barra (`banner`):** solo invitados, en la landing. Lanzamientos o noticias de una línea. Audiencia fija en \"Todos\". Tope 1.\n* **Pila (`toast`):** avisos breves y operativos, de solo texto y menos de ~140 caracteres: mantenimiento, lentitud, cambios puntuales. Sin imagen. Tope 3, uno a la vez con contador.\n* **Tarjeta (`card`):** novedades con imagen, más contexto o una acción: funciones nuevas, campañas, encuestas. Muestra la categoría. Tope 1; en el inicio se ve dentro del feed.\n* **Dialog (`dialog`):** solo lo crítico que pide una acción (seguridad, cambios de términos). Tope 1."
+    },
+    {
+      "name": "Visibilidad",
+      "detail": "`visibleTo(null)` → solo `banner`; `visibleTo($user)` → todo menos `banner`. `shownTo(?User)` agrupa por forma y aplica `AnnouncementDisplay::maxVisible()`. `HandleInertiaRequests` comparte `shownTo()`."
+    },
+    {
+      "name": "Prop `announcements`",
+      "detail": "`{id, title, bodyHtml, type, category, display, buttonLabel, buttonUrl, imageUrl}[]`. `display` ∈ `banner|toast|card|dialog`; `category` ∈ `feature|maintenance|security|community`."
+    },
+    {
+      "name": "Cierre",
+      "detail": "* **Usuario:** `POST /announcements/{id}/dismiss` (solo `auth`); la policy acepta todo anuncio de `availableTo`.\n* **Invitado:** la barra se guarda en `localStorage` y no se sincroniza.\n* **Frontend:** el store oculta al instante y devuelve el id si el servidor falla. Ya no hay `sessionStorage`."
+    },
+    {
+      "name": "Idiomas del contenido",
+      "detail": "* **Paquete:** `spatie/laravel-translatable` ^6.15, con `HasTranslations` y `#[Translatable('title', 'body', 'button_label')]` en `Announcement`.\n* **Almacenamiento:** cada campo es una columna JSON `{\"es\": \"...\", \"en\": \"...\"}`. `source_locale` guarda el idioma original. La imagen y la URL del botón son compartidas.\n* **Lectura:** `$announcement->title` devuelve el idioma de la app. `getFallbackLocale()` devuelve `source_locale`, así que una traducción que falta muestra el original. El resource agrega `locale` (`displayedLocale()`) para el atributo `lang`.\n* **Escritura:** `AnnouncementData` entrega arrays ordenados según `PreferredLocale::cases()` y el servicio los asigna. Spatie no guarda traducciones vacías porque la data ya las descartó.\n* **Idioma nuevo:** se agrega el caso a `PreferredLocale` y los archivos `lang/<locale>/`. Las pestañas, la validación, la columna de idiomas y el respaldo salen del enum, sin tocar el módulo. Los anuncios viejos se ven en su original hasta que alguien los traduzca, y la tabla los marca como incompletos.\n* **Revisión:** cambiar una traducción es un cambio de contenido y vuelve a revisión."
+    },
+    {
+      "name": "Migración",
+      "detail": "* TASK-003 borra `is_dismissible` y agrega `category` (default `feature`). Los valores existentes de `display` no cambian.\n* TASK-030 agrega `source_locale` (los existentes quedan en `es`) y convierte `title`, `body` y `button_label` a JSON con `JSON_OBJECT(source_locale, valor)`, sin perder datos y con rollback."
+    }
+  ],
+  "existingCodeLeverage": [
+    "`app/Modules/Announcement/Models/Announcement.php` — scopes `running`, `availableTo`, `visibleTo`.",
+    "`app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php` — sugerencia de forma y aviso de dialogs que se cruzan.",
+    "`resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts` — cierre optimista con `useHttp`.",
+    "`resources/js/modules/static/Landing.tsx` — `LandingHeader`, donde se monta la barra."
+  ],
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "title": "Add the admin texts for the new displays and categories",
+      "description": "En `lang/{en,es}/admin/announcements.php`:\n\n* **`options.display`:** `banner` (\"Barra para invitados\") y `card` (\"Tarjeta de novedad\"); `toast` pasa a \"Pila de avisos\". Cada una con su `_description`, que dice cuándo usarla (ver contrato \"Cuándo usar cada forma\").\n* **`options.category`:** `feature`, `maintenance`, `security` y `community`, más `fields.category`.\n* **`form.banner_audience_helper`:** la barra solo la ven invitados, así que la audiencia queda en \"Todos\".\n* **`form.card_image_hint`:** recomienda la tarjeta cuando hay imagen.\n* **Idiomas:** `fields.source_locale`, `options.locale.{en,es}`, `sections.translations`, `form.translations_helper` (opcional; si falta, se muestra el idioma original), `form.translation_requires_title_and_body` y `table.languages`.\n* Se borran `fields.is_dismissible` y cualquier texto de \"no se puede cerrar\".",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToModify": [
+        "lang/en/admin/announcements.php",
+        "lang/es/admin/announcements.php",
+        "app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Los dos idiomas tienen las mismas claves; la prueba de paridad pasa.",
+        "Hay un nombre para cada caso de `PreferredLocale` en `options.locale`; la prueba falla si falta uno.",
+        "No queda ninguna clave `is_dismissible`."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "lang/en/admin/announcements.php",
+        "lang/es/admin/announcements.php",
+        "app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-002",
+      "title": "Add the banner and card displays and the category enum",
+      "description": "* **`AnnouncementDisplay`:** agrega `Banner = 'banner'` y `Card = 'card'`; `Toast` conserva el valor `toast` (sin migrar datos) y pasa a representar la pila.\n  * `maxVisible(): int` → banner 1, toast 3, card 1, dialog 1.\n  * `isForGuests(): bool` → solo `Banner`.\n* **`AnnouncementCategory` (nuevo):** `Feature`, `Maintenance`, `Security`, `Community`, con `label()` vía `TranslatedText::of('admin/announcements.options.category.*')`.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-001"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Enums/AnnouncementDisplay.php",
+        "app/Modules/Announcement/Tests/Enums/AnnouncementEnumsTest.php"
+      ],
+      "filesToCreate": [
+        "app/Modules/Announcement/Enums/AnnouncementCategory.php"
+      ],
+      "acceptanceCriteria": [
+        "`maxVisible()` y `isForGuests()` devuelven lo del contrato para los 4 casos.",
+        "Cada caso de las dos enums tiene etiqueta en `en` y `es`; un valor desconocido con `tryFrom` devuelve null."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Enums/AnnouncementEnumsTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Enums/AnnouncementDisplay.php",
+        "app/Modules/Announcement/Tests/Enums/AnnouncementEnumsTest.php",
+        "app/Modules/Announcement/Enums/AnnouncementCategory.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-003",
+      "title": "Drop is_dismissible and add the category column",
+      "description": "Migración nueva en el módulo:\n\n* borra `announcements.is_dismissible`;\n* agrega `category` (string 32, default `feature`, no nulo) después de `type`;\n* `down()` restaura `is_dismissible` (default `true`) y borra `category`.\n\n`AnnouncementMigrationTest` deja de afirmar la columna `is_dismissible`, que ya no existe tras correr todas las migraciones.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToModify": [
+        "app/Modules/Announcement/Tests/Database/AnnouncementMigrationTest.php"
+      ],
+      "filesToCreate": [
+        "app/Modules/Announcement/Database/Migrations/2026_11_26_000000_refine_announcements_display_and_category.php",
+        "app/Modules/Announcement/Tests/Database/AnnouncementRefinementMigrationTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Tras migrar, `category` existe con default `feature` y `is_dismissible` no existe.",
+        "Un rollback de esta migración deja la tabla como antes, con los anuncios existentes en `is_dismissible = true`."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Database",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Tests/Database/AnnouncementMigrationTest.php",
+        "app/Modules/Announcement/Database/Migrations/2026_11_26_000000_refine_announcements_display_and_category.php",
+        "app/Modules/Announcement/Tests/Database/AnnouncementRefinementMigrationTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-004",
+      "title": "Update the announcement model and factory",
+      "description": "* **Modelo:** quita `is_dismissible` de `#[Fillable]`, casts y PHPDoc; agrega `category` con cast a `AnnouncementCategory`. El scope `dismissibleBy` se reemplaza por `availableTo` (todo anuncio se puede cerrar).\n* **Factory:** quita `notDismissible()`; agrega `category` en `definition()` y los estados `asBanner()` (audiencia `All`) y `asCard()`.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-002",
+        "TASK-003"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Models/Announcement.php",
+        "app/Modules/Announcement/Database/Factories/AnnouncementFactory.php",
+        "app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Un anuncio creado con la factory tiene `category` como enum y no tiene `is_dismissible`.",
+        "`asBanner()` siempre deja la audiencia en `All`; asignar `is_dismissible` ya no llega a la base."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Models/Announcement.php",
+        "app/Modules/Announcement/Database/Factories/AnnouncementFactory.php",
+        "app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-005",
+      "title": "Split what guests and users see and cap each display",
+      "description": "En `Announcement`:\n\n* **`visibleTo(?User)`:** un invitado solo ve `display = banner`; un usuario nunca ve `banner`. Sigue filtrando aprobados, vigentes, audiencia y cerrados, ordenados por gravedad.\n* **`shownTo(?User): Collection` (estático):** carga `visibleTo` con `media`, agrupa por `display` y toma `display->maxVisible()` de cada grupo, conservando el orden.\n* Se borra `MAX_VISIBLE`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-004"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Models/Announcement.php",
+        "app/Modules/Announcement/Tests/Queries/AnnouncementVisibilityTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Un invitado con 2 barras y 3 toasts vigentes recibe solo la barra más grave.",
+        "Un usuario con 3 dialogs y 5 toasts recibe 1 dialog y 3 toasts, nunca una barra.",
+        "Un anuncio cerrado por el usuario no vuelve en `shownTo`."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Queries/AnnouncementVisibilityTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Models/Announcement.php",
+        "app/Modules/Announcement/Tests/Queries/AnnouncementVisibilityTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-006",
+      "title": "Map the category in the announcement data",
+      "description": "`AnnouncementData`: quita `isDismissible`; agrega `category: AnnouncementCategory` (default `Feature` si falta en el estado del formulario). Si `display` es `banner`, `fromFormState()` fuerza `audience = All`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-002"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Data/AnnouncementData.php",
+        "app/Modules/Announcement/Tests/Data/AnnouncementDataTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "`toModelAttributes()` incluye `category` y no incluye `is_dismissible`.",
+        "Un estado con `display = banner` y audiencia `authenticated` sale con audiencia `all`; una categoría inválida lanza `InvalidArgumentException`."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Data/AnnouncementDataTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Data/AnnouncementData.php",
+        "app/Modules/Announcement/Tests/Data/AnnouncementDataTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-007",
+      "title": "Update the announcement service content attributes",
+      "description": "`AnnouncementService::CONTENT_ATTRIBUTES` quita `is_dismissible` y agrega `category`: cambiar la categoría de un anuncio aprobado lo devuelve a revisión. `duplicate()` copia la categoría.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-004",
+        "TASK-006"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Services/AnnouncementService.php",
+        "app/Modules/Announcement/Tests/Services/AnnouncementServiceTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Cambiar `category` de un anuncio aprobado lo pasa a `in_review` con un `resubmitted`.",
+        "Cambiar solo las fechas sigue sin pedir revisión; ninguna prueba usa `is_dismissible`."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Services/AnnouncementServiceTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Services/AnnouncementService.php",
+        "app/Modules/Announcement/Tests/Services/AnnouncementServiceTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-008",
+      "title": "Let users dismiss every running announcement",
+      "description": "`AnnouncementPolicy::dismiss` permite cerrar cualquier anuncio que esté en `availableTo($user)`, sin mirar `is_dismissible`. Las barras (solo para invitados) no se pueden cerrar en el servidor: un usuario no las ve.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-004"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Policies/AnnouncementPolicy.php",
+        "app/Modules/Announcement/Tests/Policies/AnnouncementPolicyTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Un usuario puede cerrar un dialog o una tarjeta vigente de su audiencia.",
+        "Cerrar una barra, un anuncio terminado o de otra audiencia devuelve `false`."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Policies/AnnouncementPolicyTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Policies/AnnouncementPolicy.php",
+        "app/Modules/Announcement/Tests/Policies/AnnouncementPolicyTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-009",
+      "title": "Serialize the category and drop isDismissible",
+      "description": "`AnnouncementBannerResource` quita `isDismissible` y agrega `category` (valor del enum; el frontend lo traduce). El PHPDoc del array se actualiza.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-004"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Resources/AnnouncementBannerResource.php",
+        "app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "La salida tiene exactamente `id, title, bodyHtml, type, category, display, buttonLabel, buttonUrl, imageUrl`.",
+        "El body sigue saneado: un `<script>` no llega a `bodyHtml`."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Resources/AnnouncementBannerResource.php",
+        "app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-010",
+      "title": "Share the capped announcements on every page",
+      "description": "`HandleInertiaRequests::sharedAnnouncements()` usa `Announcement::shownTo()` en lugar de `visibleTo()->limit()`. El texto sale en el idioma de la petición gracias al resource (TASK-032).",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-005",
+        "TASK-009",
+        "TASK-032"
+      ],
+      "filesToModify": [
+        "app/Http/Middleware/HandleInertiaRequests.php",
+        "app/Modules/Announcement/Tests/Props/SharedAnnouncementsTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Un usuario con `preferred_locale = en` recibe el título en inglés cuando existe la traducción, y el original cuando no.",
+        "La landing de un invitado recibe a lo sumo 1 barra y ningún toast, tarjeta ni dialog.",
+        "Un usuario recibe a lo sumo 1 dialog, 3 toasts y 1 tarjeta, en un número constante de consultas."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Props/SharedAnnouncementsTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Http/Middleware/HandleInertiaRequests.php",
+        "app/Modules/Announcement/Tests/Props/SharedAnnouncementsTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-011",
+      "title": "Open the dismiss route to unverified users",
+      "description": "* **Ruta:** `announcements.dismiss` queda con `auth` (sin `verified`), así un usuario sin verificar puede cerrar lo que ve.\n* **Controlador:** `dismiss` usa la policy nueva; no cambia la respuesta `{dismissed: true}`.",
+      "type": "fix",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-008"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/routes/routes.php",
+        "app/Modules/Announcement/Controllers/AnnouncementDismissalController.php",
+        "app/Modules/Announcement/Tests/Crud/AnnouncementDismissTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Un usuario sin verificar cierra un toast vigente y recibe 200.",
+        "Cerrar una barra o un anuncio ajeno devuelve 403; cerrar dos veces sigue devolviendo 200."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Crud/AnnouncementDismissTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/routes/routes.php",
+        "app/Modules/Announcement/Controllers/AnnouncementDismissalController.php",
+        "app/Modules/Announcement/Tests/Crud/AnnouncementDismissTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-012",
+      "title": "Make the announcement seeder deterministic",
+      "description": "* Sin `seedDuplicates()` vigentes: las copias quedan en `Draft`, como `AnnouncementService::duplicate()`.\n* Sin horarios al azar para lo visible. Vigentes fijos: 1 barra para invitados, 2 toasts breves, 1 tarjeta con categoría (y botón), 1 dialog crítico (verificación en dos pasos). Además, uno programado y uno terminado.\n* Los anuncios de ejemplo restantes quedan terminados o en borrador; el tipo crítico ya no fuerza el dialog.\n* Ninguno usa `is_dismissible`.\n* Los vigentes se escriben en español (`source_locale = es`) con traducción al inglés; uno queda sin traducir para ver el respaldo al idioma original.",
+      "type": "fix",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-004",
+        "TASK-031"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Database/Seeders/AnnouncementSeeder.php",
+        "app/Modules/Announcement/Tests/Seeders/AnnouncementSeederTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Tras sembrar, `shownTo(null)` devuelve 1 barra y `shownTo($user)` respeta los topes, sin dos anuncios vigentes con el mismo título.",
+        "Correr el seeder dos veces no crea más anuncios."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Seeders/AnnouncementSeederTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Database/Seeders/AnnouncementSeeder.php",
+        "app/Modules/Announcement/Tests/Seeders/AnnouncementSeederTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-013",
+      "title": "Rework the announcement form in the admin panel",
+      "description": "En `AnnouncementForm`:\n\n* se borra el toggle `is_dismissible`;\n* nuevo `Select` `category`;\n* `display` muestra las 4 formas con su descripción de \"cuándo usarla\";\n* con `banner`, la audiencia se fija en \"Todos\" y se deshabilita, con `banner_audience_helper`;\n* sugerencia automática mientras el admin no elija: crítico → dialog; con imagen → tarjeta; si no → pila;\n* `shouldWarnAboutResubmission` compara `category` en lugar de `is_dismissible`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-001",
+        "TASK-006"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/CreateAnnouncementTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/EditAnnouncementTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Crear un anuncio `banner` con audiencia `authenticated` en el estado guarda audiencia `all`.",
+        "Subir una imagen sin haber elegido forma sugiere `card`; si el admin ya eligió, no se cambia.",
+        "Editar la categoría de un aprobado muestra el aviso de nueva revisión."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/CreateAnnouncementTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/EditAnnouncementTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-014",
+      "title": "Show the category in the admin infolist and table",
+      "description": "* **Infolist:** quita `is_dismissible`; agrega `category` como badge junto a `display`.\n* **Tabla:** columna y filtro de `category`; el filtro de `display` lista las 4 formas; columna `languages` con un badge por idioma de `PreferredLocale` (gris si falta). La columna `title` busca con `whereTranslationLike('title', ...)` en todos los idiomas y ordena por `title->` del idioma del panel.\n* **Infolist:** una pestaña por idioma con `getTranslation()`.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-001",
+        "TASK-031"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementInfolist.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "La lista filtra por categoría y por la forma `card`, y marca qué idiomas faltan.",
+        "Ningún componente del panel lee `is_dismissible`."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementInfolist.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-015",
+      "title": "Fix the duplicate action test for the new columns",
+      "description": "`AnnouncementTableActionsTest` deja de usar `is_dismissible` y verifica que la acción de duplicar copie `category`, `source_locale` y las traducciones, y deje la copia en borrador.",
+      "type": "test",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-014",
+        "TASK-034"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementTableActionsTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Duplicar copia `category` y `display`, y la copia queda en `draft`.",
+        "La prueba no referencia `is_dismissible`."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementTableActionsTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-016",
+      "title": "Match the admin preview to the new designs",
+      "description": "`preview.blade.php` dibuja la vista previa según `display`, con los estilos neutrales del lienzo: barra (A), pila con contador (B2), tarjeta de esquina con imagen y categoría (B3) y dialog (C). El color del tipo solo va en el icono o la etiqueta. Muestra una vista previa por idioma (original y traducciones).",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-002",
+        "TASK-031",
+        "TASK-036"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/UI/Views/filament/announcements/preview.blade.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ViewAnnouncementTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "La vista previa de una tarjeta muestra la imagen y la etiqueta de categoría traducida.",
+        "El body se sigue mostrando con `safeBodyHtml()`; un `<script>` no aparece en el HTML."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ViewAnnouncementTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Admin/UI/Views/filament/announcements/preview.blade.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ViewAnnouncementTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-017",
+      "title": "Add the frontend announcement texts",
+      "description": "Grupo nuevo `announcement/system` en `lang/{en,es}/announcement/system.php`:\n\n* `region`, `close`, `close_named` (`:title`), `close_all`, `counter` (`:current` de `:total`), `previous`, `next`, `not_now`, `understood`, `badge_new`, `learn_more`;\n* `categories.*` y `types.*`;\n* `errors.dismiss_failed` y `errors.too_many_attempts`.\n\n`HandleInertiaRequests` agrega el grupo a `ALWAYS_SHARED_TRANSLATION_GROUPS`, porque los anuncios se ven en todas las páginas.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-010"
+      ],
+      "filesToModify": [
+        "app/Http/Middleware/HandleInertiaRequests.php"
+      ],
+      "filesToCreate": [
+        "lang/en/announcement/system.php",
+        "lang/es/announcement/system.php"
+      ],
+      "acceptanceCriteria": [
+        "Toda página recibe `translations['announcement/system']` en el idioma del usuario.",
+        "La prueba de paridad del frontend falla si falta una clave en `es`."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact tests/Feature/Translation/FrontendTranslationKeysTest.php tests/Feature/Translation/FrontendTranslationsTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Http/Middleware/HandleInertiaRequests.php",
+        "lang/en/announcement/system.php",
+        "lang/es/announcement/system.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-018",
+      "title": "Share the dismissal state across announcement views",
+      "description": "* **Tipos:** `AnnouncementDisplay` agrega `BANNER` y `CARD`; `Announcement` agrega `category` y quita `isDismissible`; nuevo `AnnouncementCategory`.\n* **Store:** `announcementDismissalStorage.ts` pasa a ser un store con `subscribe` para `useSyncExternalStore`, con los ids cerrados en la visita y los de invitado en `localStorage`. Se borran las funciones de `sessionStorage` y de sincronización.\n* **Hook:** `useAnnouncementDismiss` lee el store, oculta al instante, acepta varios cierres seguidos (una cola en lugar de `if (processing) return`), devuelve el id al store si el servidor falla y muestra errores con `t('announcement/system.errors.*')`. Expone los anuncios agrupados por forma.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-009",
+        "TASK-017"
+      ],
+      "filesToModify": [
+        "resources/js/modules/announcement/types/announcement.ts",
+        "resources/js/modules/announcement/utils/announcementDismissalStorage.ts",
+        "resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Cerrar dos avisos seguidos manda dos peticiones y oculta los dos.",
+        "Si el servidor responde 429 o 500, el aviso vuelve y se muestra el error traducido.",
+        "Dos componentes que usan el hook ven el mismo cierre sin recargar."
+      ],
+      "validateCommand": "npm run types && npx eslint resources/js/modules/announcement/types/announcement.ts resources/js/modules/announcement/utils/announcementDismissalStorage.ts resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts && npx prettier --check resources/js/modules/announcement/types/announcement.ts resources/js/modules/announcement/utils/announcementDismissalStorage.ts resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts",
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/announcement/types/announcement.ts",
+        "resources/js/modules/announcement/utils/announcementDismissalStorage.ts",
+        "resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-019",
+      "title": "Show the guest banner above the landing header",
+      "description": "* **`AnnouncementBanner.tsx` (nuevo):** barra A del lienzo, con etiqueta \"Nuevo\", texto, enlace del botón y X de 32 px. Se cierra en `localStorage`.\n* **`Landing.tsx`:** la monta encima de `LandingHeader` solo si hay un anuncio `banner`. Empuja el contenido; no flota.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-018"
+      ],
+      "filesToModify": [
+        "resources/js/modules/static/Landing.tsx"
+      ],
+      "filesToCreate": [
+        "resources/js/modules/announcement/components/AnnouncementBanner.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Un invitado ve la barra en la landing y no la vuelve a ver tras cerrarla y recargar.",
+        "Sin barra vigente, la landing se ve igual que hoy; en móvil el texto hace salto de línea sin tapar la X."
+      ],
+      "validateCommand": "npm run types && npx eslint resources/js/modules/announcement/components/AnnouncementBanner.tsx resources/js/modules/static/Landing.tsx && npx prettier --check resources/js/modules/announcement/components/AnnouncementBanner.tsx resources/js/modules/static/Landing.tsx",
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/static/Landing.tsx",
+        "resources/js/modules/announcement/components/AnnouncementBanner.tsx"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-020",
+      "title": "Build the announcement stack with a counter",
+      "description": "* **`AnnouncementContent.tsx`:** se reemplazan los fondos de color por estilos neutrales (`bg-card`, `border`); el color del tipo queda en el icono de 32 px. Agrega `AnnouncementCategoryBadge` y los textos traducidos.\n* **`AnnouncementStack.tsx` (nuevo):** B2 del lienzo, arriba al centro. Muestra un aviso a la vez con \"Aviso 1 de 3\", flechas, \"Cerrar todos\", X por aviso y tarjetas asomadas detrás. Ya no usa sonner.\n* Se borra `AnnouncementToast.tsx`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-018"
+      ],
+      "filesToModify": [
+        "resources/js/modules/announcement/components/AnnouncementContent.tsx"
+      ],
+      "filesToCreate": [
+        "resources/js/modules/announcement/components/AnnouncementStack.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/announcement/components/AnnouncementToast.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Con 3 avisos se ve uno con el contador; las flechas recorren y \"Cerrar todos\" los cierra todos.",
+        "Con un solo aviso no hay contador ni flechas; el foco del teclado llega a la X y a las flechas."
+      ],
+      "validateCommand": "npm run types && npx eslint resources/js/modules/announcement/components/AnnouncementContent.tsx resources/js/modules/announcement/components/AnnouncementStack.tsx && npx prettier --check resources/js/modules/announcement/components/AnnouncementContent.tsx resources/js/modules/announcement/components/AnnouncementStack.tsx",
+      "writeScope": [
+        "resources/js/modules/announcement/components/AnnouncementContent.tsx",
+        "resources/js/modules/announcement/components/AnnouncementStack.tsx",
+        "resources/js/modules/announcement/components/AnnouncementToast.tsx"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-021",
+      "title": "Build the corner card and the feed card",
+      "description": "* **`AnnouncementCornerCard.tsx`:** B3 del lienzo, abajo a la derecha, con imagen opcional, etiqueta de categoría, título, texto, botón principal y \"Ahora no\".\n* **`AnnouncementFeedCard.tsx`:** D del lienzo, la misma tarjeta dentro del feed, con el encabezado \"Novedades\", flechas si hay más de una y X.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-020"
+      ],
+      "filesToModify": [],
+      "filesToCreate": [
+        "resources/js/modules/announcement/components/AnnouncementCornerCard.tsx",
+        "resources/js/modules/announcement/components/AnnouncementFeedCard.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Una tarjeta sin imagen no deja hueco; con imagen la recorta a 16:7.",
+        "\"Ahora no\" y la X cierran el anuncio en el servidor."
+      ],
+      "validateCommand": "npm run types && npx eslint resources/js/modules/announcement/components/AnnouncementCornerCard.tsx resources/js/modules/announcement/components/AnnouncementFeedCard.tsx && npx prettier --check resources/js/modules/announcement/components/AnnouncementCornerCard.tsx resources/js/modules/announcement/components/AnnouncementFeedCard.tsx",
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/announcement/components/AnnouncementCornerCard.tsx",
+        "resources/js/modules/announcement/components/AnnouncementFeedCard.tsx"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-022",
+      "title": "Redesign the announcement dialog",
+      "description": "`AnnouncementDialog.tsx` sigue el diseño C del lienzo: imagen arriba, etiqueta del tipo, título, texto y un pie con \"Ahora no\" y la acción principal (o \"Entendido\" si no hay botón). Se muestra la X del dialog y todos los textos pasan por `t()`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-020"
+      ],
+      "filesToModify": [
+        "resources/js/modules/announcement/components/AnnouncementDialog.tsx"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Escape, el fondo, la X y \"Ahora no\" cierran el dialog una sola vez.",
+        "Sin botón, el pie muestra solo \"Entendido\"."
+      ],
+      "validateCommand": "npm run types && npx eslint resources/js/modules/announcement/components/AnnouncementDialog.tsx && npx prettier --check resources/js/modules/announcement/components/AnnouncementDialog.tsx",
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/announcement/components/AnnouncementDialog.tsx"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-023",
+      "title": "Orchestrate the announcements per page",
+      "description": "* **`SystemAnnouncements.tsx`:** monta la pila, la tarjeta de esquina (salvo en `home/Home`, donde va en el feed) y como máximo un dialog. La barra la monta la landing. La pila espera mientras hay un dialog abierto.\n* **`app.tsx`:** pasa el componente inicial; deja de llamar a la sincronización.\n* Se borra `useGuestDismissalSync.ts`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-019",
+        "TASK-021",
+        "TASK-022"
+      ],
+      "filesToModify": [
+        "resources/js/modules/announcement/components/SystemAnnouncements.tsx",
+        "resources/js/app/app.tsx"
+      ],
+      "filesToCreate": [],
+      "filesToDelete": [
+        "resources/js/modules/announcement/hooks/useGuestDismissalSync.ts"
+      ],
+      "acceptanceCriteria": [
+        "En el inicio la tarjeta aparece en el feed y no en la esquina; en otras páginas, en la esquina.",
+        "Tras cerrar el dialog no aparece otro en la misma visita.",
+        "Ningún archivo importa `sync` de Wayfinder."
+      ],
+      "validateCommand": "npm run types && npx eslint resources/js/modules/announcement/components/SystemAnnouncements.tsx resources/js/app/app.tsx && npx prettier --check resources/js/modules/announcement/components/SystemAnnouncements.tsx resources/js/app/app.tsx",
+      "writeScope": [
+        "resources/js/modules/announcement/components/SystemAnnouncements.tsx",
+        "resources/js/app/app.tsx",
+        "resources/js/modules/announcement/hooks/useGuestDismissalSync.ts"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-024",
+      "title": "Remove the guest dismissal sync endpoint",
+      "description": "Los cierres de invitado solo aplican a la barra, que un usuario no ve, así que ya no se sincronizan:\n\n* se borra la ruta `announcements.dismissals.sync` y el método `sync` del controlador (con su import);\n* se borra `AnnouncementDismissalSyncTest` (borrado de prueba aprobado con este plan);\n* se regenera Wayfinder.\n\nLa request queda huérfana hasta TASK-028.",
+      "type": "chore",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-011",
+        "TASK-023"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Controllers/AnnouncementDismissalController.php",
+        "app/Modules/Announcement/routes/routes.php"
+      ],
+      "filesToCreate": [],
+      "filesToDelete": [
+        "app/Modules/Announcement/Tests/Crud/AnnouncementDismissalSyncTest.php"
+      ],
+      "acceptanceCriteria": [
+        "`POST /announcements/dismissals` devuelve 404 o 405.",
+        "`php artisan route:list --name=announcements` solo muestra `announcements.dismiss`; `npm run types` sigue pasando."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Crud && php artisan wayfinder:generate --with-form --path=resources/js/shared/wayfinder --no-interaction && npm run types",
+      "writeScope": [
+        "app/Modules/Announcement/Controllers/AnnouncementDismissalController.php",
+        "app/Modules/Announcement/routes/routes.php",
+        "app/Modules/Announcement/Tests/Crud/AnnouncementDismissalSyncTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-025",
+      "title": "Show the announcement card at the top of the feed",
+      "description": "`Home.tsx` monta `AnnouncementFeedCard` encima de la lista de publicaciones cuando hay una tarjeta vigente, también con el feed vacío.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-021"
+      ],
+      "filesToModify": [
+        "resources/js/modules/home/Home.tsx"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "La tarjeta aparece antes del primer post y se va al cerrarla, sin saltos de scroll.",
+        "Sin tarjeta vigente, el feed se ve igual que hoy."
+      ],
+      "validateCommand": "npm run types && npx eslint resources/js/modules/home/Home.tsx && npx prettier --check resources/js/modules/home/Home.tsx",
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/home/Home.tsx"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-026",
+      "title": "Cover the announcement flows in the browser",
+      "description": "`AnnouncementBrowserTest` (grupo `browser`) con el seeder o factories:\n\n* el invitado ve la barra en la landing, la cierra y no vuelve al recargar; no ve toasts ni dialogs en login;\n* el usuario ve la pila con contador, \"Cerrar todos\" la vacía y no vuelve tras navegar;\n* el dialog se cierra con la X y no reaparece;\n* la tarjeta del inicio aparece en el feed;\n* un usuario en inglés ve la traducción y, sin traducción, el texto original.",
+      "type": "test",
+      "priority": "P2",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-012",
+        "TASK-023",
+        "TASK-024",
+        "TASK-025"
+      ],
+      "filesToModify": [],
+      "filesToCreate": [
+        "app/Modules/Announcement/Tests/Browser/AnnouncementBrowserTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Los cuatro flujos pasan en Chromium.",
+        "La prueba falla si un anuncio cerrado reaparece tras navegar."
+      ],
+      "validateCommand": "composer test:browser",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Tests/Browser/AnnouncementBrowserTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-027",
+      "title": "Document the refined announcements",
+      "description": "* **`docs/architecture/modules/announcement.md`:** formas y cuándo usar cada una, categorías, topes por forma, barra para invitados, todos cerrables, store compartido y el seeder determinista.\n* **`CLAUDE.md`:** la fila de Announcement del mapa de módulos.\n* **`docs/architecture/i18n.md`:** el contenido de los anuncios ya no queda solo en el idioma del autor; cómo agregar un idioma.\n* Pasan todos los gates del DoD.",
+      "type": "docs",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "general-purpose",
+      "dependsOn": [
+        "TASK-015",
+        "TASK-016",
+        "TASK-026",
+        "TASK-028"
+      ],
+      "filesToModify": [
+        "docs/architecture/modules/announcement.md",
+        "CLAUDE.md",
+        "docs/architecture/i18n.md"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "La doc no menciona `is_dismissible` ni la sincronización de invitados; `CLAUDE.md` lista `spatie/laravel-translatable` entre los paquetes aprobados.",
+        "`composer doctor` pasa como último gate."
+      ],
+      "validateCommand": "composer doctor",
+      "filesToDelete": [],
+      "writeScope": [
+        "docs/architecture/modules/announcement.md",
+        "CLAUDE.md",
+        "docs/architecture/i18n.md"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-028",
+      "title": "Delete the orphaned dismissal sync request",
+      "description": "Se borra `AnnouncementDismissalSyncRequest`, que ya nadie usa tras TASK-024. PHPStan y Rector confirman que no quedan referencias.",
+      "type": "chore",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-024"
+      ],
+      "filesToModify": [],
+      "filesToCreate": [],
+      "filesToDelete": [
+        "app/Modules/Announcement/Requests/AnnouncementDismissalSyncRequest.php"
+      ],
+      "acceptanceCriteria": [
+        "`grep -r AnnouncementDismissalSyncRequest app` no devuelve nada.",
+        "`composer phpstan` pasa sin la clase."
+      ],
+      "validateCommand": "composer phpstan",
+      "writeScope": [
+        "app/Modules/Announcement/Requests/AnnouncementDismissalSyncRequest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-029",
+      "title": "Install spatie/laravel-translatable",
+      "description": "`composer require spatie/laravel-translatable:^6.15`. Es compatible con PHP ^8.4 y Laravel ^12/^13, y el usuario aprobó la dependencia en SOC-89. No se publica configuración: el respaldo se define por modelo. **No** se instala `lara-zeus/spatie-translatable`.",
+      "type": "chore",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToModify": [
+        "composer.json",
+        "composer.lock"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "`composer show spatie/laravel-translatable` muestra 6.15 o superior como dependencia directa.",
+        "`composer validate` pasa y no se agrega ningún paquete de Filament."
+      ],
+      "validateCommand": "composer validate --no-check-publish && composer show spatie/laravel-translatable",
+      "filesToDelete": [],
+      "writeScope": [
+        "composer.json",
+        "composer.lock"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-030",
+      "title": "Convert the announcement content columns to translatable JSON",
+      "description": "Migración nueva en el módulo:\n\n* agrega `source_locale` (string 5, no nulo). Los anuncios existentes quedan en `es`, el idioma en que se escribieron;\n* convierte `title`, `body` y `button_label` a JSON sin perder datos. Crea columnas JSON temporales, copia cada valor como `JSON_OBJECT(source_locale, valor)` (un `button_label` nulo queda nulo), borra las viejas y renombra;\n* `down()` hace el camino inverso: extrae el valor de `source_locale` y borra la columna.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-003"
+      ],
+      "filesToModify": [],
+      "filesToCreate": [
+        "app/Modules/Announcement/Database/Migrations/2026_11_26_000100_make_announcement_content_translatable.php",
+        "app/Modules/Announcement/Tests/Database/AnnouncementTranslatableMigrationTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Un anuncio con título \"Hola\" queda como `{\"es\": \"Hola\"}` y su `button_label` nulo sigue nulo.",
+        "Tras el rollback el título vuelve a ser el texto \"Hola\" y `source_locale` ya no existe."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Database/AnnouncementTranslatableMigrationTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Database/Migrations/2026_11_26_000100_make_announcement_content_translatable.php",
+        "app/Modules/Announcement/Tests/Database/AnnouncementTranslatableMigrationTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-031",
+      "title": "Make the announcement content translatable",
+      "description": "* **Modelo:** usa `HasTranslations` y `#[Translatable('title', 'body', 'button_label')]`, sin casts propios para esas columnas. `source_locale` tiene cast a `PreferredLocale`.\n* **Respaldo:** `getFallbackLocale()` devuelve `source_locale`, así una traducción que falta muestra el original.\n* **Métodos:** `safeBodyHtml()` renderiza el body del idioma actual. `displayedLocale(): string` devuelve el idioma que se muestra: el de la app si está en `locales()`, si no el original. `missingLocales(): list<PreferredLocale>` lista los idiomas sin traducción.\n* **Factory:** `definition()` escribe arrays `{es: ...}` con `source_locale = es`; agrega los estados `sourceLocale(PreferredLocale)` y `withTranslation(PreferredLocale, array)`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-005",
+        "TASK-029",
+        "TASK-030"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Models/Announcement.php",
+        "app/Modules/Announcement/Database/Factories/AnnouncementFactory.php",
+        "app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Con la app en `en`, un anuncio en `es` con traducción `en` devuelve el inglés; sin traducción, el español.",
+        "Con un idioma que no existe (`fr`), devuelve el original sin error y `displayedLocale()` es `es`.",
+        "`$announcement->title` sigue siendo un string, así que `ActivityLogSeeder` y el panel lo leen sin cambios."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Models/Announcement.php",
+        "app/Modules/Announcement/Database/Factories/AnnouncementFactory.php",
+        "app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-032",
+      "title": "Serialize announcements in the viewer language",
+      "description": "`AnnouncementBannerResource` toma `title`, `bodyHtml` y `buttonLabel` en el idioma de la app, con el respaldo del modelo. Agrega `locale` (`displayedLocale()`) para el atributo `lang` del frontend. Como las traducciones viven en la misma fila, no hace falta cargar relaciones.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-009",
+        "TASK-031"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Resources/AnnouncementBannerResource.php",
+        "app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Con la app en `en`, la salida trae el título traducido y `locale = en`.",
+        "Sin traducción trae el original con `locale = es`; el body traducido también sale saneado."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Resources/AnnouncementBannerResource.php",
+        "app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-033",
+      "title": "Carry the translations in the announcement data",
+      "description": "`AnnouncementData`:\n\n* agrega `sourceLocale: PreferredLocale`;\n* `title`, `body` y `buttonLabel` pasan a ser `array<string, string>` por idioma;\n* `fromFormState()` lee `title.<locale>`, `body.<locale>` y `button_label.<locale>`. El idioma original es obligatorio. Los demás idiomas vacíos se descartan, igual que los que no están en `PreferredLocale`. Un idioma con título sin body (o al revés) lanza `InvalidArgumentException`. Si no hay botón, se descartan todos los `button_label`;\n* los arrays salen ordenados según `PreferredLocale::cases()`, así el mismo contenido produce el mismo JSON y no se marca como modificado.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-006"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Data/AnnouncementData.php",
+        "app/Modules/Announcement/Tests/Data/AnnouncementDataTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Un estado en `es` con la traducción `en` completa produce `title = [es, en]` en ese orden.",
+        "Falta el título original → `InvalidArgumentException`. Un idioma `fr`, o vacío, se descarta. Título sin body en `en` → `InvalidArgumentException`."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Data/AnnouncementDataTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Data/AnnouncementData.php",
+        "app/Modules/Announcement/Tests/Data/AnnouncementDataTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-034",
+      "title": "Treat translations as content in the announcement service",
+      "description": "* `CONTENT_ATTRIBUTES` agrega `source_locale`. `title`, `body` y `button_label` ya estaban, y `getDirty()` detecta un cambio en cualquier idioma del JSON, así que una traducción nueva o editada devuelve el anuncio a revisión.\n* `duplicate()` copia el JSON con `replicate()`; la prueba lo confirma.\n* Guardar los mismos textos no crea revisión: depende del orden estable que da TASK-033.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-007",
+        "TASK-031",
+        "TASK-033"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Services/AnnouncementService.php",
+        "app/Modules/Announcement/Tests/Services/AnnouncementServiceTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Agregar o editar solo la traducción `en` de un aprobado lo pasa a `in_review`.",
+        "Guardar los mismos textos no crea revisión ni auditoría.",
+        "Duplicar copia todas las traducciones y `source_locale`."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Services/AnnouncementServiceTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Services/AnnouncementService.php",
+        "app/Modules/Announcement/Tests/Services/AnnouncementServiceTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-035",
+      "title": "Add the language tabs to the announcement form",
+      "description": "En `AnnouncementForm`, hecho a mano y sin plugin:\n\n* `Select` `source_locale` con los casos de `PreferredLocale`. Su valor por defecto es el `preferred_locale` del administrador.\n* `Tabs` con una pestaña por caso de `PreferredLocale`, generadas desde el enum. Cada una tiene `title.<locale>`, `body.<locale>` (el mismo `RichEditor`) y `button_label.<locale>` (visible si hay botón).\n* La pestaña del idioma original es obligatoria y va primero. Las otras son opcionales, pero si se llena una, título y body son obligatorios. El largo se valida con `TITLE_MAX_LENGTH` y `BUTTON_LABEL_MAX_LENGTH`.\n* `shouldWarnAboutResubmission` compara las traducciones con `getTranslations()`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-001",
+        "TASK-013",
+        "TASK-034"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/CreateAnnouncementTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Crear un anuncio en `es` con la pestaña `en` llena guarda `{es, en}` en título y body.",
+        "Llenar solo el título de la pestaña `en` muestra el error de validación y no guarda.",
+        "La prueba recorre `PreferredLocale::cases()` para comprobar las pestañas, sin listar idiomas a mano."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/CreateAnnouncementTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/CreateAnnouncementTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-036",
+      "title": "Fill the edit form with every translation",
+      "description": "En `EditAnnouncement`, `mutateFormDataBeforeFill()` reemplaza `title`, `body` y `button_label` (que Filament llenaría como string del idioma actual) por `getTranslations()`, así cada pestaña muestra su idioma. Guardar sigue pasando por `AnnouncementData` y el servicio.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-035"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Pages/EditAnnouncement.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/EditAnnouncementTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Editar un anuncio con `es` y `en` muestra cada texto en su pestaña aunque el panel esté en otro idioma.",
+        "Borrar la pestaña `en` y guardar elimina esa traducción y lo devuelve a revisión si estaba aprobado."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/EditAnnouncementTest.php",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Pages/EditAnnouncement.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/EditAnnouncementTest.php"
+      ],
+      "review": "claude"
+    }
+  ],
+  "failureModes": [
+    "**Columna borrada antes que el código:** TASK-004 depende de TASK-003, y las pruebas que usan `is_dismissible` se actualizan en la tarea que toca su archivo. Entre TASK-003 y TASK-015 algunas pruebas del panel pueden quedar en rojo; cada tarea corre solo su porción.",
+    "**Wayfinder sin `sync`:** TASK-024 borra la ruta después de que TASK-023 quite su único uso, así el build del frontend no se rompe.",
+    "**Dos fuentes de cierres:** si el feed y la esquina usaran estados distintos, el anuncio reaparecería. TASK-018 crea un solo store y TASK-023 decide dónde va la tarjeta.",
+    "**Pérdida de texto al migrar:** cambiar `title`/`body` a JSON directamente fallaría con texto plano. TASK-030 copia a columnas nuevas antes de borrar, y prueba la ida y el rollback.",
+    "**Revisiones falsas:** si el JSON cambiara de orden, `getDirty()` marcaría el anuncio como modificado y lo devolvería a revisión. TASK-033 fija el orden y TASK-034 lo prueba.",
+    "**Edición con el idioma equivocado:** sin `mutateFormDataBeforeFill()`, Filament llenaría las pestañas con el texto del idioma del panel. TASK-036 lo cubre.",
+    "**Traducción a medias:** título sin body mostraría un anuncio roto. Lo bloquean la validación del formulario (TASK-035) y `AnnouncementData` (TASK-033).",
+    "**Pruebas de navegador viejas:** `HomeFeedBrowserTest` puede ver la tarjeta en el feed; TASK-026 corre todo el grupo `browser`."
+  ],
+  "shipCut": "* **Mínimo entregable:** TASK-001 a TASK-012, TASK-017, TASK-018, TASK-020, TASK-022 y TASK-023: todos cerrables, topes, seeder, pila y dialog nuevos.\n* **Recortables como bloque:** las traducciones (TASK-029 a TASK-036, más la parte de idiomas de TASK-014 y TASK-016); sin ellas el anuncio se ve en el idioma del autor, como hoy. También la barra para invitados (TASK-019), la tarjeta y el feed (TASK-021, TASK-025), y la vista previa del panel (TASK-016).\n* **No recortables:** el borrado del endpoint de sincronización (TASK-024) si la barra entra, la doc y los gates.",
+  "testCoverage": [
+    [
+      "Paridad de textos del panel y del frontend",
+      "TASK-001, TASK-017"
+    ],
+    [
+      "Enums, migración, modelo y factory",
+      "TASK-002, TASK-003, TASK-004"
+    ],
+    [
+      "Visibilidad por invitado/usuario y topes por forma",
+      "TASK-005, TASK-010"
+    ],
+    [
+      "Data, servicio y vuelta a revisión por categoría",
+      "TASK-006, TASK-007"
+    ],
+    [
+      "Policy y endpoint de cierre",
+      "TASK-008, TASK-011, TASK-024, TASK-028"
+    ],
+    [
+      "Traducciones: dependencia, migración JSON, respaldo al original, data, servicio y formulario",
+      "TASK-029 a TASK-036"
+    ],
+    [
+      "Seeder determinista",
+      "TASK-012"
+    ],
+    [
+      "Formulario, lista, acciones y vista previa del panel",
+      "TASK-013 a TASK-016"
+    ],
+    [
+      "Tipos, lint y formato del frontend",
+      "TASK-018 a TASK-025"
+    ],
+    [
+      "Barra, pila, dialog y feed en el navegador",
+      "TASK-026"
+    ]
+  ],
+  "executionSummary": {
+    "taskCount": 36,
+    "layers": [
+      [
+        "TASK-001",
+        "TASK-003",
+        "TASK-029"
+      ],
+      [
+        "TASK-002",
+        "TASK-030"
+      ],
+      [
+        "TASK-004",
+        "TASK-006"
+      ],
+      [
+        "TASK-005",
+        "TASK-007",
+        "TASK-008",
+        "TASK-009",
+        "TASK-013",
+        "TASK-033"
+      ],
+      [
+        "TASK-011",
+        "TASK-031"
+      ],
+      [
+        "TASK-012",
+        "TASK-014",
+        "TASK-032",
+        "TASK-034"
+      ],
+      [
+        "TASK-010",
+        "TASK-015",
+        "TASK-035"
+      ],
+      [
+        "TASK-017",
+        "TASK-036"
+      ],
+      [
+        "TASK-016",
+        "TASK-018"
+      ],
+      [
+        "TASK-019",
+        "TASK-020"
+      ],
+      [
+        "TASK-021",
+        "TASK-022"
+      ],
+      [
+        "TASK-023",
+        "TASK-025"
+      ],
+      [
+        "TASK-024"
+      ],
+      [
+        "TASK-026",
+        "TASK-028"
+      ],
+      [
+        "TASK-027"
+      ]
+    ],
+    "criticalPath": [
+      "TASK-001",
+      "TASK-002",
+      "TASK-004",
+      "TASK-005",
+      "TASK-031",
+      "TASK-032",
+      "TASK-010",
+      "TASK-017",
+      "TASK-018",
+      "TASK-020",
+      "TASK-022",
+      "TASK-023",
+      "TASK-024",
+      "TASK-028",
+      "TASK-027"
+    ]
+  },
+  "dependencies": {
+    "TASK-001": [],
+    "TASK-002": [
+      "TASK-001"
+    ],
+    "TASK-003": [],
+    "TASK-004": [
+      "TASK-002",
+      "TASK-003"
+    ],
+    "TASK-005": [
+      "TASK-004"
+    ],
+    "TASK-006": [
+      "TASK-002"
+    ],
+    "TASK-007": [
+      "TASK-004",
+      "TASK-006"
+    ],
+    "TASK-008": [
+      "TASK-004"
+    ],
+    "TASK-009": [
+      "TASK-004"
+    ],
+    "TASK-010": [
+      "TASK-005",
+      "TASK-009",
+      "TASK-032"
+    ],
+    "TASK-011": [
+      "TASK-008"
+    ],
+    "TASK-012": [
+      "TASK-004",
+      "TASK-031"
+    ],
+    "TASK-013": [
+      "TASK-001",
+      "TASK-006"
+    ],
+    "TASK-014": [
+      "TASK-001",
+      "TASK-031"
+    ],
+    "TASK-015": [
+      "TASK-014",
+      "TASK-034"
+    ],
+    "TASK-016": [
+      "TASK-002",
+      "TASK-031",
+      "TASK-036"
+    ],
+    "TASK-017": [
+      "TASK-010"
+    ],
+    "TASK-018": [
+      "TASK-009",
+      "TASK-017"
+    ],
+    "TASK-019": [
+      "TASK-018"
+    ],
+    "TASK-020": [
+      "TASK-018"
+    ],
+    "TASK-021": [
+      "TASK-020"
+    ],
+    "TASK-022": [
+      "TASK-020"
+    ],
+    "TASK-023": [
+      "TASK-019",
+      "TASK-021",
+      "TASK-022"
+    ],
+    "TASK-024": [
+      "TASK-011",
+      "TASK-023"
+    ],
+    "TASK-025": [
+      "TASK-021"
+    ],
+    "TASK-026": [
+      "TASK-012",
+      "TASK-023",
+      "TASK-024",
+      "TASK-025"
+    ],
+    "TASK-027": [
+      "TASK-015",
+      "TASK-016",
+      "TASK-026",
+      "TASK-028"
+    ],
+    "TASK-028": [
+      "TASK-024"
+    ],
+    "TASK-029": [],
+    "TASK-030": [
+      "TASK-003"
+    ],
+    "TASK-031": [
+      "TASK-005",
+      "TASK-029",
+      "TASK-030"
+    ],
+    "TASK-032": [
+      "TASK-009",
+      "TASK-031"
+    ],
+    "TASK-033": [
+      "TASK-006"
+    ],
+    "TASK-034": [
+      "TASK-007",
+      "TASK-031",
+      "TASK-033"
+    ],
+    "TASK-035": [
+      "TASK-001",
+      "TASK-013",
+      "TASK-034"
+    ],
+    "TASK-036": [
+      "TASK-035"
+    ]
+  }
+}
