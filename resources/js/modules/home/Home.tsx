@@ -1,9 +1,12 @@
 import type { JSX } from "react";
 import { useState } from "react";
 
-import { Link } from "@inertiajs/react";
+import { Link, usePage } from "@inertiajs/react";
 
 import { SearchIcon } from "lucide-react";
+
+import AnnouncementFeedCard from "@/modules/announcement/components/AnnouncementFeedCard";
+import { useAnnouncementDismiss } from "@/modules/announcement/hooks/useAnnouncementDismiss";
 
 import { search } from "@/shared/wayfinder/routes/friendships";
 
@@ -26,10 +29,24 @@ function Home(props: HomeProps): JSX.Element {
 
   const { t } = useTranslation();
 
+  const { props: pageProps } = usePage<Record<string, unknown>>();
+
+  const { announcementsByDisplay, closeAnnouncement } = useAnnouncementDismiss(pageProps);
+
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
 
   return (
     <HomeLayout contentRef={setScrollElement}>
+      {announcementsByDisplay.card.length > 0 && (
+        <div className="mb-4">
+          <AnnouncementFeedCard
+            announcements={announcementsByDisplay.card}
+            onClose={closeAnnouncement}
+            t={t}
+          />
+        </div>
+      )}
+
       {posts.data.length === 0 ? (
         <HomeFeedEmptyState />
       ) : (
