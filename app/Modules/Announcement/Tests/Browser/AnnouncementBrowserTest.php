@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
+use App\Modules\Announcement\Enums\AnnouncementType;
+use App\Modules\Announcement\Models\Announcement;
+use App\User\Enums\PreferredLocale;
+use Tests\TestCase;
+
+/**
+ * The announcement factory, typed for static analysis.
+ */
+function browserAnnouncementFactory(): AnnouncementFactory
+{
+    /** @var AnnouncementFactory $factory */
+    $factory = Announcement::factory();
+
+    return $factory;
+}
+
+/**
+ * An English text of the announcements the frontend shows.
+ *
+ * @param  array<string, int|string>  $replacements
+ */
+function announcementText(string $key, array $replacements = []): string
+{
+    return strtr(
+        translatedTextIn(PreferredLocale::ENGLISH, 'announcement/system.'.$key),
+        array_combine(
+            array_map(static fn (string $placeholder): string => ':'.$placeholder, array_keys($replacements)),
+            array_map(strval(...), array_values($replacements)),
+        ),
+    );
+}
+
+it('shows a guest the banner above the landing header, keeps it closed and never shows it elsewhere', function (): void {
+    $announcement = browserAnnouncementFactory()->asBanner()->createOne(['title' => 'A banner for guests']);
+    browserAnnouncementFactory()->createOne(['title' => 'A notice for users']);
+
+    visit('/login')
+        ->assertDontSee('A banner for guests')
+        ->assertDontSee('A notice for users')
+        ->assertNoJavaScriptErrors();
+
+    $webpage = visit('/')
+        ->assertSee('A banner for guests')
+        ->assertDontSee('A notice for users')
+        ->click('[aria-label="'.announcementText('close_named', ['title' => $announcement->title]).'"]')
+        ->assertDontSee('A banner for guests');
+
+    $webpage->refresh()
+        ->assertDontSee('A banner for guests')
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows a signed-in user the notice stack, closes every notice and keeps them closed after navigating', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    browserAnnouncementFactory()->ofType(AnnouncementType::Warning)->createOne(['title' => 'First notice', 'starts_at' => now()->subDay()]);
+    browserAnnouncementFactory()->ofType(AnnouncementType::Info)->createOne(['title' => 'Second notice', 'starts_at' => now()->subDays(2)]);
+    browserAnnouncementFactory()->ofType(AnnouncementType::Info)->createOne(['title' => 'Third notice', 'starts_at' => now()->subDays(3)]);
+    browserAnnouncementFactory()->asBanner()->createOne(['title' => 'A banner for guests']);
+
+    $testCase->actingAs(createUser());
+
+    $webpage = visit(route('friendships.index', absolute: false))
+        ->assertSee(announcementText('counter', ['current' => 1, 'total' => 3]))
+        ->assertSee('First notice')
+        ->assertDontSee('A banner for guests')
+        ->click('[aria-label="'.announcementText('next').'"]')
+        ->assertSee(announcementText('counter', ['current' => 2, 'total' => 3]))
+        ->assertSee('Second notice')
+        ->click('[aria-label="'.announcementText('close_named', ['title' => 'Second notice']).'"]')
+        ->assertDontSee('Second notice')
+        ->click('button:has-text("'.announcementText('close_all').'")')
+        ->assertDontSee('First notice')
+        ->assertDontSee('Third notice');
+
+    $webpage->navigate(route('home', absolute: false))
+        ->assertDontSee('First notice')
+        ->assertDontSee('Second notice')
+        ->assertDontSee('Third notice')
+        ->assertNoJavaScriptErrors();
+
+    expect(Announcement::query()->whereHas('dismissedBy')->count())->toBe(3);
+});
+
+it('shows one dialog over everything else and never brings it back once closed', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    $announcement = browserAnnouncementFactory()->asDialog()->ofType(AnnouncementType::Critical)->createOne(['title' => 'An important dialog']);
+    browserAnnouncementFactory()->createOne(['title' => 'A notice behind the dialog']);
+
+    $testCase->actingAs(createUser());
+
+    $webpage = visit(route('friendships.index', absolute: false))
+        ->assertSee('An important dialog')
+        ->assertDontSee('A notice behind the dialog')
+        ->click('[role=dialog] [aria-label="'.announcementText('close_named', ['title' => $announcement->title]).'"]')
+        ->assertDontSee('An important dialog')
+        ->assertSee('A notice behind the dialog');
+
+    $webpage->refresh()
+        ->assertDontSee('An important dialog')
+        ->assertSee('A notice behind the dialog')
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows the news card at the top of the home feed and in a corner on other pages', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    $user = createUser();
+    $friend = createUser();
+    createFriendship($user, $friend);
+    createPost($friend, ['content' => 'A post from a friend']);
+    $announcement = browserAnnouncementFactory()->asCard()->ofCategory(AnnouncementCategory::Feature)->createOne(['title' => 'A news card']);
+
+    $testCase->actingAs($user);
+
+    visit(route('friendships.index', absolute: false))
+        ->assertSee('A news card')
+        ->assertSee(announcementText('not_now'));
+
+    $webpage = visit(route('home', absolute: false))
+        ->assertSee(announcementText('feed_title'))
+        ->assertSee('A news card')
+        ->assertSee('A post from a friend')
+        ->click('[aria-label="'.announcementText('close_named', ['title' => $announcement->title]).'"]')
+        ->assertDontSee('A news card')
+        ->assertSee('A post from a friend');
+
+    $webpage->navigate(route('friendships.index', absolute: false))
+        ->assertDontSee('A news card')
+        ->assertNoJavaScriptErrors();
+});

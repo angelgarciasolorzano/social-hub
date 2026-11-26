@@ -784,14 +784,15 @@ El método `dismiss` guarda el cierre directamente, sin el helper que compartía
 * el invitado ve la barra en la landing, la cierra y no vuelve al recargar; no ve toasts ni dialogs en login;
 * el usuario ve la pila con contador, "Cerrar todos" la vacía y no vuelve tras navegar;
 * el dialog se cierra con la X y no reaparece;
-* la tarjeta del inicio aparece en el feed;
-* un usuario en inglés ve la traducción y, sin traducción, el texto original.
+* la tarjeta del inicio aparece en el feed y en la esquina en otras páginas.
+
+El flujo de un usuario en inglés con traducciones pasa a TASK-040, porque necesita TASK-031.
 
 **Type:** test  
 **Effort:** M  
 **Agent:** laravel-senior-engineer  
 **Priority:** P2  
-**Depends on:** TASK-012, TASK-023, TASK-024, TASK-025, TASK-040  
+**Depends on:** TASK-012, TASK-023, TASK-024, TASK-025  
 **Review:** claude
 
 **writeScope:**
@@ -1152,11 +1153,13 @@ Con `HasTranslations` en el modelo (TASK-031), el seeder escribe los anuncios en
 
 - `app/Modules/Announcement/Database/Seeders/AnnouncementSeeder.php`
 - `app/Modules/Announcement/Tests/Seeders/AnnouncementSeederTest.php`
+- `app/Modules/Announcement/Tests/Browser/AnnouncementBrowserTest.php`
 
 **Acceptance Criteria:**
 
 1. Con la app en `en`, `shownTo()` devuelve la barra, la tarjeta y el dialog en inglés.
 2. El toast sin traducir sale en español con `displayedLocale() = es`.
+3. `AnnouncementBrowserTest` agrega el flujo de un usuario en inglés: ve la traducción y, sin ella, el texto original.
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Seeders`
 
@@ -1290,7 +1293,7 @@ Con `HasTranslations` en el modelo (TASK-031) y las pestañas del formulario (TA
 | TASK-023 | TASK-019, TASK-021, TASK-022 |
 | TASK-024 | TASK-011, TASK-023 |
 | TASK-025 | TASK-021 |
-| TASK-026 | TASK-012, TASK-023, TASK-024, TASK-025, TASK-040 |
+| TASK-026 | TASK-012, TASK-023, TASK-024, TASK-025 |
 | TASK-027 | TASK-015, TASK-016, TASK-026, TASK-028, TASK-037, TASK-038, TASK-041, TASK-042 |
 | TASK-028 | TASK-024 |
 | TASK-029 | — |
