@@ -164,7 +164,7 @@
     {
       "id": "TASK-004",
       "title": "Add the category to the announcement model and factory",
-      "description": "* **Modelo:** agrega `category` a `#[Fillable]`, a los casts (`AnnouncementCategory`) y al PHPDoc.\n* **Factory:** `definition()` elige una categoría al azar; nuevos estados `asCard()`, `asBanner()` (también fija la audiencia en `All`) y `ofCategory()`.\n\n`is_dismissible`, el estado `notDismissible()` y el scope `dismissibleBy` **se quedan**: los usan la data, el servicio, la policy, el resource, el seeder, el panel y sus pruebas. Se quitan en TASK-039.",
+      "description": "* **Modelo:** agrega `category` a `#[Fillable]`, a los casts (`AnnouncementCategory`) y al PHPDoc.\n* **Factory:** `definition()` usa `Feature` (como los anuncios reales tras la migración; así editar sin el campo de categoría, que llega en TASK-013, no cuenta como cambio); nuevos estados `asCard()`, `asBanner()` (también fija la audiencia en `All`) y `ofCategory()`.\n\n`is_dismissible`, el estado `notDismissible()` y el scope `dismissibleBy` **se quedan**: los usan la data, el servicio, la policy, el resource, el seeder, el panel y sus pruebas. Se quitan en TASK-039.",
       "type": "feature",
       "priority": "P0",
       "effort": "S",
@@ -226,7 +226,7 @@
     {
       "id": "TASK-006",
       "title": "Map the category in the announcement data",
-      "description": "`AnnouncementData`: quita `isDismissible`; agrega `category: AnnouncementCategory` (default `Feature` si falta en el estado del formulario). Si `display` es `banner`, `fromFormState()` fuerza `audience = All`.",
+      "description": "`AnnouncementData`: quita `isDismissible`; agrega `category: AnnouncementCategory` (default `Feature` si falta en el estado del formulario). Si `display` es `banner`, `fromFormState()` fuerza `audience = All`.\n\n**Se hizo junto con TASK-007:** sin `isDismissible`, el caso \"dismissibility\" de la prueba del servicio no compila, y su reemplazo (\"category\") necesita el cambio de `CONTENT_ATTRIBUTES`.",
       "type": "feature",
       "priority": "P1",
       "effort": "S",
@@ -254,7 +254,7 @@
     {
       "id": "TASK-007",
       "title": "Update the announcement service content attributes",
-      "description": "`AnnouncementService::CONTENT_ATTRIBUTES` quita `is_dismissible` y agrega `category`: cambiar la categoría de un anuncio aprobado lo devuelve a revisión. `duplicate()` copia la categoría.",
+      "description": "`AnnouncementService::CONTENT_ATTRIBUTES` quita `is_dismissible` y agrega `category`: cambiar la categoría de un anuncio aprobado lo devuelve a revisión. `duplicate()` copia la categoría.\n\n**Hecha junto con TASK-006.**",
       "type": "feature",
       "priority": "P1",
       "effort": "S",

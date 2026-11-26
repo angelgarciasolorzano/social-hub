@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Announcement\Data\AnnouncementData;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementType;
 
@@ -19,11 +20,11 @@ function announcementFormState(array $overrides = []): array
         'title' => '  Mantenimiento programado  ',
         'body' => '<p>El sitio estará en mantenimiento.</p>',
         'type' => 'warning',
+        'category' => 'maintenance',
         'audience' => 'authenticated',
         'display' => 'dialog',
         'starts_at' => '2026-11-01 08:00:00',
         'ends_at' => '2026-11-02 08:00:00',
-        'is_dismissible' => false,
         'has_button' => true,
         'button_label' => ' Ver detalles ',
         'button_url' => 'https://example.com/estado',
@@ -34,16 +35,17 @@ function announcementFormState(array $overrides = []): array
 it('builds typed data from the form state and maps it to the model columns', function (): void {
     $announcementData = AnnouncementData::fromFormState(announcementFormState());
 
-    expect($announcementData->toModelAttributes())->toMatchArray([
-        'title' => 'Mantenimiento programado',
-        'body' => '<p>El sitio estará en mantenimiento.</p>',
-        'type' => AnnouncementType::Warning,
-        'audience' => AnnouncementAudience::Authenticated,
-        'display' => AnnouncementDisplay::Dialog,
-        'is_dismissible' => false,
-        'button_label' => 'Ver detalles',
-        'button_url' => 'https://example.com/estado',
-    ])
+    expect($announcementData->toModelAttributes())->not->toHaveKey('is_dismissible')
+        ->toMatchArray([
+            'title' => 'Mantenimiento programado',
+            'body' => '<p>El sitio estará en mantenimiento.</p>',
+            'type' => AnnouncementType::Warning,
+            'category' => AnnouncementCategory::Maintenance,
+            'audience' => AnnouncementAudience::Authenticated,
+            'display' => AnnouncementDisplay::Dialog,
+            'button_label' => 'Ver detalles',
+            'button_url' => 'https://example.com/estado',
+        ])
         ->and($announcementData->startsAt->toDateTimeString())->toBe('2026-11-01 08:00:00')
         ->and($announcementData->endsAt?->toDateTimeString())->toBe('2026-11-02 08:00:00');
 });
@@ -53,9 +55,11 @@ it('accepts enum cases when the form was filled from an existing announcement', 
         'type' => AnnouncementType::Critical,
         'audience' => AnnouncementAudience::All,
         'display' => AnnouncementDisplay::Toast,
+        'category' => AnnouncementCategory::Security,
     ]));
 
     expect($announcementData->type)->toBe(AnnouncementType::Critical)
+        ->and($announcementData->category)->toBe(AnnouncementCategory::Security)
         ->and($announcementData->audience)->toBe(AnnouncementAudience::All)
         ->and($announcementData->display)->toBe(AnnouncementDisplay::Toast);
 });
@@ -67,14 +71,25 @@ it('drops the button when has_button is off even if its fields keep a value', fu
         ->and($announcementData->buttonUrl)->toBeNull();
 });
 
-it('treats a missing end date as an announcement without end and defaults to dismissible', function (): void {
-    $state = announcementFormState(['ends_at' => null]);
-    unset($state['is_dismissible']);
+it('treats a missing end date as an announcement without end', function (): void {
+    expect(AnnouncementData::fromFormState(announcementFormState(['ends_at' => null]))->endsAt)->toBeNull();
+});
 
-    $announcementData = AnnouncementData::fromFormState($state);
+it('treats a missing category as a new feature', function (): void {
+    $state = announcementFormState();
+    unset($state['category']);
 
-    expect($announcementData->endsAt)->toBeNull()
-        ->and($announcementData->isDismissible)->toBeTrue();
+    expect(AnnouncementData::fromFormState($state)->category)->toBe(AnnouncementCategory::Feature);
+});
+
+it('always targets everyone with a banner, whatever audience the form sent', function (): void {
+    $announcementData = AnnouncementData::fromFormState(announcementFormState([
+        'display' => 'banner',
+        'audience' => 'authenticated',
+    ]));
+
+    expect($announcementData->display)->toBe(AnnouncementDisplay::Banner)
+        ->and($announcementData->audience)->toBe(AnnouncementAudience::All);
 });
 
 it('treats a missing display as a toast', function (): void {
@@ -91,4 +106,5 @@ it('rejects an unknown type or display, or a missing start date', function (stri
     'unknown type' => ['type', 'danger'],
     'missing start date' => ['starts_at', null],
     'unknown display' => ['display', 'popup'],
+    'unknown category' => ['category', 'news'],
 ]);

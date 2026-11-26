@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Announcement\Data;
 
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use BackedEnum;
@@ -26,15 +27,16 @@ final class AnnouncementData extends Data
         public AnnouncementAudience $audience,
         public CarbonImmutable $startsAt,
         public ?CarbonImmutable $endsAt,
-        public bool $isDismissible,
         public ?string $buttonLabel,
         public ?string $buttonUrl,
         public AnnouncementDisplay $display = AnnouncementDisplay::Toast,
+        public AnnouncementCategory $category = AnnouncementCategory::Feature,
     ) {}
 
     /**
      * Build the data from the admin form state. The button is dropped when `has_button` is off,
-     * even if its fields still hold text from before it was switched off; a missing display is a toast.
+     * even if its fields still hold text from before it was switched off; a missing display is a toast and a missing
+     * category a new feature. A banner always targets everyone, since only guests see it.
      *
      * @param  array<string, mixed>  $state
      *
@@ -44,28 +46,33 @@ final class AnnouncementData extends Data
     {
         $fluent = new Fluent($state);
         $hasButton = $fluent->boolean('has_button');
+        $display = blank($fluent->get('display'))
+            ? AnnouncementDisplay::Toast
+            : self::enumFrom($fluent, 'display', AnnouncementDisplay::class);
 
         return new self(
             title: trim($fluent->string('title')->toString()),
             body: $fluent->string('body')->toString(),
             type: self::enumFrom($fluent, 'type', AnnouncementType::class),
-            audience: self::enumFrom($fluent, 'audience', AnnouncementAudience::class),
+            audience: $display === AnnouncementDisplay::Banner
+                ? AnnouncementAudience::All
+                : self::enumFrom($fluent, 'audience', AnnouncementAudience::class),
             startsAt: $fluent->date('starts_at')?->toImmutable()
                 ?? throw new InvalidArgumentException('The announcement needs a start date.'),
             endsAt: $fluent->date('ends_at')?->toImmutable(),
-            isDismissible: $fluent->boolean('is_dismissible', true),
             buttonLabel: $hasButton ? self::nullableString($fluent, 'button_label') : null,
             buttonUrl: $hasButton ? self::nullableString($fluent, 'button_url') : null,
-            display: blank($fluent->get('display'))
-                ? AnnouncementDisplay::Toast
-                : self::enumFrom($fluent, 'display', AnnouncementDisplay::class),
+            display: $display,
+            category: blank($fluent->get('category'))
+                ? AnnouncementCategory::Feature
+                : self::enumFrom($fluent, 'category', AnnouncementCategory::class),
         );
     }
 
     /**
      * The model columns this data fills.
      *
-     * @return array{title: string, body: string, type: AnnouncementType, audience: AnnouncementAudience, display: AnnouncementDisplay, starts_at: CarbonImmutable, ends_at: CarbonImmutable|null, is_dismissible: bool, button_label: string|null, button_url: string|null}
+     * @return array{title: string, body: string, type: AnnouncementType, category: AnnouncementCategory, audience: AnnouncementAudience, display: AnnouncementDisplay, starts_at: CarbonImmutable, ends_at: CarbonImmutable|null, button_label: string|null, button_url: string|null}
      */
     public function toModelAttributes(): array
     {
@@ -73,11 +80,11 @@ final class AnnouncementData extends Data
             'title' => $this->title,
             'body' => $this->body,
             'type' => $this->type,
+            'category' => $this->category,
             'audience' => $this->audience,
             'display' => $this->display,
             'starts_at' => $this->startsAt,
             'ends_at' => $this->endsAt,
-            'is_dismissible' => $this->isDismissible,
             'button_label' => $this->buttonLabel,
             'button_url' => $this->buttonUrl,
         ];

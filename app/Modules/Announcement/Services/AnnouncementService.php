@@ -34,11 +34,11 @@ final readonly class AnnouncementService
         'title',
         'body',
         'type',
+        'category',
         'audience',
         'display',
         'button_label',
         'button_url',
-        'is_dismissible',
     ];
 
     public function __construct(

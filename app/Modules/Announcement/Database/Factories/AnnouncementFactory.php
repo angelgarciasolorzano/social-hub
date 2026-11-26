@@ -48,7 +48,7 @@ class AnnouncementFactory extends Factory
             'title' => fake()->sentence(4),
             'body' => '<p>'.fake()->paragraph().'</p>',
             'type' => fake()->randomElement(AnnouncementType::cases()),
-            'category' => fake()->randomElement(AnnouncementCategory::cases()),
+            'category' => AnnouncementCategory::Feature,
             'audience' => AnnouncementAudience::All,
             'display' => AnnouncementDisplay::Toast,
             'starts_at' => now()->subDays(random_int(1, 5)),

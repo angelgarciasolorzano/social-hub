@@ -9,6 +9,7 @@ use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Announcement\Data\AnnouncementData;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
@@ -59,7 +60,6 @@ function announcementDataForService(
         audience: AnnouncementAudience::Authenticated,
         startsAt: now()->subHour()->toImmutable(),
         endsAt: now()->addDay()->toImmutable(),
-        isDismissible: true,
         buttonLabel: null,
         buttonUrl: null,
         display: $announcementDisplay,
@@ -171,8 +171,8 @@ function announcementDataWithContentChangeForService(
             $updatedAnnouncementData->display = AnnouncementDisplay::Dialog;
 
             break;
-        case 'dismissibility':
-            $updatedAnnouncementData->isDismissible = false;
+        case 'category':
+            $updatedAnnouncementData->category = AnnouncementCategory::Security;
 
             break;
         case 'button':
@@ -615,7 +615,7 @@ it('resubmits an approved announcement when its content changes', function (stri
     'type' => 'type',
     'audience' => 'audience',
     'presentation' => 'display',
-    'dismissibility' => 'dismissibility',
+    'category' => 'category',
 ]);
 
 it('notifies eligible reviewers when reviewed announcements are resubmitted', function (AnnouncementStatus $announcementStatus, string $resubmissionType): void {
@@ -839,6 +839,7 @@ it('duplicates an announcement with its image as an unreviewed copy scheduled fo
     expect($copy->id)->not->toBe($announcement->id)
         ->and($copy->status)->toBe(AnnouncementStatus::Draft)
         ->and($copy->title)->toBe($announcement->title)
+        ->and($copy->category)->toBe($announcement->category)
         ->and($copy->button_url)->toBe($announcement->button_url)
         ->and($copy->starts_at->equalTo(now()->addDay()))->toBeTrue()
         ->and($copy->ends_at)->toBeNull()

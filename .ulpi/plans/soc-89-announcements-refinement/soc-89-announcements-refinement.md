@@ -193,7 +193,7 @@ Migración nueva en el módulo, generada con `make:migration`: agrega `category`
 ### TASK-004: Add the category to the announcement model and factory
 
 * **Modelo:** agrega `category` a `#[Fillable]`, a los casts (`AnnouncementCategory`) y al PHPDoc.
-* **Factory:** `definition()` elige una categoría al azar; nuevos estados `asCard()`, `asBanner()` (también fija la audiencia en `All`) y `ofCategory()`.
+* **Factory:** `definition()` usa `Feature` (como los anuncios reales tras la migración; así editar sin el campo de categoría, que llega en TASK-013, no cuenta como cambio); nuevos estados `asCard()`, `asBanner()` (también fija la audiencia en `All`) y `ofCategory()`.
 
 `is_dismissible`, el estado `notDismissible()` y el scope `dismissibleBy` **se quedan**: los usan la data, el servicio, la policy, el resource, el seeder, el panel y sus pruebas. Se quitan en TASK-039.
 
@@ -252,6 +252,8 @@ En `Announcement`:
 
 `AnnouncementData`: quita `isDismissible`; agrega `category: AnnouncementCategory` (default `Feature` si falta en el estado del formulario). Si `display` es `banner`, `fromFormState()` fuerza `audience = All`.
 
+**Se hizo junto con TASK-007:** sin `isDismissible`, el caso "dismissibility" de la prueba del servicio no compila, y su reemplazo ("category") necesita el cambio de `CONTENT_ATTRIBUTES`.
+
 **Type:** feature  
 **Effort:** S  
 **Agent:** laravel-senior-engineer  
@@ -274,6 +276,8 @@ En `Announcement`:
 ### TASK-007: Update the announcement service content attributes
 
 `AnnouncementService::CONTENT_ATTRIBUTES` quita `is_dismissible` y agrega `category`: cambiar la categoría de un anuncio aprobado lo devuelve a revisión. `duplicate()` copia la categoría.
+
+**Hecha junto con TASK-006.**
 
 **Type:** feature  
 **Effort:** S  
