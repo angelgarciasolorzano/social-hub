@@ -221,9 +221,11 @@ Migración nueva en el módulo, generada con `make:migration`: agrega `category`
 
 En `Announcement`:
 
-* **`visibleTo(?User)`:** un invitado solo ve `display = banner`; un usuario nunca ve `banner`. Sigue filtrando aprobados, vigentes, audiencia y cerrados, ordenados por gravedad.
-* **`shownTo(?User): Collection` (estático):** carga `visibleTo` con `media`, agrupa por `display` y toma `display->maxVisible()` de cada grupo, conservando el orden.
-* Se borra `MAX_VISIBLE`.
+* **`availableTo(?User)`:** además de aprobados, vigentes y audiencia, filtra por forma: un invitado solo recibe las formas para invitados (`isForGuests()`, la barra) y un usuario todas las demás. Como la policy usa `availableTo`, un usuario tampoco puede cerrar una barra.
+* **`visibleTo(?User)`:** sigue quitando los cerrados y ordenando por gravedad, pero ya no corta en `MAX_VISIBLE`, que se borra.
+* **`shownTo(?User): Collection` (estático):** carga `visibleTo` con `media` y toma `display->maxVisible()` de cada forma, conservando el orden.
+
+`SharedAnnouncementsTest` ajusta las expectativas de invitado (ahora solo barras), porque el middleware sigue llamando a `visibleTo` hasta TASK-010.
 
 **Type:** feature  
 **Effort:** M  
@@ -236,14 +238,15 @@ En `Announcement`:
 
 - `app/Modules/Announcement/Models/Announcement.php`
 - `app/Modules/Announcement/Tests/Queries/AnnouncementVisibilityTest.php`
+- `app/Modules/Announcement/Tests/Props/SharedAnnouncementsTest.php`
 
 **Acceptance Criteria:**
 
-1. Un invitado con 2 barras y 3 toasts vigentes recibe solo la barra más grave.
-2. Un usuario con 3 dialogs y 5 toasts recibe 1 dialog y 3 toasts, nunca una barra.
-3. Un anuncio cerrado por el usuario no vuelve en `shownTo`.
+1. Un invitado con 2 barras y toasts vigentes recibe solo la barra más grave.
+2. Un usuario con 3 dialogs, 5 toasts, 2 tarjetas y una barra recibe 1 dialog, 1 tarjeta y 3 toasts, nunca la barra.
+3. Al cerrar el dialog mostrado entra el siguiente dialog; uno cerrado no vuelve en `shownTo`.
 
-**validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Queries/AnnouncementVisibilityTest.php`
+**validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Queries app/Modules/Announcement/Tests/Props`
 
 ### TASK-006: Map the category in the announcement data
 
@@ -356,7 +359,7 @@ En `Announcement`:
 **Acceptance Criteria:**
 
 1. Un usuario con `preferred_locale = en` recibe el título en inglés cuando existe la traducción, y el original cuando no.
-2. La landing de un invitado recibe a lo sumo 1 barra y ningún toast, tarjeta ni dialog.
+2. La landing de un invitado recibe a lo sumo 1 barra (antes recibía todas las barras vigentes).
 3. Un usuario recibe a lo sumo 1 dialog, 3 toasts y 1 tarjeta, en un número constante de consultas.
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Props/SharedAnnouncementsTest.php`

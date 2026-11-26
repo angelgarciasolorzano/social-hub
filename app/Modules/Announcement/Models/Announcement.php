@@ -98,11 +98,6 @@ class Announcement extends Model implements HasMedia
     public const int BUTTON_LABEL_MAX_LENGTH = 40;
 
     /**
-     * The maximum number of announcements shown at the same time.
-     */
-    public const int MAX_VISIBLE = 3;
-
-    /**
      * The attributes that should be cast.
      *
      * @return array<string, string>
@@ -263,8 +258,9 @@ class Announcement extends Model implements HasMedia
     }
 
     /**
-     * Limit the query to the announcements running now for the given visitor's audience,
-     * whether or not they dismissed them.
+     * Limit the query to the announcements running now for the given visitor's audience and presentation,
+     * whether or not they dismissed them: a guest only gets the presentations meant for guests (the banner),
+     * and a signed-in user every other one.
      *
      * @param  Builder<static>  $builder
      */
@@ -278,6 +274,10 @@ class Announcement extends Model implements HasMedia
             ->whereIn('audience', array_map(
                 fn (AnnouncementAudience $announcementAudience): string => $announcementAudience->value,
                 $this->audiencesFor($user),
+            ))
+            ->whereIn('display', array_map(
+                fn (AnnouncementDisplay $announcementDisplay): string => $announcementDisplay->value,
+                $this->displaysFor($user),
             ));
     }
 
@@ -321,8 +321,43 @@ class Announcement extends Model implements HasMedia
         $query
             ->orderByRaw('case type '.implode(' ', $severityCases).' else 0 end desc', $severityBindings)
             ->latest('starts_at')
-            ->orderByDesc('id')
-            ->limit(self::MAX_VISIBLE);
+            ->orderByDesc('id');
+    }
+
+    /**
+     * The announcements the given visitor sees now, the most severe first, with their image loaded: at most
+     * `AnnouncementDisplay::maxVisible()` of each presentation, so a long list of toasts never hides the only dialog.
+     *
+     * @return Collection<int, self>
+     */
+    public static function shownTo(?User $user): Collection
+    {
+        $shownPerDisplay = [];
+
+        return self::query()
+            ->visibleTo($user)
+            ->with('media')
+            ->get()
+            ->filter(function (self $announcement) use (&$shownPerDisplay): bool {
+                $displayValue = $announcement->display->value;
+                $shownPerDisplay[$displayValue] = ($shownPerDisplay[$displayValue] ?? 0) + 1;
+
+                return $shownPerDisplay[$displayValue] <= $announcement->display->maxVisible();
+            })
+            ->values();
+    }
+
+    /**
+     * The presentations the given visitor can see: the ones for guests when signed out, the rest when signed in.
+     *
+     * @return list<AnnouncementDisplay>
+     */
+    private function displaysFor(?User $user): array
+    {
+        return array_values(array_filter(
+            AnnouncementDisplay::cases(),
+            fn (AnnouncementDisplay $announcementDisplay): bool => $announcementDisplay->isForGuests() === ! $user instanceof User,
+        ));
     }
 
     /**

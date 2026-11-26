@@ -45,11 +45,11 @@ function countAnnouncementQueriesOnHome(TestCase $testCase): int
     return count($announcementQueries);
 }
 
-it('shares only the announcements for everyone with a guest on the login page', function (): void {
-    $announcement = sharedAnnouncementFactory()->forAudience(AnnouncementAudience::All)->createOne();
+it('shares only the running banner with a guest on the login page', function (): void {
+    $announcement = sharedAnnouncementFactory()->asBanner()->createOne();
+    sharedAnnouncementFactory()->forAudience(AnnouncementAudience::All)->createOne();
     sharedAnnouncementFactory()->forAudience(AnnouncementAudience::Authenticated)->createOne();
-    sharedAnnouncementFactory()->forAudience(AnnouncementAudience::WithoutTwoFactor)->createOne();
-    sharedAnnouncementFactory()->expired()->createOne();
+    sharedAnnouncementFactory()->asBanner()->expired()->createOne();
 
     $this->get(route('login'))
         ->assertOk()
@@ -63,6 +63,8 @@ it('shares only the announcements for everyone with a guest on the login page', 
 });
 
 it('shares only approved announcements with guests and signed-in users', function (AnnouncementStatus $announcementStatus): void {
+    $banner = sharedAnnouncementFactory()->asBanner()->withStatus(AnnouncementStatus::Approved)->createOne();
+    sharedAnnouncementFactory()->asBanner()->withStatus($announcementStatus)->createOne();
     $announcement = sharedAnnouncementFactory()->withStatus(AnnouncementStatus::Approved)->createOne();
     sharedAnnouncementFactory()->withStatus($announcementStatus)->createOne();
 
@@ -70,7 +72,7 @@ it('shares only approved announcements with guests and signed-in users', functio
         ->assertOk()
         ->assertInertia(fn (Assert $assert): Assert => $assert
             ->has('announcements', 1)
-            ->where('announcements.0.id', $announcement->id)
+            ->where('announcements.0.id', $banner->id)
         );
 
     $this->actingAs(createUser())
