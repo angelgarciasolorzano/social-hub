@@ -488,13 +488,15 @@ Lo de idiomas (columna `languages`, búsqueda con `whereTranslationLike` y pesta
 
 ### TASK-015: Fix the duplicate action test for the new columns
 
-`AnnouncementTableActionsTest` deja de usar `is_dismissible` y verifica que la acción de duplicar copie `category`, `source_locale` y las traducciones, y deje la copia en borrador.
+`AnnouncementTableActionsTest` deja de usar `is_dismissible` y verifica que la acción de duplicar copie `category` y `display`, y deje la copia en borrador.
+
+Las pruebas de la vista previa que todavía usan `is_dismissible` se cambian en TASK-016, junto con la vista; que duplicar copie las traducciones lo prueba el servicio en TASK-034.
 
 **Type:** test  
 **Effort:** S  
 **Agent:** laravel-senior-engineer  
 **Priority:** P2  
-**Depends on:** TASK-014, TASK-034  
+**Depends on:** TASK-007  
 **Review:** claude
 
 **writeScope:**
@@ -504,7 +506,7 @@ Lo de idiomas (columna `languages`, búsqueda con `whereTranslationLike` y pesta
 **Acceptance Criteria:**
 
 1. Duplicar copia `category` y `display`, y la copia queda en `draft`.
-2. La prueba no referencia `is_dismissible`.
+2. La copia abre la página de edición y se audita una vez.
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables`
 
@@ -523,6 +525,7 @@ Lo de idiomas (columna `languages`, búsqueda con `whereTranslationLike` y pesta
 
 - `app/Modules/Admin/UI/Views/filament/announcements/preview.blade.php`
 - `app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ViewAnnouncementTest.php`
+- `app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementTableActionsTest.php`
 
 **Acceptance Criteria:**
 
@@ -1212,9 +1215,9 @@ Con `HasTranslations` en el modelo (TASK-031):
 - **Capa 2:** TASK-002, TASK-030
 - **Capa 3:** TASK-004, TASK-006
 - **Capa 4:** TASK-005, TASK-007, TASK-008, TASK-009, TASK-013, TASK-014, TASK-033
-- **Capa 5:** TASK-010, TASK-011, TASK-012, TASK-031
+- **Capa 5:** TASK-010, TASK-011, TASK-012, TASK-015, TASK-031
 - **Capa 6:** TASK-017, TASK-032, TASK-034, TASK-040, TASK-041
-- **Capa 7:** TASK-015, TASK-018, TASK-035
+- **Capa 7:** TASK-018, TASK-035
 - **Capa 8:** TASK-019, TASK-020, TASK-036
 - **Capa 9:** TASK-016, TASK-021, TASK-022
 - **Capa 10:** TASK-023, TASK-025, TASK-037
@@ -1242,7 +1245,7 @@ Con `HasTranslations` en el modelo (TASK-031):
 | TASK-012 | TASK-004, TASK-005 |
 | TASK-013 | TASK-001, TASK-006 |
 | TASK-014 | TASK-001, TASK-004 |
-| TASK-015 | TASK-014, TASK-034 |
+| TASK-015 | TASK-007 |
 | TASK-016 | TASK-002, TASK-031, TASK-036 |
 | TASK-017 | TASK-010 |
 | TASK-018 | TASK-009, TASK-017 |

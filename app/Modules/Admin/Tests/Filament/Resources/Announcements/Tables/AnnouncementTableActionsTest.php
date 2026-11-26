@@ -12,7 +12,9 @@ use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
+use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
 use Filament\Notifications\Notification;
 use Livewire\Features\SupportTesting\Testable;
@@ -100,7 +102,12 @@ describe('with the announcements manager role', function (): void {
 
     it('duplicates an announcement as a copy scheduled for tomorrow and opens it', function (): void {
         $this->freezeSecond();
-        $announcement = tableActionAnnouncementFactory()->active()->withButton()->createOne();
+        $announcement = tableActionAnnouncementFactory()
+            ->active()
+            ->withButton()
+            ->asCard()
+            ->ofCategory(AnnouncementCategory::Community)
+            ->createOne();
 
         $testable = mountAnnouncementRowAction('duplicate', $announcement)->call('callMountedAction');
 
@@ -110,6 +117,9 @@ describe('with the announcements manager role', function (): void {
 
         expect($copy->title)->toBe($announcement->title)
             ->and($copy->button_url)->toBe($announcement->button_url)
+            ->and($copy->category)->toBe(AnnouncementCategory::Community)
+            ->and($copy->display)->toBe(AnnouncementDisplay::Card)
+            ->and($copy->status)->toBe(AnnouncementStatus::Draft)
             ->and($copy->starts_at->equalTo(now()->addDay()))->toBeTrue()
             ->and($copy->ends_at)->toBeNull()
             ->and(announcementEventCount(ActivityLogAdminEvent::AnnouncementDuplicated))->toBe(1);

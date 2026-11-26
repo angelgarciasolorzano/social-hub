@@ -492,14 +492,13 @@
     {
       "id": "TASK-015",
       "title": "Fix the duplicate action test for the new columns",
-      "description": "`AnnouncementTableActionsTest` deja de usar `is_dismissible` y verifica que la acción de duplicar copie `category`, `source_locale` y las traducciones, y deje la copia en borrador.",
+      "description": "`AnnouncementTableActionsTest` deja de usar `is_dismissible` y verifica que la acción de duplicar copie `category` y `display`, y deje la copia en borrador.\n\nLas pruebas de la vista previa que todavía usan `is_dismissible` se cambian en TASK-016, junto con la vista; que duplicar copie las traducciones lo prueba el servicio en TASK-034.",
       "type": "test",
       "priority": "P2",
       "effort": "S",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-014",
-        "TASK-034"
+        "TASK-007"
       ],
       "filesToModify": [
         "app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementTableActionsTest.php"
@@ -507,7 +506,7 @@
       "filesToCreate": [],
       "acceptanceCriteria": [
         "Duplicar copia `category` y `display`, y la copia queda en `draft`.",
-        "La prueba no referencia `is_dismissible`."
+        "La copia abre la página de edición y se audita una vez."
       ],
       "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables",
       "filesToDelete": [],
@@ -531,7 +530,8 @@
       ],
       "filesToModify": [
         "app/Modules/Admin/UI/Views/filament/announcements/preview.blade.php",
-        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ViewAnnouncementTest.php"
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ViewAnnouncementTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementTableActionsTest.php"
       ],
       "filesToCreate": [],
       "acceptanceCriteria": [
@@ -542,7 +542,8 @@
       "filesToDelete": [],
       "writeScope": [
         "app/Modules/Admin/UI/Views/filament/announcements/preview.blade.php",
-        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ViewAnnouncementTest.php"
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ViewAnnouncementTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementTableActionsTest.php"
       ],
       "review": "claude"
     },
@@ -1389,6 +1390,7 @@
         "TASK-010",
         "TASK-011",
         "TASK-012",
+        "TASK-015",
         "TASK-031"
       ],
       [
@@ -1399,7 +1401,6 @@
         "TASK-041"
       ],
       [
-        "TASK-015",
         "TASK-018",
         "TASK-035"
       ],
@@ -1496,8 +1497,7 @@
       "TASK-004"
     ],
     "TASK-015": [
-      "TASK-014",
-      "TASK-034"
+      "TASK-007"
     ],
     "TASK-016": [
       "TASK-002",
