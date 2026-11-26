@@ -10,7 +10,6 @@ use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
-use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
 
@@ -97,14 +96,48 @@ it('shows the announcement for users without two-factor as a dialog and keeps ru
         ->and(Announcement::query()->running()->where('display', AnnouncementDisplay::Toast)->exists())->toBeTrue();
 });
 
-it('shows every critical sample as a dialog and every other one as a toast', function (): void {
+it('shows a guest only the fixed banner', function (): void {
     $this->seed(AnnouncementSeeder::class);
 
-    $mismatched = Announcement::query()
-        ->get()
-        ->filter(fn (Announcement $announcement): bool => ($announcement->type === AnnouncementType::Critical) !== ($announcement->display === AnnouncementDisplay::Dialog));
+    expect(Announcement::shownTo(null)->pluck('title')->all())->toBe([AnnouncementSeeder::GUEST_BANNER_TITLE]);
+});
 
-    expect($mismatched)->toBeEmpty();
+it('shows a user without two-factor the dialog, the news card and two toasts', function (): void {
+    $this->seed(AnnouncementSeeder::class);
+
+    $shownAnnouncements = Announcement::shownTo(createUser());
+
+    expect($shownAnnouncements->countBy(fn (Announcement $announcement): string => $announcement->display->value)->sortKeys()->all())
+        ->toBe(['card' => 1, 'dialog' => 1, 'toast' => 2])
+        ->and($shownAnnouncements->pluck('title')->all())
+        ->toContain(AnnouncementSeeder::TWO_FACTOR_TITLE, AnnouncementSeeder::NEWS_CARD_TITLE, AnnouncementSeeder::APPROVED_WORKFLOW_TITLE);
+});
+
+it('never runs two approved announcements with the same title', function (): void {
+    $this->seed(AnnouncementSeeder::class);
+
+    $runningTitles = Announcement::query()
+        ->running()
+        ->where('status', AnnouncementStatus::Approved->value)
+        ->pluck('title');
+
+    expect($runningTitles->duplicates())->toBeEmpty();
+});
+
+it('seeds the duplicates as drafts that start after they were copied and never end', function (): void {
+    $this->seed(AnnouncementSeeder::class);
+
+    $duplicates = Announcement::query()
+        ->whereNull('ends_at')
+        ->where('status', AnnouncementStatus::Draft->value)
+        ->whereNot('title', AnnouncementSeeder::DRAFT_WORKFLOW_TITLE)
+        ->get();
+
+    expect($duplicates)->not->toBeEmpty()
+        ->and($duplicates->every(fn (Announcement $announcement): bool => Announcement::query()
+            ->where('title', $announcement->title)
+            ->whereKeyNot($announcement->id)
+            ->exists()))->toBeTrue();
 });
 
 it('points every internal button to an existing page', function (): void {
@@ -118,12 +151,6 @@ it('points every internal button to an existing page', function (): void {
     foreach ($announcements as $announcement) {
         expect($this->get((string) $announcement->button_url)->status())->not->toBe(404);
     }
-});
-
-it('seeds a running announcement that users cannot dismiss', function (): void {
-    $this->seed(AnnouncementSeeder::class);
-
-    expect(Announcement::query()->running()->where('is_dismissible', false)->exists())->toBeTrue();
 });
 
 it('credits the seeded announcements to an administrator', function (): void {

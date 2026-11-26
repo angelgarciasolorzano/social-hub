@@ -400,14 +400,14 @@
     {
       "id": "TASK-012",
       "title": "Make the announcement seeder deterministic",
-      "description": "* Sin `seedDuplicates()` vigentes: las copias quedan en `Draft`, como `AnnouncementService::duplicate()`.\n* Sin horarios al azar para lo visible. Vigentes fijos: 1 barra para invitados, 2 toasts breves, 1 tarjeta con categoría (y botón), 1 dialog crítico (verificación en dos pasos). Además, uno programado y uno terminado.\n* Los anuncios de ejemplo restantes quedan terminados o en borrador; el tipo crítico ya no fuerza el dialog.\n* Ninguno usa `is_dismissible`.\n* Los vigentes se escriben en español (`source_locale = es`) con traducción al inglés; uno queda sin traducir para ver el respaldo al idioma original.",
+      "description": "* Sin `seedDuplicates()` vigentes: las copias quedan en `Draft`, como `AnnouncementService::duplicate()`.\n* Sin horarios al azar para lo visible. Vigentes fijos: 1 barra para invitados, 2 toasts breves, 1 tarjeta con categoría (y botón), 1 dialog crítico (verificación en dos pasos). Además, uno programado y uno terminado.\n* Los anuncios de ejemplo restantes quedan terminados o en borrador; el tipo crítico ya no fuerza el dialog.\n* Ninguno usa `is_dismissible`.\n* Las categorías salen de cada ejemplo; los ejemplos del flujo de aprobación también tienen una.\n\nLas traducciones al inglés de lo vigente pasan a TASK-040, porque necesitan TASK-031.",
       "type": "fix",
       "priority": "P1",
       "effort": "M",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
         "TASK-004",
-        "TASK-031"
+        "TASK-005"
       ],
       "filesToModify": [
         "app/Modules/Announcement/Database/Seeders/AnnouncementSeeder.php",
@@ -828,7 +828,8 @@
         "TASK-012",
         "TASK-023",
         "TASK-024",
-        "TASK-025"
+        "TASK-025",
+        "TASK-040"
       ],
       "filesToModify": [],
       "filesToCreate": [
@@ -1243,6 +1244,35 @@
         "app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php"
       ],
       "review": "claude"
+    },
+    {
+      "id": "TASK-040",
+      "title": "Seed English translations of the running announcements",
+      "description": "Con `HasTranslations` en el modelo (TASK-031), el seeder escribe los anuncios en español (`source_locale = es`) y agrega la traducción al inglés de lo vigente: la barra, los toasts, la tarjeta y el dialog. El toast del flujo de aprobación queda sin traducir para ver el respaldo al idioma original.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-012",
+        "TASK-031"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Database/Seeders/AnnouncementSeeder.php",
+        "app/Modules/Announcement/Tests/Seeders/AnnouncementSeederTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Con la app en `en`, `shownTo()` devuelve la barra, la tarjeta y el dialog en inglés.",
+        "El toast sin traducir sale en español con `displayedLocale() = es`."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Seeders",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Database/Seeders/AnnouncementSeeder.php",
+        "app/Modules/Announcement/Tests/Seeders/AnnouncementSeederTest.php"
+      ],
+      "review": "claude"
     }
   ],
   "failureModes": [
@@ -1299,7 +1329,7 @@
     ]
   ],
   "executionSummary": {
-    "taskCount": 39,
+    "taskCount": 40,
     "layers": [
       [
         "TASK-001",
@@ -1325,14 +1355,15 @@
       [
         "TASK-010",
         "TASK-011",
+        "TASK-012",
         "TASK-031"
       ],
       [
-        "TASK-012",
         "TASK-014",
         "TASK-017",
         "TASK-032",
-        "TASK-034"
+        "TASK-034",
+        "TASK-040"
       ],
       [
         "TASK-015",
@@ -1421,7 +1452,7 @@
     ],
     "TASK-012": [
       "TASK-004",
-      "TASK-031"
+      "TASK-005"
     ],
     "TASK-013": [
       "TASK-001",
@@ -1475,7 +1506,8 @@
       "TASK-012",
       "TASK-023",
       "TASK-024",
-      "TASK-025"
+      "TASK-025",
+      "TASK-040"
     ],
     "TASK-027": [
       "TASK-015",
@@ -1538,6 +1570,10 @@
       "TASK-015",
       "TASK-016",
       "TASK-024"
+    ],
+    "TASK-040": [
+      "TASK-012",
+      "TASK-031"
     ]
   }
 }

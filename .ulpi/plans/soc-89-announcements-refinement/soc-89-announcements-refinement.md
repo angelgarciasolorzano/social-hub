@@ -404,13 +404,15 @@ Además, fuera de su alcance: `SharedAnnouncementsTest` espera las claves nuevas
 * Sin horarios al azar para lo visible. Vigentes fijos: 1 barra para invitados, 2 toasts breves, 1 tarjeta con categoría (y botón), 1 dialog crítico (verificación en dos pasos). Además, uno programado y uno terminado.
 * Los anuncios de ejemplo restantes quedan terminados o en borrador; el tipo crítico ya no fuerza el dialog.
 * Ninguno usa `is_dismissible`.
-* Los vigentes se escriben en español (`source_locale = es`) con traducción al inglés; uno queda sin traducir para ver el respaldo al idioma original.
+* Las categorías salen de cada ejemplo; los ejemplos del flujo de aprobación también tienen una.
+
+Las traducciones al inglés de lo vigente pasan a TASK-040, porque necesitan TASK-031.
 
 **Type:** fix  
 **Effort:** M  
 **Agent:** laravel-senior-engineer  
 **Priority:** P1  
-**Depends on:** TASK-004, TASK-031  
+**Depends on:** TASK-004, TASK-005  
 **Review:** claude
 
 **writeScope:**
@@ -774,7 +776,7 @@ La request queda huérfana hasta TASK-028.
 **Effort:** M  
 **Agent:** laravel-senior-engineer  
 **Priority:** P2  
-**Depends on:** TASK-012, TASK-023, TASK-024, TASK-025  
+**Depends on:** TASK-012, TASK-023, TASK-024, TASK-025, TASK-040  
 **Review:** claude
 
 **writeScope:**
@@ -1120,6 +1122,29 @@ Cuando la data (TASK-006), el servicio (TASK-007), la policy (TASK-008), el reso
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests app/Modules/Admin/Tests/Filament/Resources/Announcements`
 
+### TASK-040: Seed English translations of the running announcements
+
+Con `HasTranslations` en el modelo (TASK-031), el seeder escribe los anuncios en español (`source_locale = es`) y agrega la traducción al inglés de lo vigente: la barra, los toasts, la tarjeta y el dialog. El toast del flujo de aprobación queda sin traducir para ver el respaldo al idioma original.
+
+**Type:** feature  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P2  
+**Depends on:** TASK-012, TASK-031  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Announcement/Database/Seeders/AnnouncementSeeder.php`
+- `app/Modules/Announcement/Tests/Seeders/AnnouncementSeederTest.php`
+
+**Acceptance Criteria:**
+
+1. Con la app en `en`, `shownTo()` devuelve la barra, la tarjeta y el dialog en inglés.
+2. El toast sin traducir sale en español con `displayedLocale() = es`.
+
+**validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Seeders`
+
 ## Failure Modes
 
 - **Columna borrada antes que el código:** `is_dismissible` se borra en TASK-038, después de que el modelo, la data, el servicio, la policy, el resource, el seeder y el panel dejen de usarla. Así cada paso deja el módulo en verde.
@@ -1154,13 +1179,13 @@ Cuando la data (TASK-006), el servicio (TASK-007), la policy (TASK-008), el reso
 
 ## Execution Summary
 
-- **Tareas:** 39
+- **Tareas:** 40
 - **Capa 1:** TASK-001, TASK-003, TASK-029
 - **Capa 2:** TASK-002, TASK-030
 - **Capa 3:** TASK-004, TASK-006
 - **Capa 4:** TASK-005, TASK-007, TASK-008, TASK-009, TASK-013, TASK-033
-- **Capa 5:** TASK-010, TASK-011, TASK-031
-- **Capa 6:** TASK-012, TASK-014, TASK-017, TASK-032, TASK-034
+- **Capa 5:** TASK-010, TASK-011, TASK-012, TASK-031
+- **Capa 6:** TASK-014, TASK-017, TASK-032, TASK-034, TASK-040
 - **Capa 7:** TASK-015, TASK-018, TASK-035
 - **Capa 8:** TASK-019, TASK-020, TASK-036
 - **Capa 9:** TASK-016, TASK-021, TASK-022
@@ -1186,7 +1211,7 @@ Cuando la data (TASK-006), el servicio (TASK-007), la policy (TASK-008), el reso
 | TASK-009 | TASK-004 |
 | TASK-010 | TASK-005, TASK-009 |
 | TASK-011 | TASK-008 |
-| TASK-012 | TASK-004, TASK-031 |
+| TASK-012 | TASK-004, TASK-005 |
 | TASK-013 | TASK-001, TASK-006 |
 | TASK-014 | TASK-001, TASK-031 |
 | TASK-015 | TASK-014, TASK-034 |
@@ -1200,7 +1225,7 @@ Cuando la data (TASK-006), el servicio (TASK-007), la policy (TASK-008), el reso
 | TASK-023 | TASK-019, TASK-021, TASK-022 |
 | TASK-024 | TASK-011, TASK-023 |
 | TASK-025 | TASK-021 |
-| TASK-026 | TASK-012, TASK-023, TASK-024, TASK-025 |
+| TASK-026 | TASK-012, TASK-023, TASK-024, TASK-025, TASK-040 |
 | TASK-027 | TASK-015, TASK-016, TASK-026, TASK-028, TASK-037, TASK-038 |
 | TASK-028 | TASK-024 |
 | TASK-029 | — |
@@ -1214,3 +1239,4 @@ Cuando la data (TASK-006), el servicio (TASK-007), la policy (TASK-008), el reso
 | TASK-037 | TASK-013, TASK-014, TASK-016 |
 | TASK-038 | TASK-037, TASK-039 |
 | TASK-039 | TASK-006, TASK-007, TASK-008, TASK-009, TASK-011, TASK-012, TASK-013, TASK-014, TASK-015, TASK-016, TASK-024 |
+| TASK-040 | TASK-012, TASK-031 |
