@@ -171,7 +171,9 @@ class AnnouncementsTable
     {
         return match ($announcementDisplay) {
             AnnouncementDisplay::Toast => Heroicon::OutlinedChatBubbleBottomCenterText,
+            AnnouncementDisplay::Card => Heroicon::OutlinedNewspaper,
             AnnouncementDisplay::Dialog => Heroicon::OutlinedWindow,
+            AnnouncementDisplay::Banner => Heroicon::OutlinedMegaphone,
         };
     }
 

@@ -151,10 +151,10 @@ describe('with the announcements manager role', function (): void {
             app()->setLocale($originalLocale);
         }
     })->with([
-        'English toast' => ['en', 'toast', 'Toast', 'Dialog', 'Shown as'],
-        'English dialog' => ['en', 'dialog', 'Dialog', 'Toast', 'Shown as'],
-        'Spanish toast' => ['es', 'toast', 'Aviso emergente', 'Diálogo', 'Se muestra como'],
-        'Spanish dialog' => ['es', 'dialog', 'Diálogo', 'Aviso emergente', 'Se muestra como'],
+        'English toast' => ['en', 'toast', 'Notice stack', 'Dialog', 'Shown as'],
+        'English dialog' => ['en', 'dialog', 'Dialog', 'Notice stack', 'Shown as'],
+        'Spanish toast' => ['es', 'toast', 'Pila de avisos', 'Diálogo', 'Se muestra como'],
+        'Spanish dialog' => ['es', 'dialog', 'Diálogo', 'Pila de avisos', 'Se muestra como'],
     ]);
 
     it('shows translated placeholders for a deleted author, no end date, no button and no image', function (

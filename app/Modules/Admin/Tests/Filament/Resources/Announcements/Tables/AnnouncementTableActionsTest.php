@@ -260,7 +260,7 @@ describe('with the announcements manager role', function (): void {
 
         $testable = mountAnnouncementRowAction('preview', $announcement);
 
-        $testable->__call('assertMountedActionModalSee', [['Shown as toast', $announcement->title]]);
+        $testable->__call('assertMountedActionModalSee', [['Shown as notice stack', $announcement->title]]);
         $testable->__call('assertMountedActionModalDontSee', ['Understood']);
     });
 
@@ -322,7 +322,7 @@ describe('with the announcements manager role', function (): void {
     })->with([
         'English toast' => [
             'en', AnnouncementDisplay::Toast, true,
-            'Shown as toast to everyone', 'remains hidden once closed', 'Close (disabled in preview)', 'Banner preview', 'Close',
+            'Shown as notice stack to everyone', 'remains hidden once closed', 'Close (disabled in preview)', 'Banner preview', 'Close',
         ],
         'English dialog' => [
             'en', AnnouncementDisplay::Dialog, false,
@@ -330,7 +330,7 @@ describe('with the announcements manager role', function (): void {
         ],
         'Spanish toast' => [
             'es', AnnouncementDisplay::Toast, false,
-            'Se muestra como aviso emergente para todos', 'vuelve a aparecer en la siguiente sesión después de cerrarlo',
+            'Se muestra como pila de avisos para todos', 'vuelve a aparecer en la siguiente sesión después de cerrarlo',
             'Cerrar (desactivado en la vista previa)', 'Vista previa del anuncio', 'Cerrar',
         ],
         'Spanish dialog' => [

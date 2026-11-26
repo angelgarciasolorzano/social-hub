@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
@@ -18,9 +19,32 @@ it('only supports the all, authenticated and without two factor audiences and re
         ->and(fn (): AnnouncementAudience => AnnouncementAudience::from('guests'))->toThrow(ValueError::class);
 });
 
-it('only supports the toast and dialog displays and rejects any other', function (): void {
-    expect(array_column(AnnouncementDisplay::cases(), 'value'))->toBe(['toast', 'dialog'])
+it('only supports the toast, card, dialog and banner displays and rejects any other', function (): void {
+    expect(array_column(AnnouncementDisplay::cases(), 'value'))->toBe(['toast', 'card', 'dialog', 'banner'])
         ->and(fn (): AnnouncementDisplay => AnnouncementDisplay::from('popup'))->toThrow(ValueError::class);
+});
+
+it('caps how many announcements of each display are shown at once', function (AnnouncementDisplay $announcementDisplay, int $maxVisible): void {
+    expect($announcementDisplay->maxVisible())->toBe($maxVisible);
+})->with([
+    'toast' => [AnnouncementDisplay::Toast, 3],
+    'card' => [AnnouncementDisplay::Card, 1],
+    'dialog' => [AnnouncementDisplay::Dialog, 1],
+    'banner' => [AnnouncementDisplay::Banner, 1],
+]);
+
+it('only shows the banner to guests', function (AnnouncementDisplay $announcementDisplay, bool $isForGuests): void {
+    expect($announcementDisplay->isForGuests())->toBe($isForGuests);
+})->with([
+    'toast' => [AnnouncementDisplay::Toast, false],
+    'card' => [AnnouncementDisplay::Card, false],
+    'dialog' => [AnnouncementDisplay::Dialog, false],
+    'banner' => [AnnouncementDisplay::Banner, true],
+]);
+
+it('only supports the feature, maintenance, security and community categories and rejects any other', function (): void {
+    expect(array_column(AnnouncementCategory::cases(), 'value'))->toBe(['feature', 'maintenance', 'security', 'community'])
+        ->and(fn (): AnnouncementCategory => AnnouncementCategory::from('news'))->toThrow(ValueError::class);
 });
 
 it('only supports the draft, in review, approved and rejected statuses and rejects any other', function (): void {
@@ -60,7 +84,7 @@ it('ranks critical above warning and warning above info', function (): void {
         ->and(AnnouncementType::Warning->severity())->toBeGreaterThan(AnnouncementType::Info->severity());
 });
 
-it('gives every case a readable label', function (AnnouncementType|AnnouncementAudience|AnnouncementDisplay $case, string $label): void {
+it('gives every case a readable label', function (AnnouncementType|AnnouncementAudience|AnnouncementDisplay|AnnouncementCategory $case, string $label): void {
     expect($case->label())->toBe($label);
 })->with([
     'info' => [AnnouncementType::Info, 'Information'],
@@ -69,8 +93,14 @@ it('gives every case a readable label', function (AnnouncementType|AnnouncementA
     'all' => [AnnouncementAudience::All, 'Everyone'],
     'authenticated' => [AnnouncementAudience::Authenticated, 'Signed-in users'],
     'without two factor' => [AnnouncementAudience::WithoutTwoFactor, 'Users without two-factor authentication'],
-    'toast' => [AnnouncementDisplay::Toast, 'Toast'],
+    'toast' => [AnnouncementDisplay::Toast, 'Notice stack'],
+    'card' => [AnnouncementDisplay::Card, 'News card'],
     'dialog' => [AnnouncementDisplay::Dialog, 'Dialog'],
+    'banner' => [AnnouncementDisplay::Banner, 'Guest banner'],
+    'feature' => [AnnouncementCategory::Feature, 'New feature'],
+    'maintenance' => [AnnouncementCategory::Maintenance, 'Maintenance'],
+    'security' => [AnnouncementCategory::Security, 'Security'],
+    'community' => [AnnouncementCategory::Community, 'Community'],
 ]);
 
 it('returns announcement type labels in the selected locale', function (string $locale, AnnouncementType $announcementType, string $label): void {
@@ -122,10 +152,35 @@ it('returns announcement display labels in the selected locale', function (strin
         app()->setLocale($originalLocale);
     }
 })->with([
-    'toast in English' => ['en', AnnouncementDisplay::Toast, 'Toast'],
+    'toast in English' => ['en', AnnouncementDisplay::Toast, 'Notice stack'],
+    'card in English' => ['en', AnnouncementDisplay::Card, 'News card'],
     'dialog in English' => ['en', AnnouncementDisplay::Dialog, 'Dialog'],
-    'toast in Spanish' => ['es', AnnouncementDisplay::Toast, 'Aviso emergente'],
+    'banner in English' => ['en', AnnouncementDisplay::Banner, 'Guest banner'],
+    'toast in Spanish' => ['es', AnnouncementDisplay::Toast, 'Pila de avisos'],
+    'card in Spanish' => ['es', AnnouncementDisplay::Card, 'Tarjeta de novedad'],
     'dialog in Spanish' => ['es', AnnouncementDisplay::Dialog, 'Diálogo'],
+    'banner in Spanish' => ['es', AnnouncementDisplay::Banner, 'Barra para invitados'],
+]);
+
+it('returns announcement category labels in the selected locale', function (string $locale, AnnouncementCategory $announcementCategory, string $label): void {
+    $originalLocale = app()->getLocale();
+
+    try {
+        app()->setLocale($locale);
+
+        expect($announcementCategory->label())->toBe($label);
+    } finally {
+        app()->setLocale($originalLocale);
+    }
+})->with([
+    'feature in English' => ['en', AnnouncementCategory::Feature, 'New feature'],
+    'maintenance in English' => ['en', AnnouncementCategory::Maintenance, 'Maintenance'],
+    'security in English' => ['en', AnnouncementCategory::Security, 'Security'],
+    'community in English' => ['en', AnnouncementCategory::Community, 'Community'],
+    'feature in Spanish' => ['es', AnnouncementCategory::Feature, 'Novedad'],
+    'maintenance in Spanish' => ['es', AnnouncementCategory::Maintenance, 'Mantenimiento'],
+    'security in Spanish' => ['es', AnnouncementCategory::Security, 'Seguridad'],
+    'community in Spanish' => ['es', AnnouncementCategory::Community, 'Comunidad'],
 ]);
 
 it('returns announcement display descriptions in the selected locale', function (string $locale, AnnouncementDisplay $announcementDisplay, string $description): void {
@@ -139,8 +194,8 @@ it('returns announcement display descriptions in the selected locale', function 
         app()->setLocale($originalLocale);
     }
 })->with([
-    'toast description in English' => ['en', AnnouncementDisplay::Toast, 'A floating notice that does not interrupt. Best for news and routine notices.'],
-    'dialog description in English' => ['en', AnnouncementDisplay::Dialog, 'A window the user must close before going on. Keep it for urgent notices.'],
-    'toast description in Spanish' => ['es', AnnouncementDisplay::Toast, 'Aviso flotante que no interrumpe. Ideal para noticias y avisos rutinarios.'],
-    'dialog description in Spanish' => ['es', AnnouncementDisplay::Dialog, 'Ventana que el usuario debe cerrar para continuar. Resérvala para avisos urgentes.'],
+    'toast description in English' => ['en', AnnouncementDisplay::Toast, 'Short text notices shown one at a time with a counter. Best for maintenance, slowdowns and quick changes; no image.'],
+    'dialog description in English' => ['en', AnnouncementDisplay::Dialog, 'A window the user must close before going on. Keep it for critical notices that need an action.'],
+    'toast description in Spanish' => ['es', AnnouncementDisplay::Toast, 'Avisos breves de solo texto que se muestran de uno en uno con un contador. Ideal para mantenimientos, lentitud y cambios puntuales; sin imagen.'],
+    'dialog description in Spanish' => ['es', AnnouncementDisplay::Dialog, 'Ventana que el usuario debe cerrar para continuar. Resérvala para avisos críticos que piden una acción.'],
 ]);
