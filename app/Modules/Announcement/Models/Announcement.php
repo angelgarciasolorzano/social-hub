@@ -6,6 +6,7 @@ namespace App\Modules\Announcement\Models;
 
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
@@ -35,6 +36,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property string $title
  * @property string $body
  * @property AnnouncementType $type
+ * @property AnnouncementCategory $category
  * @property AnnouncementAudience $audience
  * @property AnnouncementDisplay $display
  * @property AnnouncementStatus $status
@@ -58,6 +60,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
     'title',
     'body',
     'type',
+    'category',
     'audience',
     'display',
     'starts_at',
@@ -109,6 +112,7 @@ class Announcement extends Model implements HasMedia
     {
         return [
             'type' => AnnouncementType::class,
+            'category' => AnnouncementCategory::class,
             'audience' => AnnouncementAudience::class,
             'display' => AnnouncementDisplay::class,
             'status' => AnnouncementStatus::class,

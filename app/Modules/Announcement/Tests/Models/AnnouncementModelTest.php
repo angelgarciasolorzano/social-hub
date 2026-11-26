@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Database\Factories\AnnouncementReviewFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
@@ -148,6 +149,37 @@ it('reads an announcement created without display as a toast', function (): void
     $attributes = announcementFactory()->makeOne()->only(['title', 'body', 'type', 'audience', 'starts_at', 'ends_at', 'is_dismissible']);
 
     expect(Announcement::query()->create($attributes)->refresh()->display)->toBe(AnnouncementDisplay::Toast);
+});
+
+it('reads an announcement created without category as a new feature', function (): void {
+    $attributes = announcementFactory()->makeOne()->only(['title', 'body', 'type', 'audience', 'starts_at', 'ends_at', 'is_dismissible']);
+
+    expect(Announcement::query()->create($attributes)->refresh()->category)->toBe(AnnouncementCategory::Feature);
+});
+
+it('casts each persisted category to its enum', function (AnnouncementCategory $announcementCategory): void {
+    expect(announcementFactory()->ofCategory($announcementCategory)->createOne()->refresh()->category)->toBe($announcementCategory);
+})->with(AnnouncementCategory::cases());
+
+it('rejects a category outside the enum', function (): void {
+    $announcement = announcementFactory()->createOne();
+
+    expect(fn (): bool => $announcement->forceFill(['category' => 'news'])->save())->toThrow(ValueError::class);
+});
+
+it('shows an announcement as a news card with the asCard state', function (): void {
+    expect(announcementFactory()->asCard()->createOne()->refresh()->display)->toBe(AnnouncementDisplay::Card);
+});
+
+it('shows an announcement as a guest banner for everyone with the asBanner state', function (): void {
+    $announcement = announcementFactory()
+        ->forAudience(AnnouncementAudience::Authenticated)
+        ->asBanner()
+        ->createOne()
+        ->refresh();
+
+    expect($announcement->display)->toBe(AnnouncementDisplay::Banner)
+        ->and($announcement->audience)->toBe(AnnouncementAudience::All);
 });
 
 it('rejects a display outside the enum', function (): void {

@@ -163,11 +163,11 @@
     },
     {
       "id": "TASK-004",
-      "title": "Update the announcement model and factory",
-      "description": "* **Modelo:** quita `is_dismissible` de `#[Fillable]`, casts y PHPDoc; agrega `category` con cast a `AnnouncementCategory`. El scope `dismissibleBy` se reemplaza por `availableTo` (todo anuncio se puede cerrar).\n* **Factory:** quita `notDismissible()`; agrega `category` en `definition()` y los estados `asBanner()` (audiencia `All`) y `asCard()`.",
+      "title": "Add the category to the announcement model and factory",
+      "description": "* **Modelo:** agrega `category` a `#[Fillable]`, a los casts (`AnnouncementCategory`) y al PHPDoc.\n* **Factory:** `definition()` elige una categoría al azar; nuevos estados `asCard()`, `asBanner()` (también fija la audiencia en `All`) y `ofCategory()`.\n\n`is_dismissible`, el estado `notDismissible()` y el scope `dismissibleBy` **se quedan**: los usan la data, el servicio, la policy, el resource, el seeder, el panel y sus pruebas. Se quitan en TASK-039.",
       "type": "feature",
       "priority": "P0",
-      "effort": "M",
+      "effort": "S",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
         "TASK-002",
@@ -180,8 +180,8 @@
       ],
       "filesToCreate": [],
       "acceptanceCriteria": [
-        "Un anuncio creado con la factory tiene `category` como enum y no tiene `is_dismissible`.",
-        "`asBanner()` siempre deja la audiencia en `All`; asignar `is_dismissible` ya no llega a la base."
+        "Un anuncio de la factory tiene `category` como enum; uno creado sin categoría se lee como `Feature`.",
+        "Guardar una categoría fuera del enum lanza `ValueError`; `asBanner()` deja la audiencia en `All` aunque antes se pidiera otra."
       ],
       "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php",
       "filesToDelete": [],
@@ -1177,14 +1177,8 @@
       "effort": "S",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-004",
-        "TASK-006",
-        "TASK-007",
-        "TASK-008",
-        "TASK-009",
-        "TASK-012",
-        "TASK-015",
-        "TASK-037"
+        "TASK-037",
+        "TASK-039"
       ],
       "filesToModify": [
         "app/Modules/Announcement/Tests/Database/AnnouncementMigrationTest.php",
@@ -1203,6 +1197,46 @@
         "app/Modules/Announcement/Tests/Database/AnnouncementMigrationTest.php",
         "app/Modules/Announcement/Tests/Database/AnnouncementDisplayMigrationTest.php",
         "app/Modules/Announcement/Database/Migrations/2026_11_27_000000_drop_is_dismissible_from_announcements_table.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-039",
+      "title": "Remove is_dismissible from the model and factory",
+      "description": "Cuando la data (TASK-006), el servicio (TASK-007), la policy (TASK-008), el resource (TASK-009), el endpoint (TASK-011, TASK-024), el seeder (TASK-012) y el panel (TASK-013 a TASK-016) ya no usan `is_dismissible`:\n\n* el modelo la quita de `#[Fillable]`, de los casts y del PHPDoc, y borra el scope `dismissibleBy`;\n* la factory borra el estado `notDismissible()` y la columna de `definition()`;\n* la prueba del modelo deja de usarlos.",
+      "type": "chore",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-006",
+        "TASK-007",
+        "TASK-008",
+        "TASK-009",
+        "TASK-011",
+        "TASK-012",
+        "TASK-013",
+        "TASK-014",
+        "TASK-015",
+        "TASK-016",
+        "TASK-024"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Models/Announcement.php",
+        "app/Modules/Announcement/Database/Factories/AnnouncementFactory.php",
+        "app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "`grep -rn \"is_dismissible\\|notDismissible\\|dismissibleBy\" app` solo encuentra migraciones y sus pruebas.",
+        "Las pruebas del módulo y del panel siguen pasando."
+      ],
+      "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests app/Modules/Admin/Tests/Filament/Resources/Announcements",
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Announcement/Models/Announcement.php",
+        "app/Modules/Announcement/Database/Factories/AnnouncementFactory.php",
+        "app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php"
       ],
       "review": "claude"
     }
@@ -1261,7 +1295,7 @@
     ]
   ],
   "executionSummary": {
-    "taskCount": 38,
+    "taskCount": 39,
     "layers": [
       [
         "TASK-001",
@@ -1314,8 +1348,7 @@
       ],
       [
         "TASK-021",
-        "TASK-022",
-        "TASK-038"
+        "TASK-022"
       ],
       [
         "TASK-023",
@@ -1326,7 +1359,11 @@
       ],
       [
         "TASK-026",
-        "TASK-028"
+        "TASK-028",
+        "TASK-039"
+      ],
+      [
+        "TASK-038"
       ],
       [
         "TASK-027"
@@ -1346,7 +1383,8 @@
       "TASK-022",
       "TASK-023",
       "TASK-024",
-      "TASK-028",
+      "TASK-039",
+      "TASK-038",
       "TASK-027"
     ]
   },
@@ -1488,14 +1526,21 @@
       "TASK-016"
     ],
     "TASK-038": [
-      "TASK-004",
+      "TASK-037",
+      "TASK-039"
+    ],
+    "TASK-039": [
       "TASK-006",
       "TASK-007",
       "TASK-008",
       "TASK-009",
+      "TASK-011",
       "TASK-012",
+      "TASK-013",
+      "TASK-014",
       "TASK-015",
-      "TASK-037"
+      "TASK-016",
+      "TASK-024"
     ]
   }
 }

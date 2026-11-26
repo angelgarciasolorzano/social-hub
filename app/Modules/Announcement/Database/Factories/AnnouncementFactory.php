@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Announcement\Database\Factories;
 
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
@@ -47,6 +48,7 @@ class AnnouncementFactory extends Factory
             'title' => fake()->sentence(4),
             'body' => '<p>'.fake()->paragraph().'</p>',
             'type' => fake()->randomElement(AnnouncementType::cases()),
+            'category' => fake()->randomElement(AnnouncementCategory::cases()),
             'audience' => AnnouncementAudience::All,
             'display' => AnnouncementDisplay::Toast,
             'starts_at' => now()->subDays(random_int(1, 5)),
@@ -137,6 +139,37 @@ class AnnouncementFactory extends Factory
     {
         return $this->state(fn (): array => [
             'display' => AnnouncementDisplay::Dialog,
+        ]);
+    }
+
+    /**
+     * An announcement shown as a news card, in a corner of the page or at the top of the home feed.
+     */
+    public function asCard(): static
+    {
+        return $this->state(fn (): array => [
+            'display' => AnnouncementDisplay::Card,
+        ]);
+    }
+
+    /**
+     * An announcement shown as the guest banner of the landing page, which always targets everyone.
+     */
+    public function asBanner(): static
+    {
+        return $this->state(fn (): array => [
+            'display' => AnnouncementDisplay::Banner,
+            'audience' => AnnouncementAudience::All,
+        ]);
+    }
+
+    /**
+     * An announcement filed under the given category.
+     */
+    public function ofCategory(AnnouncementCategory $announcementCategory): static
+    {
+        return $this->state(fn (): array => [
+            'category' => $announcementCategory,
         ]);
     }
 

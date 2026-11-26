@@ -190,13 +190,15 @@ Migración nueva en el módulo, generada con `make:migration`: agrega `category`
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Database`
 
-### TASK-004: Update the announcement model and factory
+### TASK-004: Add the category to the announcement model and factory
 
-* **Modelo:** quita `is_dismissible` de `#[Fillable]`, casts y PHPDoc; agrega `category` con cast a `AnnouncementCategory`. El scope `dismissibleBy` se reemplaza por `availableTo` (todo anuncio se puede cerrar).
-* **Factory:** quita `notDismissible()`; agrega `category` en `definition()` y los estados `asBanner()` (audiencia `All`) y `asCard()`.
+* **Modelo:** agrega `category` a `#[Fillable]`, a los casts (`AnnouncementCategory`) y al PHPDoc.
+* **Factory:** `definition()` elige una categoría al azar; nuevos estados `asCard()`, `asBanner()` (también fija la audiencia en `All`) y `ofCategory()`.
+
+`is_dismissible`, el estado `notDismissible()` y el scope `dismissibleBy` **se quedan**: los usan la data, el servicio, la policy, el resource, el seeder, el panel y sus pruebas. Se quitan en TASK-039.
 
 **Type:** feature  
-**Effort:** M  
+**Effort:** S  
 **Agent:** laravel-senior-engineer  
 **Priority:** P0  
 **Depends on:** TASK-002, TASK-003  
@@ -210,8 +212,8 @@ Migración nueva en el módulo, generada con `make:migration`: agrega `category`
 
 **Acceptance Criteria:**
 
-1. Un anuncio creado con la factory tiene `category` como enum y no tiene `is_dismissible`.
-2. `asBanner()` siempre deja la audiencia en `All`; asignar `is_dismissible` ya no llega a la base.
+1. Un anuncio de la factory tiene `category` como enum; uno creado sin categoría se lee como `Feature`.
+2. Guardar una categoría fuera del enum lanza `ValueError`; `asBanner()` deja la audiencia en `All` aunque antes se pidiera otra.
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php`
 
@@ -1061,7 +1063,7 @@ Cuando ningún archivo lee `is_dismissible` (modelo, factory, data, servicio, po
 **Effort:** S  
 **Agent:** laravel-senior-engineer  
 **Priority:** P2  
-**Depends on:** TASK-004, TASK-006, TASK-007, TASK-008, TASK-009, TASK-012, TASK-015, TASK-037  
+**Depends on:** TASK-037, TASK-039  
 **Review:** claude
 
 **writeScope:**
@@ -1076,6 +1078,34 @@ Cuando ningún archivo lee `is_dismissible` (modelo, factory, data, servicio, po
 2. El rollback la restaura con `true` en los anuncios existentes.
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests`
+
+### TASK-039: Remove is_dismissible from the model and factory
+
+Cuando la data (TASK-006), el servicio (TASK-007), la policy (TASK-008), el resource (TASK-009), el endpoint (TASK-011, TASK-024), el seeder (TASK-012) y el panel (TASK-013 a TASK-016) ya no usan `is_dismissible`:
+
+* el modelo la quita de `#[Fillable]`, de los casts y del PHPDoc, y borra el scope `dismissibleBy`;
+* la factory borra el estado `notDismissible()` y la columna de `definition()`;
+* la prueba del modelo deja de usarlos.
+
+**Type:** chore  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P2  
+**Depends on:** TASK-006, TASK-007, TASK-008, TASK-009, TASK-011, TASK-012, TASK-013, TASK-014, TASK-015, TASK-016, TASK-024  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Announcement/Models/Announcement.php`
+- `app/Modules/Announcement/Database/Factories/AnnouncementFactory.php`
+- `app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php`
+
+**Acceptance Criteria:**
+
+1. `grep -rn "is_dismissible\|notDismissible\|dismissibleBy" app` solo encuentra migraciones y sus pruebas.
+2. Las pruebas del módulo y del panel siguen pasando.
+
+**validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests app/Modules/Admin/Tests/Filament/Resources/Announcements`
 
 ## Failure Modes
 
@@ -1111,7 +1141,7 @@ Cuando ningún archivo lee `is_dismissible` (modelo, factory, data, servicio, po
 
 ## Execution Summary
 
-- **Tareas:** 38
+- **Tareas:** 39
 - **Capa 1:** TASK-001, TASK-003, TASK-029
 - **Capa 2:** TASK-002, TASK-030
 - **Capa 3:** TASK-004, TASK-006
@@ -1122,12 +1152,13 @@ Cuando ningún archivo lee `is_dismissible` (modelo, factory, data, servicio, po
 - **Capa 8:** TASK-017, TASK-036
 - **Capa 9:** TASK-016, TASK-018
 - **Capa 10:** TASK-019, TASK-020, TASK-037
-- **Capa 11:** TASK-021, TASK-022, TASK-038
+- **Capa 11:** TASK-021, TASK-022
 - **Capa 12:** TASK-023, TASK-025
 - **Capa 13:** TASK-024
-- **Capa 14:** TASK-026, TASK-028
-- **Capa 15:** TASK-027
-- **Ruta crítica:** TASK-001 → TASK-002 → TASK-004 → TASK-005 → TASK-031 → TASK-032 → TASK-010 → TASK-017 → TASK-018 → TASK-020 → TASK-022 → TASK-023 → TASK-024 → TASK-028 → TASK-027
+- **Capa 14:** TASK-026, TASK-028, TASK-039
+- **Capa 15:** TASK-038
+- **Capa 16:** TASK-027
+- **Ruta crítica:** TASK-001 → TASK-002 → TASK-004 → TASK-005 → TASK-031 → TASK-032 → TASK-010 → TASK-017 → TASK-018 → TASK-020 → TASK-022 → TASK-023 → TASK-024 → TASK-039 → TASK-038 → TASK-027
 
 ## Task Dependencies
 
@@ -1170,4 +1201,5 @@ Cuando ningún archivo lee `is_dismissible` (modelo, factory, data, servicio, po
 | TASK-035 | TASK-001, TASK-013, TASK-034 |
 | TASK-036 | TASK-035 |
 | TASK-037 | TASK-013, TASK-014, TASK-016 |
-| TASK-038 | TASK-004, TASK-006, TASK-007, TASK-008, TASK-009, TASK-012, TASK-015, TASK-037 |
+| TASK-038 | TASK-037, TASK-039 |
+| TASK-039 | TASK-006, TASK-007, TASK-008, TASK-009, TASK-011, TASK-012, TASK-013, TASK-014, TASK-015, TASK-016, TASK-024 |
