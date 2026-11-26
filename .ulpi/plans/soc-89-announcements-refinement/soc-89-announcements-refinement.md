@@ -677,6 +677,8 @@ Para compilar sin el toast: `SystemAnnouncements` ya monta la pila (sin sonner) 
 
 `AnnouncementDialog.tsx` sigue el diseño C del lienzo: imagen arriba, etiqueta del tipo, título, texto y un pie con "Ahora no" y la acción principal (o "Entendido" si no hay botón). Se muestra la X del dialog y todos los textos pasan por `t()`.
 
+`SystemAnnouncements` le pasa `t`, porque el dialog vive fuera del árbol de la página.
+
 **Type:** feature  
 **Effort:** S  
 **Agent:** react-vite-tailwind-engineer  

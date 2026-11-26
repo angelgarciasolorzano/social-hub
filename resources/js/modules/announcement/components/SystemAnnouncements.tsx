@@ -33,6 +33,7 @@ function SystemAnnouncements(props: SystemAnnouncementsProps): JSX.Element {
           announcement={shownDialogAnnouncement}
           key={shownDialogAnnouncement.id}
           onClose={closeAnnouncement}
+          t={t}
         />
       )}
     </>

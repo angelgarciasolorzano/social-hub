@@ -701,7 +701,7 @@
     {
       "id": "TASK-022",
       "title": "Redesign the announcement dialog",
-      "description": "`AnnouncementDialog.tsx` sigue el diseño C del lienzo: imagen arriba, etiqueta del tipo, título, texto y un pie con \"Ahora no\" y la acción principal (o \"Entendido\" si no hay botón). Se muestra la X del dialog y todos los textos pasan por `t()`.",
+      "description": "`AnnouncementDialog.tsx` sigue el diseño C del lienzo: imagen arriba, etiqueta del tipo, título, texto y un pie con \"Ahora no\" y la acción principal (o \"Entendido\" si no hay botón). Se muestra la X del dialog y todos los textos pasan por `t()`.\n\n`SystemAnnouncements` le pasa `t`, porque el dialog vive fuera del árbol de la página.",
       "type": "feature",
       "priority": "P1",
       "effort": "S",
