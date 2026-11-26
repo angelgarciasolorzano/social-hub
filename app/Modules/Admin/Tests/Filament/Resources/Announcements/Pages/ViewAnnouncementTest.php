@@ -74,7 +74,6 @@ describe('with the announcements manager role', function (): void {
             ->ofType(AnnouncementType::Critical)
             ->forAudience(AnnouncementAudience::WithoutTwoFactor)
             ->withButton()
-            ->notDismissible()
             ->createdBy($user)
             ->createOne(['body' => '<p>Activa la <strong>verificación en dos pasos</strong>.</p>']);
         $announcement->addMedia(UploadedFile::fake()->image('banner.jpg'))

@@ -275,23 +275,36 @@ describe('with the announcements manager role', function (): void {
     });
 
     it('previews a dialog with its close button and without dangerous HTML', function (): void {
-        $announcement = tableActionAnnouncementFactory()->asDialog()->withButton()->notDismissible()->createOne([
+        $announcement = tableActionAnnouncementFactory()->asDialog()->withButton()->createOne([
             'body' => '<p>Aviso <strong>urgente</strong></p><script>alert("dialog")</script>',
         ]);
 
         $testable = mountAnnouncementRowAction('preview', $announcement);
 
-        $testable->__call('assertMountedActionModalSee', [['Shown as dialog', 'Understood', (string) $announcement->button_label, 'comes back in the next session']]);
+        $testable->__call('assertMountedActionModalSee', [['Shown as dialog', 'Understood', (string) $announcement->button_label, 'Close (disabled in preview)']]);
         $testable->__call('assertMountedActionModalSeeHtml', ['<strong>urgente</strong>']);
         $testable->__call('assertMountedActionModalDontSeeHtml', ['<script>alert("dialog")']);
+    });
+
+    it('previews a news card with its category and a guest banner with its category', function (): void {
+        $announcement = tableActionAnnouncementFactory()->asCard()->ofCategory(AnnouncementCategory::Maintenance)->withButton()->createOne();
+        $banner = tableActionAnnouncementFactory()->asBanner()->ofCategory(AnnouncementCategory::Community)->createOne([
+            'body' => '<p>Barra <em>para invitados</em></p><script>alert("banner")</script>',
+        ]);
+
+        $cardPreview = mountAnnouncementRowAction('preview', $announcement);
+        $cardPreview->__call('assertMountedActionModalSee', [['Shown as news card', 'Maintenance', $announcement->title, (string) $announcement->button_label, 'Understood']]);
+
+        $bannerPreview = mountAnnouncementRowAction('preview', $banner);
+        $bannerPreview->__call('assertMountedActionModalSee', [['Shown as guest banner to everyone', 'Community', $banner->title]]);
+        $bannerPreview->__call('assertMountedActionModalSeeHtml', ['<em>para invitados</em>']);
+        $bannerPreview->__call('assertMountedActionModalDontSeeHtml', ['<script>alert("banner")']);
     });
 
     it('localizes static preview copy while preserving announcement content', function (
         string $locale,
         AnnouncementDisplay $announcementDisplay,
-        bool $isDismissible,
         string $shownAs,
-        string $dismissalBehavior,
         string $presentationLabel,
         string $previewHeading,
         string $closeLabel,
@@ -308,7 +321,6 @@ describe('with the announcements manager role', function (): void {
                 'button_label' => 'Admin-authored button label',
                 'button_url' => 'https://example.com/details',
                 'display' => $announcementDisplay,
-                'is_dismissible' => $isDismissible,
             ]);
 
             $testable = mountAnnouncementRowAction('preview', $announcement);
@@ -317,7 +329,6 @@ describe('with the announcements manager role', function (): void {
                 $announcement->title,
                 (string) $announcement->button_label,
                 $shownAs,
-                $dismissalBehavior,
                 $presentationLabel,
                 $previewHeading,
                 $closeLabel,
@@ -331,21 +342,20 @@ describe('with the announcements manager role', function (): void {
         }
     })->with([
         'English toast' => [
-            'en', AnnouncementDisplay::Toast, true,
-            'Shown as notice stack to everyone', 'remains hidden once closed', 'Close (disabled in preview)', 'Banner preview', 'Close',
+            'en', AnnouncementDisplay::Toast,
+            'Shown as notice stack to everyone', 'Close (disabled in preview)', 'Banner preview', 'Close',
         ],
         'English dialog' => [
-            'en', AnnouncementDisplay::Dialog, false,
-            'Shown as dialog to everyone', 'comes back in the next session after being closed', 'Understood', 'Banner preview', 'Close',
+            'en', AnnouncementDisplay::Dialog,
+            'Shown as dialog to everyone', 'Understood', 'Banner preview', 'Close',
         ],
         'Spanish toast' => [
-            'es', AnnouncementDisplay::Toast, false,
-            'Se muestra como pila de avisos para todos', 'vuelve a aparecer en la siguiente sesión después de cerrarlo',
-            'Cerrar (desactivado en la vista previa)', 'Vista previa del anuncio', 'Cerrar',
+            'es', AnnouncementDisplay::Toast,
+            'Se muestra como pila de avisos para todos', 'Cerrar (desactivado en la vista previa)', 'Vista previa del anuncio', 'Cerrar',
         ],
         'Spanish dialog' => [
-            'es', AnnouncementDisplay::Dialog, true,
-            'Se muestra como diálogo para todos', 'permanece oculto después de cerrarlo', 'Entendido', 'Vista previa del anuncio', 'Cerrar',
+            'es', AnnouncementDisplay::Dialog,
+            'Se muestra como diálogo para todos', 'Entendido', 'Vista previa del anuncio', 'Cerrar',
         ],
     ]);
 });

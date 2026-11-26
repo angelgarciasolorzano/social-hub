@@ -512,13 +512,15 @@ Las pruebas de la vista previa que todavía usan `is_dismissible` se cambian en 
 
 ### TASK-016: Match the admin preview to the new designs
 
-`preview.blade.php` dibuja la vista previa según `display`, con los estilos neutrales del lienzo: barra (A), pila con contador (B2), tarjeta de esquina con imagen y categoría (B3) y dialog (C). El color del tipo solo va en el icono o la etiqueta. Muestra una vista previa por idioma (original y traducciones).
+`preview.blade.php` dibuja la vista previa según `display`, con los estilos neutrales del lienzo: barra (A), pila con contador (B2), tarjeta de esquina con imagen y categoría (B3) y dialog (C). El color del tipo solo va en el icono o la etiqueta. La barra usa la categoría como etiqueta y la tarjeta la muestra en una insignia. La nota "permanece oculto / vuelve en la siguiente sesión" desaparece.
+
+La vista previa por idioma pasa a TASK-042, porque necesita TASK-031.
 
 **Type:** feature  
 **Effort:** M  
 **Agent:** laravel-senior-engineer  
 **Priority:** P2  
-**Depends on:** TASK-002, TASK-031, TASK-036  
+**Depends on:** TASK-002, TASK-013  
 **Review:** claude
 
 **writeScope:**
@@ -805,7 +807,7 @@ La request queda huérfana hasta TASK-028.
 **Effort:** S  
 **Agent:** general-purpose  
 **Priority:** P3  
-**Depends on:** TASK-015, TASK-016, TASK-026, TASK-028, TASK-037, TASK-038, TASK-041  
+**Depends on:** TASK-015, TASK-016, TASK-026, TASK-028, TASK-037, TASK-038, TASK-041, TASK-042  
 **Review:** claude
 
 **writeScope:**
@@ -1176,6 +1178,29 @@ Con `HasTranslations` en el modelo (TASK-031):
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages`
 
+### TASK-042: Preview each language of an announcement in the admin panel
+
+Con `HasTranslations` en el modelo (TASK-031) y las pestañas del formulario (TASK-036), la vista previa del panel muestra una pestaña por idioma: el original y cada traducción, con `getTranslation()`.
+
+**Type:** feature  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P3  
+**Depends on:** TASK-016, TASK-036  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Admin/UI/Views/filament/announcements/preview.blade.php`
+- `app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementTableActionsTest.php`
+
+**Acceptance Criteria:**
+
+1. La vista previa de un anuncio en `es` con traducción `en` muestra los dos textos.
+2. Sin traducciones, la vista previa se ve igual que hoy.
+
+**validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables`
+
 ## Failure Modes
 
 - **Columna borrada antes que el código:** `is_dismissible` se borra en TASK-038, después de que el modelo, la data, el servicio, la policy, el resource, el seeder y el panel dejen de usarla. Así cada paso deja el módulo en verde.
@@ -1210,17 +1235,17 @@ Con `HasTranslations` en el modelo (TASK-031):
 
 ## Execution Summary
 
-- **Tareas:** 41
+- **Tareas:** 42
 - **Capa 1:** TASK-001, TASK-003, TASK-029
 - **Capa 2:** TASK-002, TASK-030
 - **Capa 3:** TASK-004, TASK-006
 - **Capa 4:** TASK-005, TASK-007, TASK-008, TASK-009, TASK-013, TASK-014, TASK-033
-- **Capa 5:** TASK-010, TASK-011, TASK-012, TASK-015, TASK-031
-- **Capa 6:** TASK-017, TASK-032, TASK-034, TASK-040, TASK-041
+- **Capa 5:** TASK-010, TASK-011, TASK-012, TASK-015, TASK-016, TASK-031
+- **Capa 6:** TASK-017, TASK-032, TASK-034, TASK-037, TASK-040, TASK-041
 - **Capa 7:** TASK-018, TASK-035
 - **Capa 8:** TASK-019, TASK-020, TASK-036
-- **Capa 9:** TASK-016, TASK-021, TASK-022
-- **Capa 10:** TASK-023, TASK-025, TASK-037
+- **Capa 9:** TASK-021, TASK-022, TASK-042
+- **Capa 10:** TASK-023, TASK-025
 - **Capa 11:** TASK-024
 - **Capa 12:** TASK-026, TASK-028, TASK-039
 - **Capa 13:** TASK-038
@@ -1246,7 +1271,7 @@ Con `HasTranslations` en el modelo (TASK-031):
 | TASK-013 | TASK-001, TASK-006 |
 | TASK-014 | TASK-001, TASK-004 |
 | TASK-015 | TASK-007 |
-| TASK-016 | TASK-002, TASK-031, TASK-036 |
+| TASK-016 | TASK-002, TASK-013 |
 | TASK-017 | TASK-010 |
 | TASK-018 | TASK-009, TASK-017 |
 | TASK-019 | TASK-018 |
@@ -1257,7 +1282,7 @@ Con `HasTranslations` en el modelo (TASK-031):
 | TASK-024 | TASK-011, TASK-023 |
 | TASK-025 | TASK-021 |
 | TASK-026 | TASK-012, TASK-023, TASK-024, TASK-025, TASK-040 |
-| TASK-027 | TASK-015, TASK-016, TASK-026, TASK-028, TASK-037, TASK-038, TASK-041 |
+| TASK-027 | TASK-015, TASK-016, TASK-026, TASK-028, TASK-037, TASK-038, TASK-041, TASK-042 |
 | TASK-028 | TASK-024 |
 | TASK-029 | — |
 | TASK-030 | TASK-003 |
@@ -1272,3 +1297,4 @@ Con `HasTranslations` en el modelo (TASK-031):
 | TASK-039 | TASK-006, TASK-007, TASK-008, TASK-009, TASK-011, TASK-012, TASK-013, TASK-014, TASK-015, TASK-016, TASK-024 |
 | TASK-040 | TASK-012, TASK-031 |
 | TASK-041 | TASK-014, TASK-031 |
+| TASK-042 | TASK-016, TASK-036 |
