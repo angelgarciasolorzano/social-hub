@@ -8,6 +8,8 @@ import { IoLogoFacebook, IoLogoGithub, IoLogoLinkedin, IoLogoTwitch } from "reac
 import type { VariantProps } from "class-variance-authority";
 import { motion } from "motion/react";
 
+import AnnouncementBanner from "@/modules/announcement/components/AnnouncementBanner";
+
 import { AppLogoIcon } from "@/shared/components/logo";
 import { GradientText, LightRays, LogoLoop, ShinyText } from "@/shared/components/reactBits";
 import { Button } from "@/shared/components/shadcn/ui/button";
@@ -46,6 +48,8 @@ function Landing() {
       )}
 
       <div className="relative z-10 flex min-h-screen flex-col">
+        <AnnouncementBanner />
+
         <LandingHeader />
         <LandingBody resolvedAppearance={resolvedAppearance} />
         <LandingFooter resolvedAppearance={resolvedAppearance} />
