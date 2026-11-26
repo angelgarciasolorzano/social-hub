@@ -727,7 +727,7 @@
     {
       "id": "TASK-023",
       "title": "Orchestrate the announcements per page",
-      "description": "* **`SystemAnnouncements.tsx`:** monta la pila, la tarjeta de esquina (salvo en `home/Home`, donde va en el feed) y como máximo un dialog. La barra la monta la landing. La pila espera mientras hay un dialog abierto.\n* **`app.tsx`:** ya pasa `page.props` desde TASK-018; aquí solo deja de llamar a la sincronización si hiciera falta.\n* Se borra `useGuestDismissalSync.ts`.",
+      "description": "* **`SystemAnnouncements.tsx`:** monta la pila, la tarjeta de esquina (salvo en `home/Home`, donde va en el feed) y como máximo un dialog. La barra la monta la landing. La pila espera mientras hay un dialog abierto.\n* **`app.tsx`:** también pasa `page.component`, para saber si la página es el inicio.\n* `announcementDismissalStorage.ts` pierde `removeGuestDismissedIds`, que solo usaba la sincronización.\n* Se borra `useGuestDismissalSync.ts`.",
       "type": "feature",
       "priority": "P1",
       "effort": "M",

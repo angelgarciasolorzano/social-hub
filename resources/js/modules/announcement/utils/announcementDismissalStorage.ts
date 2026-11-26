@@ -1,7 +1,8 @@
 /**
  * The announcements closed in this browser, shared by every view that shows one (the guest banner, the notice stack,
  * the news card in a corner or in the feed, and the dialog), so a close in one of them hides the announcement in all.
- * A guest's closes also live in `localStorage`, since only the browser remembers them.
+ * A guest's closes also live in `localStorage`, since only the browser remembers them; they are never sent to the
+ * server, because the guest banner is the only announcement a guest sees and signed-in users never see it.
  */
 const GUEST_DISMISSED_KEY = "social-hub.announcements.dismissed";
 
@@ -117,32 +118,6 @@ export function addGuestDismissedId(announcementId: number): boolean {
     const storage = storageOf();
 
     storage?.setItem(GUEST_DISMISSED_KEY, JSON.stringify([...storedIds, announcementId]));
-
-    return storage !== null;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Forget the guest's closes the server has stored, keeping any that were not sent yet.
- *
- * @param announcementIds Ids that were sent to the server.
- * @returns Whether the stored list was updated.
- */
-export function removeGuestDismissedIds(announcementIds: number[]): boolean {
-  const pendingIds = readGuestDismissedIds().filter(
-    (storedId) => !announcementIds.includes(storedId),
-  );
-
-  try {
-    const storage = storageOf();
-
-    if (pendingIds.length === 0) {
-      storage?.removeItem(GUEST_DISMISSED_KEY);
-    } else {
-      storage?.setItem(GUEST_DISMISSED_KEY, JSON.stringify(pendingIds));
-    }
 
     return storage !== null;
   } catch {

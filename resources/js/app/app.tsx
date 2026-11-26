@@ -77,7 +77,7 @@ void createInertiaApp({
           initialUserId={authenticatedUserId}
         />
 
-        <SystemAnnouncements initialPageProps={page.props} />
+        <SystemAnnouncements initialComponent={page.component} initialPageProps={page.props} />
 
         {app}
 

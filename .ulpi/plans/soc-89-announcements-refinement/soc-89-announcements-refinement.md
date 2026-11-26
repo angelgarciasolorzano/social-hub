@@ -700,7 +700,8 @@ Para compilar sin el toast: `SystemAnnouncements` ya monta la pila (sin sonner) 
 ### TASK-023: Orchestrate the announcements per page
 
 * **`SystemAnnouncements.tsx`:** monta la pila, la tarjeta de esquina (salvo en `home/Home`, donde va en el feed) y como máximo un dialog. La barra la monta la landing. La pila espera mientras hay un dialog abierto.
-* **`app.tsx`:** ya pasa `page.props` desde TASK-018; aquí solo deja de llamar a la sincronización si hiciera falta.
+* **`app.tsx`:** también pasa `page.component`, para saber si la página es el inicio.
+* `announcementDismissalStorage.ts` pierde `removeGuestDismissedIds`, que solo usaba la sincronización.
 * Se borra `useGuestDismissalSync.ts`.
 
 **Type:** feature  
