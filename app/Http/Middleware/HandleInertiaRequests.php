@@ -82,8 +82,8 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * The system announcements the visitor should see now, serialized for the banner. The
-     * visibility rule lives in Announcement::visibleTo(); this only loads and serializes.
+     * The system announcements the visitor should see now, serialized for the banner. Which ones and how many
+     * of each presentation live in Announcement::shownTo(); this only serializes them.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -91,11 +91,7 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
 
-        $announcements = Announcement::query()
-            ->visibleTo($user instanceof User ? $user : null)
-            ->with('media')
-            ->get();
-
-        return AnnouncementBannerResource::collection($announcements)->resolve($request);
+        return AnnouncementBannerResource::collection(Announcement::shownTo($user instanceof User ? $user : null))
+            ->resolve($request);
     }
 }

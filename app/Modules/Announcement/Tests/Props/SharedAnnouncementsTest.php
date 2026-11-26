@@ -8,6 +8,7 @@ use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -107,6 +108,32 @@ it('shares the announcements for users without two-factor with a signed-in user 
             ->where('announcements.0.id', $forWithoutTwoFactor->id)
             ->where('announcements.1.id', $announcement->id)
         );
+});
+
+it('shares at most one dialog, three toasts and one card with a signed-in user', function (): void {
+    sharedAnnouncementFactory()->count(2)->asDialog()->create();
+    sharedAnnouncementFactory()->count(5)->create();
+    sharedAnnouncementFactory()->count(2)->asCard()->create();
+    sharedAnnouncementFactory()->asBanner()->createOne();
+
+    $this->actingAs(createUser())
+        ->get(route('home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $assert): Assert => $assert
+            ->has('announcements', 5)
+            ->where(
+                'announcements',
+                fn (Collection $announcements): bool => $announcements->countBy('display')->sortKeys()->all() === ['card' => 1, 'dialog' => 1, 'toast' => 3],
+            )
+        );
+});
+
+it('shares at most one banner with a guest', function (): void {
+    sharedAnnouncementFactory()->count(2)->asBanner()->create();
+
+    $this->get(route('login'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $assert): Assert => $assert->has('announcements', 1)->where('announcements.0.display', 'banner'));
 });
 
 it('does not share an announcement the user dismissed', function (): void {

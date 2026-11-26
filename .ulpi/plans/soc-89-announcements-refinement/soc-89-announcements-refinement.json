@@ -341,15 +341,14 @@
     {
       "id": "TASK-010",
       "title": "Share the capped announcements on every page",
-      "description": "`HandleInertiaRequests::sharedAnnouncements()` usa `Announcement::shownTo()` en lugar de `visibleTo()->limit()`. El texto sale en el idioma de la petición gracias al resource (TASK-032).",
+      "description": "`HandleInertiaRequests::sharedAnnouncements()` usa `Announcement::shownTo()` en lugar de `visibleTo()->limit()`. El texto en el idioma de la petición llega después con el resource (TASK-032), que también prueba esta prop en inglés.",
       "type": "feature",
       "priority": "P1",
       "effort": "S",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
         "TASK-005",
-        "TASK-009",
-        "TASK-032"
+        "TASK-009"
       ],
       "filesToModify": [
         "app/Http/Middleware/HandleInertiaRequests.php",
@@ -357,7 +356,6 @@
       ],
       "filesToCreate": [],
       "acceptanceCriteria": [
-        "Un usuario con `preferred_locale = en` recibe el título en inglés cuando existe la traducción, y el original cuando no.",
         "La landing de un invitado recibe a lo sumo 1 barra (antes recibía todas las barras vigentes).",
         "Un usuario recibe a lo sumo 1 dialog, 3 toasts y 1 tarjeta, en un número constante de consultas."
       ],
@@ -1009,18 +1007,20 @@
       ],
       "filesToModify": [
         "app/Modules/Announcement/Resources/AnnouncementBannerResource.php",
-        "app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php"
+        "app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php",
+        "app/Modules/Announcement/Tests/Props/SharedAnnouncementsTest.php"
       ],
       "filesToCreate": [],
       "acceptanceCriteria": [
-        "Con la app en `en`, la salida trae el título traducido y `locale = en`.",
+        "Con la app en `en`, la salida trae el título traducido y `locale = en`; un usuario con `preferred_locale = en` lo recibe así en la prop compartida.",
         "Sin traducción trae el original con `locale = es`; el body traducido también sale saneado."
       ],
       "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php",
       "filesToDelete": [],
       "writeScope": [
         "app/Modules/Announcement/Resources/AnnouncementBannerResource.php",
-        "app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php"
+        "app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php",
+        "app/Modules/Announcement/Tests/Props/SharedAnnouncementsTest.php"
       ],
       "review": "claude"
     },
@@ -1323,40 +1323,36 @@
         "TASK-033"
       ],
       [
+        "TASK-010",
         "TASK-011",
         "TASK-031"
       ],
       [
         "TASK-012",
         "TASK-014",
+        "TASK-017",
         "TASK-032",
         "TASK-034"
       ],
       [
-        "TASK-010",
         "TASK-015",
+        "TASK-018",
         "TASK-035"
-      ],
-      [
-        "TASK-017",
-        "TASK-036"
-      ],
-      [
-        "TASK-016",
-        "TASK-018"
       ],
       [
         "TASK-019",
         "TASK-020",
-        "TASK-037"
+        "TASK-036"
       ],
       [
+        "TASK-016",
         "TASK-021",
         "TASK-022"
       ],
       [
         "TASK-023",
-        "TASK-025"
+        "TASK-025",
+        "TASK-037"
       ],
       [
         "TASK-024"
@@ -1377,9 +1373,7 @@
       "TASK-001",
       "TASK-002",
       "TASK-004",
-      "TASK-005",
-      "TASK-031",
-      "TASK-032",
+      "TASK-009",
       "TASK-010",
       "TASK-017",
       "TASK-018",
@@ -1420,8 +1414,7 @@
     ],
     "TASK-010": [
       "TASK-005",
-      "TASK-009",
-      "TASK-032"
+      "TASK-009"
     ],
     "TASK-011": [
       "TASK-008"

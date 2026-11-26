@@ -351,13 +351,13 @@ Además, fuera de su alcance: `SharedAnnouncementsTest` espera las claves nuevas
 
 ### TASK-010: Share the capped announcements on every page
 
-`HandleInertiaRequests::sharedAnnouncements()` usa `Announcement::shownTo()` en lugar de `visibleTo()->limit()`. El texto sale en el idioma de la petición gracias al resource (TASK-032).
+`HandleInertiaRequests::sharedAnnouncements()` usa `Announcement::shownTo()` en lugar de `visibleTo()->limit()`. El texto en el idioma de la petición llega después con el resource (TASK-032), que también prueba esta prop en inglés.
 
 **Type:** feature  
 **Effort:** S  
 **Agent:** laravel-senior-engineer  
 **Priority:** P1  
-**Depends on:** TASK-005, TASK-009, TASK-032  
+**Depends on:** TASK-005, TASK-009  
 **Review:** claude
 
 **writeScope:**
@@ -367,9 +367,8 @@ Además, fuera de su alcance: `SharedAnnouncementsTest` espera las claves nuevas
 
 **Acceptance Criteria:**
 
-1. Un usuario con `preferred_locale = en` recibe el título en inglés cuando existe la traducción, y el original cuando no.
-2. La landing de un invitado recibe a lo sumo 1 barra (antes recibía todas las barras vigentes).
-3. Un usuario recibe a lo sumo 1 dialog, 3 toasts y 1 tarjeta, en un número constante de consultas.
+1. La landing de un invitado recibe a lo sumo 1 barra (antes recibía todas las barras vigentes).
+2. Un usuario recibe a lo sumo 1 dialog, 3 toasts y 1 tarjeta, en un número constante de consultas.
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Props/SharedAnnouncementsTest.php`
 
@@ -931,10 +930,11 @@ Migración nueva en el módulo:
 
 - `app/Modules/Announcement/Resources/AnnouncementBannerResource.php`
 - `app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php`
+- `app/Modules/Announcement/Tests/Props/SharedAnnouncementsTest.php`
 
 **Acceptance Criteria:**
 
-1. Con la app en `en`, la salida trae el título traducido y `locale = en`.
+1. Con la app en `en`, la salida trae el título traducido y `locale = en`; un usuario con `preferred_locale = en` lo recibe así en la prop compartida.
 2. Sin traducción trae el original con `locale = es`; el body traducido también sale saneado.
 
 **validateCommand:** `php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php`
@@ -1159,19 +1159,17 @@ Cuando la data (TASK-006), el servicio (TASK-007), la policy (TASK-008), el reso
 - **Capa 2:** TASK-002, TASK-030
 - **Capa 3:** TASK-004, TASK-006
 - **Capa 4:** TASK-005, TASK-007, TASK-008, TASK-009, TASK-013, TASK-033
-- **Capa 5:** TASK-011, TASK-031
-- **Capa 6:** TASK-012, TASK-014, TASK-032, TASK-034
-- **Capa 7:** TASK-010, TASK-015, TASK-035
-- **Capa 8:** TASK-017, TASK-036
-- **Capa 9:** TASK-016, TASK-018
-- **Capa 10:** TASK-019, TASK-020, TASK-037
-- **Capa 11:** TASK-021, TASK-022
-- **Capa 12:** TASK-023, TASK-025
-- **Capa 13:** TASK-024
-- **Capa 14:** TASK-026, TASK-028, TASK-039
-- **Capa 15:** TASK-038
-- **Capa 16:** TASK-027
-- **Ruta crítica:** TASK-001 → TASK-002 → TASK-004 → TASK-005 → TASK-031 → TASK-032 → TASK-010 → TASK-017 → TASK-018 → TASK-020 → TASK-022 → TASK-023 → TASK-024 → TASK-039 → TASK-038 → TASK-027
+- **Capa 5:** TASK-010, TASK-011, TASK-031
+- **Capa 6:** TASK-012, TASK-014, TASK-017, TASK-032, TASK-034
+- **Capa 7:** TASK-015, TASK-018, TASK-035
+- **Capa 8:** TASK-019, TASK-020, TASK-036
+- **Capa 9:** TASK-016, TASK-021, TASK-022
+- **Capa 10:** TASK-023, TASK-025, TASK-037
+- **Capa 11:** TASK-024
+- **Capa 12:** TASK-026, TASK-028, TASK-039
+- **Capa 13:** TASK-038
+- **Capa 14:** TASK-027
+- **Ruta crítica:** TASK-001 → TASK-002 → TASK-004 → TASK-009 → TASK-010 → TASK-017 → TASK-018 → TASK-020 → TASK-022 → TASK-023 → TASK-024 → TASK-039 → TASK-038 → TASK-027
 
 ## Task Dependencies
 
@@ -1186,7 +1184,7 @@ Cuando la data (TASK-006), el servicio (TASK-007), la policy (TASK-008), el reso
 | TASK-007 | TASK-004, TASK-006 |
 | TASK-008 | TASK-004 |
 | TASK-009 | TASK-004 |
-| TASK-010 | TASK-005, TASK-009, TASK-032 |
+| TASK-010 | TASK-005, TASK-009 |
 | TASK-011 | TASK-008 |
 | TASK-012 | TASK-004, TASK-031 |
 | TASK-013 | TASK-001, TASK-006 |
