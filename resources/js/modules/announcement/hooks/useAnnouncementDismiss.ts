@@ -28,7 +28,7 @@ import {
 
 const TOO_MANY_REQUESTS_STATUS = 429;
 
-type Translate = (key: string, replacements?: TranslationReplacements) => string;
+export type Translate = (key: string, replacements?: TranslationReplacements) => string;
 
 type AnnouncementsByDisplay = Record<AnnouncementDisplayValues, Announcement[]>;
 

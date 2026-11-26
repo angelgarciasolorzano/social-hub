@@ -17,15 +17,13 @@ import {
   DialogTitle,
 } from "@/shared/components/shadcn/ui/dialog";
 
-import { cn } from "@/shared/lib/utils";
-
 interface AnnouncementDialogProps {
   announcement: Announcement;
   onClose: (announcement: Announcement) => void;
 }
 
 function AnnouncementDialog({ announcement, onClose }: AnnouncementDialogProps): JSX.Element {
-  const { className, Icon } = announcementTypeStyles[announcement.type];
+  const { Icon } = announcementTypeStyles[announcement.type];
 
   const close = (): void => {
     onClose(announcement);
@@ -40,7 +38,7 @@ function AnnouncementDialog({ announcement, onClose }: AnnouncementDialogProps):
       }}
       open
     >
-      <DialogContent className={cn("sm:max-w-lg", className)} showCloseButton={false}>
+      <DialogContent className="sm:max-w-lg" showCloseButton={false}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Icon aria-hidden="true" className="size-5 shrink-0" />

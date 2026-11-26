@@ -627,6 +627,8 @@ Como `SystemAnnouncements` vive fuera del árbol de la página (sin `usePage()`)
 * **`AnnouncementStack.tsx` (nuevo):** B2 del lienzo, arriba al centro. Muestra un aviso a la vez con "Aviso 1 de 3", flechas, "Cerrar todos", X por aviso y tarjetas asomadas detrás. Ya no usa sonner.
 * Se borra `AnnouncementToast.tsx`.
 
+Para compilar sin el toast: `SystemAnnouncements` ya monta la pila (sin sonner) y el dialog deja de usar el fondo de color; el hook exporta el tipo `Translate`.
+
 **Type:** feature  
 **Effort:** M  
 **Agent:** react-vite-tailwind-engineer  

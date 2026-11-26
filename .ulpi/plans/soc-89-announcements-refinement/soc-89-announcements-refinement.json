@@ -641,7 +641,7 @@
     {
       "id": "TASK-020",
       "title": "Build the announcement stack with a counter",
-      "description": "* **`AnnouncementContent.tsx`:** se reemplazan los fondos de color por estilos neutrales (`bg-card`, `border`); el color del tipo queda en el icono de 32 px. Agrega `AnnouncementCategoryBadge` y los textos traducidos.\n* **`AnnouncementStack.tsx` (nuevo):** B2 del lienzo, arriba al centro. Muestra un aviso a la vez con \"Aviso 1 de 3\", flechas, \"Cerrar todos\", X por aviso y tarjetas asomadas detrás. Ya no usa sonner.\n* Se borra `AnnouncementToast.tsx`.",
+      "description": "* **`AnnouncementContent.tsx`:** se reemplazan los fondos de color por estilos neutrales (`bg-card`, `border`); el color del tipo queda en el icono de 32 px. Agrega `AnnouncementCategoryBadge` y los textos traducidos.\n* **`AnnouncementStack.tsx` (nuevo):** B2 del lienzo, arriba al centro. Muestra un aviso a la vez con \"Aviso 1 de 3\", flechas, \"Cerrar todos\", X por aviso y tarjetas asomadas detrás. Ya no usa sonner.\n* Se borra `AnnouncementToast.tsx`.\n\nPara compilar sin el toast: `SystemAnnouncements` ya monta la pila (sin sonner) y el dialog deja de usar el fondo de color; el hook exporta el tipo `Translate`.",
       "type": "feature",
       "priority": "P1",
       "effort": "M",
