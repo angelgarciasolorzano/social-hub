@@ -302,6 +302,8 @@ En `Announcement`:
 
 `AnnouncementPolicy::dismiss` permite cerrar cualquier anuncio que esté en `availableTo($user)`, sin mirar `is_dismissible`. Las barras (solo para invitados) no se pueden cerrar en el servidor: un usuario no las ve.
 
+`AnnouncementDismissTest` cambia su caso "not dismissible" (que ahora sí se puede cerrar) por "guest banner" para seguir en verde.
+
 **Type:** feature  
 **Effort:** S  
 **Agent:** laravel-senior-engineer  
@@ -313,6 +315,7 @@ En `Announcement`:
 
 - `app/Modules/Announcement/Policies/AnnouncementPolicy.php`
 - `app/Modules/Announcement/Tests/Policies/AnnouncementPolicyTest.php`
+- `app/Modules/Announcement/Tests/Crud/AnnouncementDismissTest.php`
 
 **Acceptance Criteria:**
 
@@ -371,7 +374,8 @@ En `Announcement`:
 ### TASK-011: Open the dismiss route to unverified users
 
 * **Ruta:** `announcements.dismiss` queda con `auth` (sin `verified`), así un usuario sin verificar puede cerrar lo que ve.
-* **Controlador:** `dismiss` usa la policy nueva; no cambia la respuesta `{dismissed: true}`.
+* **Controlador:** `dismiss` usa la policy nueva (TASK-008); no cambia la respuesta `{dismissed: true}`.
+* **Prueba:** el caso de barra ya lo agregó TASK-008; aquí se agrega el usuario sin verificar.
 
 **Type:** fix  
 **Effort:** S  

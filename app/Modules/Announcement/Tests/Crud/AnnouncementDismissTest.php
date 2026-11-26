@@ -81,7 +81,7 @@ it('forbids dismissing an announcement the user cannot dismiss', function (Annou
 
     expect(announcementDismissalCount($announcement))->toBe(0);
 })->with([
-    'not dismissible' => fn (): AnnouncementFactory => dismissAnnouncementFactory()->notDismissible(),
+    'guest banner' => fn (): AnnouncementFactory => dismissAnnouncementFactory()->asBanner(),
     'expired' => fn (): AnnouncementFactory => dismissAnnouncementFactory()->expired(),
     'scheduled' => fn (): AnnouncementFactory => dismissAnnouncementFactory()->scheduled(),
     'for another audience' => fn (): AnnouncementFactory => dismissAnnouncementFactory()->forAudience(AnnouncementAudience::WithoutTwoFactor),
