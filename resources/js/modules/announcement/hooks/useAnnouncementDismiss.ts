@@ -1,154 +1,140 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
-import { router, useHttp } from "@inertiajs/react";
+import { http, router } from "@inertiajs/react";
 
 import { toast } from "sonner";
 
-import { type Announcement, AnnouncementDisplay } from "@/modules/announcement/types/announcement";
+import {
+  type Announcement,
+  AnnouncementDisplay,
+  type AnnouncementDisplayValues,
+} from "@/modules/announcement/types/announcement";
 import {
   addGuestDismissedId,
-  readGuestDismissedIds,
-  readSessionDismissedIds,
+  getClosedAnnouncementIds,
+  getServerClosedAnnouncementIds,
+  markAnnouncementClosed,
+  markAnnouncementOpen,
+  subscribeToClosedAnnouncements,
 } from "@/modules/announcement/utils/announcementDismissalStorage";
 
 import { dismiss } from "@/shared/wayfinder/actions/App/Modules/Announcement/Controllers/AnnouncementDismissalController";
 
+import {
+  translate,
+  type TranslationReplacements,
+  type Translations,
+} from "@/shared/lib/translation";
+
 const TOO_MANY_REQUESTS_STATUS = 429;
 
-interface DismissedAnnouncements {
-  dismissedAnnouncementIds: number[];
-}
+type Translate = (key: string, replacements?: TranslationReplacements) => string;
+
+type AnnouncementsByDisplay = Record<AnnouncementDisplayValues, Announcement[]>;
 
 interface UseAnnouncementDismissReturn {
+  announcementsByDisplay: AnnouncementsByDisplay;
   closeAnnouncement: (announcement: Announcement) => void;
-  dialogAnnouncements: Announcement[];
-  dismissingAnnouncementIds: number[];
+  closeAnnouncements: (announcements: Announcement[]) => void;
   isAuthenticated: boolean;
-  toastAnnouncements: Announcement[];
+  t: Translate;
 }
 
 /**
- * Keep the shared announcements and the session state in sync across visits, and close an announcement where it
- * belongs: on the server for a signed-in user (it disappears at once and comes back if the request fails) and in
- * `localStorage` for a guest.
+ * Follow the announcements, the signed-in user and the texts of every visit, and close an announcement where it
+ * belongs. It reads the page props from Inertia's `navigate` event, so it also works outside the page tree, where
+ * `usePage()` is not available. A close hides the announcement at once in every view through the shared store; for a
+ * signed-in user it is sent to the server, several in a row if needed, and the announcement comes back with a
+ * translated error if the request fails. A guest's close stays in `localStorage`.
  *
- * @param initialAnnouncements The `announcements` prop of the first page.
- * @param initialIsAuthenticated Whether the first page has a signed-in user.
- * @returns The toasts and the dialogs left to show, in the server's order, and how to close one.
+ * @param initialPageProps The props of the first page.
+ * @returns The announcements left to show grouped by display, in the server's order, the texts and how to close them.
  */
 export function useAnnouncementDismiss(
-  initialAnnouncements: Announcement[],
-  initialIsAuthenticated: boolean,
+  initialPageProps: Record<string, unknown>,
 ): UseAnnouncementDismissReturn {
-  const [announcements, setAnnouncements] = useState<Announcement[]>(initialAnnouncements);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(initialIsAuthenticated);
+  const [pageProps, setPageProps] = useState<Record<string, unknown>>(initialPageProps);
 
-  const [locallyClosedIds, setLocallyClosedIds] = useState<number[]>(() => [
-    ...readGuestDismissedIds(),
-    ...readSessionDismissedIds(),
-  ]);
-
-  const [pendingAnnouncementId, setPendingAnnouncementId] = useState<null | number>(null);
-
-  const { data, post, processing } = useHttp<DismissedAnnouncements, { dismissed: boolean }>({
-    dismissedAnnouncementIds: [],
-  });
+  const closedAnnouncementIds = useSyncExternalStore<ReadonlySet<number>>(
+    subscribeToClosedAnnouncements,
+    getClosedAnnouncementIds,
+    getServerClosedAnnouncementIds,
+  );
 
   useEffect(() => {
     return router.on("navigate", (event) => {
-      setAnnouncements(sharedAnnouncementsOf(event.detail.page.props));
-      setIsAuthenticated(isAuthenticatedPage(event.detail.page.props));
+      setPageProps(event.detail.page.props);
     });
   }, []);
 
-  const closeLocally = useCallback<(announcementId: number) => void>((announcementId) => {
-    setLocallyClosedIds((closedIds) => [...closedIds, announcementId]);
-  }, []);
+  const isAuthenticated = useMemo<boolean>(() => isAuthenticatedPage(pageProps), [pageProps]);
 
-  const dismissOnServer = useCallback<(announcement: Announcement) => void>(
-    (announcement) => {
-      if (processing) return;
+  const translations = useMemo<Translations>(() => translationsOf(pageProps), [pageProps]);
 
-      setPendingAnnouncementId(announcement.id);
-
-      post(dismiss(announcement.id).url, {
-        optimistic: (currentData) => ({
-          dismissedAnnouncementIds: [...currentData.dismissedAnnouncementIds, announcement.id],
-        }),
-        onFinish: () => {
-          setPendingAnnouncementId(null);
-        },
-        onHttpException: (response) => {
-          toast.error(
-            response.status === TOO_MANY_REQUESTS_STATUS
-              ? "Demasiados intentos, espera un momento."
-              : "No se pudo cerrar el aviso.",
-          );
-
-          return false;
-        },
-        onNetworkError: () => {
-          toast.error("No se pudo cerrar el aviso.");
-
-          return false;
-        },
-      }).catch(() => undefined);
-    },
-    [post, processing],
+  const t = useCallback<Translate>(
+    (key, replacements) => translate(translations, key, replacements),
+    [translations],
   );
 
   const closeAnnouncement = useCallback<(announcement: Announcement) => void>(
     (announcement) => {
+      markAnnouncementClosed(announcement.id);
+
       if (!isAuthenticated) {
         addGuestDismissedId(announcement.id);
-        closeLocally(announcement.id);
 
         return;
       }
 
-      dismissOnServer(announcement);
+      http
+        .getClient()
+        .request({
+          headers: { Accept: "application/json" },
+          method: "post",
+          url: dismiss(announcement.id).url,
+        })
+        .catch((error: unknown) => {
+          markAnnouncementOpen(announcement.id);
+
+          toast.error(
+            t(
+              responseStatusOf(error) === TOO_MANY_REQUESTS_STATUS
+                ? "announcement/system.errors.too_many_attempts"
+                : "announcement/system.errors.dismiss_failed",
+            ),
+          );
+        });
     },
-    [closeLocally, dismissOnServer, isAuthenticated],
+    [isAuthenticated, t],
   );
 
-  const dismissingAnnouncementIds = useMemo<number[]>(
-    () => (pendingAnnouncementId === null ? [] : [pendingAnnouncementId]),
-    [pendingAnnouncementId],
+  const closeAnnouncements = useCallback<(announcements: Announcement[]) => void>(
+    (announcements) => {
+      for (const announcement of announcements) {
+        closeAnnouncement(announcement);
+      }
+    },
+    [closeAnnouncement],
   );
 
-  const shownAnnouncements = useMemo<Announcement[]>(
-    () =>
-      announcements.filter(
-        (announcement) =>
-          !data.dismissedAnnouncementIds.includes(announcement.id) &&
-          !locallyClosedIds.includes(announcement.id),
-      ),
-    [announcements, data.dismissedAnnouncementIds, locallyClosedIds],
-  );
+  const announcementsByDisplay = useMemo<AnnouncementsByDisplay>(() => {
+    const groupedAnnouncements: AnnouncementsByDisplay = {
+      [AnnouncementDisplay.BANNER]: [],
+      [AnnouncementDisplay.CARD]: [],
+      [AnnouncementDisplay.DIALOG]: [],
+      [AnnouncementDisplay.TOAST]: [],
+    };
 
-  const toastAnnouncements = useMemo<Announcement[]>(
-    () =>
-      shownAnnouncements.filter(
-        (announcement) => announcement.display === AnnouncementDisplay.TOAST,
-      ),
-    [shownAnnouncements],
-  );
+    for (const announcement of sharedAnnouncementsOf(pageProps)) {
+      if (!closedAnnouncementIds.has(announcement.id)) {
+        groupedAnnouncements[announcement.display].push(announcement);
+      }
+    }
 
-  const dialogAnnouncements = useMemo<Announcement[]>(
-    () =>
-      shownAnnouncements.filter(
-        (announcement) => announcement.display === AnnouncementDisplay.DIALOG,
-      ),
-    [shownAnnouncements],
-  );
+    return groupedAnnouncements;
+  }, [closedAnnouncementIds, pageProps]);
 
-  return {
-    closeAnnouncement,
-    dialogAnnouncements,
-    dismissingAnnouncementIds,
-    isAuthenticated,
-    toastAnnouncements,
-  };
+  return { announcementsByDisplay, closeAnnouncement, closeAnnouncements, isAuthenticated, t };
 }
 
 /**
@@ -173,4 +159,39 @@ export function isAuthenticatedPage(pageProps: Record<string, unknown>): boolean
   const auth = pageProps["auth"];
 
   return typeof auth === "object" && auth !== null && "user" in auth && auth.user !== null;
+}
+
+/**
+ * Read the `translations` shared prop of a page.
+ *
+ * @param pageProps The page props.
+ * @returns The translation groups, or none when the page did not receive them.
+ */
+function translationsOf(pageProps: Record<string, unknown>): Translations {
+  const translations = pageProps["translations"];
+
+  return typeof translations === "object" && translations !== null
+    ? (translations as Translations)
+    : {};
+}
+
+/**
+ * Read the HTTP status of a failed request.
+ *
+ * @param error What the request rejected with.
+ * @returns The status of the response, or null when the request never got one (a network error).
+ */
+function responseStatusOf(error: unknown): null | number {
+  if (typeof error !== "object" || error === null || !("response" in error)) {
+    return null;
+  }
+
+  const { response } = error;
+
+  return typeof response === "object" &&
+    response !== null &&
+    "status" in response &&
+    typeof response.status === "number"
+    ? response.status
+    : null;
 }

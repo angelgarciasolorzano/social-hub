@@ -580,7 +580,7 @@
     {
       "id": "TASK-018",
       "title": "Share the dismissal state across announcement views",
-      "description": "* **Tipos:** `AnnouncementDisplay` agrega `BANNER` y `CARD` (`category`, `AnnouncementCategory` y el borrado de `isDismissible` ya los hizo TASK-009).\n* **Store:** `announcementDismissalStorage.ts` pasa a ser un store con `subscribe` para `useSyncExternalStore`, con los ids cerrados en la visita y los de invitado en `localStorage`. Se borran las funciones de `sessionStorage` y de sincronización.\n* **Hook:** `useAnnouncementDismiss` lee el store, oculta al instante, acepta varios cierres seguidos (una cola en lugar de `if (processing) return`), devuelve el id al store si el servidor falla y muestra errores con `t('announcement/system.errors.*')`. Expone los anuncios agrupados por forma.",
+      "description": "* **Tipos:** `AnnouncementDisplay` agrega `BANNER` y `CARD` (`category`, `AnnouncementCategory` y el borrado de `isDismissible` ya los hizo TASK-009).\n* **Store:** `announcementDismissalStorage.ts` pasa a ser un store con `subscribe` para `useSyncExternalStore`, con los ids cerrados en la visita y los de invitado en `localStorage`. Se borran las funciones de `sessionStorage` y de sincronización.\n* **Hook:** `useAnnouncementDismiss` lee el store, oculta al instante, acepta varios cierres seguidos (una cola en lugar de `if (processing) return`), devuelve el id al store si el servidor falla y muestra errores con `t('announcement/system.errors.*')`. Expone los anuncios agrupados por forma.\n\nComo `SystemAnnouncements` vive fuera del árbol de la página (sin `usePage()`), el hook sigue las props con el evento `navigate`, incluidas las traducciones, y recibe las props iniciales: `SystemAnnouncements` pasa a recibir `initialPageProps` y `app.tsx` le pasa `page.props`. El cierre usa el cliente HTTP de Inertia directamente, sin `useHttp`, para permitir varios a la vez.",
       "type": "feature",
       "priority": "P1",
       "effort": "M",
@@ -727,7 +727,7 @@
     {
       "id": "TASK-023",
       "title": "Orchestrate the announcements per page",
-      "description": "* **`SystemAnnouncements.tsx`:** monta la pila, la tarjeta de esquina (salvo en `home/Home`, donde va en el feed) y como máximo un dialog. La barra la monta la landing. La pila espera mientras hay un dialog abierto.\n* **`app.tsx`:** pasa el componente inicial; deja de llamar a la sincronización.\n* Se borra `useGuestDismissalSync.ts`.",
+      "description": "* **`SystemAnnouncements.tsx`:** monta la pila, la tarjeta de esquina (salvo en `home/Home`, donde va en el feed) y como máximo un dialog. La barra la monta la landing. La pila espera mientras hay un dialog abierto.\n* **`app.tsx`:** ya pasa `page.props` desde TASK-018; aquí solo deja de llamar a la sincronización si hiciera falta.\n* Se borra `useGuestDismissalSync.ts`.",
       "type": "feature",
       "priority": "P1",
       "effort": "M",

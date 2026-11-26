@@ -17,6 +17,8 @@ export type AnnouncementCategoryValues =
   (typeof AnnouncementCategory)[keyof typeof AnnouncementCategory];
 
 export const AnnouncementDisplay = {
+  BANNER: "banner",
+  CARD: "card",
   DIALOG: "dialog",
   TOAST: "toast",
 } as const;

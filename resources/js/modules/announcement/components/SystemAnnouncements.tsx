@@ -17,8 +17,7 @@ const MAX_VISIBLE_ANNOUNCEMENTS = 3;
 const announcementToasterStyle = { "--width": "min(40rem, calc(100vw - 2rem))" } as CSSProperties;
 
 interface SystemAnnouncementsProps {
-  initialAnnouncements: Announcement[];
-  initialIsAuthenticated: boolean;
+  initialPageProps: Record<string, unknown>;
 }
 
 /**
@@ -26,19 +25,13 @@ interface SystemAnnouncementsProps {
  * toaster, and dialogs one at a time in the server's order (the most severe first); closing one shows the next.
  * Toasts wait while a dialog is open, since the toaster would otherwise be drawn above the dialog's backdrop.
  */
-function SystemAnnouncements({
-  initialAnnouncements,
-  initialIsAuthenticated,
-}: SystemAnnouncementsProps): JSX.Element {
-  const {
-    closeAnnouncement,
-    dialogAnnouncements,
-    dismissingAnnouncementIds,
-    isAuthenticated,
-    toastAnnouncements,
-  } = useAnnouncementDismiss(initialAnnouncements, initialIsAuthenticated);
+function SystemAnnouncements({ initialPageProps }: SystemAnnouncementsProps): JSX.Element {
+  const { announcementsByDisplay, closeAnnouncement, isAuthenticated } =
+    useAnnouncementDismiss(initialPageProps);
 
-  const shownDialogAnnouncement = dialogAnnouncements.at(0);
+  const toastAnnouncements = announcementsByDisplay.toast;
+
+  const shownDialogAnnouncement = announcementsByDisplay.dialog.at(0);
 
   const shownToastAnnouncements = useMemo<Announcement[]>(
     () => (shownDialogAnnouncement === undefined ? toastAnnouncements : []),
@@ -65,7 +58,7 @@ function SystemAnnouncements({
         () => (
           <AnnouncementToast
             announcement={announcement}
-            isDismissing={dismissingAnnouncementIds.includes(announcement.id)}
+            isDismissing={false}
             onDismiss={closeAnnouncement}
           />
         ),
@@ -79,7 +72,7 @@ function SystemAnnouncements({
     }
 
     shownToastIdsRef.current = visibleToastIds;
-  }, [closeAnnouncement, dismissingAnnouncementIds, shownToastAnnouncements]);
+  }, [closeAnnouncement, shownToastAnnouncements]);
 
   return (
     <>

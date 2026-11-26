@@ -574,6 +574,8 @@ Además: `AnnouncementTranslationKeysTest` (nuevo, la paridad de cada módulo vi
 * **Store:** `announcementDismissalStorage.ts` pasa a ser un store con `subscribe` para `useSyncExternalStore`, con los ids cerrados en la visita y los de invitado en `localStorage`. Se borran las funciones de `sessionStorage` y de sincronización.
 * **Hook:** `useAnnouncementDismiss` lee el store, oculta al instante, acepta varios cierres seguidos (una cola en lugar de `if (processing) return`), devuelve el id al store si el servidor falla y muestra errores con `t('announcement/system.errors.*')`. Expone los anuncios agrupados por forma.
 
+Como `SystemAnnouncements` vive fuera del árbol de la página (sin `usePage()`), el hook sigue las props con el evento `navigate`, incluidas las traducciones, y recibe las props iniciales: `SystemAnnouncements` pasa a recibir `initialPageProps` y `app.tsx` le pasa `page.props`. El cierre usa el cliente HTTP de Inertia directamente, sin `useHttp`, para permitir varios a la vez.
+
 **Type:** feature  
 **Effort:** M  
 **Agent:** react-vite-tailwind-engineer  
@@ -694,7 +696,7 @@ Además: `AnnouncementTranslationKeysTest` (nuevo, la paridad de cada módulo vi
 ### TASK-023: Orchestrate the announcements per page
 
 * **`SystemAnnouncements.tsx`:** monta la pila, la tarjeta de esquina (salvo en `home/Home`, donde va en el feed) y como máximo un dialog. La barra la monta la landing. La pila espera mientras hay un dialog abierto.
-* **`app.tsx`:** pasa el componente inicial; deja de llamar a la sincronización.
+* **`app.tsx`:** ya pasa `page.props` desde TASK-018; aquí solo deja de llamar a la sincronización si hiciera falta.
 * Se borra `useGuestDismissalSync.ts`.
 
 **Type:** feature  
