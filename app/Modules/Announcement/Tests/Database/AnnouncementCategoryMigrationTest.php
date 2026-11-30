@@ -23,8 +23,8 @@ function runAnnouncementCategoryMigration(string $command): void
 function insertAnnouncementWithoutCategory(): int
 {
     return DB::table('announcements')->insertGetId([
-        'title' => 'Mantenimiento programado',
-        'body' => '<p>El sitio estará en mantenimiento.</p>',
+        'title' => json_encode(['es' => 'Mantenimiento programado'], JSON_THROW_ON_ERROR),
+        'body' => json_encode(['es' => '<p>El sitio estará en mantenimiento.</p>'], JSON_THROW_ON_ERROR),
         'type' => 'info',
         'audience' => 'all',
         'display' => 'toast',
@@ -55,7 +55,7 @@ it('drops only the category column on rollback and keeps the announcements', fun
 
         expect(Schema::hasColumn('announcements', 'category'))->toBeFalse()
             ->and(Schema::hasColumns('announcements', ['title', 'type', 'audience', 'display', 'is_dismissible']))->toBeTrue()
-            ->and(DB::table('announcements')->where('id', $announcementId)->value('title'))->toBe('Mantenimiento programado');
+            ->and(DB::table('announcements')->where('id', $announcementId)->value('title'))->json()->toBe(['es' => 'Mantenimiento programado']);
     } finally {
         Artisan::call('migrate:fresh');
     }

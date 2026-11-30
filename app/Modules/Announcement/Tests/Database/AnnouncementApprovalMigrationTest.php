@@ -56,8 +56,8 @@ function insertAnnouncementReview(
 function insertAnnouncementForApprovalMigration(): int
 {
     return DB::table('announcements')->insertGetId([
-        'title' => 'Aviso previo al flujo de aprobación',
-        'body' => '<p>Contenido anterior al flujo de aprobación.</p>',
+        'title' => json_encode(['es' => 'Aviso previo al flujo de aprobación'], JSON_THROW_ON_ERROR),
+        'body' => json_encode(['es' => '<p>Contenido anterior al flujo de aprobación.</p>'], JSON_THROW_ON_ERROR),
         'type' => 'info',
         'audience' => 'all',
         'starts_at' => now(),

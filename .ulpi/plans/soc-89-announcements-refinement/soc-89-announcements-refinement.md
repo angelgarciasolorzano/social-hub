@@ -895,7 +895,7 @@ Migración nueva en el módulo:
 
 **writeScope:**
 
-- `app/Modules/Announcement/Database/Migrations/2026_11_26_000100_make_announcement_content_translatable.php` (nuevo)
+- `app/Modules/Announcement/Database/Migrations/2026_11_30_162223_make_announcement_content_translatable.php` (nuevo)
 - `app/Modules/Announcement/Tests/Database/AnnouncementTranslatableMigrationTest.php` (nuevo)
 
 **Acceptance Criteria:**

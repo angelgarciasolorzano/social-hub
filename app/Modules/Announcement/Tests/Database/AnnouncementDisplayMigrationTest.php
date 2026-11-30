@@ -23,8 +23,8 @@ function runAnnouncementDisplayMigration(string $command): void
 function insertAnnouncementWithoutDisplay(): int
 {
     return DB::table('announcements')->insertGetId([
-        'title' => 'Mantenimiento programado',
-        'body' => '<p>El sitio estará en mantenimiento.</p>',
+        'title' => json_encode(['es' => 'Mantenimiento programado'], JSON_THROW_ON_ERROR),
+        'body' => json_encode(['es' => '<p>El sitio estará en mantenimiento.</p>'], JSON_THROW_ON_ERROR),
         'type' => 'info',
         'audience' => 'all',
         'starts_at' => now(),

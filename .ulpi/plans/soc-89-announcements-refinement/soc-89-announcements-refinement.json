@@ -947,7 +947,7 @@
       ],
       "filesToModify": [],
       "filesToCreate": [
-        "app/Modules/Announcement/Database/Migrations/2026_11_26_000100_make_announcement_content_translatable.php",
+        "app/Modules/Announcement/Database/Migrations/2026_11_30_162223_make_announcement_content_translatable.php",
         "app/Modules/Announcement/Tests/Database/AnnouncementTranslatableMigrationTest.php"
       ],
       "acceptanceCriteria": [
@@ -957,7 +957,7 @@
       "validateCommand": "php -d memory_limit=2G vendor/bin/pest --compact app/Modules/Announcement/Tests/Database/AnnouncementTranslatableMigrationTest.php",
       "filesToDelete": [],
       "writeScope": [
-        "app/Modules/Announcement/Database/Migrations/2026_11_26_000100_make_announcement_content_translatable.php",
+        "app/Modules/Announcement/Database/Migrations/2026_11_30_162223_make_announcement_content_translatable.php",
         "app/Modules/Announcement/Tests/Database/AnnouncementTranslatableMigrationTest.php"
       ],
       "review": "claude"
