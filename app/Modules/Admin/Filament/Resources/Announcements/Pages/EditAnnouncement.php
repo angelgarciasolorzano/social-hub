@@ -33,6 +33,26 @@ class EditAnnouncement extends EditRecord
 
     private ?int $submissionReviewIdBeforeSave = null;
 
+    /**
+     * Fill the form with the texts in the language the announcement was written in, instead of every translation.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    #[Override]
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $model = $this->getRecord();
+
+        throw_unless($model instanceof Announcement, LogicException::class, 'Only announcements can be edited here.');
+
+        foreach (Announcement::TRANSLATABLE_ATTRIBUTES as $attribute) {
+            $data[$attribute] = $model->getTranslation($attribute, $model->source_locale->value);
+        }
+
+        return $data;
+    }
+
     protected function beforeSave(): void
     {
         $model = $this->getRecord();

@@ -336,8 +336,8 @@ describe('with the announcements manager role', function (): void {
             ->call('create')
             ->assertHasNoErrors();
 
-        expect(Announcement::query()->where('title', 'Mantenimiento programado')->sole()->category)->toBe(AnnouncementCategory::Maintenance)
-            ->and(Announcement::query()->where('title', 'Otro anuncio')->sole()->category)->toBe(AnnouncementCategory::Feature);
+        expect(Announcement::query()->whereJsonContainsLocale('title', 'es', 'Mantenimiento programado')->sole()->category)->toBe(AnnouncementCategory::Maintenance)
+            ->and(Announcement::query()->whereJsonContainsLocale('title', 'es', 'Otro anuncio')->sole()->category)->toBe(AnnouncementCategory::Feature);
     });
 
     it('saves a banner for everyone even when another audience was chosen before', function (): void {

@@ -379,7 +379,7 @@ class ActivityLogSeeder extends Seeder
         $sourceIdsByContent = [];
 
         Announcement::query()
-            ->select(['id', 'title', 'body', 'created_by', 'ends_at', 'created_at', 'updated_at'])
+            ->select(['id', 'source_locale', 'title', 'body', 'created_by', 'ends_at', 'created_at', 'updated_at'])
             ->oldest()
             ->orderBy('id')
             ->each(function (Announcement $announcement) use (&$sourceIdsByContent): void {

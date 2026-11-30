@@ -12,6 +12,7 @@ use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
+use App\User\Enums\PreferredLocale;
 use Carbon\CarbonImmutable;
 
 /**
@@ -207,4 +208,45 @@ it('returns no creator once the author is deleted', function (): void {
 
     expect($announcement->refresh()->creator)->toBeNull()
         ->and($announcement->created_by)->toBeNull();
+});
+
+it('reads the translation of the application language and falls back to the language it was written in', function (): void {
+    app()->setLocale(PreferredLocale::ENGLISH->value);
+    $translatedAnnouncement = announcementFactory()
+        ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Scheduled maintenance', 'body' => '<p>Tonight.</p>'])
+        ->createOne(['title' => ['es' => 'Mantenimiento programado']])
+        ->refresh();
+    $untranslatedAnnouncement = announcementFactory()->createOne(['title' => ['es' => 'Solo en español']])->refresh();
+
+    expect($translatedAnnouncement->title)->toBe('Scheduled maintenance')
+        ->and($translatedAnnouncement->safeBodyHtml())->toContain('Tonight.')
+        ->and($translatedAnnouncement->displayedLocale())->toBe('en')
+        ->and($translatedAnnouncement->missingLocales())
+        ->toBeEmpty()
+        ->and($untranslatedAnnouncement->title)->toBe('Solo en español')
+        ->and($untranslatedAnnouncement->displayedLocale())->toBe('es')
+        ->and($untranslatedAnnouncement->missingLocales())->toBe([PreferredLocale::ENGLISH]);
+});
+
+it('shows the original text for a language the application does not have', function (): void {
+    $announcement = announcementFactory()->createOne(['title' => ['es' => 'Hola']])->refresh();
+
+    app()->setLocale('fr');
+
+    expect($announcement->title)->toBe('Hola')
+        ->and($announcement->displayedLocale())->toBe('es');
+});
+
+it('stores a single text in the language the announcement was written in and keeps a missing button label null', function (): void {
+    app()->setLocale(PreferredLocale::SPANISH->value);
+    $announcement = announcementFactory()->sourceLocale(PreferredLocale::ENGLISH)->createOne()->refresh();
+
+    $announcement->update(['title' => 'Release notes', 'button_label' => null]);
+    $announcement->refresh();
+
+    expect($announcement->source_locale)->toBe(PreferredLocale::ENGLISH)
+        ->and($announcement->getTranslations('title'))->toBe(['en' => 'Release notes'])
+        ->and($announcement->title)->toBe('Release notes')
+        ->and($announcement->button_label)->toBeNull()
+        ->and($announcement->getTranslatedLocales('body'))->toBe(['en']);
 });

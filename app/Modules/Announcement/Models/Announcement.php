@@ -11,6 +11,7 @@ use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Policies\AnnouncementPolicy;
+use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\RichEditor\RichContentRenderer;
@@ -28,11 +29,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Override;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\Translatable\Attributes\Translatable;
+use Spatie\Translatable\HasTranslations;
 
 /**
- * A system announcement shown as a banner in the application between its start and end dates.
+ * A system announcement shown in the application between its start and end dates. Its title, body and button label
+ * hold one text per language and read in the application's language, falling back to the language it was written in.
  *
  * @property int $id
+ * @property PreferredLocale $source_locale
  * @property string $title
  * @property string $body
  * @property AnnouncementType $type
@@ -56,7 +61,9 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  */
 #[UseFactory(AnnouncementFactory::class)]
 #[UsePolicy(AnnouncementPolicy::class)]
+#[Translatable(self::TRANSLATABLE_ATTRIBUTES)]
 #[Fillable([
+    'source_locale',
     'title',
     'body',
     'type',
@@ -75,6 +82,9 @@ class Announcement extends Model implements HasMedia
     /** @use HasFactory<AnnouncementFactory> */
     use HasFactory;
 
+    use HasTranslations {
+        HasTranslations::setAttribute as setTranslatableAttribute;
+    }
     use InteractsWithMedia;
 
     /**
@@ -88,6 +98,13 @@ class Announcement extends Model implements HasMedia
     public const string IMAGE_MEDIA_COLLECTION = 'announcement_image';
 
     /**
+     * The texts that hold one translation per language.
+     *
+     * @var list<string>
+     */
+    public const array TRANSLATABLE_ATTRIBUTES = ['title', 'body', 'button_label'];
+
+    /**
      * The maximum length of the title, shared by the migration and the admin form.
      */
     public const int TITLE_MAX_LENGTH = 120;
@@ -98,6 +115,16 @@ class Announcement extends Model implements HasMedia
     public const int BUTTON_LABEL_MAX_LENGTH = 40;
 
     /**
+     * The model's default attribute values: a new announcement is written in Spanish unless it says otherwise.
+     *
+     * @var array<string, mixed>
+     */
+    #[Override]
+    protected $attributes = [
+        'source_locale' => 'es',
+    ];
+
+    /**
      * The attributes that should be cast.
      *
      * @return array<string, string>
@@ -106,6 +133,7 @@ class Announcement extends Model implements HasMedia
     protected function casts(): array
     {
         return [
+            'source_locale' => PreferredLocale::class,
             'type' => AnnouncementType::class,
             'category' => AnnouncementCategory::class,
             'audience' => AnnouncementAudience::class,
@@ -115,6 +143,72 @@ class Announcement extends Model implements HasMedia
             'ends_at' => 'immutable_datetime',
             'is_dismissible' => 'boolean',
         ];
+    }
+
+    /**
+     * Set an attribute. A translatable text without any filled translation is stored as null, so a missing button
+     * label stays null instead of becoming an empty translation, and a single text is the one in the language the
+     * announcement was written in.
+     *
+     * @param  string  $key
+     */
+    #[Override]
+    public function setAttribute($key, mixed $value): mixed
+    {
+        if (! $this->isTranslatableAttribute($key)) {
+            return $this->setTranslatableAttribute($key, $value);
+        }
+
+        if (! $this->hasFilledTranslation($value)) {
+            $this->attributes[$key] = null;
+
+            return $this;
+        }
+
+        if (\is_string($value)) {
+            return $this->setTranslation($key, $this->source_locale->value, $value);
+        }
+
+        return $this->setTranslatableAttribute($key, $value);
+    }
+
+    /**
+     * The language a translation falls back to when the requested one is missing: the one the announcement was
+     * written in.
+     */
+    public function getFallbackLocale(): string
+    {
+        return $this->source_locale->value;
+    }
+
+    /**
+     * The language the announcement is shown in: the application's language when it has a translation, otherwise
+     * the language it was written in.
+     */
+    public function displayedLocale(): string
+    {
+        $applicationLocale = $this->getLocale();
+
+        if (\in_array($applicationLocale, $this->getTranslatedLocales('title'), true)) {
+            return $applicationLocale;
+        }
+
+        return $this->source_locale->value;
+    }
+
+    /**
+     * The languages of the application the announcement has no title in yet.
+     *
+     * @return list<PreferredLocale>
+     */
+    public function missingLocales(): array
+    {
+        $translatedLocales = $this->getTranslatedLocales('title');
+
+        return array_values(array_filter(
+            PreferredLocale::cases(),
+            fn (PreferredLocale $preferredLocale): bool => ! \in_array($preferredLocale->value, $translatedLocales, true),
+        ));
     }
 
     /**
@@ -345,6 +439,19 @@ class Announcement extends Model implements HasMedia
                 return $shownPerDisplay[$displayValue] <= $announcement->display->maxVisible();
             })
             ->values();
+    }
+
+    /**
+     * Whether a value given for a translatable text holds at least one filled text: a string, or an array of
+     * translations with a filled one.
+     */
+    private function hasFilledTranslation(mixed $value): bool
+    {
+        if (! \is_array($value)) {
+            return filled($value);
+        }
+
+        return array_filter($value, filled(...)) !== [];
     }
 
     /**

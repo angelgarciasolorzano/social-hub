@@ -12,6 +12,7 @@ use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
+use Illuminate\Database\Eloquent\Builder;
 
 it('seeds scheduled, running and expired examples as approved announcements', function (): void {
     $this->seed(AnnouncementSeeder::class);
@@ -31,10 +32,10 @@ it('seeds all workflow states with matching chronological history and distinct r
 
     $this->seed(AnnouncementSeeder::class);
 
-    $draftAnnouncement = Announcement::query()->where('title', AnnouncementSeeder::DRAFT_WORKFLOW_TITLE)->sole();
-    $pendingAnnouncement = Announcement::query()->where('title', AnnouncementSeeder::PENDING_REVIEW_WORKFLOW_TITLE)->sole();
-    $approvedAnnouncement = Announcement::query()->where('title', AnnouncementSeeder::APPROVED_WORKFLOW_TITLE)->sole();
-    $rejectedAnnouncement = Announcement::query()->where('title', AnnouncementSeeder::REJECTED_WORKFLOW_TITLE)->sole();
+    $draftAnnouncement = Announcement::query()->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::DRAFT_WORKFLOW_TITLE)->sole();
+    $pendingAnnouncement = Announcement::query()->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::PENDING_REVIEW_WORKFLOW_TITLE)->sole();
+    $approvedAnnouncement = Announcement::query()->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::APPROVED_WORKFLOW_TITLE)->sole();
+    $rejectedAnnouncement = Announcement::query()->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::REJECTED_WORKFLOW_TITLE)->sole();
 
     expect($draftAnnouncement->status)->toBe(AnnouncementStatus::Draft)
         ->and($draftAnnouncement->reviews)
@@ -81,7 +82,7 @@ it('seeds all workflow states with matching chronological history and distinct r
 it('seeds the running announcement for users without two-factor with a button', function (): void {
     $this->seed(AnnouncementSeeder::class);
 
-    $announcement = Announcement::query()->where('title', AnnouncementSeeder::TWO_FACTOR_TITLE)->sole();
+    $announcement = Announcement::query()->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::TWO_FACTOR_TITLE)->sole();
 
     expect($announcement->isRunning())->toBeTrue()
         ->and($announcement->status)->toBe(AnnouncementStatus::Approved)
@@ -92,7 +93,7 @@ it('seeds the running announcement for users without two-factor with a button', 
 it('shows the announcement for users without two-factor as a dialog and keeps running toasts', function (): void {
     $this->seed(AnnouncementSeeder::class);
 
-    expect(Announcement::query()->where('title', AnnouncementSeeder::TWO_FACTOR_TITLE)->sole()->display)->toBe(AnnouncementDisplay::Dialog)
+    expect(Announcement::query()->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::TWO_FACTOR_TITLE)->sole()->display)->toBe(AnnouncementDisplay::Dialog)
         ->and(Announcement::query()->running()->where('display', AnnouncementDisplay::Toast)->exists())->toBeTrue();
 });
 
@@ -119,6 +120,7 @@ it('never runs two approved announcements with the same title', function (): voi
     $runningTitles = Announcement::query()
         ->running()
         ->where('status', AnnouncementStatus::Approved->value)
+        ->get()
         ->pluck('title');
 
     expect($runningTitles->duplicates())->toBeEmpty();
@@ -130,12 +132,12 @@ it('seeds the duplicates as drafts that start after they were copied and never e
     $duplicates = Announcement::query()
         ->whereNull('ends_at')
         ->where('status', AnnouncementStatus::Draft->value)
-        ->whereNot('title', AnnouncementSeeder::DRAFT_WORKFLOW_TITLE)
+        ->whereNot(fn (Builder $builder): Builder => $builder->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::DRAFT_WORKFLOW_TITLE))
         ->get();
 
     expect($duplicates)->not->toBeEmpty()
         ->and($duplicates->every(fn (Announcement $announcement): bool => Announcement::query()
-            ->where('title', $announcement->title)
+            ->whereJsonContainsLocale('title', 'es', $announcement->title)
             ->whereKeyNot($announcement->id)
             ->exists()))->toBeTrue();
 });
