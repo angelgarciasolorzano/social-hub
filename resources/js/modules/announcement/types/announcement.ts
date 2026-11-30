@@ -34,6 +34,7 @@ export interface Announcement {
   display: AnnouncementDisplayValues;
   id: number;
   imageUrl: null | string;
+  locale: string;
   title: string;
   type: AnnouncementTypeValues;
 }

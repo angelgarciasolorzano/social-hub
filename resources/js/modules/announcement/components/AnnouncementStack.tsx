@@ -147,7 +147,9 @@ function AnnouncementStackNotice(props: AnnouncementStackNoticeProps): JSX.Eleme
       <AnnouncementTypeIcon announcement={announcement} />
 
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-sm font-semibold">{announcement.title}</p>
+        <p className="text-sm font-semibold" lang={announcement.locale}>
+          {announcement.title}
+        </p>
 
         <AnnouncementBody announcement={announcement} />
 

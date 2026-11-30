@@ -110,7 +110,9 @@ function AnnouncementFeedCard(props: AnnouncementFeedCardProps): JSX.Element | n
             label={t(`announcement/system.categories.${shownAnnouncement.category}`)}
           />
 
-          <p className="font-semibold">{shownAnnouncement.title}</p>
+          <p className="font-semibold" lang={shownAnnouncement.locale}>
+            {shownAnnouncement.title}
+          </p>
 
           <AnnouncementBody announcement={shownAnnouncement} />
 

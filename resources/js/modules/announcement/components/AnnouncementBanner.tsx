@@ -30,11 +30,14 @@ function AnnouncementBanner(): JSX.Element | null {
         {t(`announcement/system.categories.${announcement.category}`)}
       </span>
 
-      <span className="font-semibold">{announcement.title}</span>
+      <span className="font-semibold" lang={announcement.locale}>
+        {announcement.title}
+      </span>
 
       <span
         className="text-muted-foreground [&_a]:underline [&_p]:inline"
         dangerouslySetInnerHTML={{ __html: announcement.bodyHtml }}
+        lang={announcement.locale}
       />
 
       <AnnouncementBannerLink announcement={announcement} />
@@ -71,12 +74,18 @@ function AnnouncementBannerLink(props: AnnouncementBannerLinkProps): JSX.Element
   const linkClassName = "inline-flex items-center gap-1 font-semibold underline underline-offset-4";
 
   return buttonUrl.startsWith("/") ? (
-    <Link className={linkClassName} href={buttonUrl}>
+    <Link className={linkClassName} href={buttonUrl} lang={announcement.locale}>
       {buttonLabel}
       <ArrowRight aria-hidden="true" className="size-3.5" />
     </Link>
   ) : (
-    <a className={linkClassName} href={buttonUrl} rel="noopener noreferrer" target="_blank">
+    <a
+      className={linkClassName}
+      href={buttonUrl}
+      lang={announcement.locale}
+      rel="noopener noreferrer"
+      target="_blank"
+    >
       {buttonLabel}
       <ArrowRight aria-hidden="true" className="size-3.5" />
     </a>

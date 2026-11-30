@@ -61,7 +61,9 @@ function AnnouncementCornerCard(props: AnnouncementCornerCardProps): JSX.Element
           label={t(`announcement/system.categories.${announcement.category}`)}
         />
 
-        <p className="pr-8 text-[0.95rem] leading-snug font-semibold">{announcement.title}</p>
+        <p className="pr-8 text-[0.95rem] leading-snug font-semibold" lang={announcement.locale}>
+          {announcement.title}
+        </p>
 
         <AnnouncementBody announcement={announcement} />
 

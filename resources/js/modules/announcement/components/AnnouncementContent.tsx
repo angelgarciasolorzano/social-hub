@@ -93,6 +93,7 @@ export function AnnouncementBody(props: AnnouncementBodyProps): JSX.Element {
         className,
       )}
       dangerouslySetInnerHTML={{ __html: announcement.bodyHtml }}
+      lang={announcement.locale}
     />
   );
 }
@@ -115,11 +116,17 @@ export function AnnouncementButton(props: AnnouncementButtonProps): JSX.Element 
   return (
     <Button asChild size="sm" variant={variant}>
       {buttonUrl.startsWith("/") ? (
-        <Link href={buttonUrl} onClick={onAction}>
+        <Link href={buttonUrl} lang={announcement.locale} onClick={onAction}>
           {buttonLabel}
         </Link>
       ) : (
-        <a href={buttonUrl} onClick={onAction} rel="noopener noreferrer" target="_blank">
+        <a
+          href={buttonUrl}
+          lang={announcement.locale}
+          onClick={onAction}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
           {buttonLabel}
         </a>
       )}

@@ -78,7 +78,10 @@ function AnnouncementDialog(props: AnnouncementDialogProps): JSX.Element {
             label={t(`announcement/system.types.${announcement.type}`)}
           />
 
-          <DialogTitle className="flex items-start gap-2 pr-8 text-xl leading-snug">
+          <DialogTitle
+            className="flex items-start gap-2 pr-8 text-xl leading-snug"
+            lang={announcement.locale}
+          >
             <Icon aria-hidden="true" className="mt-1 size-5 shrink-0 text-muted-foreground" />
             {announcement.title}
           </DialogTitle>
