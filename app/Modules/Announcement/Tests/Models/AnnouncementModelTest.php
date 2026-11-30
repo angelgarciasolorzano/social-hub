@@ -45,7 +45,6 @@ it('reads a new announcement status as draft', function (): void {
         'audience',
         'starts_at',
         'ends_at',
-        'is_dismissible',
     ]);
     $announcement = Announcement::query()->create($attributes)->refresh();
 
@@ -98,12 +97,11 @@ it('returns no review actor after that user is deleted', function (): void {
     expect($announcementReview->refresh()->reviewedBy)->toBeNull();
 });
 
-it('creates a dismissible toast for everyone that is active now by default', function (): void {
+it('creates a toast for everyone that is active now by default', function (): void {
     $announcement = announcementFactory()->createOne();
 
     expect($announcement->audience)->toBe(AnnouncementAudience::All)
         ->and($announcement->display)->toBe(AnnouncementDisplay::Toast)
-        ->and($announcement->is_dismissible)->toBeTrue()
         ->and($announcement->button_label)->toBeNull()
         ->and($announcement->starts_at->isPast())->toBeTrue()
         ->and($announcement->ends_at?->isFuture())->toBeTrue()
@@ -122,12 +120,11 @@ it('creates each state with coherent dates', function (AnnouncementFactory $anno
     'expired' => [fn (): AnnouncementFactory => announcementFactory()->expired(), true, true],
 ]);
 
-it('applies the button, dismissible, audience, type and author states', function (): void {
+it('applies the button, audience, type and author states', function (): void {
     $user = createUser();
 
     $announcement = announcementFactory()
         ->withButton()
-        ->notDismissible()
         ->forAudience(AnnouncementAudience::WithoutTwoFactor)
         ->ofType(AnnouncementType::Critical)
         ->createdBy($user)
@@ -136,7 +133,6 @@ it('applies the button, dismissible, audience, type and author states', function
 
     expect($announcement->button_label)->not->toBeNull()
         ->and($announcement->button_url)->toStartWith('https://')
-        ->and($announcement->is_dismissible)->toBeFalse()
         ->and($announcement->audience)->toBe(AnnouncementAudience::WithoutTwoFactor)
         ->and($announcement->type)->toBe(AnnouncementType::Critical)
         ->and($announcement->creator?->is($user))->toBeTrue();
@@ -147,13 +143,13 @@ it('shows an announcement as a dialog with the asDialog state', function (): voi
 });
 
 it('reads an announcement created without display as a toast', function (): void {
-    $attributes = announcementFactory()->makeOne()->only(['title', 'body', 'type', 'audience', 'starts_at', 'ends_at', 'is_dismissible']);
+    $attributes = announcementFactory()->makeOne()->only(['title', 'body', 'type', 'audience', 'starts_at', 'ends_at']);
 
     expect(Announcement::query()->create($attributes)->refresh()->display)->toBe(AnnouncementDisplay::Toast);
 });
 
 it('reads an announcement created without category as a new feature', function (): void {
-    $attributes = announcementFactory()->makeOne()->only(['title', 'body', 'type', 'audience', 'starts_at', 'ends_at', 'is_dismissible']);
+    $attributes = announcementFactory()->makeOne()->only(['title', 'body', 'type', 'audience', 'starts_at', 'ends_at']);
 
     expect(Announcement::query()->create($attributes)->refresh()->category)->toBe(AnnouncementCategory::Feature);
 });

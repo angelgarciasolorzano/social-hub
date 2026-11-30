@@ -49,7 +49,6 @@ use Spatie\Translatable\HasTranslations;
  * @property CarbonImmutable|null $ends_at
  * @property string|null $button_label
  * @property string|null $button_url
- * @property bool $is_dismissible
  * @property int|null $created_by
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -74,7 +73,6 @@ use Spatie\Translatable\HasTranslations;
     'ends_at',
     'button_label',
     'button_url',
-    'is_dismissible',
     'created_by',
 ])]
 class Announcement extends Model implements HasMedia
@@ -141,7 +139,6 @@ class Announcement extends Model implements HasMedia
             'status' => AnnouncementStatus::class,
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',
-            'is_dismissible' => 'boolean',
         ];
     }
 
@@ -399,19 +396,6 @@ class Announcement extends Model implements HasMedia
                 fn (AnnouncementDisplay $announcementDisplay): string => $announcementDisplay->value,
                 $this->displaysFor($user),
             ));
-    }
-
-    /**
-     * Limit the query to the announcements the given user may dismiss: dismissible and available to them.
-     *
-     * @param  Builder<static>  $builder
-     */
-    #[Scope]
-    protected function dismissibleBy(Builder $builder, User $user): void
-    {
-        $this->availableTo($builder, $user);
-
-        $builder->where('is_dismissible', true);
     }
 
     /**

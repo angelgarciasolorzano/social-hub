@@ -37,7 +37,7 @@ class AnnouncementFactory extends Factory
     }
 
     /**
-     * Define the model's default state: an active, dismissible toast for everyone written in Spanish, without a
+     * Define the model's default state: an active toast for everyone written in Spanish, without a
      * button.
      *
      * @return array<string, mixed>
@@ -58,7 +58,6 @@ class AnnouncementFactory extends Factory
             'ends_at' => now()->addDays(random_int(1, 10)),
             'button_label' => null,
             'button_url' => null,
-            'is_dismissible' => true,
             'created_by' => User::factory(),
         ];
     }
@@ -122,16 +121,6 @@ class AnnouncementFactory extends Factory
         return $this->state(fn (): array => [
             'button_label' => [PreferredLocale::SPANISH->value => 'Más información'],
             'button_url' => 'https://'.fake()->domainName().'/'.fake()->slug(),
-        ]);
-    }
-
-    /**
-     * An announcement the user cannot dismiss.
-     */
-    public function notDismissible(): static
-    {
-        return $this->state(fn (): array => [
-            'is_dismissible' => false,
         ]);
     }
 
