@@ -17,6 +17,7 @@ use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
+use App\User\Enums\PreferredLocale;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
@@ -383,5 +384,50 @@ describe('with the announcements manager role', function (): void {
         $announcement = editAnnouncementFactory()->asDialog()->createOne(['ends_at' => null]);
 
         editAnnouncementPage($announcement)->assertDontSee('other dialog');
+    });
+
+    it('shows every translation in its own tab whatever the language of the panel', function (PreferredLocale $preferredLocale): void {
+        $originalLocale = app()->getLocale();
+
+        try {
+            app()->setLocale($preferredLocale->value);
+            $announcement = editAnnouncementFactory()
+                ->withButton()
+                ->withTranslation(PreferredLocale::ENGLISH, [
+                    'title' => 'Scheduled maintenance',
+                    'body' => '<p>Tonight.</p>',
+                    'button_label' => 'Learn more',
+                ])
+                ->createOne(['title' => ['es' => 'Mantenimiento programado']]);
+
+            $testable = editAnnouncementPage($announcement)->assertOk();
+
+            expect($testable->get('data.source_locale'))->toBe(PreferredLocale::SPANISH->value)
+                ->and($testable->get('data.title.es'))->toBe('Mantenimiento programado')
+                ->and($testable->get('data.title.en'))->toBe('Scheduled maintenance')
+                ->and($testable->get('data.button_label.es'))->toBe('Más información')
+                ->and($testable->get('data.button_label.en'))->toBe('Learn more');
+        } finally {
+            app()->setLocale($originalLocale);
+        }
+    })->with(PreferredLocale::cases());
+
+    it('removes a translation whose tab is emptied and sends an approved announcement back to review', function (): void {
+        $announcement = editAnnouncementFactory()
+            ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Scheduled maintenance', 'body' => '<p>Tonight.</p>'])
+            ->createOne();
+
+        editAnnouncementPage($announcement)
+            ->set('data.title.en', '')
+            ->set('data.body.en', '')
+            ->assertSee('Changes need approval')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $announcement->refresh();
+
+        expect($announcement->getTranslatedLocales('title'))->toBe(['es'])
+            ->and($announcement->getTranslatedLocales('body'))->toBe(['es'])
+            ->and($announcement->status)->toBe(AnnouncementStatus::InReview);
     });
 });
