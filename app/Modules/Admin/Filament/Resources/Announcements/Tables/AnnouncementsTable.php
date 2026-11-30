@@ -17,6 +17,7 @@ use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Services\AnnouncementService;
 use App\Support\Translation\TranslatedText;
+use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -52,8 +53,16 @@ class AnnouncementsTable
             ->columns([
                 TextColumn::make('title')
                     ->label(TranslatedText::of('admin/announcements.fields.title'))
-                    ->searchable()
+                    ->searchable(query: fn (Builder $query, string $search): Builder => self::searchTitle($query, $search))
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => self::orderByTitle($query, $direction))
                     ->limit(60),
+                TextColumn::make('languages')
+                    ->label(TranslatedText::of('admin/announcements.table.languages'))
+                    ->state(fn (): array => array_map(fn (PreferredLocale $preferredLocale): string => $preferredLocale->value, PreferredLocale::cases()))
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => TranslatedText::of('admin/announcements.options.locale.'.$state))
+                    ->color(fn (string $state, Announcement $record): string => \in_array($state, $record->getTranslatedLocales('title'), true) ? 'success' : 'gray')
+                    ->toggleable(),
                 TextColumn::make('status')
                     ->label(TranslatedText::of('admin/common.fields.status'))
                     ->state(fn (Announcement $record): ?AnnouncementStatus => self::statusForRecord($record))
@@ -334,5 +343,44 @@ class AnnouncementsTable
         }
 
         return $audienceOptions;
+    }
+
+    /**
+     * Limit the announcements to the ones whose title contains the search in any language, ignoring case.
+     *
+     * @param  Builder<Announcement>  $query
+     * @return Builder<Announcement>
+     */
+    private static function searchTitle(Builder $query, string $search): Builder
+    {
+        return $query->whereTranslationLike(
+            'title',
+            $search,
+            array_map(fn (PreferredLocale $preferredLocale): string => $preferredLocale->value, PreferredLocale::cases()),
+        );
+    }
+
+    /**
+     * Order the announcements by their title in the panel's language, falling back to the other languages in the
+     * order of the enum, so an announcement without that translation still sorts by the title it has. The JSON
+     * paths are bound, so the SQL itself stays fixed.
+     *
+     * @param  Builder<Announcement>  $query
+     * @return Builder<Announcement>
+     */
+    private static function orderByTitle(Builder $query, string $direction): Builder
+    {
+        $locales = array_unique(array_filter(
+            [app()->getLocale(), ...array_map(fn (PreferredLocale $preferredLocale): string => $preferredLocale->value, PreferredLocale::cases())],
+            fn (string $locale): bool => PreferredLocale::tryFrom($locale) instanceof PreferredLocale,
+        ));
+
+        $titleExpressions = implode(', ', array_fill(0, \count($locales), 'json_unquote(json_extract(title, ?))'));
+        $jsonPaths = array_values(array_map(fn (string $locale): string => '$."'.$locale.'"', $locales));
+
+        return $query->orderByRaw(
+            'coalesce('.$titleExpressions.') '.($direction === 'desc' ? 'desc' : 'asc'),
+            $jsonPaths,
+        );
     }
 }

@@ -10,6 +10,8 @@ use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\Support\Translation\TranslatedText;
+use App\User\Enums\PreferredLocale;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
@@ -189,5 +191,36 @@ describe('with the announcements manager role', function (): void {
             ->assertDontSeeHtml('<script>alert("script")')
             ->assertDontSeeHtml('onerror=')
             ->assertDontSeeHtml('javascript:alert(2)');
+    });
+});
+
+describe('in several languages', function (): void {
+    beforeEach(function (): void {
+        /** @var TestCase $testCase */
+        $testCase = $this;
+
+        AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminAnnouncementsManager);
+    });
+
+    it('shows the texts of every language in its own tab', function (): void {
+        $announcement = viewAnnouncementFactory()
+            ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Scheduled maintenance', 'body' => '<p>The site is down <strong>tonight</strong>.</p>'])
+            ->createOne(['title' => ['es' => 'Mantenimiento programado'], 'body' => ['es' => '<p>El sitio cae esta noche.</p>']]);
+
+        viewAnnouncementPage($announcement)
+            ->assertOk()
+            ->assertSeeText('Mantenimiento programado')
+            ->assertSeeText('Scheduled maintenance')
+            ->assertSeeHtml('<strong>tonight</strong>')
+            ->assertDontSeeText(TranslatedText::of('admin/announcements.placeholders.no_translation'));
+    });
+
+    it('says users see the original text where a language has no translation', function (): void {
+        $announcement = viewAnnouncementFactory()->createOne(['title' => ['es' => 'Solo en español']]);
+
+        viewAnnouncementPage($announcement)
+            ->assertOk()
+            ->assertSeeText('Solo en español')
+            ->assertSeeText(TranslatedText::of('admin/announcements.placeholders.no_translation'));
     });
 });

@@ -12,9 +12,12 @@ use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Support\Translation\TranslatedText;
+use App\User\Enums\PreferredLocale;
 use Filament\Infolists\Components\SpatieMediaLibraryImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\HtmlString;
@@ -29,12 +32,11 @@ class AnnouncementInfolist
                 Section::make(TranslatedText::of('admin/announcements.sections.content'))
                     ->icon(Heroicon::OutlinedMegaphone)
                     ->schema([
-                        TextEntry::make('title')
-                            ->label(TranslatedText::of('admin/announcements.fields.title')),
-                        TextEntry::make('body')
-                            ->label(TranslatedText::of('admin/announcements.fields.message'))
-                            ->state(fn (Announcement $announcement): HtmlString => new HtmlString($announcement->safeBodyHtml()))
-                            ->prose(),
+                        TextEntry::make('source_locale')
+                            ->label(TranslatedText::of('admin/announcements.fields.source_locale'))
+                            ->formatStateUsing(fn (PreferredLocale $state): string => TranslatedText::of('admin/announcements.options.locale.'.$state->value)),
+                        Tabs::make(TranslatedText::of('admin/announcements.sections.translations'))
+                            ->tabs(fn (?Announcement $record): array => self::translationTabs($record)),
                         SpatieMediaLibraryImageEntry::make('image')
                             ->label(TranslatedText::of('admin/announcements.fields.image'))
                             ->collection(Announcement::IMAGE_MEDIA_COLLECTION)
@@ -87,9 +89,6 @@ class AnnouncementInfolist
                         'sm' => 2,
                     ])
                     ->schema([
-                        TextEntry::make('button_label')
-                            ->label(TranslatedText::of('admin/announcements.fields.button_text'))
-                            ->placeholder(TranslatedText::of('admin/announcements.placeholders.no_button')),
                         TextEntry::make('button_url')
                             ->label(TranslatedText::of('admin/announcements.fields.button_link'))
                             ->placeholder(TranslatedText::of('admin/announcements.placeholders.no_button')),
@@ -112,5 +111,59 @@ class AnnouncementInfolist
                             ->dateTime(),
                     ]),
             ]);
+    }
+
+    /**
+     * One tab per language of the application, the original language first, with the title, message and button text
+     * of that language; a language without translation says users see the original text.
+     *
+     * @return list<Tab>
+     */
+    private static function translationTabs(?Announcement $announcement): array
+    {
+        $sourceLocale = $announcement instanceof Announcement ? $announcement->source_locale : PreferredLocale::SPANISH;
+
+        $locales = [
+            $sourceLocale,
+            ...array_filter(PreferredLocale::cases(), fn (PreferredLocale $preferredLocale): bool => $preferredLocale !== $sourceLocale),
+        ];
+
+        $tabs = [];
+
+        foreach ($locales as $preferredLocale) {
+            $locale = $preferredLocale->value;
+
+            $tabs[] = Tab::make(TranslatedText::of('admin/announcements.options.locale.'.$locale))
+                ->schema([
+                    TextEntry::make('title_'.$locale)
+                        ->label(TranslatedText::of('admin/announcements.fields.title'))
+                        ->state(fn (Announcement $record): ?string => self::translationOf($record, 'title', $locale))
+                        ->placeholder(TranslatedText::of('admin/announcements.placeholders.no_translation')),
+                    TextEntry::make('body_'.$locale)
+                        ->label(TranslatedText::of('admin/announcements.fields.message'))
+                        ->state(fn (Announcement $record): ?HtmlString => $record->hasTranslation('body', $locale)
+                            ? new HtmlString($record->safeBodyHtml($locale))
+                            : null)
+                        ->placeholder(TranslatedText::of('admin/announcements.placeholders.no_translation'))
+                        ->prose(),
+                    TextEntry::make('button_label_'.$locale)
+                        ->label(TranslatedText::of('admin/announcements.fields.button_text'))
+                        ->state(fn (Announcement $record): ?string => self::translationOf($record, 'button_label', $locale))
+                        ->placeholder(TranslatedText::of('admin/announcements.placeholders.no_translation'))
+                        ->visible(fn (Announcement $record): bool => $record->button_url !== null),
+                ]);
+        }
+
+        return $tabs;
+    }
+
+    /**
+     * The text of an announcement in the given language, without falling back to another one.
+     */
+    private static function translationOf(Announcement $announcement, string $attribute, string $locale): ?string
+    {
+        $translation = $announcement->getTranslationWithoutFallback($attribute, $locale);
+
+        return \is_string($translation) && $translation !== '' ? $translation : null;
     }
 }

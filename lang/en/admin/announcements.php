@@ -182,6 +182,7 @@ return [
         'no_end_date' => 'No end date',
         'no_button' => 'No button',
         'deleted_user' => 'Deleted user',
+        'no_translation' => 'Not translated: users who speak this language see the original text.',
     ],
 
     'preview' => [

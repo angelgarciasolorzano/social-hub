@@ -182,6 +182,7 @@ return [
         'no_end_date' => 'Sin fecha de finalización',
         'no_button' => 'Sin botón',
         'deleted_user' => 'Usuario eliminado',
+        'no_translation' => 'Sin traducir: quienes usan este idioma ven el texto original.',
     ],
 
     'preview' => [

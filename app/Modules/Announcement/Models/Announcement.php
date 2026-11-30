@@ -255,11 +255,14 @@ class Announcement extends Model implements HasMedia
 
     /**
      * The body as HTML that is safe to render: the rich editor output passed through Filament's
-     * renderer, which drops unknown markup and sanitizes scripts, handlers and unsafe links.
+     * renderer, which drops unknown markup and sanitizes scripts, handlers and unsafe links. Without a language it is
+     * the body the application shows; with one, the body in exactly that language, empty when it has no translation.
      */
-    public function safeBodyHtml(): string
+    public function safeBodyHtml(?string $locale = null): string
     {
-        return RichContentRenderer::make($this->body)->toHtml();
+        $body = $locale === null ? $this->body : $this->getTranslationWithoutFallback('body', $locale);
+
+        return RichContentRenderer::make(\is_string($body) ? $body : '')->toHtml();
     }
 
     /**

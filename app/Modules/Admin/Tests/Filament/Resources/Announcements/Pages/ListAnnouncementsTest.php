@@ -15,6 +15,8 @@ use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\User\Enums\PreferredLocale;
+use Filament\Tables\Columns\TextColumn;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -327,3 +329,62 @@ it('shows reviewers the pending-review tab with only in-review announcements and
     'English' => ['en', 'Pending review'],
     'Spanish' => ['es', 'Pendientes de revisión'],
 ]);
+
+describe('in several languages', function (): void {
+    beforeEach(function (): void {
+        /** @var TestCase $testCase */
+        $testCase = $this;
+
+        AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminAnnouncementsManager);
+    });
+
+    it('marks the languages an announcement is not translated into', function (): void {
+        $translatedAnnouncement = listAnnouncementFactory()
+            ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Scheduled maintenance', 'body' => '<p>Tonight.</p>'])
+            ->createOne();
+        $untranslatedAnnouncement = listAnnouncementFactory()->createOne();
+        $languagesColumn = FilamentTableRecords::table(announcementsListPage())->getTable()->getColumn('languages');
+
+        throw_unless($languagesColumn instanceof TextColumn, LogicException::class, 'The list has no languages column.');
+
+        expect($languagesColumn->record($translatedAnnouncement)->getColor('en'))->toBe('success')
+            ->and($languagesColumn->record($untranslatedAnnouncement)->getColor('en'))->toBe('gray')
+            ->and($languagesColumn->record($untranslatedAnnouncement)->getColor('es'))->toBe('success');
+    });
+
+    it('finds an announcement by its title in any language', function (): void {
+        $translatedAnnouncement = listAnnouncementFactory()
+            ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Scheduled maintenance', 'body' => '<p>Tonight.</p>'])
+            ->createOne(['title' => ['es' => 'Mantenimiento programado']]);
+        listAnnouncementFactory()->createOne(['title' => ['es' => 'Otro anuncio']]);
+
+        foreach (['scheduled MAINTENANCE', 'mantenimiento'] as $search) {
+            $testable = announcementsListPage()->set('tableSearch', $search);
+
+            expect(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class))
+                ->toBe([(string) $translatedAnnouncement->id]);
+        }
+    });
+
+    it('sorts by the title in the panel language, or the title an untranslated announcement has', function (): void {
+        $originalLocale = app()->getLocale();
+
+        try {
+            app()->setLocale(PreferredLocale::ENGLISH->value);
+            $zebra = listAnnouncementFactory()
+                ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Zebra crossing', 'body' => '<p>Zebra.</p>'])
+                ->createOne(['title' => ['es' => 'Alfa paso de cebra']]);
+            $middle = listAnnouncementFactory()->createOne(['title' => ['es' => 'Mitad sin traducir']]);
+            $apple = listAnnouncementFactory()
+                ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Apple harvest', 'body' => '<p>Apple.</p>'])
+                ->createOne(['title' => ['es' => 'Zeta cosecha']]);
+
+            $testable = announcementsListPage()->call('sortTable', 'title');
+
+            expect(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class))
+                ->toBe(array_map(fn (Announcement $announcement): string => (string) $announcement->id, [$apple, $middle, $zebra]));
+        } finally {
+            app()->setLocale($originalLocale);
+        }
+    });
+});
