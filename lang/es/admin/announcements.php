@@ -29,7 +29,6 @@ return [
         'display' => 'Se muestra como',
         'category' => 'Categoría',
         'source_locale' => 'Idioma original',
-        'is_dismissible' => 'Los usuarios pueden cerrar el anuncio',
         'starts_at' => 'Fecha de inicio',
         'ends_at' => 'Fecha de finalización',
         'button_text' => 'Texto del botón',
@@ -189,8 +188,6 @@ return [
         'acknowledge' => 'Entendido',
         'close_disabled' => 'Cerrar (desactivado en la vista previa)',
         'shown_as' => 'Se muestra como :display para :audience',
-        'dismissible' => 'permanece oculto después de cerrarlo',
-        'not_dismissible' => 'vuelve a aparecer en la siguiente sesión después de cerrarlo',
         'final_look_note' => 'La apariencia final en la aplicación podría variar ligeramente.',
     ],
 ];

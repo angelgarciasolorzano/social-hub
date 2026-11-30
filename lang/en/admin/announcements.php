@@ -29,7 +29,6 @@ return [
         'display' => 'Shown as',
         'category' => 'Category',
         'source_locale' => 'Original language',
-        'is_dismissible' => 'Users can dismiss it',
         'starts_at' => 'Starts at',
         'ends_at' => 'Ends at',
         'button_text' => 'Button text',
@@ -189,8 +188,6 @@ return [
         'acknowledge' => 'Understood',
         'close_disabled' => 'Close (disabled in preview)',
         'shown_as' => 'Shown as :display to :audience',
-        'dismissible' => 'remains hidden once closed',
-        'not_dismissible' => 'comes back in the next session after being closed',
         'final_look_note' => 'The final appearance in the application may differ slightly.',
     ],
 ];
