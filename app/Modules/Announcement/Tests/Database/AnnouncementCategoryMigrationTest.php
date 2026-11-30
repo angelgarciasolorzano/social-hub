@@ -54,7 +54,7 @@ it('drops only the category column on rollback and keeps the announcements', fun
         runAnnouncementCategoryMigration('migrate:rollback');
 
         expect(Schema::hasColumn('announcements', 'category'))->toBeFalse()
-            ->and(Schema::hasColumns('announcements', ['title', 'type', 'audience', 'display', 'is_dismissible']))->toBeTrue()
+            ->and(Schema::hasColumns('announcements', ['title', 'type', 'audience', 'display']))->toBeTrue()
             ->and(DB::table('announcements')->where('id', $announcementId)->value('title'))->json()->toBe(['es' => 'Mantenimiento programado']);
     } finally {
         Artisan::call('migrate:fresh');

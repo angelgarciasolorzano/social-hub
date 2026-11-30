@@ -64,7 +64,6 @@ function insertAnnouncementForApprovalMigration(): int
         'ends_at' => null,
         'button_label' => null,
         'button_url' => null,
-        'is_dismissible' => true,
         'created_by' => null,
         'created_at' => now(),
         'updated_at' => now(),

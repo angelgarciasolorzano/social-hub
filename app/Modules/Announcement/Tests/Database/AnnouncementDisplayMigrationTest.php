@@ -51,7 +51,7 @@ it('drops only the display column on rollback', function (): void {
         runAnnouncementDisplayMigration('migrate:rollback');
 
         expect(Schema::hasColumn('announcements', 'display'))->toBeFalse()
-            ->and(Schema::hasColumns('announcements', ['title', 'type', 'audience', 'is_dismissible']))->toBeTrue()
+            ->and(Schema::hasColumns('announcements', ['title', 'type', 'audience']))->toBeTrue()
             ->and(Schema::hasTable('announcement_dismissals'))->toBeTrue();
     } finally {
         Artisan::call('migrate:fresh');

@@ -1101,7 +1101,7 @@ Cuando ningún archivo lee `is_dismissible` (modelo, factory, data, servicio, po
 
 - `app/Modules/Announcement/Tests/Database/AnnouncementMigrationTest.php`
 - `app/Modules/Announcement/Tests/Database/AnnouncementDisplayMigrationTest.php`
-- `app/Modules/Announcement/Database/Migrations/2026_11_27_000000_drop_is_dismissible_from_announcements_table.php` (nuevo)
+- `app/Modules/Announcement/Database/Migrations/2026_11_30_193811_drop_is_dismissible_from_announcements_table.php` (nuevo)
 
 **Acceptance Criteria:**
 

@@ -1191,7 +1191,7 @@
         "app/Modules/Announcement/Tests/Database/AnnouncementDisplayMigrationTest.php"
       ],
       "filesToCreate": [
-        "app/Modules/Announcement/Database/Migrations/2026_11_27_000000_drop_is_dismissible_from_announcements_table.php"
+        "app/Modules/Announcement/Database/Migrations/2026_11_30_193811_drop_is_dismissible_from_announcements_table.php"
       ],
       "acceptanceCriteria": [
         "Tras migrar, `is_dismissible` no existe y `grep -rn is_dismissible app resources` solo encuentra migraciones.",
@@ -1202,7 +1202,7 @@
       "writeScope": [
         "app/Modules/Announcement/Tests/Database/AnnouncementMigrationTest.php",
         "app/Modules/Announcement/Tests/Database/AnnouncementDisplayMigrationTest.php",
-        "app/Modules/Announcement/Database/Migrations/2026_11_27_000000_drop_is_dismissible_from_announcements_table.php"
+        "app/Modules/Announcement/Database/Migrations/2026_11_30_193811_drop_is_dismissible_from_announcements_table.php"
       ],
       "review": "claude"
     },
