@@ -250,3 +250,13 @@ it('stores a single text in the language the announcement was written in and kee
         ->and($announcement->button_label)->toBeNull()
         ->and($announcement->getTranslatedLocales('body'))->toBe(['en']);
 });
+
+it('replaces every stored translation with the ones it receives', function (): void {
+    $announcement = announcementFactory()
+        ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Maintenance', 'body' => '<p>Tonight.</p>'])
+        ->createOne(['title' => ['es' => 'Mantenimiento']]);
+
+    $announcement->update(['title' => ['es' => 'Mantenimiento nocturno']]);
+
+    expect($announcement->refresh()->getTranslations('title'))->toBe(['es' => 'Mantenimiento nocturno']);
+});

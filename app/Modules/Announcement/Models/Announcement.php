@@ -147,8 +147,9 @@ class Announcement extends Model implements HasMedia
 
     /**
      * Set an attribute. A translatable text without any filled translation is stored as null, so a missing button
-     * label stays null instead of becoming an empty translation, and a single text is the one in the language the
-     * announcement was written in.
+     * label stays null instead of becoming an empty translation, a single text is the one in the language the
+     * announcement was written in, and an array of translations replaces the stored ones, so a language left out of it
+     * is removed.
      *
      * @param  string  $key
      */
@@ -168,6 +169,8 @@ class Announcement extends Model implements HasMedia
         if (\is_string($value)) {
             return $this->setTranslation($key, $this->source_locale->value, $value);
         }
+
+        $this->attributes[$key] = null;
 
         return $this->setTranslatableAttribute($key, $value);
     }

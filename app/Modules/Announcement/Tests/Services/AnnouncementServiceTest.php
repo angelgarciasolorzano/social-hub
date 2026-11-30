@@ -54,13 +54,14 @@ function announcementDataForService(
     AnnouncementDisplay $announcementDisplay = AnnouncementDisplay::Toast,
 ): AnnouncementData {
     return new AnnouncementData(
-        title: $title,
-        body: '<p>'.ANNOUNCEMENT_BODY_SENTINEL.'</p>',
+        sourceLocale: PreferredLocale::SPANISH,
+        title: ['es' => $title],
+        body: ['es' => '<p>'.ANNOUNCEMENT_BODY_SENTINEL.'</p>'],
         type: AnnouncementType::Warning,
         audience: AnnouncementAudience::Authenticated,
         startsAt: now()->subHour()->toImmutable(),
         endsAt: now()->addDay()->toImmutable(),
-        buttonLabel: null,
+        buttonLabel: [],
         buttonUrl: null,
         display: $announcementDisplay,
     );
@@ -152,11 +153,11 @@ function announcementDataWithContentChangeForService(
 
     switch ($contentAttribute) {
         case 'title':
-            $updatedAnnouncementData->title = 'Título actualizado';
+            $updatedAnnouncementData->title = ['es' => 'Título actualizado'];
 
             break;
         case 'body':
-            $updatedAnnouncementData->body = '<p>Contenido actualizado.</p>';
+            $updatedAnnouncementData->body = ['es' => '<p>Contenido actualizado.</p>'];
 
             break;
         case 'type':
@@ -176,7 +177,7 @@ function announcementDataWithContentChangeForService(
 
             break;
         case 'button':
-            $updatedAnnouncementData->buttonLabel = 'Más información';
+            $updatedAnnouncementData->buttonLabel = ['es' => 'Más información'];
             $updatedAnnouncementData->buttonUrl = 'https://example.com/announcement';
 
             break;
@@ -752,7 +753,7 @@ it('rolls back an approved content change when the resubmission audit cannot be 
     $unchangedAnnouncement = $announcement->fresh();
 
     expect($unchangedAnnouncement?->status)->toBe(AnnouncementStatus::Approved)
-        ->and($unchangedAnnouncement?->title)->toBe($announcementData->title)
+        ->and($unchangedAnnouncement?->title)->toBe($announcementData->title['es'])
         ->and($unchangedAnnouncement?->reviews()->count())->toBe(2)
         ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty()
         ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);

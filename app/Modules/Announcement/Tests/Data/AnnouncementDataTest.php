@@ -7,6 +7,7 @@ use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementType;
+use App\User\Enums\PreferredLocale;
 
 /**
  * A complete admin form state, with the given fields replaced.
@@ -17,8 +18,9 @@ use App\Modules\Announcement\Enums\AnnouncementType;
 function announcementFormState(array $overrides = []): array
 {
     return [
-        'title' => '  Mantenimiento programado  ',
-        'body' => '<p>El sitio estará en mantenimiento.</p>',
+        'source_locale' => 'es',
+        'title' => ['es' => '  Mantenimiento programado  '],
+        'body' => ['es' => '<p>El sitio estará en mantenimiento.</p>'],
         'type' => 'warning',
         'category' => 'maintenance',
         'audience' => 'authenticated',
@@ -26,7 +28,7 @@ function announcementFormState(array $overrides = []): array
         'starts_at' => '2026-11-01 08:00:00',
         'ends_at' => '2026-11-02 08:00:00',
         'has_button' => true,
-        'button_label' => ' Ver detalles ',
+        'button_label' => ['es' => ' Ver detalles '],
         'button_url' => 'https://example.com/estado',
         ...$overrides,
     ];
@@ -37,13 +39,14 @@ it('builds typed data from the form state and maps it to the model columns', fun
 
     expect($announcementData->toModelAttributes())->not->toHaveKey('is_dismissible')
         ->toMatchArray([
-            'title' => 'Mantenimiento programado',
-            'body' => '<p>El sitio estará en mantenimiento.</p>',
+            'source_locale' => PreferredLocale::SPANISH,
+            'title' => ['es' => 'Mantenimiento programado'],
+            'body' => ['es' => '<p>El sitio estará en mantenimiento.</p>'],
             'type' => AnnouncementType::Warning,
             'category' => AnnouncementCategory::Maintenance,
             'audience' => AnnouncementAudience::Authenticated,
             'display' => AnnouncementDisplay::Dialog,
-            'button_label' => 'Ver detalles',
+            'button_label' => ['es' => 'Ver detalles'],
             'button_url' => 'https://example.com/estado',
         ])
         ->and($announcementData->startsAt->toDateTimeString())->toBe('2026-11-01 08:00:00')
@@ -67,8 +70,10 @@ it('accepts enum cases when the form was filled from an existing announcement', 
 it('drops the button when has_button is off even if its fields keep a value', function (): void {
     $announcementData = AnnouncementData::fromFormState(announcementFormState(['has_button' => false]));
 
-    expect($announcementData->buttonLabel)->toBeNull()
-        ->and($announcementData->buttonUrl)->toBeNull();
+    expect($announcementData->buttonLabel)
+        ->toBeEmpty()
+        ->and($announcementData->buttonUrl)->toBeNull()
+        ->and($announcementData->toModelAttributes()['button_label'])->toBeNull();
 });
 
 it('treats a missing end date as an announcement without end', function (): void {
@@ -107,4 +112,64 @@ it('rejects an unknown type or display, or a missing start date', function (stri
     'missing start date' => ['starts_at', null],
     'unknown display' => ['display', 'popup'],
     'unknown category' => ['category', 'news'],
+]);
+
+it('keeps every complete translation, the original language first', function (): void {
+    $announcementData = AnnouncementData::fromFormState(announcementFormState([
+        'title' => ['en' => 'Scheduled maintenance', 'es' => 'Mantenimiento programado'],
+        'body' => ['en' => '<p>Tonight.</p>', 'es' => '<p>Esta noche.</p>'],
+        'button_label' => ['en' => 'See details', 'es' => 'Ver detalles'],
+    ]));
+
+    expect($announcementData->title)->toBe(['es' => 'Mantenimiento programado', 'en' => 'Scheduled maintenance'])
+        ->and(array_keys($announcementData->body))->toBe(['es', 'en'])
+        ->and(array_keys($announcementData->buttonLabel))->toBe(['es', 'en']);
+});
+
+it('drops an empty translation and a language the application does not have', function (): void {
+    $announcementData = AnnouncementData::fromFormState(announcementFormState([
+        'title' => ['es' => 'Mantenimiento programado', 'en' => '  ', 'fr' => 'Maintenance'],
+        'body' => ['es' => '<p>Esta noche.</p>', 'en' => '', 'fr' => '<p>Ce soir.</p>'],
+    ]));
+
+    expect($announcementData->title)->toBe(['es' => 'Mantenimiento programado'])
+        ->and($announcementData->body)->toBe(['es' => '<p>Esta noche.</p>']);
+});
+
+it('reads an announcement written in English', function (): void {
+    $announcementData = AnnouncementData::fromFormState(announcementFormState([
+        'source_locale' => PreferredLocale::ENGLISH,
+        'title' => ['en' => 'Scheduled maintenance'],
+        'body' => ['en' => '<p>Tonight.</p>'],
+    ]));
+
+    expect($announcementData->sourceLocale)->toBe(PreferredLocale::ENGLISH)
+        ->and($announcementData->title)->toBe(['en' => 'Scheduled maintenance']);
+});
+
+/**
+ * A form state that breaks one of the rules of the translated texts.
+ *
+ * @return array<string, mixed>
+ */
+function invalidTranslationFormState(string $invalidCase): array
+{
+    return announcementFormState(match ($invalidCase) {
+        'missing original title' => ['title' => ['en' => 'Scheduled maintenance'], 'body' => ['es' => '<p>Esta noche.</p>', 'en' => '<p>Tonight.</p>']],
+        'missing original body' => ['body' => ['es' => '']],
+        'English title without body' => ['title' => ['es' => 'Mantenimiento', 'en' => 'Maintenance']],
+        'English body without title' => ['body' => ['es' => '<p>Esta noche.</p>', 'en' => '<p>Tonight.</p>']],
+        default => ['source_locale' => 'fr'],
+    });
+}
+
+it('rejects a missing original text, a translation with only a title or only a body, or an unknown language', function (string $invalidCase): void {
+    expect(fn (): AnnouncementData => AnnouncementData::fromFormState(invalidTranslationFormState($invalidCase)))
+        ->toThrow(InvalidArgumentException::class);
+})->with([
+    'missing original title',
+    'missing original body',
+    'English title without body',
+    'English body without title',
+    'unknown source language',
 ]);

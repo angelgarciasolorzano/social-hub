@@ -8,6 +8,7 @@ use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementType;
+use App\User\Enums\PreferredLocale;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Fluent;
@@ -16,18 +17,26 @@ use Spatie\LaravelData\Data;
 
 /**
  * The content and schedule of an announcement as the admin form submits it. Validation lives in
- * the form; this object only normalizes the state and maps it to the model columns.
+ * the form; this object only normalizes the state and maps it to the model columns. The title, body and button label
+ * hold one text per language, keyed by locale: the language the announcement was written in first, then the
+ * other languages in the order of `PreferredLocale::cases()`, so the same content always produces the same JSON.
  */
 final class AnnouncementData extends Data
 {
+    /**
+     * @param  array<string, string>  $title
+     * @param  array<string, string>  $body
+     * @param  array<string, string>  $buttonLabel  Empty when the announcement has no button.
+     */
     public function __construct(
-        public string $title,
-        public string $body,
+        public PreferredLocale $sourceLocale,
+        public array $title,
+        public array $body,
         public AnnouncementType $type,
         public AnnouncementAudience $audience,
         public CarbonImmutable $startsAt,
         public ?CarbonImmutable $endsAt,
-        public ?string $buttonLabel,
+        public array $buttonLabel,
         public ?string $buttonUrl,
         public AnnouncementDisplay $display = AnnouncementDisplay::Toast,
         public AnnouncementCategory $category = AnnouncementCategory::Feature,
@@ -38,6 +47,11 @@ final class AnnouncementData extends Data
      * even if its fields still hold text from before it was switched off; a missing display is a toast and a missing
      * category a new feature. A banner always targets everyone, since only guests see it.
      *
+     * Each text arrives keyed by locale (`title.<locale>`). The language the announcement was written in needs a title
+     * and a body; another language is dropped when both are empty, and so is a language the application does not
+     * have. A text that arrives as a single string belongs to the language the announcement was written in, and a
+     * missing language means Spanish, the language of the announcements written before translations existed.
+     *
      * @param  array<string, mixed>  $state
      *
      * @throws InvalidArgumentException when a required field is missing or invalid
@@ -46,13 +60,22 @@ final class AnnouncementData extends Data
     {
         $fluent = new Fluent($state);
         $hasButton = $fluent->boolean('has_button');
+        $sourceLocale = blank($fluent->get('source_locale'))
+            ? PreferredLocale::SPANISH
+            : self::enumFrom($fluent, 'source_locale', PreferredLocale::class);
+        [$titles, $bodies] = self::contentTranslations(
+            self::localizedTexts($fluent, 'title', $sourceLocale),
+            self::localizedTexts($fluent, 'body', $sourceLocale),
+            $sourceLocale,
+        );
         $display = blank($fluent->get('display'))
             ? AnnouncementDisplay::Toast
             : self::enumFrom($fluent, 'display', AnnouncementDisplay::class);
 
         return new self(
-            title: trim($fluent->string('title')->toString()),
-            body: $fluent->string('body')->toString(),
+            sourceLocale: $sourceLocale,
+            title: $titles,
+            body: $bodies,
             type: self::enumFrom($fluent, 'type', AnnouncementType::class),
             audience: $display === AnnouncementDisplay::Banner
                 ? AnnouncementAudience::All
@@ -60,7 +83,7 @@ final class AnnouncementData extends Data
             startsAt: $fluent->date('starts_at')?->toImmutable()
                 ?? throw new InvalidArgumentException('The announcement needs a start date.'),
             endsAt: $fluent->date('ends_at')?->toImmutable(),
-            buttonLabel: $hasButton ? self::nullableString($fluent, 'button_label') : null,
+            buttonLabel: $hasButton ? self::localizedTexts($fluent, 'button_label', $sourceLocale) : [],
             buttonUrl: $hasButton ? self::nullableString($fluent, 'button_url') : null,
             display: $display,
             category: blank($fluent->get('category'))
@@ -72,11 +95,12 @@ final class AnnouncementData extends Data
     /**
      * The model columns this data fills.
      *
-     * @return array{title: string, body: string, type: AnnouncementType, category: AnnouncementCategory, audience: AnnouncementAudience, display: AnnouncementDisplay, starts_at: CarbonImmutable, ends_at: CarbonImmutable|null, button_label: string|null, button_url: string|null}
+     * @return array{source_locale: PreferredLocale, title: array<string, string>, body: array<string, string>, type: AnnouncementType, category: AnnouncementCategory, audience: AnnouncementAudience, display: AnnouncementDisplay, starts_at: CarbonImmutable, ends_at: CarbonImmutable|null, button_label: array<string, string>|null, button_url: string|null}
      */
     public function toModelAttributes(): array
     {
         return [
+            'source_locale' => $this->sourceLocale,
             'title' => $this->title,
             'body' => $this->body,
             'type' => $this->type,
@@ -85,7 +109,7 @@ final class AnnouncementData extends Data
             'display' => $this->display,
             'starts_at' => $this->startsAt,
             'ends_at' => $this->endsAt,
-            'button_label' => $this->buttonLabel,
+            'button_label' => $this->buttonLabel === [] ? null : $this->buttonLabel,
             'button_url' => $this->buttonUrl,
         ];
     }
@@ -111,6 +135,67 @@ final class AnnouncementData extends Data
 
         return $fluent->enum($key, $enumClass)
             ?? throw new InvalidArgumentException(\sprintf('The announcement field "%s" is not valid.', $key));
+    }
+
+    /**
+     * Pair the titles and bodies of every language, dropping the languages where both are empty.
+     *
+     * @param  array<string, string>  $titles
+     * @param  array<string, string>  $bodies
+     * @return array{array<string, string>, array<string, string>}
+     *
+     * @throws InvalidArgumentException when the language the announcement was written in lacks its title or body,
+     *                                  or another language has only one of them
+     */
+    private static function contentTranslations(array $titles, array $bodies, PreferredLocale $preferredLocale): array
+    {
+        throw_unless(
+            isset($titles[$preferredLocale->value], $bodies[$preferredLocale->value]),
+            InvalidArgumentException::class,
+            'The announcement needs a title and a body in the language it was written in.',
+        );
+
+        foreach (array_keys($titles + $bodies) as $locale) {
+            throw_unless(
+                isset($titles[$locale], $bodies[$locale]),
+                InvalidArgumentException::class,
+                \sprintf('The announcement translation "%s" needs both a title and a body.', $locale),
+            );
+        }
+
+        return [$titles, $bodies];
+    }
+
+    /**
+     * Read the filled, trimmed texts of a field keyed by locale, in a stable order: the language the announcement was
+     * written in first, then the others as `PreferredLocale::cases()` lists them. Locales the application does not
+     * have are dropped, and a single string is the text in the language the announcement was written in.
+     *
+     * @param  Fluent<string, mixed>  $fluent
+     * @return array<string, string>
+     */
+    private static function localizedTexts(Fluent $fluent, string $key, PreferredLocale $sourceLocale): array
+    {
+        $value = $fluent->get($key);
+        $textsByLocale = is_string($value) ? [$sourceLocale->value => $value] : (is_array($value) ? $value : []);
+        $orderedLocales = [
+            $sourceLocale,
+            ...array_filter(
+                PreferredLocale::cases(),
+                fn (PreferredLocale $preferredLocale): bool => $preferredLocale !== $sourceLocale,
+            ),
+        ];
+        $texts = [];
+
+        foreach ($orderedLocales as $orderedLocale) {
+            $text = $textsByLocale[$orderedLocale->value] ?? null;
+
+            if (is_string($text) && trim($text) !== '') {
+                $texts[$orderedLocale->value] = trim($text);
+            }
+        }
+
+        return $texts;
     }
 
     /**
