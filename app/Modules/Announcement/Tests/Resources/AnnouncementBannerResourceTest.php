@@ -7,6 +7,7 @@ use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Resources\AnnouncementBannerResource;
+use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -46,6 +47,7 @@ it('serializes exactly the fields the banner shows', function (): void {
 
     expect(announcementBannerPayload($announcement))->toBe([
         'id' => $announcement->id,
+        'locale' => 'es',
         'title' => $announcement->title,
         'bodyHtml' => '<p>Mantenimiento a las <strong>22:00</strong>.</p>',
         'type' => 'warning',
@@ -92,4 +94,36 @@ it('strips scripts, event handlers and javascript links from the body', function
         ->not->toContain('<script')
         ->not->toContain('onerror')
         ->not->toContain('javascript:');
+});
+
+it('sends the texts in the application language with that language', function (): void {
+    app()->setLocale(PreferredLocale::ENGLISH->value);
+    $announcement = bannerAnnouncementFactory()
+        ->withButton()
+        ->withTranslation(PreferredLocale::ENGLISH, [
+            'title' => 'Scheduled maintenance',
+            'body' => '<p>Tonight</p><script>alert(1)</script>',
+            'button_label' => 'Learn more',
+        ])
+        ->createOne(['title' => 'Mantenimiento programado']);
+
+    $payload = announcementBannerPayload($announcement);
+
+    expect($payload)->toMatchArray(['locale' => 'en', 'title' => 'Scheduled maintenance', 'buttonLabel' => 'Learn more'])
+        ->and($payload['bodyHtml'])->toBeString()->toContain('Tonight')->not->toContain('<script');
+});
+
+it('sends the original texts with their language when the application language has no translation', function (): void {
+    app()->setLocale(PreferredLocale::ENGLISH->value);
+    $announcement = bannerAnnouncementFactory()->withButton()->createOne([
+        'title' => 'Mantenimiento programado',
+        'body' => '<p>Esta noche</p>',
+    ]);
+
+    expect(announcementBannerPayload($announcement))->toMatchArray([
+        'locale' => 'es',
+        'title' => 'Mantenimiento programado',
+        'bodyHtml' => '<p>Esta noche</p>',
+        'buttonLabel' => 'Más información',
+    ]);
 });

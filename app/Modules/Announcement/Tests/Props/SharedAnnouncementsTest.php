@@ -7,6 +7,7 @@ use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\User\Enums\PreferredLocale;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +59,7 @@ it('shares only the running banner with a guest on the login page', function ():
             ->has('announcements', 1)
             ->where('announcements.0.id', $announcement->id)
             ->has('announcements.0', fn (Assert $assert): Assert => $assert
-                ->hasAll(['id', 'title', 'bodyHtml', 'type', 'category', 'display', 'buttonLabel', 'buttonUrl', 'imageUrl'])
+                ->hasAll(['id', 'locale', 'title', 'bodyHtml', 'type', 'category', 'display', 'buttonLabel', 'buttonUrl', 'imageUrl'])
                 ->missing('isDismissible')
             )
         );
@@ -166,4 +167,19 @@ it('reads the announcements with a fixed number of queries however many there ar
 
     expect($queriesWithOneAnnouncement)->toBeGreaterThan(0)
         ->and(countAnnouncementQueriesOnHome($testCase))->toBe($queriesWithOneAnnouncement);
+});
+
+it('shares the announcements in the language the user prefers', function (): void {
+    sharedAnnouncementFactory()
+        ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Scheduled maintenance', 'body' => '<p>Tonight</p>'])
+        ->createOne(['title' => 'Mantenimiento programado']);
+
+    $this->actingAs(createUserPreferring(PreferredLocale::ENGLISH))
+        ->get(route('home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $assert): Assert => $assert
+            ->where('announcements.0.locale', 'en')
+            ->where('announcements.0.title', 'Scheduled maintenance')
+            ->where('announcements.0.bodyHtml', '<p>Tonight</p>')
+        );
 });
