@@ -884,3 +884,58 @@ it('never stores the title or body of an announcement in the activity log', func
         ->and($storedActivities)->not->toContain(ANNOUNCEMENT_TITLE_SENTINEL)
         ->and($storedActivities)->not->toContain(ANNOUNCEMENT_BODY_SENTINEL);
 });
+
+it('resubmits an approved announcement when only its English translation is added or edited', function (bool $hasEnglishTranslation): void {
+    $announcementData = announcementDataForService();
+    $announcement = approvedAnnouncementForService(createUser(), createUser(), $announcementData);
+
+    if ($hasEnglishTranslation) {
+        $announcement->forceFill([
+            'title' => [...$announcementData->title, 'en' => 'Scheduled maintenance'],
+            'body' => [...$announcementData->body, 'en' => '<p>Tonight.</p>'],
+        ])->saveQuietly();
+    }
+
+    $translatedAnnouncementData = clone $announcementData;
+    $translatedAnnouncementData->title = [...$announcementData->title, 'en' => 'Maintenance tonight'];
+    $translatedAnnouncementData->body = [...$announcementData->body, 'en' => '<p>Tonight.</p>'];
+
+    $updatedAnnouncement = announcementService()->update($announcement, $translatedAnnouncementData, createUser());
+
+    expect($updatedAnnouncement->status)->toBe(AnnouncementStatus::InReview)
+        ->and($updatedAnnouncement->refresh()->getTranslation('title', 'en'))->toBe('Maintenance tonight')
+        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(2);
+})->with([
+    'new translation' => false,
+    'edited translation' => true,
+]);
+
+it('records nothing when the same translations are saved again', function (): void {
+    $announcementData = announcementDataForService();
+    $announcementData->title = [...$announcementData->title, 'en' => 'Scheduled maintenance'];
+    $announcementData->body = [...$announcementData->body, 'en' => '<p>Tonight.</p>'];
+
+    $announcement = approvedAnnouncementForService(createUser(), createUser(), $announcementData);
+
+    $unchangedAnnouncement = announcementService()->update($announcement, clone $announcementData, createUser());
+
+    expect($unchangedAnnouncement->status)->toBe(AnnouncementStatus::Approved)
+        ->and($unchangedAnnouncement->reviews()->count())->toBe(2)
+        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty()
+        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
+});
+
+it('duplicates every translation and the language the announcement was written in', function (): void {
+    $announcement = serviceAnnouncementFactory()
+        ->sourceLocale(PreferredLocale::ENGLISH)
+        ->withButton()
+        ->withTranslation(PreferredLocale::SPANISH, ['title' => 'Mantenimiento', 'body' => '<p>Esta noche.</p>', 'button_label' => 'Ver más'])
+        ->createOne();
+
+    $copy = announcementService()->duplicate($announcement, createUser())->refresh();
+
+    expect($copy->source_locale)->toBe(PreferredLocale::ENGLISH)
+        ->and($copy->getTranslations('title'))->toBe($announcement->getTranslations('title'))
+        ->and($copy->getTranslations('body'))->toBe($announcement->getTranslations('body'))
+        ->and($copy->getTranslations('button_label'))->toBe($announcement->getTranslations('button_label'));
+});

@@ -176,6 +176,29 @@ class Announcement extends Model implements HasMedia
     }
 
     /**
+     * Whether an attribute still holds its stored value. Translated texts compare by their translations, not by their
+     * JSON text: the database returns it formatted differently from how it is written, and the same texts in another
+     * order are no change.
+     *
+     * @param  string  $key
+     */
+    #[Override]
+    public function originalIsEquivalent($key): bool
+    {
+        if (! $this->isTranslatableAttribute($key) || ! \array_key_exists($key, $this->original)) {
+            return parent::originalIsEquivalent($key);
+        }
+
+        $translations = $this->translationsFromJson($this->attributes[$key] ?? null);
+        $originalTranslations = $this->translationsFromJson($this->original[$key]);
+
+        ksort($translations);
+        ksort($originalTranslations);
+
+        return $translations === $originalTranslations;
+    }
+
+    /**
      * The language a translation falls back to when the requested one is missing: the one the announcement was
      * written in.
      */
@@ -442,6 +465,22 @@ class Announcement extends Model implements HasMedia
                 return $shownPerDisplay[$displayValue] <= $announcement->display->maxVisible();
             })
             ->values();
+    }
+
+    /**
+     * The translations a stored JSON text holds, or none when it is null.
+     *
+     * @return array<array-key, mixed>
+     */
+    private function translationsFromJson(mixed $storedValue): array
+    {
+        if (! \is_string($storedValue)) {
+            return [];
+        }
+
+        $translations = json_decode($storedValue, true, flags: JSON_THROW_ON_ERROR);
+
+        return \is_array($translations) ? $translations : [];
     }
 
     /**

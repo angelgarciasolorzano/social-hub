@@ -59,15 +59,19 @@ final class AnnouncementData extends Data
     public static function fromFormState(array $state): self
     {
         $fluent = new Fluent($state);
+
         $hasButton = $fluent->boolean('has_button');
+
         $sourceLocale = blank($fluent->get('source_locale'))
             ? PreferredLocale::SPANISH
             : self::enumFrom($fluent, 'source_locale', PreferredLocale::class);
+
         [$titles, $bodies] = self::contentTranslations(
             self::localizedTexts($fluent, 'title', $sourceLocale),
             self::localizedTexts($fluent, 'body', $sourceLocale),
             $sourceLocale,
         );
+
         $display = blank($fluent->get('display'))
             ? AnnouncementDisplay::Toast
             : self::enumFrom($fluent, 'display', AnnouncementDisplay::class);
@@ -177,7 +181,7 @@ final class AnnouncementData extends Data
     private static function localizedTexts(Fluent $fluent, string $key, PreferredLocale $sourceLocale): array
     {
         $value = $fluent->get($key);
-        $textsByLocale = is_string($value) ? [$sourceLocale->value => $value] : (is_array($value) ? $value : []);
+        $textsByLocale = \is_string($value) ? [$sourceLocale->value => $value] : (\is_array($value) ? $value : []);
         $orderedLocales = [
             $sourceLocale,
             ...array_filter(
@@ -190,7 +194,7 @@ final class AnnouncementData extends Data
         foreach ($orderedLocales as $orderedLocale) {
             $text = $textsByLocale[$orderedLocale->value] ?? null;
 
-            if (is_string($text) && trim($text) !== '') {
+            if (\is_string($text) && trim($text) !== '') {
                 $texts[$orderedLocale->value] = trim($text);
             }
         }

@@ -29,8 +29,14 @@ use LogicException;
  */
 final readonly class AnnouncementService
 {
-    /** @var list<string> */
+    /**
+     * The attributes whose change sends a reviewed announcement back to review: a new or edited translation changes
+     * the JSON of its text, so it counts as well.
+     *
+     * @var list<string>
+     */
     private const array CONTENT_ATTRIBUTES = [
+        'source_locale',
         'title',
         'body',
         'type',
