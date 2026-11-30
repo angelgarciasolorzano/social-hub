@@ -12,7 +12,18 @@ use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
+use App\User\Enums\PreferredLocale;
 use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * The title of an announcement in Spanish, the language every seeded announcement is written in.
+ */
+function spanishTitleOf(Announcement $announcement): string
+{
+    $title = $announcement->getTranslation('title', PreferredLocale::SPANISH->value);
+
+    return is_string($title) ? $title : '';
+}
 
 it('seeds scheduled, running and expired examples as approved announcements', function (): void {
     $this->seed(AnnouncementSeeder::class);
@@ -100,7 +111,7 @@ it('shows the announcement for users without two-factor as a dialog and keeps ru
 it('shows a guest only the fixed banner', function (): void {
     $this->seed(AnnouncementSeeder::class);
 
-    expect(Announcement::shownTo(null)->pluck('title')->all())->toBe([AnnouncementSeeder::GUEST_BANNER_TITLE]);
+    expect(Announcement::shownTo(null)->map(spanishTitleOf(...))->all())->toBe([AnnouncementSeeder::GUEST_BANNER_TITLE]);
 });
 
 it('shows a user without two-factor the dialog, the news card and two toasts', function (): void {
@@ -110,7 +121,7 @@ it('shows a user without two-factor the dialog, the news card and two toasts', f
 
     expect($shownAnnouncements->countBy(fn (Announcement $announcement): string => $announcement->display->value)->sortKeys()->all())
         ->toBe(['card' => 1, 'dialog' => 1, 'toast' => 2])
-        ->and($shownAnnouncements->pluck('title')->all())
+        ->and($shownAnnouncements->map(spanishTitleOf(...))->all())
         ->toContain(AnnouncementSeeder::TWO_FACTOR_TITLE, AnnouncementSeeder::NEWS_CARD_TITLE, AnnouncementSeeder::APPROVED_WORKFLOW_TITLE);
 });
 
@@ -186,4 +197,26 @@ it('does nothing when announcements already exist', function (): void {
 
     expect(Announcement::query()->count())->toBe($announcementCount)
         ->and(AnnouncementReview::query()->count())->toBe($reviewCount);
+});
+
+it('shows an English-speaking user the translated announcements and the untranslated toast in Spanish', function (): void {
+    $this->seed(AnnouncementSeeder::class);
+    app()->setLocale(PreferredLocale::ENGLISH->value);
+
+    $shownAnnouncements = Announcement::shownTo(createUser())->keyBy(spanishTitleOf(...));
+    $announcement = Announcement::shownTo(null)->sole();
+
+    expect($announcement->title)->toBe('Connect with your friends on social-hub')
+        ->and($announcement->displayedLocale())->toBe('en')
+        ->and($shownAnnouncements->get(AnnouncementSeeder::NEWS_CARD_TITLE)?->title)->toBe('Posts with several images are coming')
+        ->and($shownAnnouncements->get(AnnouncementSeeder::TWO_FACTOR_TITLE)?->title)->toBe('Turn on two-step verification')
+        ->and($shownAnnouncements->get(AnnouncementSeeder::TWO_FACTOR_TITLE)?->button_label)->toBe('Turn on now')
+        ->and($shownAnnouncements->get(AnnouncementSeeder::APPROVED_WORKFLOW_TITLE)?->title)->toBe(AnnouncementSeeder::APPROVED_WORKFLOW_TITLE)
+        ->and($shownAnnouncements->get(AnnouncementSeeder::APPROVED_WORKFLOW_TITLE)?->displayedLocale())->toBe('es');
+});
+
+it('writes every seeded announcement in Spanish', function (): void {
+    $this->seed(AnnouncementSeeder::class);
+
+    expect(Announcement::query()->where('source_locale', '!=', PreferredLocale::SPANISH->value)->exists())->toBeFalse();
 });

@@ -136,3 +136,27 @@ it('shows the news card at the top of the home feed and in a corner on other pag
         ->assertDontSee('A news card')
         ->assertNoJavaScriptErrors();
 });
+
+it('shows an English-speaking user the translation, or the original text marked with its language', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    browserAnnouncementFactory()
+        ->asCard()
+        ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Posts with several images', 'body' => '<p>Coming soon.</p>'])
+        ->createOne(['title' => 'Publicaciones con varias imágenes']);
+    browserAnnouncementFactory()->createOne([
+        'title' => 'Aviso solo en español',
+        'body' => '<p>Este aviso no tiene traducción.</p>',
+    ]);
+
+    $testCase->actingAs(createUserPreferring(PreferredLocale::ENGLISH));
+
+    visit(route('friendships.index', absolute: false))
+        ->assertSee('Posts with several images')
+        ->assertDontSee('Publicaciones con varias imágenes')
+        ->assertSee('Aviso solo en español')
+        ->assertSee('Este aviso no tiene traducción.')
+        ->assertPresent('[lang="en"]:has-text("Posts with several images")')
+        ->assertPresent('[lang="es"]:has-text("Aviso solo en español")')
+        ->assertNoJavaScriptErrors();
+});

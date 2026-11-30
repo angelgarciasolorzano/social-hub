@@ -18,15 +18,18 @@ use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
 use App\Support\Seeding\WeightedRandom;
 use App\User\Database\Seeders\UserSeeder;
+use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
 
 /**
- * Sample announcements with a history over the last days. What runs now is fixed, so a fresh database always shows
- * the same set: one guest banner, two toasts (a fixed one and the approved workflow example), one news card and the
- * dialog for users without two-factor authentication, plus one scheduled and one ended announcement. Every other
+ * Sample announcements with a history over the last days, written in Spanish. What runs now is fixed, so a fresh
+ * database always shows the same set: one guest banner, two toasts (a fixed one and the approved workflow example),
+ * one news card and the dialog for users without two-factor authentication, plus one scheduled and one ended
+ * announcement. The fixed running ones are also translated into English; the approved workflow toast is not, so an
+ * English-speaking user sees it in its original language. Every other
  * sample already ended or was unpublished, the workflow examples cover each review status, and the duplicates are
  * drafts, as AnnouncementService::duplicate() leaves them. It writes through factories, never through the service, so
  * it records no activity; ActivityLogSeeder derives the audit.
@@ -119,9 +122,12 @@ class AnnouncementSeeder extends Seeder
             ->ofType(AnnouncementType::Info)
             ->ofCategory(AnnouncementCategory::Feature)
             ->createOne([
-                'title' => self::GUEST_BANNER_TITLE,
-                'body' => '<p>Envía solicitudes de amistad y mira en tu inicio lo que publican tus amigos.</p>',
-                'button_label' => 'Crear cuenta',
+                'title' => $this->inSpanishAndEnglish(self::GUEST_BANNER_TITLE, 'Connect with your friends on social-hub'),
+                'body' => $this->inSpanishAndEnglish(
+                    '<p>Envía solicitudes de amistad y mira en tu inicio lo que publican tus amigos.</p>',
+                    '<p>Send friend requests and see what your friends post on your home page.</p>',
+                ),
+                'button_label' => $this->inSpanishAndEnglish('Crear cuenta', 'Create account'),
                 'button_url' => '/register',
                 ...$this->dates($now->subDays(2), $now->subDay(), $now->addWeeks(2)),
             ]);
@@ -131,8 +137,11 @@ class AnnouncementSeeder extends Seeder
             ->ofCategory(AnnouncementCategory::Maintenance)
             ->forAudience(AnnouncementAudience::All)
             ->createOne([
-                'title' => 'Mantenimiento programado del sitio',
-                'body' => '<p>El <strong>sábado a las 22:00</strong> haremos un mantenimiento de dos horas. Guarda tus cambios antes de esa hora.</p>',
+                'title' => $this->inSpanishAndEnglish('Mantenimiento programado del sitio', 'Scheduled site maintenance'),
+                'body' => $this->inSpanishAndEnglish(
+                    '<p>El <strong>sábado a las 22:00</strong> haremos un mantenimiento de dos horas. Guarda tus cambios antes de esa hora.</p>',
+                    '<p>On <strong>Saturday at 10 p.m.</strong> the site will be under maintenance for two hours. Save your changes before then.</p>',
+                ),
                 ...$this->dates($now->subDays(2), $now->subDay(), $now->addDays(4)),
             ]);
 
@@ -142,9 +151,12 @@ class AnnouncementSeeder extends Seeder
             ->ofCategory(AnnouncementCategory::Feature)
             ->forAudience(AnnouncementAudience::Authenticated)
             ->createOne([
-                'title' => self::NEWS_CARD_TITLE,
-                'body' => '<p>Muy pronto podrás adjuntar <em>varias imágenes</em> en una misma publicación.</p>',
-                'button_label' => 'Ir al inicio',
+                'title' => $this->inSpanishAndEnglish(self::NEWS_CARD_TITLE, 'Posts with several images are coming'),
+                'body' => $this->inSpanishAndEnglish(
+                    '<p>Muy pronto podrás adjuntar <em>varias imágenes</em> en una misma publicación.</p>',
+                    '<p>Soon you will be able to attach <em>several images</em> to a single post.</p>',
+                ),
+                'button_label' => $this->inSpanishAndEnglish('Ir al inicio', 'Go to home'),
                 'button_url' => '/home',
                 ...$this->dates($now->subDay(), $now->subHours(6), $now->addDays(9)),
             ]);
@@ -155,9 +167,12 @@ class AnnouncementSeeder extends Seeder
             ->ofCategory(AnnouncementCategory::Security)
             ->forAudience(AnnouncementAudience::WithoutTwoFactor)
             ->createOne([
-                'title' => self::TWO_FACTOR_TITLE,
-                'body' => '<p>Protege tu cuenta con un segundo factor: aunque alguien conozca tu contraseña, no podrá entrar sin tu teléfono.</p>',
-                'button_label' => 'Activar ahora',
+                'title' => $this->inSpanishAndEnglish(self::TWO_FACTOR_TITLE, 'Turn on two-step verification'),
+                'body' => $this->inSpanishAndEnglish(
+                    '<p>Protege tu cuenta con un segundo factor: aunque alguien conozca tu contraseña, no podrá entrar sin tu teléfono.</p>',
+                    '<p>Protect your account with a second factor: even if someone knows your password, they cannot sign in without your phone.</p>',
+                ),
+                'button_label' => $this->inSpanishAndEnglish('Activar ahora', 'Turn on now'),
                 'button_url' => '/setting/two-factor-authentication',
                 ...$this->dates($now->subDays(4), $now->subDays(3), null),
             ]);
@@ -373,6 +388,19 @@ class AnnouncementSeeder extends Seeder
                 'created_at' => $createdAt,
                 'updated_at' => $updatedAt ?? $createdAt,
             ]);
+    }
+
+    /**
+     * A text in Spanish, the language every seeded announcement is written in, with its English translation.
+     *
+     * @return array<string, string>
+     */
+    private function inSpanishAndEnglish(string $spanishText, string $englishText): array
+    {
+        return [
+            PreferredLocale::SPANISH->value => $spanishText,
+            PreferredLocale::ENGLISH->value => $englishText,
+        ];
     }
 
     /**
