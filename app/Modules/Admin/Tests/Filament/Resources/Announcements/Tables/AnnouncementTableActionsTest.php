@@ -16,6 +16,7 @@ use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
+use App\User\Enums\PreferredLocale;
 use Filament\Notifications\Notification;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -299,6 +300,36 @@ describe('with the announcements manager role', function (): void {
         $bannerPreview->__call('assertMountedActionModalSee', [['Shown as guest banner to everyone', 'Community', $banner->title]]);
         $bannerPreview->__call('assertMountedActionModalSeeHtml', ['<em>para invitados</em>']);
         $bannerPreview->__call('assertMountedActionModalDontSeeHtml', ['<script>alert("banner")']);
+    });
+
+    it('previews every translation of an announcement in its own tab, marked with its language', function (AnnouncementDisplay $announcementDisplay): void {
+        $announcement = tableActionAnnouncementFactory()
+            ->withButton()
+            ->withTranslation(PreferredLocale::ENGLISH, [
+                'title' => 'Scheduled maintenance',
+                'body' => '<p>The site is down <strong>tonight</strong>.</p>',
+                'button_label' => 'Learn more',
+            ])
+            ->createOne([
+                'title' => ['es' => 'Mantenimiento programado'],
+                'body' => ['es' => '<p>El sitio cae <em>esta noche</em>.</p>'],
+                'display' => $announcementDisplay,
+            ]);
+
+        $testable = mountAnnouncementRowAction('preview', $announcement);
+
+        $testable->__call('assertMountedActionModalSee', [['English', 'Spanish', 'Mantenimiento programado', 'Más información', 'Scheduled maintenance', 'Learn more']]);
+        $testable->__call('assertMountedActionModalSeeHtml', [['lang="es"', 'lang="en"', '<em>esta noche</em>', '<strong>tonight</strong>']]);
+    })->with(AnnouncementDisplay::cases());
+
+    it('previews an untranslated announcement without language tabs', function (): void {
+        $announcement = tableActionAnnouncementFactory()->createOne(['title' => ['es' => 'Solo en español']]);
+
+        $testable = mountAnnouncementRowAction('preview', $announcement);
+
+        $testable->__call('assertMountedActionModalSee', ['Solo en español']);
+        $testable->__call('assertMountedActionModalDontSee', ['English']);
+        $testable->__call('assertMountedActionModalSeeHtml', ['lang="es"']);
     });
 
     it('localizes static preview copy while preserving announcement content', function (
