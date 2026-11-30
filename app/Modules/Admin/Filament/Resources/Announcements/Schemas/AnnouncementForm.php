@@ -11,20 +11,26 @@ use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Support\Translation\TranslatedText;
+use App\User\Enums\PreferredLocale;
+use App\User\Models\User;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Closure;
 use DateTimeInterface;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\RichEditor\RichContentRenderer;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -53,23 +59,16 @@ class AnnouncementForm
                     ->visible(fn (Get $get, ?Announcement $record): bool => self::shouldWarnAboutResubmission($get, $record))
                     ->columnSpanFull(),
                 Section::make(TranslatedText::of('admin/announcements.sections.content'))
+                    ->description(TranslatedText::of('admin/announcements.form.translations_helper'))
                     ->schema([
-                        TextInput::make('title')
-                            ->label(TranslatedText::of('admin/announcements.fields.title'))
+                        Select::make('source_locale')
+                            ->label(TranslatedText::of('admin/announcements.fields.source_locale'))
+                            ->options(self::localeOptions())
+                            ->default(fn (): string => self::administratorLocale()->value)
                             ->required()
-                            ->maxLength(Announcement::TITLE_MAX_LENGTH)
-                            ->live(onBlur: true),
-                        RichEditor::make('body')
-                            ->label(TranslatedText::of('admin/announcements.fields.message'))
-                            ->required()
-                            ->fileAttachments(false)
-                            ->live(onBlur: true)
-                            ->toolbarButtons([
-                                ['bold', 'italic', 'underline', 'strike', 'link'],
-                                ['h2', 'h3'],
-                                ['bulletList', 'orderedList', 'blockquote'],
-                                ['undo', 'redo'],
-                            ]),
+                            ->live(),
+                        Tabs::make(TranslatedText::of('admin/announcements.sections.translations'))
+                            ->tabs(fn (Get $get): array => self::translationTabs(self::sourceLocaleFrom($get('source_locale')))),
                         SpatieMediaLibraryFileUpload::make('image')
                             ->label(TranslatedText::of('admin/announcements.fields.image'))
                             ->collection(Announcement::IMAGE_MEDIA_COLLECTION)
@@ -159,12 +158,6 @@ class AnnouncementForm
                             ->afterStateHydrated(function (Toggle $toggle, ?Announcement $record): void {
                                 $toggle->state($record?->button_url !== null);
                             }),
-                        TextInput::make('button_label')
-                            ->label(TranslatedText::of('admin/announcements.fields.button_text'))
-                            ->required()
-                            ->maxLength(Announcement::BUTTON_LABEL_MAX_LENGTH)
-                            ->live(onBlur: true)
-                            ->visible(fn (Get $get): bool => $get->boolean('has_button')),
                         TextInput::make('button_url')
                             ->label(TranslatedText::of('admin/announcements.fields.button_link'))
                             ->helperText(TranslatedText::of('admin/announcements.form.button_link_helper'))
@@ -178,6 +171,164 @@ class AnnouncementForm
     }
 
     /**
+     * One tab per language of the application, the language the announcement is written in first. Its title, message
+     * and button text are required; another language is optional, but once it has a title or a message it needs both.
+     * Only the title shows the translation message: the rich editor validates its required state with its own rule.
+     *
+     * @return list<Tab>
+     */
+    private static function translationTabs(PreferredLocale $sourceLocale): array
+    {
+        $tabs = [];
+
+        foreach (self::localesWithSourceFirst($sourceLocale) as $preferredLocale) {
+            $locale = $preferredLocale->value;
+            $isSourceLocale = $preferredLocale === $sourceLocale;
+            $translationMessages = $isSourceLocale
+                ? []
+                : ['required' => TranslatedText::of('admin/announcements.form.translation_requires_title_and_body')];
+
+            $tabs[] = Tab::make(TranslatedText::of('admin/announcements.options.locale.'.$locale))
+                ->schema([
+                    TextInput::make('title.'.$locale)
+                        ->label(TranslatedText::of('admin/announcements.fields.title'))
+                        ->required(fn (Get $get): bool => $isSourceLocale || self::hasText($get('body.'.$locale)))
+                        ->validationMessages($translationMessages)
+                        ->maxLength(Announcement::TITLE_MAX_LENGTH)
+                        ->live(onBlur: true),
+                    RichEditor::make('body.'.$locale)
+                        ->label(TranslatedText::of('admin/announcements.fields.message'))
+                        ->required(fn (Get $get): bool => $isSourceLocale || self::hasText($get('title.'.$locale)))
+                        ->fileAttachments(false)
+                        ->live(onBlur: true)
+                        ->toolbarButtons([
+                            ['bold', 'italic', 'underline', 'strike', 'link'],
+                            ['h2', 'h3'],
+                            ['bulletList', 'orderedList', 'blockquote'],
+                            ['undo', 'redo'],
+                        ]),
+                    TextInput::make('button_label.'.$locale)
+                        ->label(TranslatedText::of('admin/announcements.fields.button_text'))
+                        ->required($isSourceLocale)
+                        ->maxLength(Announcement::BUTTON_LABEL_MAX_LENGTH)
+                        ->live(onBlur: true)
+                        ->visible(fn (Get $get): bool => $get->boolean('has_button')),
+                ]);
+        }
+
+        return $tabs;
+    }
+
+    /**
+     * The languages of the application, the given one first and the rest in the order of the enum.
+     *
+     * @return list<PreferredLocale>
+     */
+    private static function localesWithSourceFirst(PreferredLocale $sourceLocale): array
+    {
+        return [
+            $sourceLocale,
+            ...array_values(array_filter(
+                PreferredLocale::cases(),
+                fn (PreferredLocale $preferredLocale): bool => $preferredLocale !== $sourceLocale,
+            )),
+        ];
+    }
+
+    /**
+     * The language selected as the original one, or the administrator's language while none is selected.
+     */
+    private static function sourceLocaleFrom(mixed $state): PreferredLocale
+    {
+        if ($state instanceof PreferredLocale) {
+            return $state;
+        }
+
+        return PreferredLocale::tryFrom(\is_string($state) ? $state : '') ?? self::administratorLocale();
+    }
+
+    /**
+     * The language of the signed-in administrator, the default language of a new announcement.
+     */
+    private static function administratorLocale(): PreferredLocale
+    {
+        $administrator = Filament::auth()->user();
+
+        return $administrator instanceof User ? $administrator->preferred_locale : PreferredLocale::SPANISH;
+    }
+
+    /**
+     * Whether a title or message state holds visible text, ignoring the empty paragraph an emptied rich editor leaves.
+     */
+    private static function hasText(mixed $state): bool
+    {
+        return self::richTextHtml($state) !== null;
+    }
+
+    /**
+     * A message as HTML, whether the state holds the rich editor's document or HTML, rendered the same way for both so
+     * they can be compared; null when it has no visible text.
+     */
+    private static function richTextHtml(mixed $state): ?string
+    {
+        if (\is_string($state)) {
+            $content = $state;
+        } elseif (\is_array($state)) {
+            $content = [];
+
+            foreach ($state as $key => $value) {
+                if (\is_string($key)) {
+                    $content[$key] = $value;
+                }
+            }
+        } else {
+            return null;
+        }
+
+        $html = trim(RichContentRenderer::make($content)->toHtml());
+
+        return trim(strip_tags($html)) === '' ? null : $html;
+    }
+
+    /**
+     * The filled translations of a text in the form state, trimmed and keyed by locale like AnnouncementData
+     * normalizes them, in a fixed order for comparing. A message is compared as rendered HTML, and one without
+     * visible text counts as empty.
+     *
+     * @return array<string, string>
+     */
+    private static function translationsState(mixed $state, bool $isRichText = false): array
+    {
+        $translations = [];
+
+        foreach (PreferredLocale::cases() as $preferredLocale) {
+            $text = \is_array($state) ? ($state[$preferredLocale->value] ?? null) : null;
+
+            if ($isRichText) {
+                $html = self::richTextHtml($text);
+
+                if ($html !== null) {
+                    $translations[$preferredLocale->value] = $html;
+                }
+            } elseif (\is_string($text) && trim($text) !== '') {
+                $translations[$preferredLocale->value] = trim($text);
+            }
+        }
+
+        return $translations;
+    }
+
+    /**
+     * The stored translations of an announcement text, in the same fixed order as `translationsState()`.
+     *
+     * @return array<string, string>
+     */
+    private static function storedTranslations(Announcement $announcement, string $attribute, bool $isRichText = false): array
+    {
+        return self::translationsState($announcement->getTranslations($attribute), $isRichText);
+    }
+
+    /**
      * Whether changing the current form state would return an approved announcement to review.
      */
     private static function shouldWarnAboutResubmission(Get $get, ?Announcement $announcement): bool
@@ -188,13 +339,14 @@ class AnnouncementForm
 
         $hasButton = $get->boolean('has_button');
 
-        return trim(self::stringState($get('title'))) !== $announcement->title
-            || self::stringState($get('body')) !== $announcement->body
+        return ! self::enumStateMatches($get('source_locale'), $announcement->source_locale)
+            || self::translationsState($get('title')) !== self::storedTranslations($announcement, 'title')
+            || self::translationsState($get('body'), isRichText: true) !== self::storedTranslations($announcement, 'body', isRichText: true)
             || ! self::enumStateMatches($get('type'), $announcement->type)
             || ! self::enumStateMatches($get('category'), $announcement->category)
             || ! self::enumStateMatches($get('audience'), $announcement->audience)
             || ! self::enumStateMatches($get('display'), $announcement->display)
-            || ($hasButton ? self::nullableStringState($get('button_label')) : null) !== $announcement->button_label
+            || ($hasButton ? self::translationsState($get('button_label')) : []) !== self::storedTranslations($announcement, 'button_label')
             || ($hasButton ? self::nullableStringState($get('button_url')) : null) !== $announcement->button_url
             || self::imageStateChanged($get('image'), $announcement);
     }
@@ -209,14 +361,6 @@ class AnnouncementForm
         }
 
         return $state === $currentValue->value;
-    }
-
-    /**
-     * Read a string value from form state without converting invalid values.
-     */
-    private static function stringState(mixed $state): string
-    {
-        return \is_string($state) ? $state : '';
     }
 
     /**
@@ -362,6 +506,20 @@ class AnnouncementForm
         }
 
         return \is_string($value) && $value !== '' ? CarbonImmutable::parse($value) : null;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function localeOptions(): array
+    {
+        $localeOptions = [];
+
+        foreach (PreferredLocale::cases() as $preferredLocale) {
+            $localeOptions[$preferredLocale->value] = TranslatedText::of('admin/announcements.options.locale.'.$preferredLocale->value);
+        }
+
+        return $localeOptions;
     }
 
     /**

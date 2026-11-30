@@ -15,6 +15,9 @@ use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\Support\Translation\TranslatedText;
+use App\User\Enums\PreferredLocale;
+use App\User\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
@@ -30,8 +33,9 @@ use Tests\TestCase;
 function filledCreateAnnouncementPage(array $overrides = []): Testable
 {
     $state = [
-        'title' => 'Mantenimiento programado',
-        'body' => '<p>El sitio estará en mantenimiento esta noche.</p>',
+        'source_locale' => PreferredLocale::SPANISH->value,
+        'title.es' => 'Mantenimiento programado',
+        'body.es' => '<p>El sitio estará en mantenimiento esta noche.</p>',
         'type' => AnnouncementType::Warning->value,
         'audience' => AnnouncementAudience::Authenticated->value,
         'starts_at' => now()->subHour()->format('Y-m-d H:i:s'),
@@ -55,14 +59,14 @@ function filledCreateAnnouncementPage(array $overrides = []): Testable
  */
 function invalidAnnouncementFormOverrides(string $invalidCase): array
 {
-    $withButton = ['has_button' => true, 'button_label' => 'Abrir'];
+    $withButton = ['has_button' => true, 'button_label.es' => 'Abrir'];
 
     return match ($invalidCase) {
-        'empty title' => ['title' => ''],
-        'title too long' => ['title' => str_repeat('a', Announcement::TITLE_MAX_LENGTH + 1)],
-        'empty message' => ['body' => ''],
+        'empty title' => ['title.es' => ''],
+        'title too long' => ['title.es' => str_repeat('a', Announcement::TITLE_MAX_LENGTH + 1)],
+        'empty message' => ['body.es' => ''],
         'end before start' => ['ends_at' => now()->subDay()->format('Y-m-d H:i:s')],
-        'button without text' => [...$withButton, 'button_label' => '', 'button_url' => 'https://example.com'],
+        'button without text' => [...$withButton, 'button_label.es' => '', 'button_url' => 'https://example.com'],
         'javascript link' => [...$withButton, 'button_url' => 'javascript:alert(1)'],
         'http link' => [...$withButton, 'button_url' => 'http://example.com'],
         'protocol-relative link' => [...$withButton, 'button_url' => '//evil.example.com'],
@@ -104,7 +108,7 @@ describe('with the announcements manager role', function (): void {
         filledCreateAnnouncementPage([
             'image' => [UploadedFile::fake()->image('banner.jpg')],
             'has_button' => true,
-            'button_label' => 'Ver detalles',
+            'button_label.es' => 'Ver detalles',
             'button_url' => 'https://example.com/estado',
         ])
             ->call('create')
@@ -242,7 +246,7 @@ describe('with the announcements manager role', function (): void {
     it('accepts a path of this site as the button link', function (): void {
         filledCreateAnnouncementPage([
             'has_button' => true,
-            'button_label' => 'Activar 2FA',
+            'button_label.es' => 'Activar 2FA',
             'button_url' => '/setting/two-factor-authentication',
         ])
             ->call('create')
@@ -258,11 +262,11 @@ describe('with the announcements manager role', function (): void {
 
         expect(Announcement::query()->count())->toBe(0);
     })->with([
-        'empty title' => ['empty title', 'title'],
-        'title too long' => ['title too long', 'title'],
-        'empty message' => ['empty message', 'body'],
+        'empty title' => ['empty title', 'title.es'],
+        'title too long' => ['title too long', 'title.es'],
+        'empty message' => ['empty message', 'body.es'],
         'end before start' => ['end before start', 'ends_at'],
-        'button without text' => ['button without text', 'button_label'],
+        'button without text' => ['button without text', 'button_label.es'],
         'javascript link' => ['javascript link', 'button_url'],
         'http link' => ['http link', 'button_url'],
         'protocol-relative link' => ['protocol-relative link', 'button_url'],
@@ -275,7 +279,7 @@ describe('with the announcements manager role', function (): void {
     it('ignores the button fields once has button is switched off', function (): void {
         filledCreateAnnouncementPage([
             'has_button' => true,
-            'button_label' => 'Ver detalles',
+            'button_label.es' => 'Ver detalles',
             'button_url' => 'javascript:alert(1)',
         ])
             ->set('data.has_button', false)
@@ -332,7 +336,7 @@ describe('with the announcements manager role', function (): void {
             ->call('create')
             ->assertHasNoErrors();
 
-        filledCreateAnnouncementPage(['title' => 'Otro anuncio'])
+        filledCreateAnnouncementPage(['title.es' => 'Otro anuncio'])
             ->call('create')
             ->assertHasNoErrors();
 
@@ -387,5 +391,65 @@ describe('with the announcements manager role', function (): void {
 
         filledCreateAnnouncementPage(['display' => AnnouncementDisplay::Dialog->value])
             ->assertDontSee('other dialog');
+    });
+});
+
+describe('in several languages', function (): void {
+    beforeEach(function (): void {
+        /** @var TestCase $testCase */
+        $testCase = $this;
+
+        AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminAnnouncementsManager);
+    });
+
+    it('shows a tab with a title, a message and a button text for every language of the application', function (): void {
+        $testable = Livewire::test(CreateAnnouncement::class)->set('data.has_button', true);
+
+        foreach (PreferredLocale::cases() as $preferredLocale) {
+            $testable
+                ->assertSeeText(TranslatedText::of('admin/announcements.options.locale.'.$preferredLocale->value))
+                ->assertSeeHtml('data.title.'.$preferredLocale->value)
+                ->assertSeeHtml('data.body.'.$preferredLocale->value)
+                ->assertSeeHtml('data.button_label.'.$preferredLocale->value);
+        }
+    });
+
+    it('writes a new announcement in the language of the administrator by default', function (PreferredLocale $preferredLocale): void {
+        $administrator = auth('admin')->user();
+        expect($administrator)->toBeInstanceOf(User::class);
+        $administrator?->forceFill(['preferred_locale' => $preferredLocale])->save();
+
+        expect(Livewire::test(CreateAnnouncement::class)->get('data.source_locale'))->toBe($preferredLocale->value);
+    })->with(PreferredLocale::cases());
+
+    it('saves the original texts together with a complete translation', function (): void {
+        filledCreateAnnouncementPage([
+            'title.en' => 'Scheduled maintenance',
+            'body.en' => '<p>The site will be under maintenance tonight.</p>',
+        ])
+            ->call('create')
+            ->assertHasNoErrors();
+
+        $announcement = Announcement::query()->sole();
+
+        expect($announcement->source_locale)->toBe(PreferredLocale::SPANISH)
+            ->and($announcement->getTranslations('title'))->toEqual(['es' => 'Mantenimiento programado', 'en' => 'Scheduled maintenance'])
+            ->and($announcement->getTranslation('body', 'en'))->toBe('<p>The site will be under maintenance tonight.</p>');
+    });
+
+    it('asks for the message of a translation that only has a title and saves nothing', function (): void {
+        filledCreateAnnouncementPage(['title.en' => 'Scheduled maintenance'])
+            ->call('create')
+            ->assertHasErrors(['data.body.en']);
+
+        expect(Announcement::query()->count())->toBe(0);
+    });
+
+    it('asks for the title of a translation that only has a message and saves nothing', function (): void {
+        filledCreateAnnouncementPage(['body.en' => '<p>The site will be under maintenance tonight.</p>'])
+            ->call('create')
+            ->assertHasErrors(['data.title.en' => [TranslatedText::of('admin/announcements.form.translation_requires_title_and_body')]]);
+
+        expect(Announcement::query()->count())->toBe(0);
     });
 });

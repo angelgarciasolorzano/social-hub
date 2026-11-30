@@ -68,7 +68,7 @@ final class AnnouncementData extends Data
 
         [$titles, $bodies] = self::contentTranslations(
             self::localizedTexts($fluent, 'title', $sourceLocale),
-            self::localizedTexts($fluent, 'body', $sourceLocale),
+            self::localizedTexts($fluent, 'body', $sourceLocale, isRichText: true),
             $sourceLocale,
         );
 
@@ -173,12 +173,13 @@ final class AnnouncementData extends Data
     /**
      * Read the filled, trimmed texts of a field keyed by locale, in a stable order: the language the announcement was
      * written in first, then the others as `PreferredLocale::cases()` lists them. Locales the application does not
-     * have are dropped, and a single string is the text in the language the announcement was written in.
+     * have are dropped, and a single string is the text in the language the announcement was written in. A rich text
+     * without visible text, such as the `<p></p>` an emptied editor leaves, counts as empty.
      *
      * @param  Fluent<string, mixed>  $fluent
      * @return array<string, string>
      */
-    private static function localizedTexts(Fluent $fluent, string $key, PreferredLocale $sourceLocale): array
+    private static function localizedTexts(Fluent $fluent, string $key, PreferredLocale $sourceLocale, bool $isRichText = false): array
     {
         $value = $fluent->get($key);
         $textsByLocale = \is_string($value) ? [$sourceLocale->value => $value] : (\is_array($value) ? $value : []);
@@ -194,7 +195,7 @@ final class AnnouncementData extends Data
         foreach ($orderedLocales as $orderedLocale) {
             $text = $textsByLocale[$orderedLocale->value] ?? null;
 
-            if (\is_string($text) && trim($text) !== '') {
+            if (\is_string($text) && trim($isRichText ? strip_tags($text) : $text) !== '') {
                 $texts[$orderedLocale->value] = trim($text);
             }
         }

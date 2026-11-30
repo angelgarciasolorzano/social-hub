@@ -129,7 +129,7 @@ it('keeps every complete translation, the original language first', function ():
 it('drops an empty translation and a language the application does not have', function (): void {
     $announcementData = AnnouncementData::fromFormState(announcementFormState([
         'title' => ['es' => 'Mantenimiento programado', 'en' => '  ', 'fr' => 'Maintenance'],
-        'body' => ['es' => '<p>Esta noche.</p>', 'en' => '', 'fr' => '<p>Ce soir.</p>'],
+        'body' => ['es' => '<p>Esta noche.</p>', 'en' => '<p></p>', 'fr' => '<p>Ce soir.</p>'],
     ]));
 
     expect($announcementData->title)->toBe(['es' => 'Mantenimiento programado'])

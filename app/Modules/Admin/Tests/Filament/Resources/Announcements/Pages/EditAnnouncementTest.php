@@ -131,7 +131,7 @@ describe('with the announcements manager role', function (): void {
 
         $testable = editAnnouncementPage($announcement)->assertOk();
 
-        expect($testable->get('data.title'))->toBe($announcement->title)
+        expect($testable->get('data.title.es'))->toBe($announcement->title)
             ->and($testable->get('data.has_button'))->toBeTrue()
             ->and($testable->get('data.button_url'))->toBe($announcement->button_url)
             ->and(editPageShowsDeleteAction($testable))->toBeTrue();
@@ -147,7 +147,7 @@ describe('with the announcements manager role', function (): void {
         $announcement = editAnnouncementFactory()->ofType(AnnouncementType::Info)->createOne();
 
         editAnnouncementPage($announcement)
-            ->set('data.title', 'Título corregido')
+            ->set('data.title.es', 'Título corregido')
             ->set('data.type', AnnouncementType::Critical->value)
             ->call('save')
             ->assertHasNoErrors();
@@ -282,7 +282,7 @@ describe('with the announcements manager role', function (): void {
         }
 
         editAnnouncementPage($announcement)
-            ->set('data.title', 'Título actualizado')
+            ->set('data.title.es', 'Título actualizado')
             ->set('data.image', [UploadedFile::fake()->image('combined-banner.jpg')])
             ->call('save')
             ->assertHasNoErrors();
@@ -331,9 +331,9 @@ describe('with the announcements manager role', function (): void {
         $announcement = editAnnouncementFactory()->createOne();
 
         editAnnouncementPage($announcement)
-            ->set('data.title', '')
+            ->set('data.title.es', '')
             ->call('save')
-            ->assertHasErrors(['data.title']);
+            ->assertHasErrors(['data.title.es']);
 
         expect($announcement->refresh()->title)->not->toBeEmpty()
             ->and(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty();
