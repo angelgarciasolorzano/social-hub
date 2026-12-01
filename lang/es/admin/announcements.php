@@ -105,6 +105,8 @@ return [
     ],
 
     'table' => [
+        'creator_picture' => 'Foto',
+        'creator_picture_alt' => 'Foto de perfil de :name',
         'starts' => 'Inicio',
         'languages' => 'Idiomas',
         'ends' => 'Finaliza',

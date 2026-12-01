@@ -213,16 +213,32 @@ describe('with the announcements manager role', function (): void {
             ->toBe([FilamentTableRecords::recordKey($withoutTwoFactor)]);
     });
 
-    it('shows the type label, the author, a deleted author and a missing end date', function (): void {
+    it('shows the author first with their email, the type, a deleted author and a missing end date', function (): void {
         $user = createUser();
         listAnnouncementFactory()->ofType(AnnouncementType::Critical)->createdBy($user)->createOne();
         listAnnouncementFactory()->createOne(['created_by' => null, 'ends_at' => null]);
 
-        announcementsListPage()
+        $testable = announcementsListPage()
             ->assertSee('Critical')
             ->assertSee($user->name)
+            ->assertSee($user->email)
+            ->assertSee('Profile picture of '.$user->name)
             ->assertSee('Deleted user')
             ->assertSee('No end date');
+
+        expect(array_slice(array_keys(FilamentTableRecords::table($testable)->getTable()->getColumns()), 0, 2))
+            ->toBe(['creator_picture', 'creator.name']);
+    });
+
+    it('shows the category under the title and the audience under how it is shown', function (): void {
+        listAnnouncementFactory()
+            ->ofCategory(AnnouncementCategory::Maintenance)
+            ->forAudience(AnnouncementAudience::WithoutTwoFactor)
+            ->createOne();
+
+        announcementsListPage()
+            ->assertSeeText('Maintenance')
+            ->assertSeeText('Users without two-factor authentication');
     });
 
     it('does not add queries per row', function (): void {

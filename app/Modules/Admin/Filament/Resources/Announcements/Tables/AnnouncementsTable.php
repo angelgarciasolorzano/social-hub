@@ -10,6 +10,7 @@ use App\Modules\Admin\Filament\Resources\Announcements\Actions\PreviewAnnounceme
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\RejectAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\SubmitAnnouncementForReviewAction;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
+use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
@@ -19,13 +20,16 @@ use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Services\AnnouncementService;
 use App\Support\Translation\TranslatedText;
 use App\User\Enums\PreferredLocale;
+use App\User\Enums\UserImageType;
 use App\User\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -41,7 +45,7 @@ class AnnouncementsTable
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
-                ->with('creator:id,name')
+                ->with(['creator:id,name,email', 'creator.media'])
                 ->with([
                     'reviews' => static function (Relation $reviewQuery): void {
                         self::constrainLatestSubmissionReview($reviewQuery);
@@ -51,8 +55,28 @@ class AnnouncementsTable
             ->loadingSkeleton()
             ->defaultSort('starts_at', 'desc')
             ->columns([
+                ImageColumn::make('creator_picture')
+                    ->label(TranslatedText::of('admin/announcements.table.creator_picture'))
+                    ->state(fn (Announcement $record): ?string => $record->creator instanceof User
+                        ? url($record->creator->getFirstMediaUrl(UserImageType::PROFILE_PICTURE->value()))
+                        : null)
+                    ->defaultImageUrl(asset(User::DEFAULT_PROFILE_PICTURE_PATH))
+                    ->imageSize(40)
+                    ->circular()
+                    ->alt(fn (Announcement $record): string => TranslatedText::of('admin/announcements.table.creator_picture_alt', [
+                        'name' => $record->creator->name ?? TranslatedText::of('admin/announcements.table.deleted_user'),
+                    ])),
+                TextColumn::make('creator.name')
+                    ->label(TranslatedText::of('admin/announcements.fields.created_by'))
+                    ->description(fn (Announcement $record): ?string => $record->creator?->email)
+                    ->weight(FontWeight::Medium)
+                    ->placeholder(TranslatedText::of('admin/announcements.table.deleted_user'))
+                    ->url(fn (Announcement $record): ?string => $record->creator instanceof User && UserResource::canView($record->creator)
+                        ? UserResource::getUrl('view', ['record' => $record->creator])
+                        : null),
                 TextColumn::make('title')
                     ->label(TranslatedText::of('admin/announcements.fields.title'))
+                    ->description(fn (Announcement $record): string => $record->category->label())
                     ->searchable(query: fn (Builder $query, string $search): Builder => self::searchTitle($query, $search))
                     ->sortable(query: fn (Builder $query, string $direction): Builder => self::orderByTitle($query, $direction))
                     ->limit(60),
@@ -75,21 +99,13 @@ class AnnouncementsTable
                     ->badge()
                     ->formatStateUsing(fn (AnnouncementType $state): string => $state->label())
                     ->color(fn (AnnouncementType $state): string => self::typeColor($state)),
-                TextColumn::make('category')
-                    ->label(TranslatedText::of('admin/announcements.fields.category'))
-                    ->badge()
-                    ->color('gray')
-                    ->formatStateUsing(fn (AnnouncementCategory $state): string => $state->label())
-                    ->toggleable(),
-                TextColumn::make('audience')
-                    ->label(TranslatedText::of('admin/announcements.fields.audience'))
-                    ->formatStateUsing(fn (AnnouncementAudience $state): string => $state->label()),
                 TextColumn::make('display')
                     ->label(TranslatedText::of('admin/announcements.fields.display'))
                     ->badge()
                     ->color('gray')
                     ->formatStateUsing(fn (AnnouncementDisplay $state): string => $state->label())
-                    ->icon(fn (AnnouncementDisplay $state): Heroicon => self::displayIcon($state)),
+                    ->icon(fn (AnnouncementDisplay $state): Heroicon => self::displayIcon($state))
+                    ->description(fn (Announcement $record): string => $record->audience->label()),
                 TextColumn::make('starts_at')
                     ->label(TranslatedText::of('admin/announcements.table.starts'))
                     ->dateTime()
@@ -99,9 +115,6 @@ class AnnouncementsTable
                     ->dateTime()
                     ->placeholder(TranslatedText::of('admin/announcements.table.no_end_date'))
                     ->sortable(),
-                TextColumn::make('creator.name')
-                    ->label(TranslatedText::of('admin/announcements.fields.created_by'))
-                    ->placeholder(TranslatedText::of('admin/announcements.table.deleted_user')),
             ])
             ->filters([
                 SelectFilter::make('status')
