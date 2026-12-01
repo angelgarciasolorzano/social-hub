@@ -130,6 +130,10 @@ return [
     ],
 
     'review_history' => [
+        'heading' => 'Historial de revisión',
+        'description' => 'Cada envío, aprobación y rechazo del anuncio, con quién lo hizo y su comentario.',
+        'profile_picture' => 'Foto',
+        'profile_picture_alt' => 'Foto de perfil de :name',
         'action' => 'Acción',
         'comment' => 'Comentario de revisión',
         'actor' => 'Realizada por',

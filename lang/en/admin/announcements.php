@@ -130,6 +130,10 @@ return [
     ],
 
     'review_history' => [
+        'heading' => 'Review history',
+        'description' => 'Every submission, approval and rejection of the announcement, with who made it and their comment.',
+        'profile_picture' => 'Photo',
+        'profile_picture_alt' => 'Profile picture of :name',
         'action' => 'Action',
         'comment' => 'Review comment',
         'actor' => 'Performed by',

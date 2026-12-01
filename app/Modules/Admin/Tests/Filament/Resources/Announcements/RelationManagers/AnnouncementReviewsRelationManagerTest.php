@@ -115,12 +115,16 @@ it('lists only this announcement review history in chronological order with comm
         ->assertSee('Initial submission comment')
         ->assertSee('Approval comment')
         ->assertSee($user->name)
+        ->assertSee($user->email)
+        ->assertSee(TranslatedText::of('admin/announcements.review_history.description'))
+        ->assertSee(TranslatedText::of('admin/announcements.review_history.profile_picture_alt', ['name' => $user->name]))
         ->assertSee(TranslatedText::of('admin/announcements.review_actions.submitted'))
         ->assertSee(TranslatedText::of('admin/announcements.review_actions.approved'))
         ->assertDontSee('Another announcement comment');
     $table = FilamentTableRecords::table($testable);
 
-    expect(FilamentTableRecords::visibleRecordKeys($table, AnnouncementReview::class))
+    expect(array_key_first($table->getTable()->getColumns()))->toBe('reviewer_picture')
+        ->and(FilamentTableRecords::visibleRecordKeys($table, AnnouncementReview::class))
         ->toBe([
             FilamentTableRecords::recordKey($announcementReview),
             FilamentTableRecords::recordKey($approvedReview),
