@@ -114,15 +114,15 @@ it('shows a guest only the fixed banner', function (): void {
     expect(Announcement::shownTo(null)->map(spanishTitleOf(...))->all())->toBe([AnnouncementSeeder::GUEST_BANNER_TITLE]);
 });
 
-it('shows a user without two-factor the dialog, the news card and two toasts', function (): void {
+it('shows a user without two-factor the dialog, the feed card, the corner card and two toasts', function (): void {
     $this->seed(AnnouncementSeeder::class);
 
     $shownAnnouncements = Announcement::shownTo(createUser());
 
     expect($shownAnnouncements->countBy(fn (Announcement $announcement): string => $announcement->display->value)->sortKeys()->all())
-        ->toBe(['card' => 1, 'dialog' => 1, 'toast' => 2])
+        ->toBe(['card' => 1, 'dialog' => 1, 'feed' => 1, 'toast' => 2])
         ->and($shownAnnouncements->map(spanishTitleOf(...))->all())
-        ->toContain(AnnouncementSeeder::TWO_FACTOR_TITLE, AnnouncementSeeder::NEWS_CARD_TITLE, AnnouncementSeeder::APPROVED_WORKFLOW_TITLE);
+        ->toContain(AnnouncementSeeder::TWO_FACTOR_TITLE, AnnouncementSeeder::NEWS_CARD_TITLE, AnnouncementSeeder::CORNER_CARD_TITLE, AnnouncementSeeder::APPROVED_WORKFLOW_TITLE);
 });
 
 it('never runs two approved announcements with the same title', function (): void {

@@ -164,7 +164,7 @@ it('rejects a category outside the enum', function (): void {
     expect(fn (): bool => $announcement->forceFill(['category' => 'news'])->save())->toThrow(ValueError::class);
 });
 
-it('shows an announcement as a news card with the asCard state', function (): void {
+it('shows an announcement as a corner card with the asCard state', function (): void {
     expect(announcementFactory()->asCard()->createOne()->refresh()->display)->toBe(AnnouncementDisplay::Card);
 });
 

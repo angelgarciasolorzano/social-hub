@@ -19,8 +19,8 @@ it('only supports the all, authenticated and without two factor audiences and re
         ->and(fn (): AnnouncementAudience => AnnouncementAudience::from('guests'))->toThrow(ValueError::class);
 });
 
-it('only supports the toast, card, dialog and banner displays and rejects any other', function (): void {
-    expect(array_column(AnnouncementDisplay::cases(), 'value'))->toBe(['toast', 'card', 'dialog', 'banner'])
+it('only supports the toast, corner card, feed card, dialog and banner displays and rejects any other', function (): void {
+    expect(array_column(AnnouncementDisplay::cases(), 'value'))->toBe(['toast', 'card', 'feed', 'dialog', 'banner'])
         ->and(fn (): AnnouncementDisplay => AnnouncementDisplay::from('popup'))->toThrow(ValueError::class);
 });
 
@@ -29,6 +29,7 @@ it('caps how many announcements of each display are shown at once', function (An
 })->with([
     'toast' => [AnnouncementDisplay::Toast, 3],
     'card' => [AnnouncementDisplay::Card, 1],
+    'feed' => [AnnouncementDisplay::Feed, 1],
     'dialog' => [AnnouncementDisplay::Dialog, 1],
     'banner' => [AnnouncementDisplay::Banner, 1],
 ]);
@@ -38,6 +39,7 @@ it('only shows the banner to guests', function (AnnouncementDisplay $announcemen
 })->with([
     'toast' => [AnnouncementDisplay::Toast, false],
     'card' => [AnnouncementDisplay::Card, false],
+    'feed' => [AnnouncementDisplay::Feed, false],
     'dialog' => [AnnouncementDisplay::Dialog, false],
     'banner' => [AnnouncementDisplay::Banner, true],
 ]);
@@ -94,7 +96,8 @@ it('gives every case a readable label', function (AnnouncementType|AnnouncementA
     'authenticated' => [AnnouncementAudience::Authenticated, 'Signed-in users'],
     'without two factor' => [AnnouncementAudience::WithoutTwoFactor, 'Users without two-factor authentication'],
     'toast' => [AnnouncementDisplay::Toast, 'Notice stack'],
-    'card' => [AnnouncementDisplay::Card, 'News card'],
+    'card' => [AnnouncementDisplay::Card, 'Corner card'],
+    'feed' => [AnnouncementDisplay::Feed, 'Feed card'],
     'dialog' => [AnnouncementDisplay::Dialog, 'Dialog'],
     'banner' => [AnnouncementDisplay::Banner, 'Guest banner'],
     'feature' => [AnnouncementCategory::Feature, 'New feature'],
@@ -153,11 +156,13 @@ it('returns announcement display labels in the selected locale', function (strin
     }
 })->with([
     'toast in English' => ['en', AnnouncementDisplay::Toast, 'Notice stack'],
-    'card in English' => ['en', AnnouncementDisplay::Card, 'News card'],
+    'card in English' => ['en', AnnouncementDisplay::Card, 'Corner card'],
+    'feed in English' => ['en', AnnouncementDisplay::Feed, 'Feed card'],
     'dialog in English' => ['en', AnnouncementDisplay::Dialog, 'Dialog'],
     'banner in English' => ['en', AnnouncementDisplay::Banner, 'Guest banner'],
     'toast in Spanish' => ['es', AnnouncementDisplay::Toast, 'Pila de avisos'],
-    'card in Spanish' => ['es', AnnouncementDisplay::Card, 'Tarjeta de novedad'],
+    'card in Spanish' => ['es', AnnouncementDisplay::Card, 'Tarjeta en la esquina'],
+    'feed in Spanish' => ['es', AnnouncementDisplay::Feed, 'Tarjeta en el feed'],
     'dialog in Spanish' => ['es', AnnouncementDisplay::Dialog, 'Diálogo'],
     'banner in Spanish' => ['es', AnnouncementDisplay::Banner, 'Barra para invitados'],
 ]);

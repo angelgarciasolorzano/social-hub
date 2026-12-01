@@ -279,7 +279,7 @@ describe('with the announcements manager role', function (): void {
             ->toBe([FilamentTableRecords::recordKey($announcement)]);
     });
 
-    it('filters the list by category and by the news card presentation', function (): void {
+    it('filters the list by category and by the corner card presentation', function (): void {
         $announcement = listAnnouncementFactory()->ofCategory(AnnouncementCategory::Security)->createOne();
         $card = listAnnouncementFactory()->asCard()->createOne();
         listAnnouncementFactory()->createOne();

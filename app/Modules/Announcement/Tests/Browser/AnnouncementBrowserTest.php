@@ -109,31 +109,47 @@ it('shows one dialog over everything else and never brings it back once closed',
         ->assertNoJavaScriptErrors();
 });
 
-it('shows the news card at the top of the home feed and in a corner on other pages', function (): void {
+it('shows the feed card only at the top of the home feed', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
     $user = createUser();
     $friend = createUser();
     createFriendship($user, $friend);
     createPost($friend, ['content' => 'A post from a friend']);
-    $announcement = browserAnnouncementFactory()->asCard()->ofCategory(AnnouncementCategory::Feature)->createOne(['title' => 'A news card']);
+    $announcement = browserAnnouncementFactory()->asFeedCard()->ofCategory(AnnouncementCategory::Feature)->createOne(['title' => 'A feed card']);
 
     $testCase->actingAs($user);
 
     visit(route('friendships.index', absolute: false))
-        ->assertSee('A news card')
-        ->assertSee(announcementText('not_now'));
+        ->assertDontSee('A feed card');
 
     $webpage = visit(route('home', absolute: false))
         ->assertSee(announcementText('feed_title'))
-        ->assertSee('A news card')
+        ->assertSee('A feed card')
         ->assertSee('A post from a friend')
         ->click('[aria-label="'.announcementText('close_named', ['title' => $announcement->title]).'"]')
-        ->assertDontSee('A news card')
+        ->assertDontSee('A feed card')
         ->assertSee('A post from a friend');
 
-    $webpage->navigate(route('friendships.index', absolute: false))
-        ->assertDontSee('A news card')
+    $webpage->navigate(route('home', absolute: false))
+        ->assertDontSee('A feed card')
+        ->assertNoJavaScriptErrors();
+});
+
+it('shows the corner card on every page, the home page included', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    browserAnnouncementFactory()->asCard()->ofCategory(AnnouncementCategory::Community)->createOne(['title' => 'A corner card']);
+
+    $testCase->actingAs(createUser());
+
+    visit(route('friendships.index', absolute: false))
+        ->assertSee('A corner card')
+        ->assertSee(announcementText('not_now'));
+
+    visit(route('home', absolute: false))
+        ->assertSee('A corner card')
+        ->assertDontSee(announcementText('feed_title'))
         ->assertNoJavaScriptErrors();
 });
 

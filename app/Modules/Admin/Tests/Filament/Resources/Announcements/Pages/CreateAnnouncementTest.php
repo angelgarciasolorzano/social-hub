@@ -309,16 +309,16 @@ describe('with the announcements manager role', function (): void {
             ->assertSet('data.display', AnnouncementDisplay::Toast->value);
     });
 
-    it('suggests a news card once an image is uploaded and keeps the dialog for a critical announcement', function (): void {
+    it('suggests a feed card once an image is uploaded and keeps the dialog for a critical announcement', function (): void {
         Storage::fake('public');
 
         Livewire::test(CreateAnnouncement::class)
             ->set('data.image', [UploadedFile::fake()->image('banner.jpg')])
-            ->assertSet('data.display', AnnouncementDisplay::Card->value)
+            ->assertSet('data.display', AnnouncementDisplay::Feed->value)
             ->set('data.type', AnnouncementType::Critical->value)
             ->assertSet('data.display', AnnouncementDisplay::Dialog->value)
             ->set('data.type', AnnouncementType::Info->value)
-            ->assertSet('data.display', AnnouncementDisplay::Card->value);
+            ->assertSet('data.display', AnnouncementDisplay::Feed->value);
     });
 
     it('does not change a presentation the administrator picked when an image is uploaded', function (): void {
@@ -328,7 +328,7 @@ describe('with the announcements manager role', function (): void {
             ->set('data.display', AnnouncementDisplay::Toast->value)
             ->set('data.image', [UploadedFile::fake()->image('banner.jpg')])
             ->assertSet('data.display', AnnouncementDisplay::Toast->value)
-            ->assertSee('look best as a news card');
+            ->assertSee('look best as a feed or corner card');
     });
 
     it('saves the chosen category and a new feature when none is chosen', function (): void {

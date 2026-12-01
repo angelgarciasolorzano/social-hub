@@ -287,14 +287,18 @@ describe('with the announcements manager role', function (): void {
         $testable->__call('assertMountedActionModalDontSeeHtml', ['<script>alert("dialog")']);
     });
 
-    it('previews a news card with its category and a guest banner with its category', function (): void {
+    it('previews a corner card, a feed card and a guest banner with their categories', function (): void {
         $announcement = tableActionAnnouncementFactory()->asCard()->ofCategory(AnnouncementCategory::Maintenance)->withButton()->createOne();
         $banner = tableActionAnnouncementFactory()->asBanner()->ofCategory(AnnouncementCategory::Community)->createOne([
             'body' => '<p>Barra <em>para invitados</em></p><script>alert("banner")</script>',
         ]);
 
         $cardPreview = mountAnnouncementRowAction('preview', $announcement);
-        $cardPreview->__call('assertMountedActionModalSee', [['Shown as news card', 'Maintenance', $announcement->title, (string) $announcement->button_label, 'Understood']]);
+        $cardPreview->__call('assertMountedActionModalSee', [['Shown as corner card', 'Maintenance', $announcement->title, (string) $announcement->button_label, 'Understood']]);
+
+        $feedCard = tableActionAnnouncementFactory()->asFeedCard()->ofCategory(AnnouncementCategory::Feature)->withButton()->createOne();
+        $feedPreview = mountAnnouncementRowAction('preview', $feedCard);
+        $feedPreview->__call('assertMountedActionModalSee', [['Shown as feed card', 'New feature', 'News', $feedCard->title, (string) $feedCard->button_label]]);
 
         $bannerPreview = mountAnnouncementRowAction('preview', $banner);
         $bannerPreview->__call('assertMountedActionModalSee', [['Shown as guest banner to everyone', 'Community', $banner->title]]);
