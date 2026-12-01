@@ -60,6 +60,8 @@ class AnnouncementForm
                     ->columnSpanFull(),
                 Section::make(TranslatedText::of('admin/announcements.sections.content'))
                     ->description(TranslatedText::of('admin/announcements.form.translations_helper'))
+                    ->icon(Heroicon::OutlinedMegaphone)
+                    ->collapsible()
                     ->schema([
                         Select::make('source_locale')
                             ->label(TranslatedText::of('admin/announcements.fields.source_locale'))
@@ -82,39 +84,23 @@ class AnnouncementForm
                             }),
                     ]),
                 Section::make(TranslatedText::of('admin/announcements.sections.display'))
-                    ->columns(2)
+                    ->description(TranslatedText::of('admin/announcements.form.display_description'))
+                    ->icon(Heroicon::OutlinedRectangleGroup)
+                    ->collapsible()
+                    ->columns([
+                        'default' => 1,
+                        'md' => 3,
+                    ])
                     ->schema([
-                        Select::make('type')
-                            ->label(TranslatedText::of('admin/announcements.fields.type'))
-                            ->options(self::typeOptions())
-                            ->default(AnnouncementType::Info->value)
-                            ->required()
-                            ->live()
-                            ->afterStateUpdated(function (Get $get, Set $set, mixed $state): void {
-                                if (! $get->boolean('display_was_chosen')) {
-                                    $set('display', self::suggestedDisplay($state, $get('image'))->value);
-                                }
-                            }),
-                        Select::make('category')
-                            ->label(TranslatedText::of('admin/announcements.fields.category'))
-                            ->options(self::categoryOptions())
-                            ->default(AnnouncementCategory::Feature->value)
-                            ->required()
-                            ->live(),
-                        Select::make('audience')
-                            ->label(TranslatedText::of('admin/announcements.fields.audience'))
-                            ->options(self::audienceOptions())
-                            ->default(AnnouncementAudience::All->value)
-                            ->required()
-                            ->live()
-                            ->disabled(fn (Get $get): bool => self::isBanner($get('display')))
-                            ->helperText(fn (Get $get): ?string => self::isBanner($get('display'))
-                                ? TranslatedText::of('admin/announcements.form.banner_audience_helper')
-                                : null),
                         Radio::make('display')
                             ->label(TranslatedText::of('admin/announcements.fields.display'))
                             ->options(self::displayOptions())
                             ->descriptions(self::displayDescriptions())
+                            ->columns([
+                                'default' => 1,
+                                'md' => 2,
+                            ])
+                            ->columnSpanFull()
                             ->default(AnnouncementDisplay::Toast->value)
                             ->required()
                             ->live()
@@ -131,12 +117,52 @@ class AnnouncementForm
                             ->hint(fn (Get $get, ?Announcement $record): ?string => self::overlappingDialogsHint($get, $record))
                             ->hintIcon(fn (Get $get, ?Announcement $record): ?Heroicon => self::overlappingDialogsHint($get, $record) === null ? null : Heroicon::ExclamationTriangle)
                             ->hintColor('warning'),
+                        Select::make('type')
+                            ->label(TranslatedText::of('admin/announcements.fields.type'))
+                            ->options(self::typeOptions())
+                            ->default(AnnouncementType::Info->value)
+                            ->required()
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: TranslatedText::of('admin/announcements.form.type_hint'))
+                            ->live()
+                            ->afterStateUpdated(function (Get $get, Set $set, mixed $state): void {
+                                if (! $get->boolean('display_was_chosen')) {
+                                    $set('display', self::suggestedDisplay($state, $get('image'))->value);
+                                }
+                            }),
+                        Select::make('category')
+                            ->label(TranslatedText::of('admin/announcements.fields.category'))
+                            ->options(self::categoryOptions())
+                            ->default(AnnouncementCategory::Feature->value)
+                            ->required()
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: TranslatedText::of('admin/announcements.form.category_hint'))
+                            ->live(),
+                        Select::make('audience')
+                            ->label(TranslatedText::of('admin/announcements.fields.audience'))
+                            ->options(self::audienceOptions())
+                            ->default(AnnouncementAudience::All->value)
+                            ->required()
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: TranslatedText::of('admin/announcements.form.audience_hint'))
+                            ->live()
+                            ->disabled(fn (Get $get): bool => self::isBanner($get('display')))
+                            ->helperText(fn (Get $get): ?string => self::isBanner($get('display'))
+                                ? TranslatedText::of('admin/announcements.form.banner_audience_helper')
+                                : null),
                         Hidden::make('display_was_chosen')
                             ->default(false)
                             ->dehydrated(false)
                             ->afterStateHydrated(function (Hidden $hidden, ?Announcement $record): void {
                                 $hidden->state($record instanceof Announcement);
                             }),
+                    ]),
+                Section::make(TranslatedText::of('admin/announcements.sections.schedule'))
+                    ->description(TranslatedText::of('admin/announcements.form.schedule_description'))
+                    ->icon(Heroicon::OutlinedCalendarDays)
+                    ->collapsible()
+                    ->columns([
+                        'default' => 1,
+                        'md' => 2,
+                    ])
+                    ->schema([
                         DateTimePicker::make('starts_at')
                             ->label(TranslatedText::of('admin/announcements.fields.starts_at'))
                             ->default(now())
@@ -149,6 +175,9 @@ class AnnouncementForm
                             ->live(onBlur: true),
                     ]),
                 Section::make(TranslatedText::of('admin/announcements.sections.button'))
+                    ->description(TranslatedText::of('admin/announcements.form.button_description'))
+                    ->icon(Heroicon::OutlinedCursorArrowRays)
+                    ->collapsible()
                     ->columns(2)
                     ->schema([
                         Toggle::make('has_button')

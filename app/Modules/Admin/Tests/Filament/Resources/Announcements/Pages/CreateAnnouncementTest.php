@@ -172,7 +172,7 @@ describe('with the announcements manager role', function (): void {
             'announcements',
             'Announcements',
             [
-                'Content', 'Title', 'Message', 'Image', 'Display', 'Type', 'Audience', 'Shown as',
+                'Content', 'Title', 'Message', 'Image', 'Display', 'Schedule', 'Type', 'Audience', 'Shown as',
                 'Starts at', 'Ends at', 'Leave empty to keep it until it is unpublished.',
                 'Category', 'Button', 'Has button',
             ],
@@ -187,7 +187,7 @@ describe('with the announcements manager role', function (): void {
             'anuncios',
             'Anuncios',
             [
-                'Contenido', 'Título', 'Mensaje', 'Imagen', 'Presentación', 'Tipo', 'Audiencia', 'Se muestra como',
+                'Contenido', 'Título', 'Mensaje', 'Imagen', 'Presentación', 'Programación', 'Tipo', 'Audiencia', 'Se muestra como',
                 'Fecha de inicio', 'Fecha de finalización', 'Déjalo vacío para mantenerlo publicado hasta que se desactive.',
                 'Categoría', 'Botón', 'Incluir botón',
             ],

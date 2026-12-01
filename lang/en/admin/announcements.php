@@ -17,6 +17,7 @@ return [
         'display' => 'Display',
         'button' => 'Button',
         'history' => 'History',
+        'schedule' => 'Schedule',
         'translations' => 'Languages',
     ],
 
@@ -45,6 +46,12 @@ return [
     ],
 
     'form' => [
+        'display_description' => 'Choose how the announcement is shown first; the type, category and audience complete how and to whom it is shown.',
+        'schedule_description' => 'When it starts and stops being shown.',
+        'button_description' => 'An optional action that takes the user to another page. Its text is written in each language of the content.',
+        'type_hint' => 'Sets the color and urgency the announcement is shown with.',
+        'category_hint' => 'The label users see on the news card and on the guest banner.',
+        'audience_hint' => 'Which users see the announcement.',
         'has_button' => 'Has button',
         'ends_at_helper' => 'Leave empty to keep it until it is unpublished.',
         'button_link_helper' => 'An https:// address or a path of this site, such as /setting/two-factor-authentication.',

@@ -17,6 +17,7 @@ return [
         'display' => 'Presentación',
         'button' => 'Botón',
         'history' => 'Historial',
+        'schedule' => 'Programación',
         'translations' => 'Idiomas',
     ],
 
@@ -45,6 +46,12 @@ return [
     ],
 
     'form' => [
+        'display_description' => 'Elige primero cómo se muestra el anuncio; el tipo, la categoría y la audiencia completan cómo y a quién llega.',
+        'schedule_description' => 'Cuándo empieza y termina de mostrarse.',
+        'button_description' => 'Una acción opcional que lleva al usuario a otra página. Su texto se escribe en cada idioma del contenido.',
+        'type_hint' => 'Define el color y la urgencia con que se muestra el anuncio.',
+        'category_hint' => 'La etiqueta que ven los usuarios en la tarjeta de novedad y en la barra para invitados.',
+        'audience_hint' => 'Qué usuarios ven el anuncio.',
         'has_button' => 'Incluir botón',
         'ends_at_helper' => 'Déjalo vacío para mantenerlo publicado hasta que se desactive.',
         'button_link_helper' => 'Una dirección https:// o una ruta de este sitio, como /setting/two-factor-authentication.',
