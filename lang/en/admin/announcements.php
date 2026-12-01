@@ -20,6 +20,12 @@ return [
         'translations' => 'Languages',
     ],
 
+    'section_descriptions' => [
+        'content' => 'What users read in each language, with its image and the button link.',
+        'display' => 'How, to whom and when the announcement is shown.',
+        'history' => 'Who created the announcement and when it last changed.',
+    ],
+
     'fields' => [
         'title' => 'Title',
         'message' => 'Message',

@@ -20,6 +20,12 @@ return [
         'translations' => 'Idiomas',
     ],
 
+    'section_descriptions' => [
+        'content' => 'Lo que leen los usuarios en cada idioma, con su imagen y el enlace del botón.',
+        'display' => 'Cómo, a quién y cuándo se muestra el anuncio.',
+        'history' => 'Quién creó el anuncio y cuándo cambió por última vez.',
+    ],
+
     'fields' => [
         'title' => 'Título',
         'message' => 'Mensaje',

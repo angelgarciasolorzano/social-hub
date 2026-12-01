@@ -33,8 +33,8 @@ Announcements that administrators publish from the Filament panel and the applic
 ## Admin panel
 
 - **Form** — the content section has the original language (`source_locale`, default the administrator's `preferred_locale`) and one tab per `PreferredLocale` case, the original first, each with a title, a message (`RichEditor`) and, when the announcement has a button, its text. Only the original tab is required; another one needs its title and message together. The edit page fills each tab with `getTranslations()`. The re-approval notice compares the translations, the message rendered as HTML (the editor keeps a document while editing).
-- **List and detail** — the table has a "Languages" column (a green badge per translated language, gray where it is missing), searches the title in every language and sorts by the title in the panel's language, falling back to the title the announcement has. The detail shows the original language and one tab per language, with a note where a language has no translation.
-- **Preview** — one tab per translated language, each rendered as the chosen presentation and marked with its `lang`; an untranslated announcement shows no tabs.
+- **List and detail** — the table has a "Languages" column (a green badge per translated language, gray where it is missing), searches the title in every language and sorts by the title in the panel's language, falling back to the title the announcement has. The detail follows the user detail's layout: two columns, the content (original language, one tab per language with a note where a language has no translation, the button link and the image) on the left, and on the right the display (status, type, presentation, category, audience, dates) and the history, each section with a description and icons on its entries.
+- **Preview** — `PreviewAnnouncementAction` opens it from the table row and from the header of the detail's display section; one tab per translated language, each rendered as the chosen presentation and marked with its `lang`; an untranslated announcement shows no tabs.
 
 ## Approval workflow (SOC-64)
 

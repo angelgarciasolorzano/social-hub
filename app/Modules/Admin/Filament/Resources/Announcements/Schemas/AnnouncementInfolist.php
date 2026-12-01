@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Announcements\Schemas;
 
+use App\Modules\Admin\Filament\Resources\Announcements\Actions\PreviewAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Tables\AnnouncementsTable;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
@@ -15,6 +16,7 @@ use App\Support\Translation\TranslatedText;
 use App\User\Enums\PreferredLocale;
 use Filament\Infolists\Components\SpatieMediaLibraryImageEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -27,89 +29,130 @@ class AnnouncementInfolist
     public static function configure(Schema $schema): Schema
     {
         return $schema
-            ->columns(1)
+            ->columns([
+                'default' => 1,
+                'lg' => 2,
+            ])
             ->components([
-                Section::make(TranslatedText::of('admin/announcements.sections.content'))
-                    ->icon(Heroicon::OutlinedMegaphone)
-                    ->schema([
-                        TextEntry::make('source_locale')
-                            ->label(TranslatedText::of('admin/announcements.fields.source_locale'))
-                            ->formatStateUsing(fn (PreferredLocale $state): string => TranslatedText::of('admin/announcements.options.locale.'.$state->value)),
-                        Tabs::make(TranslatedText::of('admin/announcements.sections.translations'))
-                            ->tabs(fn (?Announcement $record): array => self::translationTabs($record)),
-                        SpatieMediaLibraryImageEntry::make('image')
-                            ->label(TranslatedText::of('admin/announcements.fields.image'))
-                            ->collection(Announcement::IMAGE_MEDIA_COLLECTION)
-                            ->placeholder(TranslatedText::of('admin/announcements.placeholders.no_image')),
-                    ]),
-                Section::make(TranslatedText::of('admin/announcements.sections.display'))
+                Group::make([
+                    self::contentSection(),
+                ]),
+                Group::make([
+                    self::displaySection(),
+                    self::historySection(),
+                ]),
+            ]);
+    }
+
+    /**
+     * What users read, in every language, with the image and the link of the button.
+     */
+    private static function contentSection(): Section
+    {
+        return Section::make(TranslatedText::of('admin/announcements.sections.content'))
+            ->description(TranslatedText::of('admin/announcements.section_descriptions.content'))
+            ->icon(Heroicon::OutlinedMegaphone)
+            ->schema([
+                TextEntry::make('source_locale')
+                    ->label(TranslatedText::of('admin/announcements.fields.source_locale'))
+                    ->icon(Heroicon::OutlinedLanguage)
+                    ->formatStateUsing(fn (PreferredLocale $state): string => TranslatedText::of('admin/announcements.options.locale.'.$state->value)),
+                Tabs::make(TranslatedText::of('admin/announcements.sections.translations'))
+                    ->tabs(fn (?Announcement $record): array => self::translationTabs($record)),
+                TextEntry::make('button_url')
+                    ->label(TranslatedText::of('admin/announcements.fields.button_link'))
+                    ->icon(Heroicon::OutlinedLink)
+                    ->url(fn (Announcement $record): ?string => $record->button_url, shouldOpenInNewTab: true)
+                    ->placeholder(TranslatedText::of('admin/announcements.placeholders.no_button')),
+                SpatieMediaLibraryImageEntry::make('image')
+                    ->label(TranslatedText::of('admin/announcements.fields.image'))
+                    ->collection(Announcement::IMAGE_MEDIA_COLLECTION)
+                    ->placeholder(TranslatedText::of('admin/announcements.placeholders.no_image')),
+            ]);
+    }
+
+    /**
+     * How, to whom and when the announcement is shown, with a button that previews it as users see it.
+     */
+    private static function displaySection(): Section
+    {
+        return Section::make(TranslatedText::of('admin/announcements.sections.display'))
+            ->key('display')
+            ->description(TranslatedText::of('admin/announcements.section_descriptions.display'))
+            ->icon(Heroicon::OutlinedCalendarDays)
+            ->afterHeader([
+                PreviewAnnouncementAction::make(),
+            ])
+            ->columns([
+                'sm' => 2,
+            ])
+            ->schema([
+                TextEntry::make('status')
+                    ->label(TranslatedText::of('admin/common.fields.status'))
+                    ->state(fn (Announcement $record): ?AnnouncementStatus => AnnouncementsTable::statusForRecord($record))
+                    ->badge()
+                    ->formatStateUsing(fn (?AnnouncementStatus $state): ?string => AnnouncementsTable::statusLabel($state))
+                    ->color(fn (?AnnouncementStatus $state): string => AnnouncementsTable::statusColor($state)),
+                TextEntry::make('type')
+                    ->label(TranslatedText::of('admin/announcements.fields.type'))
+                    ->badge()
+                    ->formatStateUsing(fn (AnnouncementType $state): string => $state->label())
+                    ->color(fn (AnnouncementType $state): string => AnnouncementsTable::typeColor($state)),
+                TextEntry::make('display')
+                    ->label(TranslatedText::of('admin/announcements.fields.display'))
+                    ->badge()
+                    ->color('gray')
+                    ->formatStateUsing(fn (AnnouncementDisplay $state): string => $state->label())
+                    ->icon(fn (AnnouncementDisplay $state): Heroicon => AnnouncementsTable::displayIcon($state)),
+                TextEntry::make('category')
+                    ->label(TranslatedText::of('admin/announcements.fields.category'))
+                    ->badge()
+                    ->color('gray')
+                    ->formatStateUsing(fn (AnnouncementCategory $state): string => $state->label()),
+                TextEntry::make('audience')
+                    ->label(TranslatedText::of('admin/announcements.fields.audience'))
+                    ->icon(Heroicon::OutlinedUsers)
+                    ->formatStateUsing(fn (AnnouncementAudience $state): string => $state->label())
+                    ->columnSpanFull(),
+                TextEntry::make('starts_at')
+                    ->label(TranslatedText::of('admin/announcements.fields.starts_at'))
                     ->icon(Heroicon::OutlinedCalendarDays)
-                    ->columns([
-                        'default' => 1,
-                        'sm' => 3,
-                    ])
-                    ->schema([
-                        TextEntry::make('status')
-                            ->label(TranslatedText::of('admin/common.fields.status'))
-                            ->state(fn (Announcement $record): ?AnnouncementStatus => AnnouncementsTable::statusForRecord($record))
-                            ->badge()
-                            ->formatStateUsing(fn (?AnnouncementStatus $state): ?string => AnnouncementsTable::statusLabel($state))
-                            ->color(fn (?AnnouncementStatus $state): string => AnnouncementsTable::statusColor($state)),
-                        TextEntry::make('type')
-                            ->label(TranslatedText::of('admin/announcements.fields.type'))
-                            ->badge()
-                            ->formatStateUsing(fn (AnnouncementType $state): string => $state->label())
-                            ->color(fn (AnnouncementType $state): string => AnnouncementsTable::typeColor($state)),
-                        TextEntry::make('audience')
-                            ->label(TranslatedText::of('admin/announcements.fields.audience'))
-                            ->formatStateUsing(fn (AnnouncementAudience $state): string => $state->label()),
-                        TextEntry::make('display')
-                            ->label(TranslatedText::of('admin/announcements.fields.display'))
-                            ->badge()
-                            ->color('gray')
-                            ->formatStateUsing(fn (AnnouncementDisplay $state): string => $state->label())
-                            ->icon(fn (AnnouncementDisplay $state): Heroicon => AnnouncementsTable::displayIcon($state)),
-                        TextEntry::make('category')
-                            ->label(TranslatedText::of('admin/announcements.fields.category'))
-                            ->badge()
-                            ->color('gray')
-                            ->formatStateUsing(fn (AnnouncementCategory $state): string => $state->label()),
-                        TextEntry::make('starts_at')
-                            ->label(TranslatedText::of('admin/announcements.fields.starts_at'))
-                            ->dateTime(),
-                        TextEntry::make('ends_at')
-                            ->label(TranslatedText::of('admin/announcements.fields.ends_at'))
-                            ->dateTime()
-                            ->placeholder(TranslatedText::of('admin/announcements.placeholders.no_end_date')),
-                    ]),
-                Section::make(TranslatedText::of('admin/announcements.sections.button'))
-                    ->icon(Heroicon::OutlinedCursorArrowRays)
-                    ->columns([
-                        'default' => 1,
-                        'sm' => 2,
-                    ])
-                    ->schema([
-                        TextEntry::make('button_url')
-                            ->label(TranslatedText::of('admin/announcements.fields.button_link'))
-                            ->placeholder(TranslatedText::of('admin/announcements.placeholders.no_button')),
-                    ]),
-                Section::make(TranslatedText::of('admin/announcements.sections.history'))
+                    ->dateTime(),
+                TextEntry::make('ends_at')
+                    ->label(TranslatedText::of('admin/announcements.fields.ends_at'))
+                    ->icon(Heroicon::OutlinedCalendarDays)
+                    ->dateTime()
+                    ->placeholder(TranslatedText::of('admin/announcements.placeholders.no_end_date')),
+            ]);
+    }
+
+    /**
+     * Who created the announcement and when it last changed.
+     */
+    private static function historySection(): Section
+    {
+        return Section::make(TranslatedText::of('admin/announcements.sections.history'))
+            ->description(TranslatedText::of('admin/announcements.section_descriptions.history'))
+            ->icon(Heroicon::OutlinedClock)
+            ->columns([
+                'sm' => 2,
+            ])
+            ->schema([
+                TextEntry::make('creator.name')
+                    ->label(TranslatedText::of('admin/announcements.fields.created_by'))
                     ->icon(Heroicon::OutlinedUser)
-                    ->columns([
-                        'default' => 1,
-                        'sm' => 3,
-                    ])
-                    ->schema([
-                        TextEntry::make('creator.name')
-                            ->label(TranslatedText::of('admin/announcements.fields.created_by'))
-                            ->placeholder(TranslatedText::of('admin/announcements.placeholders.deleted_user')),
-                        TextEntry::make('created_at')
-                            ->label(TranslatedText::of('admin/announcements.fields.created_at'))
-                            ->dateTime(),
-                        TextEntry::make('updated_at')
-                            ->label(TranslatedText::of('admin/announcements.fields.updated_at'))
-                            ->dateTime(),
-                    ]),
+                    ->placeholder(TranslatedText::of('admin/announcements.placeholders.deleted_user'))
+                    ->columnSpanFull(),
+                TextEntry::make('created_at')
+                    ->label(TranslatedText::of('admin/announcements.fields.created_at'))
+                    ->icon(Heroicon::OutlinedCalendarDays)
+                    ->since()
+                    ->dateTimeTooltip(),
+                TextEntry::make('updated_at')
+                    ->label(TranslatedText::of('admin/announcements.fields.updated_at'))
+                    ->icon(Heroicon::OutlinedArrowPath)
+                    ->since()
+                    ->dateTimeTooltip(),
             ]);
     }
 

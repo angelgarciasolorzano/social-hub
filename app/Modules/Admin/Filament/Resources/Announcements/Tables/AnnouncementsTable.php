@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Filament\Resources\Announcements\Tables;
 
 use App\Modules\Admin\Filament\Concerns\ConstrainsAnnouncementSubmissionReview;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\ApproveAnnouncementAction;
+use App\Modules\Admin\Filament\Resources\Announcements\Actions\PreviewAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\RejectAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\SubmitAnnouncementForReviewAction;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
@@ -28,7 +29,6 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use LogicException;
@@ -129,7 +129,7 @@ class AnnouncementsTable
                     RejectAnnouncementAction::make(),
                 ]),
                 ActionGroup::make([
-                    self::previewAction(),
+                    PreviewAnnouncementAction::make(),
                     self::duplicateAction(),
                     self::unpublishAction(),
                 ]),
@@ -194,24 +194,6 @@ class AnnouncementsTable
             AnnouncementDisplay::Dialog => Heroicon::OutlinedWindow,
             AnnouncementDisplay::Banner => Heroicon::OutlinedMegaphone,
         };
-    }
-
-    /**
-     * Show the banner as users would see it, with its body sanitized.
-     */
-    private static function previewAction(): Action
-    {
-        return Action::make('preview')
-            ->label(TranslatedText::of('admin/announcements.actions.preview'))
-            ->icon(Heroicon::OutlinedEye)
-            ->authorize('view')
-            ->modalHeading(TranslatedText::of('admin/announcements.actions.preview_heading'))
-            ->modalContent(fn (Announcement $record): View => view('admin::filament.announcements.preview', [
-                'announcement' => $record,
-                'typeColor' => self::typeColor($record->type),
-            ]))
-            ->modalSubmitAction(false)
-            ->modalCancelActionLabel(TranslatedText::of('admin/announcements.actions.close'));
     }
 
     /**

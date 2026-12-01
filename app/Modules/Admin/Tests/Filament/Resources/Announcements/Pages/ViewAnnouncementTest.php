@@ -12,6 +12,7 @@ use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Support\Translation\TranslatedText;
 use App\User\Enums\PreferredLocale;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
@@ -63,7 +64,7 @@ describe('with the announcements manager role', function (): void {
         AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminAnnouncementsManager);
     });
 
-    it('shows the content, display settings, button and author in the selected locale', function (
+    it('shows the content, button, display settings and author in the selected locale', function (
         string $locale,
         string $typeLabel,
         string $audienceLabel,
@@ -112,7 +113,7 @@ describe('with the announcements manager role', function (): void {
             'en',
             'Critical',
             'Users without two-factor authentication',
-            ['Content', 'Display', 'Button', 'History'],
+            ['Content', 'Display', 'History'],
             [
                 'Title', 'Message', 'Image', 'Type', 'Audience', 'Shown as', 'Category',
                 'Starts at', 'Ends at', 'Button text', 'Button link', 'Created by', 'Created at', 'Updated at',
@@ -122,7 +123,7 @@ describe('with the announcements manager role', function (): void {
             'es',
             'Crítico',
             'Usuarios sin autenticación en dos pasos',
-            ['Contenido', 'Presentación', 'Botón', 'Historial'],
+            ['Contenido', 'Presentación', 'Historial'],
             [
                 'Título', 'Mensaje', 'Imagen', 'Tipo', 'Audiencia', 'Se muestra como',
                 'Categoría', 'Fecha de inicio', 'Fecha de finalización',
@@ -180,6 +181,20 @@ describe('with the announcements manager role', function (): void {
         'English' => ['en', ['Deleted user', 'No end date', 'No button', 'No image']],
         'Spanish' => ['es', ['Usuario eliminado', 'Sin fecha de finalización', 'Sin botón', 'Sin imagen']],
     ]);
+
+    it('previews the announcement from the display section as users would see it', function (): void {
+        $announcement = viewAnnouncementFactory()->asDialog()->withButton()->createOne([
+            'body' => '<p>Aviso <strong>urgente</strong></p><script>alert("dialog")</script>',
+        ]);
+        $testAction = TestAction::make('preview')->schemaComponent('display', 'infolist');
+        $testable = viewAnnouncementPage($announcement);
+
+        $testable->__call('assertActionVisible', [$testAction]);
+        $testable->__call('mountAction', [$testAction]);
+        $testable->__call('assertMountedActionModalSee', [['Shown as dialog', $announcement->title, (string) $announcement->button_label]]);
+        $testable->__call('assertMountedActionModalSeeHtml', ['<strong>urgente</strong>']);
+        $testable->__call('assertMountedActionModalDontSeeHtml', ['<script>alert("dialog")']);
+    });
 
     it('never renders dangerous HTML from the message', function (): void {
         $announcement = viewAnnouncementFactory()->createOne([
