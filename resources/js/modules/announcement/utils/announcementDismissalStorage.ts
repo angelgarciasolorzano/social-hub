@@ -1,6 +1,6 @@
 /**
  * The announcements closed in this browser, shared by every view that shows one (the guest banner, the notice stack,
- * the news card in a corner or in the feed, and the dialog), so a close in one of them hides the announcement in all.
+ * the corner card, the feed card and the dialog), so a close in one of them hides the announcement in all.
  * A guest's closes also live in `localStorage`, since only the browser remembers them; they are never sent to the
  * server, because the guest banner is the only announcement a guest sees and signed-in users never see it.
  */

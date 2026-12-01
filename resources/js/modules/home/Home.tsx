@@ -37,10 +37,10 @@ function Home(props: HomeProps): JSX.Element {
 
   return (
     <HomeLayout contentRef={setScrollElement}>
-      {announcementsByDisplay.card.length > 0 && (
+      {announcementsByDisplay.feed.length > 0 && (
         <div className="mb-4">
           <AnnouncementFeedCard
-            announcements={announcementsByDisplay.card}
+            announcements={announcementsByDisplay.feed}
             onClose={closeAnnouncement}
             t={t}
           />

@@ -122,6 +122,7 @@ export function useAnnouncementDismiss(
       [AnnouncementDisplay.BANNER]: [],
       [AnnouncementDisplay.CARD]: [],
       [AnnouncementDisplay.DIALOG]: [],
+      [AnnouncementDisplay.FEED]: [],
       [AnnouncementDisplay.TOAST]: [],
     };
 
