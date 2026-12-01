@@ -64,7 +64,7 @@ class CommentsRelationManager extends RelationManager
             ->filters([
                 Filter::make('created_at')
                     ->label(TranslatedText::of('admin/posts.comments.filters.creation_date'))
-                    ->schema([
+                    ->form([
                         DatePicker::make('created_from')->label(TranslatedText::of('admin/common.filters.from')),
                         DatePicker::make('created_until')->label(TranslatedText::of('admin/common.filters.until')),
                     ])

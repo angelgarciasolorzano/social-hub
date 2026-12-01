@@ -74,7 +74,7 @@ it('shows the nested comments table and filters in the selected locale', functio
         throw_unless($authorFilter instanceof SelectFilter, LogicException::class, 'The comments table must expose its author filter.');
         throw_unless($repliesFilter instanceof TernaryFilter, LogicException::class, 'The comments table must expose its reply filter.');
 
-        $dateFields = $dateFilter->getSchemaComponents();
+        $dateFields = $dateFilter->getFormSchema();
         $fromField = $dateFields[0] ?? null;
         $untilField = $dateFields[1] ?? null;
 
@@ -128,8 +128,8 @@ it('loads comments lazily and displays a loading skeleton', function (): void {
 
     $table = FilamentTableRecords::table(commentsRelationManagerFor(createPost(createUser())))->getTable();
 
-    expect(CommentsRelationManager::isLazy())->toBeTrue()
-        ->and($table->isLoadingDeferred())->toBeFalse()
+    expect(CommentsRelationManager::isLazyLoaded())->toBeTrue()
+        ->and($table->isLazyLoaded())->toBeFalse()
         ->and($table->hasLoadingSkeleton())->toBeTrue();
 });
 

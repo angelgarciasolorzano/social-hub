@@ -45,8 +45,8 @@ it('loads trusted devices lazily and displays a loading skeleton', function (): 
 
     $table = FilamentTableRecords::table(trustedDevicesRelationManagerFor(createUser()))->getTable();
 
-    expect(TrustedDevicesRelationManager::isLazy())->toBeTrue()
-        ->and($table->isLoadingDeferred())->toBeFalse()
+    expect(TrustedDevicesRelationManager::isLazyLoaded())->toBeTrue()
+        ->and($table->isLazyLoaded())->toBeFalse()
         ->and($table->hasLoadingSkeleton())->toBeTrue();
 });
 

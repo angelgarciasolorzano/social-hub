@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Filament\Facades\Filament;
+use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 
 it('warns before leaving a create or edit page of the admin panel with unsaved changes', function (): void {
-    expect(Filament::getPanel('admin')->hasUnsavedChangesAlerts())->toBeTrue();
+    expect(AdminFilamentTestContext::adminPanel()->hasUnsavedChangesAlerts())->toBeTrue();
 });

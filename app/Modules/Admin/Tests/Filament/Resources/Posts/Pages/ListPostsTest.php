@@ -76,7 +76,7 @@ it('shows the Posts resource and table labels in the selected locale', function 
         throw_unless($commentFilter instanceof TernaryFilter, LogicException::class, 'The Posts table must expose its comment filter.');
         throw_unless($creationDateFilter instanceof Filter, LogicException::class, 'The Posts table must expose its creation date filter.');
 
-        $creationDateFields = $creationDateFilter->getSchemaComponents();
+        $creationDateFields = $creationDateFilter->getFormSchema();
         $fromField = $creationDateFields[0] ?? null;
         $untilField = $creationDateFields[1] ?? null;
 
@@ -146,7 +146,7 @@ it('defers loading the posts table and displays a loading skeleton', function ()
 
     $table = $component->getTable();
 
-    expect($table->isLoadingDeferred())->toBeTrue()
+    expect($table->isLazyLoaded())->toBeTrue()
         ->and($table->hasLoadingSkeleton())->toBeTrue();
 });
 

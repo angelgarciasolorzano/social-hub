@@ -26,6 +26,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 use Override;
@@ -109,26 +110,25 @@ class ViewUser extends ViewRecord
     }
 
     /**
-     * Filament checks the action's authorization again before running it, and `UserPolicy` denies
-     * suspending a suspended account (or reactivating an active one), so when another tab changed the
-     * status while this modal was open the call would be dropped without a word. Tell the administrator
-     * instead, with the action's own failure notification, and close the modal without writing.
-     *
-     * @param  array<string, mixed>  $arguments
+     * Filament drops a mounted action that is no longer authorized when it restores the page, and
+     * `UserPolicy` denies suspending a suspended account (or reactivating an active one), so when another
+     * tab changed the status while this modal was open the modal would close without a word. Tell the
+     * administrator first, with the action's own failure text; nothing is written either way.
      */
     #[Override]
-    public function callMountedAction(array $arguments = []): mixed
+    public function bootedInteractsWithActions(): void
     {
-        $action = $this->getMountedAction();
+        $mountedAction = Arr::last($this->mountedActions ?? []);
+        $mountedActionName = \is_array($mountedAction) ? ($mountedAction['name'] ?? null) : null;
 
-        if ($action instanceof Action && $this->accountAlreadyHasTargetStatus($action)) {
-            $action->sendFailureNotification();
-            $this->unmountAction();
-
-            return null;
+        if (\is_string($mountedActionName) && $this->accountAlreadyHasTargetStatus($mountedActionName)) {
+            Notification::make()
+                ->title(TranslatedText::of('admin/users.actions.'.($mountedActionName === self::SUSPEND_ACTION ? 'suspend' : 'reactivate').'.failure'))
+                ->danger()
+                ->send();
         }
 
-        return parent::callMountedAction($arguments);
+        parent::bootedInteractsWithActions();
     }
 
     #[Override]
@@ -140,11 +140,12 @@ class ViewUser extends ViewRecord
     }
 
     /**
-     * Whether the action changes the account status and the account already has the status it sets.
+     * Whether the action with the given name changes the account status and the account already has the
+     * status it sets.
      */
-    private function accountAlreadyHasTargetStatus(Action $action): bool
+    private function accountAlreadyHasTargetStatus(string $actionName): bool
     {
-        $targetStatus = match ($action->getName()) {
+        $targetStatus = match ($actionName) {
             self::SUSPEND_ACTION => AccountStatus::Suspended,
             self::REACTIVATE_ACTION => AccountStatus::Active,
             default => null,

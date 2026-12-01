@@ -47,7 +47,7 @@ class AnnouncementsTable
                         self::constrainLatestSubmissionReview($reviewQuery);
                     },
                 ]))
-            ->deferLoading()
+            ->lazyLoaded()
             ->loadingSkeleton()
             ->defaultSort('starts_at', 'desc')
             ->columns([

@@ -118,7 +118,7 @@ describe('with the announcements manager role', function (): void {
 
         expect(AnnouncementResource::canAccess())->toBeTrue()
             ->and($testable->get('activeTab'))->toBe('active')
-            ->and($table->isLoadingDeferred())->toBeTrue()
+            ->and($table->isLazyLoaded())->toBeTrue()
             ->and($table->hasLoadingSkeleton())->toBeTrue();
     });
 

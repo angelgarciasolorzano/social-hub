@@ -14,7 +14,6 @@ use App\Modules\Admin\Filament\Widgets\AdminQuickLinksWidget;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
-use Filament\Facades\Filament;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
 use Livewire\Livewire;
@@ -46,7 +45,7 @@ beforeEach(function (): void {
 });
 
 it('registers quick links in place of the Filament information widget', function (): void {
-    $widgets = Filament::getPanel('admin')->getWidgets();
+    $widgets = AdminFilamentTestContext::adminPanel()->getWidgets();
 
     expect($widgets)
         ->toContain(AccountWidget::class, AdminQuickLinksWidget::class)

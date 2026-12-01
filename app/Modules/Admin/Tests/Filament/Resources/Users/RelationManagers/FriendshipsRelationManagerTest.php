@@ -59,7 +59,7 @@ it('loads friendships lazily and displays a loading skeleton', function (): void
 
     $table = FilamentTableRecords::table(friendshipsRelationManagerFor(createUser()))->getTable();
 
-    expect(FriendshipsRelationManager::isLazy())->toBeTrue()
+    expect(FriendshipsRelationManager::isLazyLoaded())->toBeTrue()
         ->and($table->hasLoadingSkeleton())->toBeTrue();
 });
 

@@ -24,7 +24,7 @@ class PostsTable
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['user:id,name', 'media']))
-            ->deferLoading()
+            ->lazyLoaded()
             ->loadingSkeleton()
             ->columns([
                 ImageColumn::make('post_image')
@@ -63,7 +63,7 @@ class PostsTable
                     ),
                 Filter::make('created_at')
                     ->label(TranslatedText::of('admin/posts.filters.creation_date'))
-                    ->schema([
+                    ->form([
                         DatePicker::make('created_from')->label(TranslatedText::of('admin/common.filters.from')),
                         DatePicker::make('created_until')->label(TranslatedText::of('admin/common.filters.until')),
                     ])

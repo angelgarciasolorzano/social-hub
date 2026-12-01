@@ -21,7 +21,7 @@ class BackupsTable
     {
         return $table
             ->heading(TranslatedText::of('admin/backups.table.heading'))
-            ->deferLoading()
+            ->lazyLoaded()
             ->loadingSkeleton()
             ->records(function (int $page, int $recordsPerPage) use ($backupManagementPage): LengthAwarePaginator {
                 $backups = collect($backupManagementPage->getBackupListing()->backups)->keyBy('filename');

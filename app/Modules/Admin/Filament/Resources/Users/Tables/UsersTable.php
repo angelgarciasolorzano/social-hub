@@ -33,7 +33,7 @@ class UsersTable
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['media', 'roles']))
-            ->deferLoading()
+            ->lazyLoaded()
             ->loadingSkeleton()
             ->columns([
                 ImageColumn::make('profile_picture')
@@ -98,7 +98,7 @@ class UsersTable
                     ->nullable(),
                 Filter::make('registration_date')
                     ->label(TranslatedText::of('admin/users.table.filters.registration_date'))
-                    ->schema([
+                    ->form([
                         DatePicker::make('from')->label(TranslatedText::of('admin/common.filters.from')),
                         DatePicker::make('until')->label(TranslatedText::of('admin/common.filters.until')),
                     ])
