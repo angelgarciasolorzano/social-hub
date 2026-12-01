@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Texts of the system announcements every page can show (`modules/announcement`): the guest banner, the notice
- * stack, the news card in a corner or in the home feed, the dialog, and the errors when a close fails.
+ * stack, the corner card, the home feed card, the dialog, and the errors when a close fails.
  */
 return [
     'region' => 'System announcements',

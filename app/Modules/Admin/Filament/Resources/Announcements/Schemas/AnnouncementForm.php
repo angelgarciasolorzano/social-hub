@@ -111,7 +111,7 @@ class AnnouncementForm
                                     $set('audience', AnnouncementAudience::All->value);
                                 }
                             })
-                            ->helperText(fn (Get $get): ?string => self::hasImage($get('image')) && ! self::isDisplay($get('display'), AnnouncementDisplay::Card)
+                            ->helperText(fn (Get $get): ?string => self::hasImage($get('image')) && ! self::isCard($get('display'))
                                 ? TranslatedText::of('admin/announcements.form.card_image_hint')
                                 : null)
                             ->hint(fn (Get $get, ?Announcement $record): ?string => self::overlappingDialogsHint($get, $record))
@@ -467,7 +467,7 @@ class AnnouncementForm
     }
 
     /**
-     * The presentation suggested until the administrator picks one: a dialog for critical announcements, a news
+     * The presentation suggested until the administrator picks one: a dialog for critical announcements, the feed
      * card when there is an image, and a toast for the rest.
      */
     private static function suggestedDisplay(mixed $type, mixed $image): AnnouncementDisplay
@@ -476,7 +476,7 @@ class AnnouncementForm
 
         return match (true) {
             $announcementType === AnnouncementType::Critical => AnnouncementDisplay::Dialog,
-            self::hasImage($image) => AnnouncementDisplay::Card,
+            self::hasImage($image) => AnnouncementDisplay::Feed,
             default => AnnouncementDisplay::Toast,
         };
     }
@@ -496,6 +496,14 @@ class AnnouncementForm
     private static function isDisplay(mixed $state, AnnouncementDisplay $announcementDisplay): bool
     {
         return $state === $announcementDisplay || $state === $announcementDisplay->value;
+    }
+
+    /**
+     * Whether the form is set to one of the cards, in the feed or in the corner, which show the image best.
+     */
+    private static function isCard(mixed $state): bool
+    {
+        return self::isDisplay($state, AnnouncementDisplay::Card) || self::isDisplay($state, AnnouncementDisplay::Feed);
     }
 
     /**

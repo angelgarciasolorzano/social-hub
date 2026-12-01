@@ -12,6 +12,8 @@ enum AnnouncementDisplay: string
 
     case Card = 'card';
 
+    case Feed = 'feed';
+
     case Dialog = 'dialog';
 
     case Banner = 'banner';
@@ -39,7 +41,7 @@ enum AnnouncementDisplay: string
     {
         return match ($this) {
             self::Toast => 3,
-            self::Card, self::Dialog, self::Banner => 1,
+            self::Card, self::Feed, self::Dialog, self::Banner => 1,
         };
     }
 

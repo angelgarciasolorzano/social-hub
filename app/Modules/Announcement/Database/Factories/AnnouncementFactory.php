@@ -135,12 +135,22 @@ class AnnouncementFactory extends Factory
     }
 
     /**
-     * An announcement shown as a news card, in a corner of the page or at the top of the home feed.
+     * An announcement shown as a card in the bottom corner of every page.
      */
     public function asCard(): static
     {
         return $this->state(fn (): array => [
             'display' => AnnouncementDisplay::Card,
+        ]);
+    }
+
+    /**
+     * An announcement shown as a card at the top of the home feed.
+     */
+    public function asFeedCard(): static
+    {
+        return $this->state(fn (): array => [
+            'display' => AnnouncementDisplay::Feed,
         ]);
     }
 

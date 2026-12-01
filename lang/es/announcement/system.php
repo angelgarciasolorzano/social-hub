@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Textos de los anuncios del sistema que puede mostrar cualquier página (`modules/announcement`): la barra para
- * invitados, la pila de avisos, la tarjeta de novedad en la esquina o en el feed del inicio, el diálogo y los errores
+ * invitados, la pila de avisos, la tarjeta en la esquina, la tarjeta en el feed del inicio, el diálogo y los errores
  * cuando no se puede cerrar un anuncio.
  */
 return [

@@ -150,6 +150,65 @@
                         </div>
                     </div>
                     @break
+                @case (AnnouncementDisplay::Feed)
+                    <div class="rounded-xl bg-gray-50 p-6 dark:bg-white/5">
+                        <section
+                            aria-label="{{ __('announcement/system.feed_title') }}"
+                            class="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-white/10 dark:bg-gray-900"
+                        >
+                            <div class="flex items-center gap-2 border-b border-gray-200 py-1.5 ps-4 pe-2 dark:border-white/10">
+                                <x-filament::icon icon="heroicon-o-megaphone" class="size-4 text-gray-400" />
+
+                                <span class="flex-1 text-sm font-semibold text-gray-950 dark:text-white">
+                                    {{ __('announcement/system.feed_title') }}
+                                </span>
+
+                                <x-filament::icon-button
+                                    icon="heroicon-m-x-mark"
+                                    color="gray"
+                                    :label="__('admin/announcements.preview.close_disabled')"
+                                    disabled
+                                />
+                            </div>
+
+                            <div class="flex gap-4 p-4">
+                                @if ($imageUrl !== '')
+                                    <img
+                                        src="{{ $imageUrl }}"
+                                        alt=""
+                                        class="size-24 shrink-0 rounded-lg object-cover"
+                                    />
+                                @endif
+
+                                <div class="min-w-0 flex-1 space-y-2">
+                                    <x-filament::badge :color="$typeColor" size="sm" class="w-fit">
+                                        {{ $categoryLabel }}
+                                    </x-filament::badge>
+
+                                    <p class="font-semibold text-gray-950 dark:text-white">{{ $title }}</p>
+
+                                    <div class="prose prose-sm dark:prose-invert max-w-none text-gray-600 dark:text-gray-300">
+                                        {!! $bodyHtml !!}
+                                    </div>
+
+                                    @if ($hasButton)
+                                        <div class="pt-1">
+                                            <x-filament::button
+                                                tag="a"
+                                                :href="$announcement->button_url"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                size="sm"
+                                            >
+                                                {{ $buttonLabel }}
+                                            </x-filament::button>
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                    @break
                 @case (AnnouncementDisplay::Dialog)
                     <div class="flex justify-center rounded-xl bg-gray-950/50 p-6 dark:bg-gray-950/70">
                         <div

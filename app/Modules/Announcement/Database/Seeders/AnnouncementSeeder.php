@@ -27,7 +27,7 @@ use Illuminate\Database\Seeder;
 /**
  * Sample announcements with a history over the last days, written in Spanish. What runs now is fixed, so a fresh
  * database always shows the same set: one guest banner, two toasts (a fixed one and the approved workflow example),
- * one news card and the dialog for users without two-factor authentication, plus one scheduled and one ended
+ * one feed card, one corner card and the dialog for users without two-factor authentication, plus one scheduled and one ended
  * announcement. The fixed running ones are also translated into English; the approved workflow toast is not, so an
  * English-speaking user sees it in its original language. Every other
  * sample already ended or was unpublished, the workflow examples cover each review status, and the duplicates are
@@ -44,6 +44,8 @@ class AnnouncementSeeder extends Seeder
     public const string GUEST_BANNER_TITLE = 'Conecta con tus amigos en social-hub';
 
     public const string NEWS_CARD_TITLE = 'Llegan las publicaciones con varias imágenes';
+
+    public const string CORNER_CARD_TITLE = 'Cuéntanos qué te gustaría ver';
 
     public const string DRAFT_WORKFLOW_TITLE = 'Borrador de anuncio sobre nuevas funciones';
 
@@ -108,7 +110,7 @@ class AnnouncementSeeder extends Seeder
     }
 
     /**
-     * The fixed announcements: the guest banner, a maintenance toast, a news card and the dialog for users without
+     * The fixed announcements: the guest banner, a maintenance toast, a feed card, a corner card and the dialog for users without
      * two-factor authentication run now; the community rules are scheduled and the mail outage already ended.
      *
      * @param  Collection<int, User>  $administrators
@@ -146,7 +148,7 @@ class AnnouncementSeeder extends Seeder
             ]);
 
         $this->announcementFactory($administrators)
-            ->asCard()
+            ->asFeedCard()
             ->ofType(AnnouncementType::Info)
             ->ofCategory(AnnouncementCategory::Feature)
             ->forAudience(AnnouncementAudience::Authenticated)
@@ -159,6 +161,22 @@ class AnnouncementSeeder extends Seeder
                 'button_label' => $this->inSpanishAndEnglish('Ir al inicio', 'Go to home'),
                 'button_url' => '/home',
                 ...$this->dates($now->subDay(), $now->subHours(6), $now->addDays(9)),
+            ]);
+
+        $this->announcementFactory($administrators)
+            ->asCard()
+            ->ofType(AnnouncementType::Info)
+            ->ofCategory(AnnouncementCategory::Community)
+            ->forAudience(AnnouncementAudience::Authenticated)
+            ->createOne([
+                'title' => $this->inSpanishAndEnglish(self::CORNER_CARD_TITLE, 'Tell us what you would like to see'),
+                'body' => $this->inSpanishAndEnglish(
+                    '<p>Responde una encuesta de dos minutos <strong>antes del viernes</strong> y ayúdanos a elegir la próxima función.</p>',
+                    '<p>Answer a two-minute survey <strong>before Friday</strong> and help us choose the next feature.</p>',
+                ),
+                'button_label' => $this->inSpanishAndEnglish('Responder', 'Answer'),
+                'button_url' => 'https://example.com/encuesta',
+                ...$this->dates($now->subDay(), $now->subHours(3), $now->addDays(4)),
             ]);
 
         $this->announcementFactory($administrators)
@@ -201,7 +219,8 @@ class AnnouncementSeeder extends Seeder
     /**
      * One sample announcement that already ended, on its own or unpublished early: an unpublished one keeps
      * `ends_at` equal to `updated_at`, as AnnouncementService::unpublish() leaves it, and some others were edited.
-     * New features are cards, critical samples dialogs and the rest toasts.
+     * New features are feed cards, community samples with a button corner cards, critical samples dialogs and the
+     * rest toasts.
      *
      * @param  array{title: string, body: string, type: string, category: string, audience: string, button?: array{label: string, url: string}}  $sampleAnnouncement
      * @param  Collection<int, User>  $administrators
@@ -227,7 +246,8 @@ class AnnouncementSeeder extends Seeder
             ->forAudience(AnnouncementAudience::from($sampleAnnouncement['audience']))
             ->createOne([
                 'display' => match (true) {
-                    $announcementCategory === AnnouncementCategory::Feature => AnnouncementDisplay::Card,
+                    $announcementCategory === AnnouncementCategory::Feature => AnnouncementDisplay::Feed,
+                    $announcementCategory === AnnouncementCategory::Community && isset($sampleAnnouncement['button']) => AnnouncementDisplay::Card,
                     $announcementType === AnnouncementType::Critical => AnnouncementDisplay::Dialog,
                     default => AnnouncementDisplay::Toast,
                 },
