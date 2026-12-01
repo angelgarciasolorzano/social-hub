@@ -124,14 +124,16 @@ class AnnouncementsTable
                 ViewAction::make(),
                 EditAction::make(),
                 ActionGroup::make([
-                    SubmitAnnouncementForReviewAction::make(),
-                    ApproveAnnouncementAction::make(),
-                    RejectAnnouncementAction::make(),
-                ]),
-                ActionGroup::make([
-                    PreviewAnnouncementAction::make(),
-                    self::duplicateAction(),
-                    self::unpublishAction(),
+                    ActionGroup::make([
+                        SubmitAnnouncementForReviewAction::make(),
+                        ApproveAnnouncementAction::make(),
+                        RejectAnnouncementAction::make(),
+                    ])->dropdown(false),
+                    ActionGroup::make([
+                        PreviewAnnouncementAction::make(),
+                        self::duplicateAction(),
+                        self::unpublishAction(),
+                    ])->dropdown(false),
                 ]),
             ]);
     }
