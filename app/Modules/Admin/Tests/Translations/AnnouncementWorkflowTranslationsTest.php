@@ -28,7 +28,7 @@ function announcementWorkflowTranslationKeys(): array
         'actions.review_action_failed',
         'actions.review_comment',
         'filters.status',
-        'form.overlapping_dialogs',
+        'form.overlapping_slot',
         'form.reapproval_notice_heading',
         'form.reapproval_notice_description',
         'notifications.submitted.title',
