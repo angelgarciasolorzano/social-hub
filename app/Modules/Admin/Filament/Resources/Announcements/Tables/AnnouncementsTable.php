@@ -6,10 +6,11 @@ namespace App\Modules\Admin\Filament\Resources\Announcements\Tables;
 
 use App\Modules\Admin\Filament\Concerns\ConstrainsAnnouncementSubmissionReview;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\ApproveAnnouncementAction;
+use App\Modules\Admin\Filament\Resources\Announcements\Actions\DuplicateAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\PreviewAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\RejectAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\SubmitAnnouncementForReviewAction;
-use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
+use App\Modules\Admin\Filament\Resources\Announcements\Actions\UnpublishAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
@@ -17,16 +18,13 @@ use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
-use App\Modules\Announcement\Services\AnnouncementService;
 use App\Support\Translation\TranslatedText;
 use App\User\Enums\PreferredLocale;
 use App\User\Enums\UserImageType;
 use App\User\Models\User;
-use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
-use Filament\Facades\Filament;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
@@ -35,7 +33,6 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use LogicException;
 
 class AnnouncementsTable
 {
@@ -144,8 +141,8 @@ class AnnouncementsTable
                     ])->dropdown(false),
                     ActionGroup::make([
                         PreviewAnnouncementAction::make(),
-                        self::duplicateAction(),
-                        self::unpublishAction(),
+                        DuplicateAnnouncementAction::make(),
+                        UnpublishAnnouncementAction::make(),
                     ])->dropdown(false),
                 ]),
             ]);
@@ -210,67 +207,6 @@ class AnnouncementsTable
             AnnouncementDisplay::Dialog => Heroicon::OutlinedWindow,
             AnnouncementDisplay::Banner => Heroicon::OutlinedMegaphone,
         };
-    }
-
-    /**
-     * Copy the announcement as a new one scheduled for tomorrow, then open the copy to review it.
-     */
-    private static function duplicateAction(): Action
-    {
-        return Action::make('duplicate')
-            ->label(TranslatedText::of('admin/announcements.actions.duplicate'))
-            ->icon(Heroicon::OutlinedSquare2Stack)
-            ->authorize('replicate')
-            ->requiresConfirmation()
-            ->modalDescription(TranslatedText::of('admin/announcements.actions.duplicate_description'))
-            ->successNotificationTitle(TranslatedText::of('admin/announcements.actions.duplicated'))
-            ->action(function (Action $action, Announcement $record): void {
-                $announcement = resolve(AnnouncementService::class)->duplicate($record, self::administrator());
-
-                $action->success();
-                $action->redirect(AnnouncementResource::getUrl('edit', ['record' => $announcement]));
-            });
-    }
-
-    /**
-     * End a running announcement now, so users stop seeing it.
-     */
-    private static function unpublishAction(): Action
-    {
-        return Action::make('unpublish')
-            ->label(TranslatedText::of('admin/announcements.actions.unpublish'))
-            ->icon(Heroicon::OutlinedNoSymbol)
-            ->color('warning')
-            ->visible(fn (Announcement $record): bool => $record->isRunning())
-            ->authorize('update')
-            ->requiresConfirmation()
-            ->modalDescription(TranslatedText::of('admin/announcements.actions.unpublish_description'))
-            ->successNotificationTitle(TranslatedText::of('admin/announcements.actions.unpublished'))
-            ->failureNotificationTitle(TranslatedText::of('admin/announcements.actions.no_longer_running'))
-            ->action(function (Action $action, Announcement $record): void {
-                try {
-                    resolve(AnnouncementService::class)->unpublish($record, self::administrator());
-                } catch (LogicException) {
-                    $action->failure();
-
-                    return;
-                }
-
-                $action->success();
-            });
-    }
-
-    private static function administrator(): User
-    {
-        $authenticatedUser = Filament::auth()->user();
-
-        throw_unless(
-            $authenticatedUser instanceof User,
-            LogicException::class,
-            TranslatedText::of('admin/announcements.actions.administrator_only'),
-        );
-
-        return $authenticatedUser;
     }
 
     /**
