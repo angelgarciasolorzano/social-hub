@@ -15,6 +15,7 @@ use App\Modules\Announcement\Models\AnnouncementReview;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
 use Closure;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\App;
@@ -92,7 +93,7 @@ final readonly class AnnouncementService
                 'reviewed_by' => $user->id,
             ]);
 
-            $this->scheduleReviewerSubmissionNotification($lockedAnnouncement->created_by, $user->id);
+            $this->scheduleReviewerSubmissionNotification($lockedAnnouncement->id, $lockedAnnouncement->created_by, $user->id);
 
             $this->activityLogger->record(ActivityLogAdminEvent::AnnouncementSubmitted, $lockedAnnouncement, $user);
 
@@ -353,6 +354,7 @@ final readonly class AnnouncementService
             $this->activityLogger->record($activityLogAdminEvent, $lockedAnnouncement, $user);
 
             $this->scheduleAuthorDecisionNotification(
+                $lockedAnnouncement->id,
                 $lockedAnnouncement->created_by,
                 $announcementReviewAction,
                 $comment,
@@ -382,15 +384,16 @@ final readonly class AnnouncementService
         );
 
         $this->activityLogger->record(ActivityLogAdminEvent::AnnouncementSubmitted, $announcement, $user);
-        $this->scheduleReviewerSubmissionNotification($announcement->created_by, $user->id);
+        $this->scheduleReviewerSubmissionNotification($announcement->id, $announcement->created_by, $user->id);
     }
 
     /**
-     * Schedule a content-free notification for reviewers after the submission commits.
+     * Schedule a content-free notification for reviewers after the submission commits, with a button that opens the
+     * announcement in the panel.
      */
-    private function scheduleReviewerSubmissionNotification(?int $authorId, int $actorId): void
+    private function scheduleReviewerSubmissionNotification(int $announcementId, ?int $authorId, int $actorId): void
     {
-        DB::afterCommit(function () use ($authorId, $actorId): void {
+        DB::afterCommit(function () use ($announcementId, $authorId, $actorId): void {
             $excludedUserIds = [$actorId];
 
             if ($authorId !== null) {
@@ -404,10 +407,11 @@ final readonly class AnnouncementService
                 ->get();
 
             foreach ($reviewers as $reviewer) {
-                $this->withLocale($reviewer->preferred_locale->value, function () use ($reviewer): void {
+                $this->withLocale($reviewer->preferred_locale->value, function () use ($reviewer, $announcementId): void {
                     Notification::make()
                         ->title(TranslatedText::of('admin/announcements.notifications.submitted.title'))
                         ->body(TranslatedText::of('admin/announcements.notifications.submitted.body'))
+                        ->actions([$this->openAnnouncementAction($announcementId, 'admin/announcements.notifications.submitted.open')])
                         ->sendToDatabase($reviewer);
                 });
             }
@@ -415,9 +419,11 @@ final readonly class AnnouncementService
     }
 
     /**
-     * Schedule the review decision and optional comment for the author after commit.
+     * Schedule the review decision and optional comment for the author after commit, with a button that opens the
+     * announcement in the panel.
      */
     private function scheduleAuthorDecisionNotification(
+        int $announcementId,
         ?int $authorId,
         AnnouncementReviewAction $announcementReviewAction,
         ?string $comment,
@@ -426,16 +432,17 @@ final readonly class AnnouncementService
             return;
         }
 
-        DB::afterCommit(function () use ($authorId, $announcementReviewAction, $comment): void {
+        DB::afterCommit(function () use ($announcementId, $authorId, $announcementReviewAction, $comment): void {
             $author = User::query()->find($authorId);
 
             if (! $author instanceof User) {
                 return;
             }
 
-            $this->withLocale($author->preferred_locale->value, function () use ($author, $announcementReviewAction, $comment): void {
+            $this->withLocale($author->preferred_locale->value, function () use ($author, $announcementId, $announcementReviewAction, $comment): void {
                 if ($announcementReviewAction === AnnouncementReviewAction::Approved) {
                     $title = TranslatedText::of('admin/announcements.notifications.approved.title');
+                    $openLabelKey = 'admin/announcements.notifications.approved.open';
                     $body = $comment === null
                         ? TranslatedText::of('admin/announcements.notifications.approved.body')
                         : TranslatedText::of(
@@ -445,6 +452,7 @@ final readonly class AnnouncementService
                 } elseif ($announcementReviewAction === AnnouncementReviewAction::Rejected) {
                     throw_if($comment === null, LogicException::class, 'Rejected announcements require a review comment.');
                     $title = TranslatedText::of('admin/announcements.notifications.rejected.title');
+                    $openLabelKey = 'admin/announcements.notifications.rejected.open';
                     $body = TranslatedText::of(
                         'admin/announcements.notifications.rejected.body',
                         ['comment' => $comment],
@@ -456,9 +464,23 @@ final readonly class AnnouncementService
                 Notification::make()
                     ->title($title)
                     ->body($body)
+                    ->actions([$this->openAnnouncementAction($announcementId, $openLabelKey)])
                     ->sendToDatabase($author);
             });
         });
+    }
+
+    /**
+     * A notification button that opens the announcement's detail in the admin panel and marks the notification as
+     * read. It points at the panel's named route, so this module does not depend on the Admin module's classes.
+     */
+    private function openAnnouncementAction(int $announcementId, string $labelKey): Action
+    {
+        return Action::make('open')
+            ->label(TranslatedText::of($labelKey))
+            ->button()
+            ->url(route('filament.admin.resources.announcements.view', ['record' => $announcementId]))
+            ->markAsRead();
     }
 
     /**

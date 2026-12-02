@@ -28,6 +28,29 @@ const ANNOUNCEMENT_BODY_SENTINEL = 'centinela-cuerpo-de-anuncio';
 const ANNOUNCEMENT_REVIEW_COMMENT_SENTINEL = 'centinela-comentario-de-revision';
 
 /**
+ * The button of a stored panel notification, as Filament saves it.
+ *
+ * @param  array<array-key, mixed>  $notificationData
+ * @return array{label: mixed, url: mixed, shouldMarkAsRead: mixed}
+ */
+function announcementNotificationButton(array $notificationData): array
+{
+    $actions = $notificationData['actions'] ?? null;
+
+    throw_unless(is_array($actions) && count($actions) === 1, LogicException::class, 'The notification must have exactly one button.');
+
+    $action = $actions[0] ?? null;
+
+    throw_unless(is_array($action), LogicException::class, 'The notification button must be stored as an array.');
+
+    return [
+        'label' => $action['label'] ?? null,
+        'url' => $action['url'] ?? null,
+        'shouldMarkAsRead' => $action['shouldMarkAsRead'] ?? null,
+    ];
+}
+
+/**
  * Resolve the service from the container, as the admin panel does.
  */
 function announcementService(): AnnouncementService
@@ -295,6 +318,11 @@ it('notifies eligible reviewers about submissions without exposing announcement 
         ->and($nonReviewer->notifications()->count())->toBe(0)
         ->and($notificationData['title'])->toBe('Anuncio pendiente de revisión')
         ->and($notificationData['body'])->toBe('Se envió un anuncio del sistema para revisión.')
+        ->and(announcementNotificationButton($notificationData))->toBe([
+            'label' => 'Revisar anuncio',
+            'url' => route('filament.admin.resources.announcements.view', ['record' => $announcement->id]),
+            'shouldMarkAsRead' => true,
+        ])
         ->and($serializedNotificationData)->not->toContain(ANNOUNCEMENT_TITLE_SENTINEL)
         ->and($serializedNotificationData)->not->toContain(ANNOUNCEMENT_BODY_SENTINEL)
         ->and($serializedNotificationData)->not->toContain(ANNOUNCEMENT_REVIEW_COMMENT_SENTINEL);
@@ -352,6 +380,11 @@ it('approves the latest submission with an optional comment', function (?string 
         ->and($notificationData['body'])->toBe($comment === null
             ? 'Se aprobó tu anuncio.'
             : 'Se aprobó tu anuncio. Comentario de revisión: '.$comment)
+        ->and(announcementNotificationButton($notificationData))->toBe([
+            'label' => 'Ver anuncio',
+            'url' => route('filament.admin.resources.announcements.view', ['record' => $approvedAnnouncement->id]),
+            'shouldMarkAsRead' => true,
+        ])
         ->and(json_encode($notificationData, JSON_THROW_ON_ERROR))->not->toContain(ANNOUNCEMENT_TITLE_SENTINEL)
         ->and(json_encode($notificationData, JSON_THROW_ON_ERROR))->not->toContain(ANNOUNCEMENT_BODY_SENTINEL);
 })->with([
@@ -450,6 +483,11 @@ it('rejects with a 1000-character comment and keeps its content in review histor
         ->and($activities)->not->toContain($comment)
         ->and($notificationData['title'])->toBe('Anuncio rechazado')
         ->and($notificationData['body'])->toBe('Se rechazó tu anuncio. Comentario de revisión: '.$comment)
+        ->and(announcementNotificationButton($notificationData))->toBe([
+            'label' => 'Ver anuncio',
+            'url' => route('filament.admin.resources.announcements.view', ['record' => $rejectedAnnouncement->id]),
+            'shouldMarkAsRead' => true,
+        ])
         ->and(json_encode($notificationData, JSON_THROW_ON_ERROR))->not->toContain(ANNOUNCEMENT_TITLE_SENTINEL)
         ->and(json_encode($notificationData, JSON_THROW_ON_ERROR))->not->toContain(ANNOUNCEMENT_BODY_SENTINEL);
 });
