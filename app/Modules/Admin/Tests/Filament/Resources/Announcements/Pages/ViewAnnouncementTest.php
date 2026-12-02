@@ -6,9 +6,11 @@ use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
 use App\Modules\Admin\Filament\Resources\Announcements\Pages\ViewAnnouncement;
+use App\Modules\Admin\Filament\Resources\Announcements\Widgets\AnnouncementPerformanceOverview;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Support\Translation\TranslatedText;
@@ -56,6 +58,19 @@ it('denies the detail to an administrator without admin.announcements.view', fun
     grantAdminPermissionThroughTestRole($user, AdminPermission::AdminAnnouncementsViewAny);
 
     viewAnnouncementPage(viewAnnouncementFactory()->createOne())->assertForbidden();
+});
+
+it('hides duplicate and unpublish from an administrator who can only view announcements', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    $user = AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin);
+    grantAdminPermissionThroughTestRole($user, AdminPermission::AdminAnnouncementsViewAny);
+    grantAdminPermissionThroughTestRole($user, AdminPermission::AdminAnnouncementsView);
+
+    $testable = viewAnnouncementPage(viewAnnouncementFactory()->active()->createOne());
+
+    $testable->__call('assertActionHidden', ['duplicate']);
+    $testable->__call('assertActionHidden', ['unpublish']);
 });
 
 describe('with the announcements manager role', function (): void {
@@ -183,6 +198,53 @@ describe('with the announcements manager role', function (): void {
         'English' => ['en', ['Deleted user', 'No end date', 'No button', 'No image']],
         'Spanish' => ['es', ['Usuario eliminado', 'Sin fecha de finalización', 'Sin botón', 'Sin imagen']],
     ]);
+
+    it('shows the performance widget and offers duplicate and unpublish for a running announcement', function (): void {
+        $testable = viewAnnouncementPage(viewAnnouncementFactory()->active()->createOne());
+
+        $testable->__call('assertSeeLivewire', [AnnouncementPerformanceOverview::class]);
+        $testable->__call('assertActionVisible', ['duplicate']);
+        $testable->__call('assertActionVisible', ['unpublish']);
+    });
+
+    it('does not offer unpublish once the announcement is not running', function (): void {
+        $testable = viewAnnouncementPage(viewAnnouncementFactory()->expired()->createOne());
+
+        $testable->__call('assertActionVisible', ['duplicate']);
+        $testable->__call('assertActionHidden', ['unpublish']);
+    });
+
+    it('does not offer unpublish for a running announcement that is not approved', function (AnnouncementStatus $announcementStatus): void {
+        $testable = viewAnnouncementPage(viewAnnouncementFactory()->active()->withStatus($announcementStatus)->createOne());
+
+        $testable->__call('assertActionHidden', ['unpublish']);
+    })->with([
+        'draft' => AnnouncementStatus::Draft,
+        'in review' => AnnouncementStatus::InReview,
+        'rejected' => AnnouncementStatus::Rejected,
+    ]);
+
+    it('duplicates the announcement from its detail and opens the copy to edit it', function (): void {
+        $announcement = viewAnnouncementFactory()->active()->createOne();
+
+        $testable = viewAnnouncementPage($announcement);
+        $testable->__call('callAction', ['duplicate']);
+
+        $copy = Announcement::query()->whereKeyNot($announcement->id)->sole();
+
+        $testable->assertRedirect(AnnouncementResource::getUrl('edit', ['record' => $copy]));
+    });
+
+    it('unpublishes the announcement from its detail and reloads it', function (): void {
+        $announcement = viewAnnouncementFactory()->active()->createOne();
+
+        $testable = viewAnnouncementPage($announcement);
+        $testable->__call('callAction', ['unpublish']);
+
+        $testable->assertRedirect(AnnouncementResource::getUrl('view', ['record' => $announcement]));
+
+        expect($announcement->refresh()->isRunning())->toBeFalse();
+    });
 
     it('previews the announcement from the display section as users would see it', function (): void {
         $announcement = viewAnnouncementFactory()->asDialog()->withButton()->createOne([
