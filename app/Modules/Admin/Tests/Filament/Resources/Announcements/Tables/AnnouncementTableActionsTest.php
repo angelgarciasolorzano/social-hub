@@ -17,7 +17,9 @@ use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
 use App\User\Enums\PreferredLocale;
+use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -67,6 +69,25 @@ function announcementEventCount(ActivityLogAdminEvent $activityLogAdminEvent): i
     return ActivityLog::query()->where('event', $activityLogAdminEvent->value)->count();
 }
 
+/**
+ * The announcements list on the All tab with the given announcements selected.
+ *
+ * @param  list<Announcement>  $announcements
+ * @return Testable<ListAnnouncements>
+ */
+function announcementListWithSelection(array $announcements): Testable
+{
+    $testable = Livewire::test(ListAnnouncements::class)
+        ->set('activeTab', 'all')
+        ->call('loadTable');
+    $testable->__call('selectTableRecords', [array_map(
+        FilamentTableRecords::recordKey(...),
+        $announcements,
+    )]);
+
+    return $testable;
+}
+
 beforeEach(function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
@@ -91,6 +112,18 @@ it('does not offer duplicate or unpublish without the create and update permissi
         ->and($announcement->refresh()->ends_at?->toDateTimeString())->toBe($endsAt)
         ->and(Announcement::query()->count())->toBe(1)
         ->and(announcementEventCount(ActivityLogAdminEvent::AnnouncementUnpublished))->toBe(0);
+});
+
+it('does not offer the bulk unpublish without the update permission', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    $user = AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin);
+    grantAdminPermissionThroughTestRole($user, AdminPermission::AdminAnnouncementsViewAny);
+    grantAdminPermissionThroughTestRole($user, AdminPermission::AdminAnnouncementsView);
+
+    $testable = announcementListWithSelection([tableActionAnnouncementFactory()->active()->createOne()]);
+
+    $testable->__call('assertActionHidden', [TestAction::make('bulkUnpublish')->table()->bulk()]);
 });
 
 describe('with the announcements manager role', function (): void {
@@ -124,6 +157,37 @@ describe('with the announcements manager role', function (): void {
             ->and($copy->starts_at->equalTo(now()->addDay()))->toBeTrue()
             ->and($copy->ends_at)->toBeNull()
             ->and(announcementEventCount(ActivityLogAdminEvent::AnnouncementDuplicated))->toBe(1);
+    });
+
+    it('unpublishes the selected running announcements at once and says how many it skipped', function (): void {
+        $runningAnnouncements = tableActionAnnouncementFactory()->active()->count(2)->create()->all();
+        $expiredAnnouncement = tableActionAnnouncementFactory()->expired()->createOne();
+        $draft = tableActionAnnouncementFactory()->active()->withStatus(AnnouncementStatus::Draft)->createOne();
+        $draftEndsAt = $draft->ends_at?->toDateTimeString();
+
+        $testable = announcementListWithSelection([...$runningAnnouncements, $expiredAnnouncement, $draft]);
+        $testable->__call('callAction', [TestAction::make('bulkUnpublish')->table()->bulk()]);
+
+        Notification::assertNotified(
+            Notification::make()
+                ->title('2 announcements were unpublished.')
+                ->body('2 announcements were skipped because they are not running or you cannot edit them.')
+                ->color('success')
+                ->icon(Heroicon::OutlinedCheckCircle),
+        );
+
+        expect(collect($runningAnnouncements)->every(fn (Announcement $announcement): bool => ! $announcement->refresh()->isRunning()))->toBeTrue()
+            ->and($draft->refresh()->ends_at?->toDateTimeString())->toBe($draftEndsAt)
+            ->and(announcementEventCount(ActivityLogAdminEvent::AnnouncementUnpublished))->toBe(2);
+    });
+
+    it('says nothing was unpublished when no selected announcement is running', function (): void {
+        $testable = announcementListWithSelection([tableActionAnnouncementFactory()->expired()->createOne()]);
+        $testable->__call('callAction', [TestAction::make('bulkUnpublish')->table()->bulk()]);
+
+        Notification::assertNotified('No announcement was unpublished.');
+
+        expect(announcementEventCount(ActivityLogAdminEvent::AnnouncementUnpublished))->toBe(0);
     });
 
     it('unpublishes a running announcement, which moves it to the expired tab', function (): void {

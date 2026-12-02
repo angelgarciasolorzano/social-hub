@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Resources\Announcements\Tables;
 
 use App\Modules\Admin\Filament\Concerns\ConstrainsAnnouncementSubmissionReview;
+use App\Modules\Admin\Filament\Concerns\ResolvesAnnouncementAdministrator;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\ApproveAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\DuplicateAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\PreviewAnnouncementAction;
@@ -18,13 +19,16 @@ use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Services\AnnouncementService;
 use App\Support\Translation\TranslatedText;
 use App\User\Enums\PreferredLocale;
 use App\User\Enums\UserImageType;
 use App\User\Models\User;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Notifications\Notification;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
@@ -32,11 +36,14 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use LogicException;
 
 class AnnouncementsTable
 {
     use ConstrainsAnnouncementSubmissionReview;
+    use ResolvesAnnouncementAdministrator;
 
     public static function configure(Table $table): Table
     {
@@ -145,7 +152,55 @@ class AnnouncementsTable
                         UnpublishAnnouncementAction::make(),
                     ])->dropdown(false),
                 ]),
+            ])
+            ->toolbarActions([
+                self::bulkUnpublishAction(),
             ]);
+    }
+
+    /**
+     * End every selected announcement that users see now, skipping the ones that are not approved or not running,
+     * and say how many were unpublished and skipped.
+     */
+    private static function bulkUnpublishAction(): BulkAction
+    {
+        return BulkAction::make('bulkUnpublish')
+            ->label(TranslatedText::of('admin/announcements.actions.bulk_unpublish.label'))
+            ->icon(Heroicon::OutlinedNoSymbol)
+            ->color('warning')
+            ->authorize('update')
+            ->requiresConfirmation()
+            ->modalDescription(TranslatedText::of('admin/announcements.actions.bulk_unpublish.modal_description'))
+            ->deselectRecordsAfterCompletion()
+            ->action(function (Collection $records, AnnouncementService $announcementService): void {
+                $administrator = self::administrator();
+                $unpublishedCount = 0;
+
+                foreach ($records as $record) {
+                    if (! $record instanceof Announcement
+                        || $record->status !== AnnouncementStatus::Approved
+                        || ! $record->isRunning()) {
+                        continue;
+                    }
+
+                    try {
+                        $announcementService->unpublish($record, $administrator);
+                    } catch (LogicException) {
+                        continue;
+                    }
+
+                    $unpublishedCount++;
+                }
+
+                $skippedCount = $records->count() - $unpublishedCount;
+
+                Notification::make()
+                    ->title(trans_choice('admin/announcements.actions.bulk_unpublish.unpublished', $unpublishedCount))
+                    ->body($skippedCount > 0 ? trans_choice('admin/announcements.actions.bulk_unpublish.skipped', $skippedCount) : null)
+                    ->color($unpublishedCount > 0 ? 'success' : 'warning')
+                    ->icon($unpublishedCount > 0 ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedExclamationTriangle)
+                    ->send();
+            });
     }
 
     /**
