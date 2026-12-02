@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Resources\Announcements\Schemas;
 
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\PreviewAnnouncementAction;
+use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
 use App\Modules\Admin\Filament\Resources\Announcements\Tables\AnnouncementsTable;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
@@ -16,6 +17,7 @@ use App\Support\Translation\TranslatedText;
 use App\User\Enums\PreferredLocale;
 use Filament\Infolists\Components\SpatieMediaLibraryImageEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
@@ -23,6 +25,7 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 class AnnouncementInfolist
 {
@@ -87,6 +90,11 @@ class AnnouncementInfolist
                 'sm' => 2,
             ])
             ->schema([
+                Callout::make(TranslatedText::of('admin/announcements.form.overlapping_slot_heading'))
+                    ->description(fn (Announcement $record): HtmlString => self::overlapList($record))
+                    ->warning()
+                    ->visible(fn (Announcement $record): bool => $record->overlappingAnnouncements()->isNotEmpty())
+                    ->columnSpanFull(),
                 TextEntry::make('status')
                     ->label(TranslatedText::of('admin/common.fields.status'))
                     ->state(fn (Announcement $record): ?AnnouncementStatus => AnnouncementsTable::statusForRecord($record))
@@ -124,6 +132,27 @@ class AnnouncementInfolist
                     ->dateTime()
                     ->placeholder(TranslatedText::of('admin/announcements.placeholders.no_end_date')),
             ]);
+    }
+
+    /**
+     * The announcements that compete with this one for its presentation, each linked to its detail with its dates.
+     */
+    private static function overlapList(Announcement $announcement): HtmlString
+    {
+        return new HtmlString(view('admin::filament.announcements.overlap-list', [
+            'description' => TranslatedText::of('admin/announcements.infolist.overlap.description', [
+                'display' => Str::lower($announcement->display->label()),
+            ]),
+            'listLabel' => TranslatedText::of('admin/announcements.infolist.overlap.label'),
+            'overlappingAnnouncements' => $announcement->overlappingAnnouncements()
+                ->map(fn (Announcement $overlappingAnnouncement): array => [
+                    'title' => $overlappingAnnouncement->title,
+                    'url' => AnnouncementResource::getUrl('view', ['record' => $overlappingAnnouncement]),
+                    'dates' => AnnouncementForm::overlapDates($overlappingAnnouncement),
+                ])
+                ->values()
+                ->all(),
+        ])->render());
     }
 
     /**

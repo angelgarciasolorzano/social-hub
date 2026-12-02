@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
 use App\Modules\Admin\Filament\Resources\Announcements\Pages\ViewAnnouncement;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
@@ -12,6 +13,7 @@ use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Support\Translation\TranslatedText;
 use App\User\Enums\PreferredLocale;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -206,6 +208,53 @@ describe('with the announcements manager role', function (): void {
             ->assertDontSeeHtml('<script>alert("script")')
             ->assertDontSeeHtml('onerror=')
             ->assertDontSeeHtml('javascript:alert(2)');
+    });
+
+    it('warns about the announcements of the same presentation whose dates overlap, linking each one', function (): void {
+        /** @var TestCase $testCase */
+        $testCase = $this;
+        $testCase->travelTo(CarbonImmutable::parse('2026-06-15 12:00:00'));
+
+        $announcement = viewAnnouncementFactory()->asDialog()->createOne(['starts_at' => '2026-06-14 09:00:00', 'ends_at' => null]);
+        $overlappingAnnouncement = viewAnnouncementFactory()->asDialog()->createOne([
+            'title' => ['es' => 'Encuesta de diciembre'],
+            'starts_at' => '2026-06-14 09:00:00',
+            'ends_at' => '2026-06-20 18:00:00',
+        ]);
+
+        viewAnnouncementPage($announcement)
+            ->assertSee('This announcement might not be shown')
+            ->assertSee('Only one announcement is shown as dialog at a time')
+            ->assertSeeHtml(AnnouncementResource::getUrl('view', ['record' => $overlappingAnnouncement]))
+            ->assertSee('Encuesta de diciembre')
+            ->assertSee('(from Jun 14, 2026 9:00 AM to Jun 20, 2026 6:00 PM)');
+    });
+
+    it('does not warn without overlaps, in the notice stack or once the announcement ended', function (string $case): void {
+        /** @var TestCase $testCase */
+        $testCase = $this;
+        $testCase->travelTo(CarbonImmutable::parse('2026-06-15 12:00:00'));
+
+        viewAnnouncementFactory()->createOne(['starts_at' => '2026-06-01 09:00:00', 'ends_at' => null]);
+        viewAnnouncementFactory()->asCard()->createOne(['starts_at' => '2026-06-01 09:00:00', 'ends_at' => null]);
+
+        $announcement = match ($case) {
+            'no overlap' => viewAnnouncementFactory()->asDialog()->createOne(['starts_at' => '2026-06-14 09:00:00', 'ends_at' => null]),
+            'notice stack' => viewAnnouncementFactory()->createOne(['starts_at' => '2026-06-14 09:00:00', 'ends_at' => null]),
+            'ended' => viewAnnouncementFactory()->asCard()->createOne(['starts_at' => '2026-06-02 09:00:00', 'ends_at' => '2026-06-10 09:00:00']),
+            default => throw new LogicException('Unknown case.'),
+        };
+
+        viewAnnouncementPage($announcement)->assertDontSee('This announcement might not be shown');
+    })->with(['no overlap', 'notice stack', 'ended']);
+
+    it('escapes the title of an overlapping announcement', function (): void {
+        $announcement = viewAnnouncementFactory()->asDialog()->createOne(['ends_at' => null]);
+        viewAnnouncementFactory()->asDialog()->createOne(['title' => ['es' => '<em>Encuesta</em>'], 'ends_at' => null]);
+
+        viewAnnouncementPage($announcement)
+            ->assertSeeHtml('&lt;em&gt;Encuesta&lt;/em&gt;')
+            ->assertDontSeeHtml('<em>Encuesta</em>');
     });
 });
 
