@@ -57,6 +57,7 @@ return [
         'button_link_helper' => 'Una dirección https:// o una ruta de este sitio, como /setting/two-factor-authentication.',
         'button_link_invalid' => 'El enlace debe comenzar con https:// o ser una ruta de este sitio que comience con /.',
         'overlapping_dialogs' => '{1} Hay :count diálogo más en el mismo período.|[2,*] Hay :count diálogos más en el mismo período.',
+        'overlapping_slot' => '{0} Coincide en fechas con «:title» (:dates). Solo se muestra un anuncio como :display a la vez.|{1} Coincide en fechas con «:title» (:dates) y :count anuncio más. Solo se muestra un anuncio como :display a la vez.|[2,*] Coincide en fechas con «:title» (:dates) y :count anuncios más. Solo se muestra un anuncio como :display a la vez.',
         'reapproval_notice_heading' => 'Los cambios requieren aprobación',
         'reapproval_notice_description' => 'Al guardar cambios en un anuncio aprobado, volverá a revisión antes de que se muestre el contenido actualizado.',
         'banner_audience_helper' => 'La barra solo la ven los invitados, en la página de inicio, así que su audiencia siempre es Todos.',
@@ -121,6 +122,12 @@ return [
         'type' => 'Tipo',
         'audience' => 'Audiencia',
         'display' => 'Se muestra como',
+        'visible_between' => 'Visibles entre',
+        'visible_from' => 'Desde',
+        'visible_until' => 'Hasta',
+        'visible_from_indicator' => 'Visibles desde el :date',
+        'visible_until_indicator' => 'Visibles hasta el :date',
+        'created_by_me' => 'Creados por mí',
     ],
 
     'tabs' => [
@@ -131,6 +138,18 @@ return [
         'active_dialogs' => 'Diálogos activos',
         'all' => 'Todos',
         'active_dialogs_tooltip' => 'Los diálogos interrumpen a los usuarios hasta que los cierran.',
+    ],
+
+    'overlap' => [
+        'dates' => 'del :start al :end',
+        'dates_open' => 'desde el :start, sin fecha de finalización',
+    ],
+
+    'infolist' => [
+        'overlap' => [
+            'label' => 'Coincide en fechas con',
+            'description' => 'Solo se muestra un anuncio como :display a la vez; mientras coincidan, los usuarios verán solo uno.',
+        ],
     ],
 
     'review_history' => [
@@ -164,6 +183,12 @@ return [
         'administrator_only' => 'Solo un administrador con sesión iniciada puede modificar los anuncios.',
         'review_comment' => 'Comentario de revisión',
         'review_action_failed' => 'No se pudo actualizar el anuncio. Actualiza la página e inténtalo de nuevo.',
+        'bulk_unpublish' => [
+            'label' => 'Desactivar ahora',
+            'modal_description' => 'Los usuarios dejarán de ver de inmediato los anuncios activos seleccionados. Los que no están activos o que no puedes editar se omiten.',
+            'unpublished' => '{0} No se desactivó ningún anuncio.|{1} Se desactivó :count anuncio.|[2,*] Se desactivaron :count anuncios.',
+            'skipped' => '{1} Se omitió :count anuncio que no estaba activo o que no puedes editar.|[2,*] Se omitieron :count anuncios que no estaban activos o que no puedes editar.',
+        ],
         'submit_for_review' => [
             'label' => 'Enviar a revisión',
             'modal_heading' => 'Enviar anuncio a revisión',
@@ -174,6 +199,7 @@ return [
             'label' => 'Aprobar',
             'modal_heading' => 'Aprobar anuncio',
             'submit' => 'Aprobar',
+            'overlap_warning' => '{1} Atención: coincide en fechas con «:titles», que también se muestra como :display. Solo se verá uno a la vez.|[2,*] Atención: coincide en fechas con «:titles», que también se muestran como :display. Solo se verá uno a la vez.',
         ],
         'reject' => [
             'label' => 'Rechazar',
@@ -186,15 +212,23 @@ return [
         'submitted' => [
             'title' => 'Anuncio pendiente de revisión',
             'body' => 'Se envió un anuncio del sistema para revisión.',
+            'open' => 'Revisar anuncio',
         ],
         'approved' => [
             'title' => 'Anuncio aprobado',
             'body' => 'Se aprobó tu anuncio.',
             'body_with_comment' => 'Se aprobó tu anuncio. Comentario de revisión: :comment',
+            'open' => 'Ver anuncio',
         ],
         'rejected' => [
             'title' => 'Anuncio rechazado',
             'body' => 'Se rechazó tu anuncio. Comentario de revisión: :comment',
+            'open' => 'Ver anuncio',
+        ],
+        'unpublished' => [
+            'title' => 'Anuncio desactivado',
+            'body' => 'Otro administrador desactivó tu anuncio y los usuarios ya no lo ven.',
+            'open' => 'Ver anuncio',
         ],
     ],
 
@@ -228,6 +262,26 @@ return [
             'dismissals' => 'Cierres en 7 días',
             'dismissals_most_closed' => 'Más cerrado: :title',
             'dismissals_empty' => 'Ningún usuario cerró anuncios esta semana',
+        ],
+        'performance' => [
+            'heading' => 'Rendimiento del anuncio',
+            'visibility' => 'Visibilidad',
+            'visible' => 'Visible',
+            'scheduled' => 'Programado',
+            'ended' => 'Finalizado',
+            'not_shown' => 'No se muestra',
+            'visible_until' => 'Termina :time',
+            'visible_no_end' => 'Sin fecha de finalización',
+            'starts_in' => 'Empieza :time',
+            'ended_ago' => 'Terminó :time',
+            'not_approved' => 'Estado: :status',
+            'dismissals' => 'Cierres',
+            'dismissals_description' => 'Por día, en los últimos :days días',
+            'dismissals_empty' => 'Nadie lo ha cerrado todavía',
+            'reach' => 'Alcance',
+            'reach_description' => ':users de :audience usuarios de su audiencia lo cerraron',
+            'reach_guests' => 'Los invitados lo cierran en su navegador, así que no se cuenta',
+            'reach_unavailable' => 'Su audiencia no tiene usuarios todavía',
         ],
     ],
 ];

@@ -57,6 +57,7 @@ return [
         'button_link_helper' => 'An https:// address or a path of this site, such as /setting/two-factor-authentication.',
         'button_link_invalid' => 'The link must start with https:// or be a path of this site starting with /.',
         'overlapping_dialogs' => '{1} :count other dialog is shown in the same period.|[2,*] :count other dialogs are shown in the same period.',
+        'overlapping_slot' => '{0} Its dates overlap «:title» (:dates). Only one announcement is shown as :display at a time.|{1} Its dates overlap «:title» (:dates) and :count more announcement. Only one announcement is shown as :display at a time.|[2,*] Its dates overlap «:title» (:dates) and :count more announcements. Only one announcement is shown as :display at a time.',
         'reapproval_notice_heading' => 'Changes need approval',
         'reapproval_notice_description' => 'Saving changes to an approved announcement sends it back for review before the updated content is shown.',
         'banner_audience_helper' => 'Only guests see the banner, on the landing page, so its audience is always everyone.',
@@ -121,6 +122,12 @@ return [
         'type' => 'Type',
         'audience' => 'Audience',
         'display' => 'Shown as',
+        'visible_between' => 'Visible between',
+        'visible_from' => 'From',
+        'visible_until' => 'Until',
+        'visible_from_indicator' => 'Visible from :date',
+        'visible_until_indicator' => 'Visible until :date',
+        'created_by_me' => 'Created by me',
     ],
 
     'tabs' => [
@@ -131,6 +138,18 @@ return [
         'active_dialogs' => 'Active dialogs',
         'all' => 'All',
         'active_dialogs_tooltip' => 'Dialogs interrupt users until they close them.',
+    ],
+
+    'overlap' => [
+        'dates' => 'from :start to :end',
+        'dates_open' => 'from :start, with no end date',
+    ],
+
+    'infolist' => [
+        'overlap' => [
+            'label' => 'Dates overlap with',
+            'description' => 'Only one announcement is shown as :display at a time; while they overlap, users see only one.',
+        ],
     ],
 
     'review_history' => [
@@ -164,6 +183,12 @@ return [
         'administrator_only' => 'Only a signed-in administrator can change announcements.',
         'review_comment' => 'Review comment',
         'review_action_failed' => 'The announcement could not be updated. Refresh the page and try again.',
+        'bulk_unpublish' => [
+            'label' => 'Unpublish now',
+            'modal_description' => 'Users stop seeing the selected running announcements right away. The ones that are not running or that you cannot edit are skipped.',
+            'unpublished' => '{0} No announcement was unpublished.|{1} :count announcement was unpublished.|[2,*] :count announcements were unpublished.',
+            'skipped' => '{1} :count announcement was skipped because it is not running or you cannot edit it.|[2,*] :count announcements were skipped because they are not running or you cannot edit them.',
+        ],
         'submit_for_review' => [
             'label' => 'Submit for review',
             'modal_heading' => 'Submit announcement for review',
@@ -174,6 +199,7 @@ return [
             'label' => 'Approve',
             'modal_heading' => 'Approve announcement',
             'submit' => 'Approve',
+            'overlap_warning' => '{1} Heads up: its dates overlap «:titles», which is also shown as :display. Only one is seen at a time.|[2,*] Heads up: its dates overlap «:titles», which are also shown as :display. Only one is seen at a time.',
         ],
         'reject' => [
             'label' => 'Reject',
@@ -186,15 +212,23 @@ return [
         'submitted' => [
             'title' => 'Announcement needs review',
             'body' => 'A system announcement was submitted for review.',
+            'open' => 'Review announcement',
         ],
         'approved' => [
             'title' => 'Announcement approved',
             'body' => 'Your announcement was approved.',
             'body_with_comment' => 'Your announcement was approved. Review comment: :comment',
+            'open' => 'View announcement',
         ],
         'rejected' => [
             'title' => 'Announcement rejected',
             'body' => 'Your announcement was rejected. Review comment: :comment',
+            'open' => 'View announcement',
+        ],
+        'unpublished' => [
+            'title' => 'Announcement unpublished',
+            'body' => 'Another administrator unpublished your announcement, and users no longer see it.',
+            'open' => 'View announcement',
         ],
     ],
 
@@ -228,6 +262,26 @@ return [
             'dismissals' => 'Closes in 7 days',
             'dismissals_most_closed' => 'Most closed: :title',
             'dismissals_empty' => 'No user closed an announcement this week',
+        ],
+        'performance' => [
+            'heading' => 'Announcement performance',
+            'visibility' => 'Visibility',
+            'visible' => 'Visible',
+            'scheduled' => 'Scheduled',
+            'ended' => 'Ended',
+            'not_shown' => 'Not shown',
+            'visible_until' => 'Ends :time',
+            'visible_no_end' => 'No end date',
+            'starts_in' => 'Starts :time',
+            'ended_ago' => 'Ended :time',
+            'not_approved' => 'Status: :status',
+            'dismissals' => 'Closes',
+            'dismissals_description' => 'Per day, over the last :days days',
+            'dismissals_empty' => 'Nobody has closed it yet',
+            'reach' => 'Reach',
+            'reach_description' => ':users of :audience users in its audience closed it',
+            'reach_guests' => 'Guests close it in their browser, so it is not counted',
+            'reach_unavailable' => 'Its audience has no users yet',
         ],
     ],
 ];
