@@ -24,15 +24,22 @@ use App\Support\Translation\TranslatedText;
 use App\User\Enums\PreferredLocale;
 use App\User\Enums\UserImageType;
 use App\User\Models\User;
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Fieldset;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\Indicator;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -136,6 +143,11 @@ class AnnouncementsTable
                 SelectFilter::make('display')
                     ->label(TranslatedText::of('admin/announcements.filters.display'))
                     ->options(self::displayOptions()),
+                self::visibleBetweenFilter(),
+                Filter::make('created_by_me')
+                    ->label(TranslatedText::of('admin/announcements.filters.created_by_me'))
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => self::filterCreatedByMe($query)),
             ])
             ->recordActions([
                 ViewAction::make(),
@@ -156,6 +168,85 @@ class AnnouncementsTable
             ->toolbarActions([
                 self::bulkUnpublishAction(),
             ]);
+    }
+
+    /**
+     * Keep the announcements whose schedule crosses the chosen days: they end after the first day starts (or never
+     * end) and start before the last day ends. Either side may be left empty.
+     */
+    private static function visibleBetweenFilter(): Filter
+    {
+        return Filter::make('visible_between')
+            ->label(TranslatedText::of('admin/announcements.filters.visible_between'))
+            ->form([
+                Fieldset::make(TranslatedText::of('admin/announcements.filters.visible_between'))
+                    ->columns(1)
+                    ->schema([
+                        DatePicker::make('visible_from')->label(TranslatedText::of('admin/announcements.filters.visible_from')),
+                        DatePicker::make('visible_until')->label(TranslatedText::of('admin/announcements.filters.visible_until')),
+                    ]),
+            ])
+            ->query(fn (Builder $query, array $data): Builder => self::filterVisibleBetween($query, $data))
+            ->indicateUsing(function (array $data): array {
+                $indicators = [];
+                $visibleFrom = self::filterDate($data['visible_from'] ?? null);
+                $visibleUntil = self::filterDate($data['visible_until'] ?? null);
+
+                if ($visibleFrom instanceof CarbonImmutable) {
+                    $indicators[] = Indicator::make(TranslatedText::of('admin/announcements.filters.visible_from_indicator', [
+                        'date' => $visibleFrom->isoFormat('ll'),
+                    ]))->removeField('visible_from');
+                }
+
+                if ($visibleUntil instanceof CarbonImmutable) {
+                    $indicators[] = Indicator::make(TranslatedText::of('admin/announcements.filters.visible_until_indicator', [
+                        'date' => $visibleUntil->isoFormat('ll'),
+                    ]))->removeField('visible_until');
+                }
+
+                return $indicators;
+            });
+    }
+
+    /**
+     * @param  Builder<Announcement>  $query
+     * @param  array<mixed>  $data
+     * @return Builder<Announcement>
+     */
+    private static function filterVisibleBetween(Builder $query, array $data): Builder
+    {
+        $visibleFrom = self::filterDate($data['visible_from'] ?? null);
+        $visibleUntil = self::filterDate($data['visible_until'] ?? null);
+
+        if ($visibleFrom instanceof CarbonImmutable) {
+            $query->where(fn (Builder $endQuery): Builder => $endQuery
+                ->whereNull('ends_at')
+                ->orWhere('ends_at', '>', $visibleFrom->startOfDay()));
+        }
+
+        if ($visibleUntil instanceof CarbonImmutable) {
+            $query->where('starts_at', '<', $visibleUntil->addDay()->startOfDay());
+        }
+
+        return $query;
+    }
+
+    /**
+     * @param  Builder<Announcement>  $query
+     * @return Builder<Announcement>
+     */
+    private static function filterCreatedByMe(Builder $query): Builder
+    {
+        return $query->where('created_by', Filament::auth()->id());
+    }
+
+    private static function filterDate(mixed $value): ?CarbonImmutable
+    {
+        if ($value instanceof DateTimeInterface) {
+            return CarbonImmutable::instance($value);
+        }
+
+        return \is_string($value) && $value !== '' ? CarbonImmutable::parse($value) : null;
     }
 
     /**

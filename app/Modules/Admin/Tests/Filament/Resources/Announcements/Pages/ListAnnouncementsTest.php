@@ -16,6 +16,8 @@ use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\User\Enums\PreferredLocale;
+use App\User\Models\User;
+use Carbon\CarbonImmutable;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
@@ -301,6 +303,52 @@ describe('with the announcements manager role', function (): void {
             ->toBe([FilamentTableRecords::recordKey($announcement)])
             ->and(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($byCard), Announcement::class))
             ->toBe([FilamentTableRecords::recordKey($card)]);
+    });
+
+    it('filters by the days an announcement is visible, with either side optional', function (): void {
+        /** @var TestCase $testCase */
+        $testCase = $this;
+        $testCase->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00'));
+
+        $announcement = listAnnouncementFactory()->createOne(['starts_at' => '2026-12-05 09:00:00', 'ends_at' => '2026-12-10 09:00:00']);
+        $withoutEnd = listAnnouncementFactory()->createOne(['starts_at' => '2026-11-20 09:00:00', 'ends_at' => null]);
+        $endedBefore = listAnnouncementFactory()->createOne(['starts_at' => '2026-11-20 09:00:00', 'ends_at' => '2026-11-30 18:00:00']);
+        $startsAfter = listAnnouncementFactory()->createOne(['starts_at' => '2026-12-08 09:00:00', 'ends_at' => null]);
+
+        $between = announcementsListPage('all')->set('tableFilters.visible_between', ['visible_from' => '2026-12-01', 'visible_until' => '2026-12-07']);
+        $onlyFrom = announcementsListPage('all')->set('tableFilters.visible_between', ['visible_from' => '2026-12-01', 'visible_until' => null]);
+        $onlyUntil = announcementsListPage('all')->set('tableFilters.visible_between', ['visible_from' => null, 'visible_until' => '2026-11-25']);
+
+        $sortedKeys = static function (Testable $testable): array {
+            $keys = FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class);
+            sort($keys);
+
+            return $keys;
+        };
+        $expectedKeys = static function (Announcement ...$announcements): array {
+            $keys = array_map(FilamentTableRecords::recordKey(...), $announcements);
+            sort($keys);
+
+            return $keys;
+        };
+
+        expect($sortedKeys($between))->toBe($expectedKeys($announcement, $withoutEnd))
+            ->and($sortedKeys($onlyFrom))->toBe($expectedKeys($announcement, $withoutEnd, $startsAfter))
+            ->and($sortedKeys($onlyUntil))->toBe($expectedKeys($withoutEnd, $endedBefore));
+    });
+
+    it('filters the announcements the signed-in administrator created', function (): void {
+        $administrator = auth('admin')->user();
+        throw_unless($administrator instanceof User, LogicException::class, 'An administrator must be signed in.');
+
+        $announcement = listAnnouncementFactory()->createdBy($administrator)->createOne();
+        listAnnouncementFactory()->createOne();
+        listAnnouncementFactory()->createOne(['created_by' => null]);
+
+        $testable = announcementsListPage('all')->set('tableFilters.created_by_me', ['isActive' => true]);
+
+        expect(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class))
+            ->toBe([FilamentTableRecords::recordKey($announcement)]);
     });
 
     it('shows the category of each announcement', function (): void {
