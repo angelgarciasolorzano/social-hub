@@ -14,6 +14,8 @@ const closedAnnouncementsListeners = new Set<ClosedAnnouncementsListener>();
 
 let closedAnnouncementIds: null | ReadonlySet<number> = null;
 
+let closedAnnouncementsVisitor: null | string = null;
+
 /**
  * Listen to the closed announcements, for `useSyncExternalStore`.
  *
@@ -26,6 +28,25 @@ export function subscribeToClosedAnnouncements(listener: ClosedAnnouncementsList
   return () => {
     closedAnnouncementsListeners.delete(listener);
   };
+}
+
+/**
+ * Tie the closed announcements to the visitor of the page, and forget them when another one signs in or the user
+ * signs out without a full reload, so one account's closes never hide announcements from the next one. The guest's
+ * closes come back from `localStorage`.
+ *
+ * @param visitorKey The signed-in user's id, or `guest`.
+ */
+export function syncClosedAnnouncementsVisitor(visitorKey: string): void {
+  const previousVisitor = closedAnnouncementsVisitor;
+
+  closedAnnouncementsVisitor = visitorKey;
+
+  if (previousVisitor === null || previousVisitor === visitorKey) {
+    return;
+  }
+
+  replaceClosedAnnouncementIds(new Set<number>(readGuestDismissedIds()));
 }
 
 /**

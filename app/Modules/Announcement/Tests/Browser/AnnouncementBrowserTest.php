@@ -153,6 +153,32 @@ it('shows the corner card on every page, the home page included', function (): v
         ->assertNoJavaScriptErrors();
 });
 
+it("does not carry one account's closes over to the next one signed in on the same tab", function (): void {
+    $announcement = browserAnnouncementFactory()->asCard()->createOne(['title' => 'A corner card']);
+    $firstUser = createUser();
+    $secondUser = createUser();
+
+    visit(route('login', absolute: false))
+        ->fill('email', $firstUser->email)
+        ->fill('password', 'password')
+        ->click('button[data-test="login-button"]')
+        ->assertPathIs('/home')
+        ->assertSee('A corner card')
+        ->click('[aria-label="'.announcementText('close_named', ['title' => $announcement->title]).'"]')
+        ->assertDontSee('A corner card')
+        ->click('[data-slot="dropdown-menu-trigger"]')
+        ->click('Cerrar Sesión')
+        ->assertPathIs('/')
+        ->click('Login')
+        ->assertPathIs('/login')
+        ->fill('email', $secondUser->email)
+        ->fill('password', 'password')
+        ->click('button[data-test="login-button"]')
+        ->assertPathIs('/home')
+        ->assertSee('A corner card')
+        ->assertNoJavaScriptErrors();
+});
+
 it('shows an English-speaking user the translation, or the original text marked with its language', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;

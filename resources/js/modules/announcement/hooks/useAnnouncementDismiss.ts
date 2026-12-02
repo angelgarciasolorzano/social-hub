@@ -16,6 +16,7 @@ import {
   markAnnouncementClosed,
   markAnnouncementOpen,
   subscribeToClosedAnnouncements,
+  syncClosedAnnouncementsVisitor,
 } from "@/modules/announcement/utils/announcementDismissalStorage";
 
 import { dismiss } from "@/shared/wayfinder/actions/App/Modules/Announcement/Controllers/AnnouncementDismissalController";
@@ -62,10 +63,13 @@ export function useAnnouncementDismiss(
   );
 
   useEffect(() => {
+    syncClosedAnnouncementsVisitor(visitorKeyOf(initialPageProps));
+
     return router.on("navigate", (event) => {
+      syncClosedAnnouncementsVisitor(visitorKeyOf(event.detail.page.props));
       setPageProps(event.detail.page.props);
     });
-  }, []);
+  }, [initialPageProps]);
 
   const isAuthenticated = useMemo<boolean>(() => isAuthenticatedPage(pageProps), [pageProps]);
 
@@ -160,6 +164,26 @@ export function isAuthenticatedPage(pageProps: Record<string, unknown>): boolean
   const auth = pageProps["auth"];
 
   return typeof auth === "object" && auth !== null && "user" in auth && auth.user !== null;
+}
+
+/**
+ * Identify who the page was rendered for, so closes are not shared between accounts.
+ *
+ * @param pageProps The page props.
+ * @returns The signed-in user's id, or `guest`.
+ */
+function visitorKeyOf(pageProps: Record<string, unknown>): string {
+  const auth = pageProps["auth"];
+
+  if (typeof auth !== "object" || auth === null || !("user" in auth)) {
+    return "guest";
+  }
+
+  const { user } = auth;
+
+  return typeof user === "object" && user !== null && "id" in user && typeof user.id === "number"
+    ? `user:${user.id}`
+    : "guest";
 }
 
 /**
