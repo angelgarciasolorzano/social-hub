@@ -380,10 +380,10 @@ describe('with the announcements manager role', function (): void {
             ->and($announcement->status)->toBe(AnnouncementStatus::InReview);
     });
 
-    it('does not count the announcement being edited as an overlapping dialog', function (): void {
+    it('does not count the announcement being edited as an overlapping one', function (): void {
         $announcement = editAnnouncementFactory()->asDialog()->createOne(['ends_at' => null]);
 
-        editAnnouncementPage($announcement)->assertDontSee('other dialog');
+        editAnnouncementPage($announcement)->assertDontSee('This announcement might not be shown');
     });
 
     it('shows every translation in its own tab whatever the language of the panel', function (PreferredLocale $preferredLocale): void {

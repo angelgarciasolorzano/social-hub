@@ -57,7 +57,8 @@ return [
         'button_link_helper' => 'An https:// address or a path of this site, such as /setting/two-factor-authentication.',
         'button_link_invalid' => 'The link must start with https:// or be a path of this site starting with /.',
         'overlapping_dialogs' => '{1} :count other dialog is shown in the same period.|[2,*] :count other dialogs are shown in the same period.',
-        'overlapping_slot' => '{0} Its dates overlap «:title» (:dates). Only one announcement is shown as :display at a time.|{1} Its dates overlap «:title» (:dates) and :count more announcement. Only one announcement is shown as :display at a time.|[2,*] Its dates overlap «:title» (:dates) and :count more announcements. Only one announcement is shown as :display at a time.',
+        'overlapping_slot_heading' => 'This announcement might not be shown',
+        'overlapping_slot' => '{0} Its dates overlap :title (:dates). Only one announcement is shown as :display at a time.|{1} Its dates overlap :title (:dates) and :count more announcement. Only one announcement is shown as :display at a time.|[2,*] Its dates overlap :title (:dates) and :count more announcements. Only one announcement is shown as :display at a time.',
         'reapproval_notice_heading' => 'Changes need approval',
         'reapproval_notice_description' => 'Saving changes to an approved announcement sends it back for review before the updated content is shown.',
         'banner_audience_helper' => 'Only guests see the banner, on the landing page, so its audience is always everyone.',
@@ -199,7 +200,7 @@ return [
             'label' => 'Approve',
             'modal_heading' => 'Approve announcement',
             'submit' => 'Approve',
-            'overlap_warning' => '{1} Heads up: its dates overlap «:titles», which is also shown as :display. Only one is seen at a time.|[2,*] Heads up: its dates overlap «:titles», which are also shown as :display. Only one is seen at a time.',
+            'overlap_warning' => '{1} Heads up: its dates overlap :titles, which is also shown as :display. Only one is seen at a time.|[2,*] Heads up: its dates overlap :titles, which are also shown as :display. Only one is seen at a time.',
         ],
         'reject' => [
             'label' => 'Reject',

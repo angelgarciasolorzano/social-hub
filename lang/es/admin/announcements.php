@@ -57,7 +57,8 @@ return [
         'button_link_helper' => 'Una dirección https:// o una ruta de este sitio, como /setting/two-factor-authentication.',
         'button_link_invalid' => 'El enlace debe comenzar con https:// o ser una ruta de este sitio que comience con /.',
         'overlapping_dialogs' => '{1} Hay :count diálogo más en el mismo período.|[2,*] Hay :count diálogos más en el mismo período.',
-        'overlapping_slot' => '{0} Coincide en fechas con «:title» (:dates). Solo se muestra un anuncio como :display a la vez.|{1} Coincide en fechas con «:title» (:dates) y :count anuncio más. Solo se muestra un anuncio como :display a la vez.|[2,*] Coincide en fechas con «:title» (:dates) y :count anuncios más. Solo se muestra un anuncio como :display a la vez.',
+        'overlapping_slot_heading' => 'Este anuncio podría no mostrarse',
+        'overlapping_slot' => '{0} Coincide en fechas con :title (:dates). Solo se muestra un anuncio como :display a la vez.|{1} Coincide en fechas con :title (:dates) y :count anuncio más. Solo se muestra un anuncio como :display a la vez.|[2,*] Coincide en fechas con :title (:dates) y :count anuncios más. Solo se muestra un anuncio como :display a la vez.',
         'reapproval_notice_heading' => 'Los cambios requieren aprobación',
         'reapproval_notice_description' => 'Al guardar cambios en un anuncio aprobado, volverá a revisión antes de que se muestre el contenido actualizado.',
         'banner_audience_helper' => 'La barra solo la ven los invitados, en la página de inicio, así que su audiencia siempre es Todos.',
@@ -199,7 +200,7 @@ return [
             'label' => 'Aprobar',
             'modal_heading' => 'Aprobar anuncio',
             'submit' => 'Aprobar',
-            'overlap_warning' => '{1} Atención: coincide en fechas con «:titles», que también se muestra como :display. Solo se verá uno a la vez.|[2,*] Atención: coincide en fechas con «:titles», que también se muestran como :display. Solo se verá uno a la vez.',
+            'overlap_warning' => '{1} Atención: coincide en fechas con :titles, que también se muestra como :display. Solo se verá uno a la vez.|[2,*] Atención: coincide en fechas con :titles, que también se muestran como :display. Solo se verá uno a la vez.',
         ],
         'reject' => [
             'label' => 'Rechazar',

@@ -13,11 +13,13 @@ use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
+use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Support\Translation\TranslatedText;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
@@ -216,31 +218,39 @@ describe('with the announcements manager role', function (): void {
         'Spanish' => ['es', 'El enlace debe comenzar con https:// o ser una ruta de este sitio que comience con /.'],
     ]);
 
-    it('translates overlapping dialog hints for each locale and count', function (
+    it('translates the overlap warning for each locale and count', function (
         string $locale,
-        int $overlappingDialogCount,
+        int $overlappingCount,
         string $hint,
     ): void {
+        /** @var TestCase $testCase */
+        $testCase = $this;
+        $testCase->travelTo(CarbonImmutable::parse('2026-06-15 12:00:00'));
+
         $originalLocale = app()->getLocale();
 
         try {
             app()->setLocale($locale);
 
-            for ($dialogIndex = 0; $dialogIndex < $overlappingDialogCount; $dialogIndex++) {
+            for ($announcementIndex = 0; $announcementIndex < $overlappingCount; $announcementIndex++) {
                 /** @var AnnouncementFactory $announcementFactory */
                 $announcementFactory = Announcement::factory();
-                $announcementFactory->asDialog()->active()->createOne(['ends_at' => null]);
+                $announcementFactory->asFeedCard()->createOne([
+                    'title' => ['es' => 'Novedad '.($announcementIndex + 1)],
+                    'starts_at' => '2026-06-14 09:00:00',
+                    'ends_at' => null,
+                ]);
             }
 
-            filledCreateAnnouncementPage(['display' => AnnouncementDisplay::Dialog->value])
-                ->assertSee($hint);
+            filledCreateAnnouncementPage(['display' => AnnouncementDisplay::Feed->value])
+                ->assertSeeHtml($hint);
         } finally {
             app()->setLocale($originalLocale);
         }
     })->with([
-        'one dialog in Spanish' => ['es', 1, 'Hay 1 diálogo más en el mismo período.'],
-        'multiple dialogs in English' => ['en', 2, '2 other dialogs are shown in the same period.'],
-        'multiple dialogs in Spanish' => ['es', 2, 'Hay 2 diálogos más en el mismo período.'],
+        'one announcement in Spanish' => ['es', 1, 'Coincide en fechas con <strong>Novedad 1</strong> (desde el 14 de jun. de 2026 9:00, sin fecha de finalización). Solo se muestra un anuncio como tarjeta en el feed a la vez.'],
+        'several announcements in English' => ['en', 2, 'Its dates overlap <strong>Novedad 1</strong> (from Jun 14, 2026 9:00 AM, with no end date) and 1 more announcement. Only one announcement is shown as feed card at a time.'],
+        'several announcements in Spanish' => ['es', 3, 'Coincide en fechas con <strong>Novedad 1</strong> (desde el 14 de jun. de 2026 9:00, sin fecha de finalización) y 2 anuncios más.'],
     ]);
 
     it('accepts a path of this site as the button link', function (): void {
@@ -370,28 +380,63 @@ describe('with the announcements manager role', function (): void {
         expect(Announcement::query()->sole()->display)->toBe(AnnouncementDisplay::Toast);
     });
 
-    it('warns about another dialog in the same period without blocking the save', function (): void {
+    it('warns about an announcement of the same single-slot presentation without blocking the save', function (AnnouncementDisplay $announcementDisplay): void {
+        /** @var TestCase $testCase */
+        $testCase = $this;
+        $testCase->travelTo(CarbonImmutable::parse('2026-06-15 12:00:00'));
+
         /** @var AnnouncementFactory $factory */
         $factory = Announcement::factory();
-        $factory->asDialog()->active()->createOne(['ends_at' => null]);
+        $factory->createOne([
+            'title' => ['es' => 'Encuesta de diciembre'],
+            'display' => $announcementDisplay,
+            'audience' => AnnouncementAudience::All,
+            'starts_at' => '2026-06-14 09:00:00',
+            'ends_at' => '2026-06-20 18:00:00',
+        ]);
 
-        filledCreateAnnouncementPage(['display' => AnnouncementDisplay::Dialog->value])
-            ->assertSee('1 other dialog is shown in the same period.')
+        filledCreateAnnouncementPage([
+            'display' => $announcementDisplay->value,
+            'audience' => AnnouncementAudience::All->value,
+        ])
+            ->assertSee('This announcement might not be shown')
+            ->assertSeeHtml('Its dates overlap <strong>Encuesta de diciembre</strong> (from Jun 14, 2026 9:00 AM to Jun 20, 2026 6:00 PM).')
             ->call('create')
             ->assertHasNoErrors();
 
-        expect(Announcement::query()->where('display', AnnouncementDisplay::Dialog)->count())->toBe(2);
+        expect(Announcement::query()->where('display', $announcementDisplay)->count())->toBe(2);
+    })->with([
+        'corner card' => AnnouncementDisplay::Card,
+        'feed card' => AnnouncementDisplay::Feed,
+        'dialog' => AnnouncementDisplay::Dialog,
+        'guest banner' => AnnouncementDisplay::Banner,
+    ]);
+
+    it('escapes the title of the overlapping announcement in the warning', function (): void {
+        /** @var AnnouncementFactory $factory */
+        $factory = Announcement::factory();
+        $factory->asDialog()->active()->createOne(['title' => ['es' => '<em>Encuesta</em>'], 'ends_at' => null]);
+
+        filledCreateAnnouncementPage(['display' => AnnouncementDisplay::Dialog->value])
+            ->assertSeeHtml('<strong>&lt;em&gt;Encuesta&lt;/em&gt;</strong>')
+            ->assertDontSeeHtml('<em>Encuesta</em>');
     });
 
-    it('does not warn when no other dialog shares the period', function (): void {
+    it('does not warn about the notice stack, other presentations, drafts or ended announcements', function (string $display): void {
         /** @var AnnouncementFactory $factory */
         $factory = Announcement::factory();
         $factory->asDialog()->expired()->createOne();
+        $factory->asDialog()->withStatus(AnnouncementStatus::Draft)->createOne(['ends_at' => null]);
+        $factory->asCard()->active()->createOne(['ends_at' => null]);
+        $factory->active()->createOne(['ends_at' => null]);
         $factory->active()->createOne(['ends_at' => null]);
 
-        filledCreateAnnouncementPage(['display' => AnnouncementDisplay::Dialog->value])
-            ->assertDontSee('other dialog');
-    });
+        filledCreateAnnouncementPage(['display' => $display])
+            ->assertDontSee('This announcement might not be shown');
+    })->with([
+        'dialog' => AnnouncementDisplay::Dialog->value,
+        'notice stack' => AnnouncementDisplay::Toast->value,
+    ]);
 });
 
 describe('in several languages', function (): void {

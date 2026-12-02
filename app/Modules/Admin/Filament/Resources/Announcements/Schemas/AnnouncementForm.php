@@ -35,6 +35,8 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 class AnnouncementForm
 {
@@ -113,10 +115,12 @@ class AnnouncementForm
                             })
                             ->helperText(fn (Get $get): ?string => self::hasImage($get('image')) && ! self::isCard($get('display'))
                                 ? TranslatedText::of('admin/announcements.form.card_image_hint')
-                                : null)
-                            ->hint(fn (Get $get, ?Announcement $record): ?string => self::overlappingDialogsHint($get, $record))
-                            ->hintIcon(fn (Get $get, ?Announcement $record): ?Heroicon => self::overlappingDialogsHint($get, $record) === null ? null : Heroicon::ExclamationTriangle)
-                            ->hintColor('warning'),
+                                : null),
+                        Callout::make(TranslatedText::of('admin/announcements.form.overlapping_slot_heading'))
+                            ->description(fn (Get $get, ?Announcement $record): ?HtmlString => self::overlappingSlotWarning($get, $record))
+                            ->warning()
+                            ->visible(fn (Get $get, ?Announcement $record): bool => self::overlappingSlotWarning($get, $record) instanceof HtmlString)
+                            ->columnSpanFull(),
                         Select::make('type')
                             ->label(TranslatedText::of('admin/announcements.fields.type'))
                             ->options(self::typeOptions())
@@ -515,25 +519,53 @@ class AnnouncementForm
     }
 
     /**
-     * A warning about the other dialogs whose schedule crosses this one, so administrators avoid stacking
-     * interruptions; it never blocks saving.
+     * The dates an announcement is shown, for the overlap warnings of the form, the detail and the approval.
      */
-    private static function overlappingDialogsHint(Get $get, ?Announcement $record): ?string
+    public static function overlapDates(Announcement $announcement): string
     {
-        $isDialog = self::isDisplay($get('display'), AnnouncementDisplay::Dialog);
+        $startsAt = $announcement->starts_at->isoFormat('lll');
+
+        return $announcement->ends_at instanceof CarbonImmutable
+            ? TranslatedText::of('admin/announcements.overlap.dates', ['start' => $startsAt, 'end' => $announcement->ends_at->isoFormat('lll')])
+            : TranslatedText::of('admin/announcements.overlap.dates_open', ['start' => $startsAt]);
+    }
+
+    /**
+     * A warning naming the earliest announcement that competes with this one for a presentation that shows a single
+     * announcement at a time, and how many more do, so administrators avoid hiding one behind another; it never
+     * blocks saving. The title is escaped and shown in bold.
+     */
+    private static function overlappingSlotWarning(Get $get, ?Announcement $record): ?HtmlString
+    {
+        $displayState = $get('display');
+
+        $announcementDisplay = $displayState instanceof AnnouncementDisplay
+            ? $displayState
+            : (\is_string($displayState) ? AnnouncementDisplay::tryFrom($displayState) : null);
+
         $startsAt = self::dateFrom($get('starts_at'));
 
-        if (! $isDialog || ! $startsAt instanceof CarbonImmutable) {
+        if (! $announcementDisplay instanceof AnnouncementDisplay || ! $startsAt instanceof CarbonImmutable) {
             return null;
         }
 
-        $overlappingDialogs = Announcement::query()
-            ->dialogsOverlapping($startsAt, self::dateFrom($get('ends_at')), $record?->id)
-            ->count();
+        $overlappingAnnouncements = Announcement::query()
+            ->overlappingInSlot($announcementDisplay, $startsAt, self::dateFrom($get('ends_at')), $record?->id)
+            ->oldest('starts_at')
+            ->orderBy('id')
+            ->get();
 
-        return $overlappingDialogs === 0
-            ? null
-            : trans_choice('admin/announcements.form.overlapping_dialogs', $overlappingDialogs);
+        $earliestAnnouncement = $overlappingAnnouncements->first();
+
+        if (! $earliestAnnouncement instanceof Announcement) {
+            return null;
+        }
+
+        return new HtmlString(trans_choice('admin/announcements.form.overlapping_slot', $overlappingAnnouncements->count() - 1, [
+            'title' => '<strong>'.e($earliestAnnouncement->title).'</strong>',
+            'dates' => e(self::overlapDates($earliestAnnouncement)),
+            'display' => e(Str::lower($announcementDisplay->label())),
+        ]));
     }
 
     private static function dateFrom(mixed $value): ?CarbonImmutable

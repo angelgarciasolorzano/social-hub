@@ -379,21 +379,6 @@ class Announcement extends Model implements HasMedia
     }
 
     /**
-     * Limit the query to the dialogs whose schedule crosses the given one; see `overlappingInSlot()`.
-     *
-     * @param  Builder<static>  $builder
-     */
-    #[Scope]
-    protected function dialogsOverlapping(
-        Builder $builder,
-        CarbonImmutable $startsAt,
-        ?CarbonImmutable $endsAt,
-        ?int $exceptId = null,
-    ): void {
-        $this->overlappingInSlot($builder, AnnouncementDisplay::Dialog, $startsAt, $endsAt, $exceptId);
-    }
-
-    /**
      * Limit the query to the announcements that compete with the given schedule for a presentation that shows a
      * single announcement at a time: the same presentation, a schedule that crosses the given one (a missing end runs
      * forever), not ended yet, and approved or in review, since drafts and rejected announcements are never shown.
