@@ -833,6 +833,49 @@ it('unpublishes a running announcement by ending it now', function (): void {
         ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toHaveCount(1);
 });
 
+it('notifies the author in their language when another administrator unpublishes their announcement', function (): void {
+    $user = createUser();
+    $user->forceFill(['preferred_locale' => PreferredLocale::SPANISH])->save();
+    $announcement = serviceAnnouncementFactory()->active()->createdBy($user)->createOne([
+        'title' => ANNOUNCEMENT_TITLE_SENTINEL,
+        'body' => ANNOUNCEMENT_BODY_SENTINEL,
+    ]);
+
+    commitAnnouncementServiceTestSetupTransaction();
+
+    announcementService()->unpublish($announcement, createUser());
+
+    $notificationData = $user->notifications()->sole()->data;
+
+    expect($notificationData['title'])->toBe('Anuncio desactivado')
+        ->and($notificationData['body'])->toBe('Otro administrador desactivó tu anuncio y los usuarios ya no lo ven.')
+        ->and(announcementNotificationButton($notificationData))->toBe([
+            'label' => 'Ver anuncio',
+            'url' => route('filament.admin.resources.announcements.view', ['record' => $announcement->id]),
+            'shouldMarkAsRead' => true,
+        ])
+        ->and(json_encode($notificationData, JSON_THROW_ON_ERROR))->not->toContain(ANNOUNCEMENT_TITLE_SENTINEL)
+        ->and(json_encode($notificationData, JSON_THROW_ON_ERROR))->not->toContain(ANNOUNCEMENT_BODY_SENTINEL);
+});
+
+it('does not notify anyone when the author unpublishes their own announcement or it has no author', function (bool $hasAuthor): void {
+    $user = createUser();
+    $announcement = serviceAnnouncementFactory()->active()->createdBy($user)->createOne();
+
+    if (! $hasAuthor) {
+        $announcement->forceFill(['created_by' => null])->save();
+    }
+
+    commitAnnouncementServiceTestSetupTransaction();
+
+    announcementService()->unpublish($announcement, $user);
+
+    expect(DB::table('notifications')->count())->toBe(0);
+})->with([
+    'unpublished by its author' => true,
+    'without an author' => false,
+]);
+
 it('refuses to unpublish an announcement that is not running, without writing anything', function (AnnouncementFactory $announcementFactory): void {
     $announcement = $announcementFactory->createOne();
     $endsAt = $announcement->ends_at?->toDateTimeString();
@@ -840,7 +883,8 @@ it('refuses to unpublish an announcement that is not running, without writing an
     expect(fn (): Announcement => announcementService()->unpublish($announcement, createUser()))
         ->toThrow(LogicException::class)
         ->and($announcement->refresh()->ends_at?->toDateTimeString())->toBe($endsAt)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toBeEmpty();
+        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toBeEmpty()
+        ->and(DB::table('notifications')->count())->toBe(0);
 })->with([
     'expired' => fn (): AnnouncementFactory => serviceAnnouncementFactory()->expired(),
     'scheduled' => fn (): AnnouncementFactory => serviceAnnouncementFactory()->scheduled(),

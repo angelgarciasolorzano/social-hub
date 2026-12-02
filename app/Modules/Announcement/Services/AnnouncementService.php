@@ -249,6 +249,10 @@ final readonly class AnnouncementService
             $lockedAnnouncement->forceFill(['ends_at' => $now])->save();
 
             $this->activityLogger->record(ActivityLogAdminEvent::AnnouncementUnpublished, $lockedAnnouncement, $user);
+
+            if ($lockedAnnouncement->created_by !== null && $lockedAnnouncement->created_by !== $user->id) {
+                $this->scheduleAuthorUnpublishNotification($lockedAnnouncement->id, $lockedAnnouncement->created_by);
+            }
         });
 
         return $announcement->refresh();
@@ -465,6 +469,29 @@ final readonly class AnnouncementService
                     ->title($title)
                     ->body($body)
                     ->actions([$this->openAnnouncementAction($announcementId, $openLabelKey)])
+                    ->sendToDatabase($author);
+            });
+        });
+    }
+
+    /**
+     * Schedule a content-free notification for the author after commit when another administrator unpublished their
+     * announcement, with a button that opens it in the panel.
+     */
+    private function scheduleAuthorUnpublishNotification(int $announcementId, int $authorId): void
+    {
+        DB::afterCommit(function () use ($announcementId, $authorId): void {
+            $author = User::query()->find($authorId);
+
+            if (! $author instanceof User) {
+                return;
+            }
+
+            $this->withLocale($author->preferred_locale->value, function () use ($author, $announcementId): void {
+                Notification::make()
+                    ->title(TranslatedText::of('admin/announcements.notifications.unpublished.title'))
+                    ->body(TranslatedText::of('admin/announcements.notifications.unpublished.body'))
+                    ->actions([$this->openAnnouncementAction($announcementId, 'admin/announcements.notifications.unpublished.open')])
                     ->sendToDatabase($author);
             });
         });
