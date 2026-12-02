@@ -200,7 +200,7 @@ return [
             'label' => 'Aprobar',
             'modal_heading' => 'Aprobar anuncio',
             'submit' => 'Aprobar',
-            'overlap_warning' => '{1} Atención: coincide en fechas con :titles, que también se muestra como :display. Solo se verá uno a la vez.|[2,*] Atención: coincide en fechas con :titles, que también se muestran como :display. Solo se verá uno a la vez.',
+            'overlap_warning' => '{1} Coincide en fechas con :titles, que también se muestra como :display. Solo se verá uno a la vez.|[2,*] Coincide en fechas con :titles, que también se muestran como :display. Solo se verá uno a la vez.',
         ],
         'reject' => [
             'label' => 'Rechazar',

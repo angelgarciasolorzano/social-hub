@@ -200,7 +200,7 @@ return [
             'label' => 'Approve',
             'modal_heading' => 'Approve announcement',
             'submit' => 'Approve',
-            'overlap_warning' => '{1} Heads up: its dates overlap :titles, which is also shown as :display. Only one is seen at a time.|[2,*] Heads up: its dates overlap :titles, which are also shown as :display. Only one is seen at a time.',
+            'overlap_warning' => '{1} Its dates overlap :titles, which is also shown as :display. Only one is seen at a time.|[2,*] Its dates overlap :titles, which are also shown as :display. Only one is seen at a time.',
         ],
         'reject' => [
             'label' => 'Reject',
