@@ -254,6 +254,25 @@ class Announcement extends Model implements HasMedia
     }
 
     /**
+     * The announcements that compete with this one for its presentation, the earliest first; none once this one ended,
+     * since it no longer competes with anything. See `overlappingInSlot()`.
+     *
+     * @return Collection<int, static>
+     */
+    public function overlappingAnnouncements(): Collection
+    {
+        if ($this->ends_at instanceof CarbonImmutable && ! $this->ends_at->isAfter(now())) {
+            return new Collection;
+        }
+
+        return static::query()
+            ->overlappingInSlot($this->display, $this->starts_at, $this->ends_at, $this->id)
+            ->oldest('starts_at')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
      * The body as HTML that is safe to render: the rich editor output passed through Filament's
      * renderer, which drops unknown markup and sanitizes scripts, handlers and unsafe links. Without a language it is
      * the body the application shows; with one, the body in exactly that language, empty when it has no translation.
@@ -360,10 +379,7 @@ class Announcement extends Model implements HasMedia
     }
 
     /**
-     * Limit the query to the dialogs whose schedule crosses the given one (a missing end runs forever), leaving out
-     * the ones that already ended and the given announcement. Audiences are not compared: every pair of audiences
-     * shares viewers, since a signed-in user sees the announcements for everyone, for signed-in users and, without
-     * two-factor authentication, for users without it.
+     * Limit the query to the dialogs whose schedule crosses the given one; see `overlappingInSlot()`.
      *
      * @param  Builder<static>  $builder
      */
@@ -374,11 +390,38 @@ class Announcement extends Model implements HasMedia
         ?CarbonImmutable $endsAt,
         ?int $exceptId = null,
     ): void {
+        $this->overlappingInSlot($builder, AnnouncementDisplay::Dialog, $startsAt, $endsAt, $exceptId);
+    }
+
+    /**
+     * Limit the query to the announcements that compete with the given schedule for a presentation that shows a
+     * single announcement at a time: the same presentation, a schedule that crosses the given one (a missing end runs
+     * forever), not ended yet, and approved or in review, since drafts and rejected announcements are never shown.
+     * A presentation that shows several announcements at once, like the notice stack, never overlaps. Audiences are
+     * not compared: every pair of audiences of one presentation shares viewers, since a signed-in user sees the
+     * announcements for everyone, for signed-in users and, without two-factor authentication, for users without it.
+     *
+     * @param  Builder<static>  $builder
+     */
+    #[Scope]
+    protected function overlappingInSlot(
+        Builder $builder,
+        AnnouncementDisplay $announcementDisplay,
+        CarbonImmutable $startsAt,
+        ?CarbonImmutable $endsAt,
+        ?int $exceptId = null,
+    ): void {
+        if ($announcementDisplay->maxVisible() > 1) {
+            $builder->whereKey([]);
+
+            return;
+        }
+
         $now = now();
 
-        $this->dialogs($builder);
-
         $builder
+            ->where('display', $announcementDisplay->value)
+            ->whereIn('status', [AnnouncementStatus::Approved->value, AnnouncementStatus::InReview->value])
             ->where(fn (Builder $builder): Builder => $builder
                 ->whereNull('ends_at')
                 ->orWhere(fn (Builder $builder): Builder => $builder
