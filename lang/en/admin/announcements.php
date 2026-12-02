@@ -212,4 +212,22 @@ return [
         'shown_as' => 'Shown as :display to :audience',
         'final_look_note' => 'The final appearance in the application may differ slightly.',
     ],
+
+    'widgets' => [
+        'overview' => [
+            'heading' => 'Announcements overview',
+            'visible_now' => 'Visible now',
+            'visible_now_empty' => 'No approved announcement is shown now',
+            'pending_review' => 'Waiting for review',
+            'pending_review_empty' => 'No announcements to review',
+            'pending_review_oldest' => 'The oldest has waited :time',
+            'pending_review_description' => 'Announcements sent for review',
+            'starting_soon' => 'Starting soon',
+            'starting_soon_next' => 'Next: :title, :time',
+            'starting_soon_empty' => 'No approved announcement starts in the next :days days',
+            'dismissals' => 'Closes in 7 days',
+            'dismissals_most_closed' => 'Most closed: :title',
+            'dismissals_empty' => 'No user closed an announcement this week',
+        ],
+    ],
 ];

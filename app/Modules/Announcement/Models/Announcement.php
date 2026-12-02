@@ -299,6 +299,17 @@ class Announcement extends Model implements HasMedia
     }
 
     /**
+     * Limit the query to the approved announcements, the only ones the application can show.
+     *
+     * @param  Builder<static>  $builder
+     */
+    #[Scope]
+    protected function approved(Builder $builder): void
+    {
+        $builder->where('status', AnnouncementStatus::Approved->value);
+    }
+
+    /**
      * Limit the query to the announcements that start in the future.
      *
      * @param  Builder<static>  $builder

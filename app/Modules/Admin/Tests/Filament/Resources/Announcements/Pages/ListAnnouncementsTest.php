@@ -197,6 +197,16 @@ describe('with the announcements manager role', function (): void {
             ->and(listedAnnouncementKeys('all'))->toHaveCount(4);
     });
 
+    it('keeps running drafts, announcements in review and rejected ones off the active tab', function (): void {
+        $announcement = listAnnouncementFactory()->active()->createOne();
+        listAnnouncementFactory()->active()->withStatus(AnnouncementStatus::Draft)->createOne();
+        listAnnouncementFactory()->active()->withStatus(AnnouncementStatus::InReview)->createOne();
+        listAnnouncementFactory()->active()->withStatus(AnnouncementStatus::Rejected)->createOne();
+
+        expect(listedAnnouncementKeys('active'))->toBe([FilamentTableRecords::recordKey($announcement)])
+            ->and(listedAnnouncementKeys('all'))->toHaveCount(4);
+    });
+
     it('filters the list by type and by audience', function (): void {
         $announcement = listAnnouncementFactory()->ofType(AnnouncementType::Critical)->createOne();
         $withoutTwoFactor = listAnnouncementFactory()

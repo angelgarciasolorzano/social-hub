@@ -212,4 +212,22 @@ return [
         'shown_as' => 'Se muestra como :display para :audience',
         'final_look_note' => 'La apariencia final en la aplicación podría variar ligeramente.',
     ],
+
+    'widgets' => [
+        'overview' => [
+            'heading' => 'Resumen de anuncios',
+            'visible_now' => 'Visibles ahora',
+            'visible_now_empty' => 'Ningún anuncio aprobado se muestra ahora',
+            'pending_review' => 'Esperando revisión',
+            'pending_review_empty' => 'No hay anuncios por revisar',
+            'pending_review_oldest' => 'El más antiguo lleva :time esperando',
+            'pending_review_description' => 'Anuncios enviados a revisión',
+            'starting_soon' => 'Empiezan pronto',
+            'starting_soon_next' => 'Próximo: :title, :time',
+            'starting_soon_empty' => 'Ninguno aprobado empieza en los próximos :days días',
+            'dismissals' => 'Cierres en 7 días',
+            'dismissals_most_closed' => 'Más cerrado: :title',
+            'dismissals_empty' => 'Ningún usuario cerró anuncios esta semana',
+        ],
+    ],
 ];
