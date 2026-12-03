@@ -3,50 +3,15 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
-use App\Modules\Admin\Filament\Resources\Announcements\Pages\EditAnnouncement;
-use App\Modules\Admin\Filament\Resources\Announcements\Pages\ViewAnnouncement;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
-use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
+use App\Modules\Admin\Tests\Support\AnnouncementPanelPages;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
-use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\Support\Translation\TranslatedText;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
 use Tests\TestCase;
-
-/**
- * The announcement factory, typed for static analysis.
- */
-function announcementWorkflowFieldsFactory(): AnnouncementFactory
-{
-    /** @var AnnouncementFactory $factory */
-    $factory = Announcement::factory();
-
-    return $factory;
-}
-
-/**
- * The edit page for a workflow fields test announcement.
- *
- * @return Testable<EditAnnouncement>
- */
-function editAnnouncementWorkflowFieldsPage(Announcement $announcement): Testable
-{
-    return Livewire::test(EditAnnouncement::class, ['record' => $announcement->getKey()]);
-}
-
-/**
- * The detail page for a workflow fields test announcement.
- *
- * @return Testable<ViewAnnouncement>
- */
-function viewAnnouncementWorkflowFieldsPage(Announcement $announcement): Testable
-{
-    return Livewire::test(ViewAnnouncement::class, ['record' => $announcement->getKey()]);
-}
 
 /**
  * The translated copy used by the approved-content re-review notice.
@@ -78,11 +43,11 @@ it('shows the current workflow status on the announcement detail page', function
 
     try {
         app()->setLocale($locale);
-        $announcement = announcementWorkflowFieldsFactory()
+        $announcement = AnnouncementTestData::factory()
             ->withStatus($announcementStatus)
             ->createOne();
 
-        viewAnnouncementWorkflowFieldsPage($announcement)
+        AnnouncementPanelPages::detail($announcement)
             ->assertOk()
             ->assertSeeText($expectedStatusLabel);
     } finally {
@@ -100,9 +65,9 @@ it('shows the current workflow status on the announcement detail page', function
 ]);
 
 it('warns before saving a content change to an approved announcement and allows the resubmission', function (): void {
-    $announcement = announcementWorkflowFieldsFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
     $noticeTexts = announcementWorkflowReapprovalNoticeTexts();
-    $testable = editAnnouncementWorkflowFieldsPage($announcement)
+    $testable = AnnouncementPanelPages::edit($announcement)
         ->assertOk()
         ->assertDontSee($noticeTexts['heading'])
         ->assertDontSee($noticeTexts['description'])
@@ -122,12 +87,12 @@ it('warns before saving a content change to an approved announcement and allows 
 });
 
 it('does not warn or resubmit when only the schedule changes', function (): void {
-    $announcement = announcementWorkflowFieldsFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
     $noticeTexts = announcementWorkflowReapprovalNoticeTexts();
     $startsAt = now()->addDays(2)->toDateTimeString();
     $endsAt = now()->addDays(4)->toDateTimeString();
 
-    editAnnouncementWorkflowFieldsPage($announcement)
+    AnnouncementPanelPages::edit($announcement)
         ->set('data.starts_at', $startsAt)
         ->set('data.ends_at', $endsAt)
         ->assertDontSee($noticeTexts['heading'])
@@ -143,10 +108,10 @@ it('does not warn or resubmit when only the schedule changes', function (): void
 
 it('warns before changing the image of an approved announcement', function (): void {
     Storage::fake('public');
-    $announcement = announcementWorkflowFieldsFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
     $noticeTexts = announcementWorkflowReapprovalNoticeTexts();
 
-    editAnnouncementWorkflowFieldsPage($announcement)
+    AnnouncementPanelPages::edit($announcement)
         ->set('data.image', [UploadedFile::fake()->image('updated-banner.jpg')])
         ->assertSee($noticeTexts['heading'])
         ->assertSee($noticeTexts['description']);
