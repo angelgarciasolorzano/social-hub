@@ -3,88 +3,18 @@
 declare(strict_types=1);
 
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAdminEvent;
-use App\Modules\ActivityLog\Models\ActivityLog;
 use App\Modules\Admin\Enums\AdminRole;
-use App\Modules\Admin\Filament\Resources\Announcements\Pages\ListAnnouncements;
 use App\Modules\Admin\Filament\Resources\Announcements\Pages\ViewAnnouncement;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
-use App\Modules\Admin\Tests\Support\FilamentTableRecords;
-use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
+use App\Modules\Admin\Tests\Support\AnnouncementPanelPages;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
-use App\User\Models\User;
+use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use Filament\Notifications\Notification;
 use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
 use Tests\TestCase;
-
-/**
- * The announcement factory, typed for static analysis.
- */
-function reviewActionsAnnouncementFactory(): AnnouncementFactory
-{
-    /** @var AnnouncementFactory $factory */
-    $factory = Announcement::factory();
-
-    return $factory;
-}
-
-/**
- * An announcement in review with a submission attributed to its latest sender.
- */
-function announcementUnderReviewForActionTest(User $author, User $submitter): Announcement
-{
-    $announcement = reviewActionsAnnouncementFactory()
-        ->withStatus(AnnouncementStatus::InReview)
-        ->createdBy($author)
-        ->createOne();
-
-    $announcement->reviews()->create([
-        'action' => AnnouncementReviewAction::Submitted,
-        'reviewed_by' => $submitter->id,
-    ]);
-
-    return $announcement;
-}
-
-/**
- * Mount a review action from an announcement row.
- *
- * @return Testable<ListAnnouncements>
- */
-function mountAnnouncementReviewTableAction(string $actionName, Announcement $announcement): Testable
-{
-    return Livewire::test(ListAnnouncements::class)
-        ->set('activeTab', 'all')
-        ->call('loadTable')
-        ->call('mountAction', $actionName, [], [
-            'table' => true,
-            'recordKey' => FilamentTableRecords::recordKey($announcement),
-        ]);
-}
-
-/**
- * Mount a review action from the announcement detail page.
- *
- * @return Testable<ViewAnnouncement>
- */
-function mountAnnouncementReviewDetailAction(string $actionName, Announcement $announcement): Testable
-{
-    return Livewire::test(ViewAnnouncement::class, ['record' => $announcement->getKey()])
-        ->call('mountAction', $actionName);
-}
-
-/**
- * Whether a Livewire page has a mounted action.
- *
- * @param  Testable<ListAnnouncements>|Testable<ViewAnnouncement>  $testable
- */
-function announcementReviewActionIsMounted(Testable $testable): bool
-{
-    return $testable->instance()->mountedActions !== [];
-}
 
 /**
  * Get the announcement record displayed by a review page.
@@ -98,16 +28,6 @@ function announcementReviewActionRecord(Testable $testable): Announcement
     throw_unless($model instanceof Announcement, LogicException::class, 'Expected the review page to contain an announcement.');
 
     return $model;
-}
-
-/**
- * Count audit rows for an announcement workflow event.
- */
-function announcementReviewActionEventCount(ActivityLogAdminEvent $activityLogAdminEvent): int
-{
-    return ActivityLog::query()
-        ->where('event', $activityLogAdminEvent->value)
-        ->count();
 }
 
 beforeEach(function (): void {
@@ -125,12 +45,12 @@ it('submits a draft from the table and records the submission', function (): voi
         AdminRole::Admin,
         AdminRole::AdminAnnouncementsManager,
     );
-    $announcement = reviewActionsAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus(AnnouncementStatus::Draft)
         ->createdBy($user)
         ->createOne();
 
-    mountAnnouncementReviewTableAction('submitForReview', $announcement)
+    AnnouncementPanelPages::mountRowAction('submitForReview', $announcement)
         ->call('callMountedAction')
         ->assertHasNoErrors();
 
@@ -141,7 +61,7 @@ it('submits a draft from the table and records the submission', function (): voi
     expect($announcement->refresh()->status)->toBe(AnnouncementStatus::InReview)
         ->and($announcementReview->action)->toBe(AnnouncementReviewAction::Submitted)
         ->and($announcementReview->reviewed_by)->toBe($user->id)
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementSubmitted))->toBe(1);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
 });
 
 it('resubmits a rejected announcement from its detail page and preserves its history', function (): void {
@@ -153,7 +73,7 @@ it('resubmits a rejected announcement from its detail page and preserves its his
         AdminRole::AdminAnnouncementsManager,
     );
     $previousReviewer = createUser();
-    $announcement = reviewActionsAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus(AnnouncementStatus::Rejected)
         ->createdBy($user)
         ->createOne();
@@ -163,7 +83,7 @@ it('resubmits a rejected announcement from its detail page and preserves its his
         'reviewed_by' => $previousReviewer->id,
     ]);
 
-    $testable = mountAnnouncementReviewDetailAction('submitForReview', $announcement);
+    $testable = AnnouncementPanelPages::mountDetailAction('submitForReview', $announcement);
 
     $testable
         ->call('callMountedAction')
@@ -181,7 +101,7 @@ it('resubmits a rejected announcement from its detail page and preserves its his
         ->and($announcementReview->comment)->toBe('Please add more detail.')
         ->and($resubmission->action)->toBe(AnnouncementReviewAction::Resubmitted)
         ->and($resubmission->reviewed_by)->toBe($user->id)
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementSubmitted))->toBe(1)
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1)
         ->and(announcementReviewActionRecord($testable)->status)
         ->toBe(AnnouncementStatus::InReview);
 });
@@ -194,8 +114,8 @@ it('approves the latest submission from the table with an optional comment', fun
         AdminRole::Admin,
         AdminRole::AdminAnnouncementsReviewer,
     );
-    $announcement = announcementUnderReviewForActionTest(createUser(), createUser());
-    $testable = mountAnnouncementReviewTableAction('approve', $announcement);
+    $announcement = AnnouncementTestData::inReviewSubmittedBy(createUser(), createUser());
+    $testable = AnnouncementPanelPages::mountRowAction('approve', $announcement);
 
     if ($comment !== null) {
         $testable->set('mountedActions.0.data.comment', $comment);
@@ -210,7 +130,7 @@ it('approves the latest submission from the table with an optional comment', fun
     expect($announcement->refresh()->status)->toBe(AnnouncementStatus::Approved)
         ->and($announcementReview->reviewed_by)->toBe($user->id)
         ->and($announcementReview->comment)->toBe($comment)
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementApproved))->toBe(1);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementApproved))->toHaveCount(1);
 })->with([
     'without a comment' => [null],
     'with a comment' => ['Approved after reviewing the updated copy.'],
@@ -224,9 +144,9 @@ it('rejects the latest submission from its detail page with a comment', function
         AdminRole::Admin,
         AdminRole::AdminAnnouncementsReviewer,
     );
-    $announcement = announcementUnderReviewForActionTest(createUser(), createUser());
+    $announcement = AnnouncementTestData::inReviewSubmittedBy(createUser(), createUser());
 
-    $testable = mountAnnouncementReviewDetailAction('reject', $announcement);
+    $testable = AnnouncementPanelPages::mountDetailAction('reject', $announcement);
 
     $testable
         ->set('mountedActions.0.data.comment', 'The announcement needs a clearer call to action.')
@@ -240,7 +160,7 @@ it('rejects the latest submission from its detail page with a comment', function
     expect($announcement->refresh()->status)->toBe(AnnouncementStatus::Rejected)
         ->and($announcementReview->reviewed_by)->toBe($user->id)
         ->and($announcementReview->comment)->toBe('The announcement needs a clearer call to action.')
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementRejected))->toBe(1)
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementRejected))->toHaveCount(1)
         ->and(announcementReviewActionRecord($testable)->status)
         ->toBe(AnnouncementStatus::Rejected);
 });
@@ -253,8 +173,8 @@ it('shows the approved status immediately on the detail page', function (): void
         AdminRole::Admin,
         AdminRole::AdminAnnouncementsReviewer,
     );
-    $announcement = announcementUnderReviewForActionTest(createUser(), createUser());
-    $testable = mountAnnouncementReviewDetailAction('approve', $announcement);
+    $announcement = AnnouncementTestData::inReviewSubmittedBy(createUser(), createUser());
+    $testable = AnnouncementPanelPages::mountDetailAction('approve', $announcement);
 
     $testable
         ->call('callMountedAction')
@@ -271,12 +191,12 @@ it('warns the reviewer about overlapping announcements and still approves', func
         AdminRole::Admin,
         AdminRole::AdminAnnouncementsReviewer,
     );
-    $announcement = announcementUnderReviewForActionTest(createUser(), createUser());
+    $announcement = AnnouncementTestData::inReviewSubmittedBy(createUser(), createUser());
     $announcement->update(['display' => AnnouncementDisplay::Banner, 'ends_at' => null]);
-    reviewActionsAnnouncementFactory()->asBanner()->createOne(['title' => ['es' => 'Lanzamiento'], 'starts_at' => now()->subDays(2), 'ends_at' => null]);
-    reviewActionsAnnouncementFactory()->asBanner()->createOne(['title' => ['es' => '<em>Encuesta</em>'], 'starts_at' => now()->subDay(), 'ends_at' => null]);
+    AnnouncementTestData::factory()->asBanner()->createOne(['title' => ['es' => 'Lanzamiento'], 'starts_at' => now()->subDays(2), 'ends_at' => null]);
+    AnnouncementTestData::factory()->asBanner()->createOne(['title' => ['es' => '<em>Encuesta</em>'], 'starts_at' => now()->subDay(), 'ends_at' => null]);
 
-    $testable = mountAnnouncementReviewDetailAction('approve', $announcement);
+    $testable = AnnouncementPanelPages::mountDetailAction('approve', $announcement);
 
     $testable->__call('assertMountedActionModalSee', ['This announcement might not be shown']);
     $testable->__call('assertMountedActionModalSeeHtml', ['Its dates overlap <strong>Lanzamiento</strong>, <strong>&lt;em&gt;Encuesta&lt;/em&gt;</strong>, which are also shown as guest banner.']);
@@ -284,7 +204,7 @@ it('warns the reviewer about overlapping announcements and still approves', func
     $testable->call('callMountedAction')->assertHasNoErrors();
 
     expect($announcement->refresh()->status)->toBe(AnnouncementStatus::Approved)
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementApproved))->toBe(1);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementApproved))->toHaveCount(1);
 });
 
 it('does not warn the reviewer when nothing overlaps', function (): void {
@@ -295,11 +215,11 @@ it('does not warn the reviewer when nothing overlaps', function (): void {
         AdminRole::Admin,
         AdminRole::AdminAnnouncementsReviewer,
     );
-    $announcement = announcementUnderReviewForActionTest(createUser(), createUser());
+    $announcement = AnnouncementTestData::inReviewSubmittedBy(createUser(), createUser());
     $announcement->update(['display' => AnnouncementDisplay::Banner, 'ends_at' => null]);
-    reviewActionsAnnouncementFactory()->asDialog()->createOne(['ends_at' => null]);
+    AnnouncementTestData::factory()->asDialog()->createOne(['ends_at' => null]);
 
-    $testable = mountAnnouncementReviewDetailAction('approve', $announcement);
+    $testable = AnnouncementPanelPages::mountDetailAction('approve', $announcement);
 
     $testable->__call('assertMountedActionModalDontSee', ['This announcement might not be shown']);
 });
@@ -312,17 +232,19 @@ it('does not mount review actions for an administrator without review permission
         AdminRole::Admin,
         AdminRole::AdminAnnouncementsManager,
     );
-    $announcement = announcementUnderReviewForActionTest(createUser(), createUser());
+    $announcement = AnnouncementTestData::inReviewSubmittedBy(createUser(), createUser());
 
-    $tableAction = mountAnnouncementReviewTableAction('approve', $announcement);
-    $detailAction = mountAnnouncementReviewDetailAction('reject', $announcement);
+    $testable = AnnouncementPanelPages::mountRowAction('approve', $announcement);
+    $detailAction = AnnouncementPanelPages::mountDetailAction('reject', $announcement);
 
-    expect(announcementReviewActionIsMounted($tableAction))->toBeFalse()
-        ->and(announcementReviewActionIsMounted($detailAction))->toBeFalse()
+    expect(AnnouncementPanelPages::hasMountedAction($testable))->toBeFalse()
+        ->and(AnnouncementPanelPages::hasMountedAction($detailAction))->toBeFalse()
         ->and($announcement->refresh()->status)->toBe(AnnouncementStatus::InReview)
         ->and($announcement->reviews()->count())->toBe(1)
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementApproved))->toBe(0)
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementRejected))->toBe(0);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementApproved))
+        ->toBeEmpty()
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementRejected))
+        ->toBeEmpty();
 });
 
 it('does not let the announcement author review it from the table or detail page', function (): void {
@@ -333,17 +255,19 @@ it('does not let the announcement author review it from the table or detail page
         AdminRole::Admin,
         AdminRole::AdminAnnouncementsReviewer,
     );
-    $announcement = announcementUnderReviewForActionTest($user, createUser());
+    $announcement = AnnouncementTestData::inReviewSubmittedBy($user, createUser());
 
-    $tableAction = mountAnnouncementReviewTableAction('approve', $announcement);
-    $detailAction = mountAnnouncementReviewDetailAction('reject', $announcement);
+    $testable = AnnouncementPanelPages::mountRowAction('approve', $announcement);
+    $detailAction = AnnouncementPanelPages::mountDetailAction('reject', $announcement);
 
-    expect(announcementReviewActionIsMounted($tableAction))->toBeFalse()
-        ->and(announcementReviewActionIsMounted($detailAction))->toBeFalse()
+    expect(AnnouncementPanelPages::hasMountedAction($testable))->toBeFalse()
+        ->and(AnnouncementPanelPages::hasMountedAction($detailAction))->toBeFalse()
         ->and($announcement->refresh()->status)->toBe(AnnouncementStatus::InReview)
         ->and($announcement->reviews()->count())->toBe(1)
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementApproved))->toBe(0)
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementRejected))->toBe(0);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementApproved))
+        ->toBeEmpty()
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementRejected))
+        ->toBeEmpty();
 });
 
 it('does not let the latest submitter review their own submission', function (): void {
@@ -354,17 +278,19 @@ it('does not let the latest submitter review their own submission', function ():
         AdminRole::Admin,
         AdminRole::AdminAnnouncementsReviewer,
     );
-    $announcement = announcementUnderReviewForActionTest(createUser(), $user);
+    $announcement = AnnouncementTestData::inReviewSubmittedBy(createUser(), $user);
 
-    $tableAction = mountAnnouncementReviewTableAction('approve', $announcement);
-    $detailAction = mountAnnouncementReviewDetailAction('reject', $announcement);
+    $testable = AnnouncementPanelPages::mountRowAction('approve', $announcement);
+    $detailAction = AnnouncementPanelPages::mountDetailAction('reject', $announcement);
 
-    expect(announcementReviewActionIsMounted($tableAction))->toBeFalse()
-        ->and(announcementReviewActionIsMounted($detailAction))->toBeFalse()
+    expect(AnnouncementPanelPages::hasMountedAction($testable))->toBeFalse()
+        ->and(AnnouncementPanelPages::hasMountedAction($detailAction))->toBeFalse()
         ->and($announcement->refresh()->status)->toBe(AnnouncementStatus::InReview)
         ->and($announcement->reviews()->count())->toBe(1)
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementApproved))->toBe(0)
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementRejected))->toBe(0);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementApproved))
+        ->toBeEmpty()
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementRejected))
+        ->toBeEmpty();
 });
 
 it('does not offer review actions when the announcement is outside review', function (): void {
@@ -375,16 +301,17 @@ it('does not offer review actions when the announcement is outside review', func
         AdminRole::Admin,
         AdminRole::AdminAnnouncementsReviewer,
     );
-    $announcement = reviewActionsAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus(AnnouncementStatus::Approved)
         ->createOne();
 
-    $testable = mountAnnouncementReviewTableAction('approve', $announcement);
+    $testable = AnnouncementPanelPages::mountRowAction('approve', $announcement);
 
-    expect(announcementReviewActionIsMounted($testable))->toBeFalse()
+    expect(AnnouncementPanelPages::hasMountedAction($testable))->toBeFalse()
         ->and($announcement->refresh()->status)->toBe(AnnouncementStatus::Approved)
         ->and($announcement->reviews()->count())->toBe(0)
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementApproved))->toBe(0);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementApproved))
+        ->toBeEmpty();
 });
 
 it('requires a comment before a reviewer can reject an announcement', function (): void {
@@ -395,15 +322,16 @@ it('requires a comment before a reviewer can reject an announcement', function (
         AdminRole::Admin,
         AdminRole::AdminAnnouncementsReviewer,
     );
-    $announcement = announcementUnderReviewForActionTest(createUser(), createUser());
+    $announcement = AnnouncementTestData::inReviewSubmittedBy(createUser(), createUser());
 
-    mountAnnouncementReviewDetailAction('reject', $announcement)
+    AnnouncementPanelPages::mountDetailAction('reject', $announcement)
         ->call('callMountedAction')
         ->assertHasErrors(['mountedActions.0.data.comment' => 'required']);
 
     expect($announcement->refresh()->status)->toBe(AnnouncementStatus::InReview)
         ->and($announcement->reviews()->count())->toBe(1)
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementRejected))->toBe(0);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementRejected))
+        ->toBeEmpty();
 });
 
 it('rejects a comment longer than the review limit without changing the announcement', function (): void {
@@ -414,16 +342,17 @@ it('rejects a comment longer than the review limit without changing the announce
         AdminRole::Admin,
         AdminRole::AdminAnnouncementsReviewer,
     );
-    $announcement = announcementUnderReviewForActionTest(createUser(), createUser());
+    $announcement = AnnouncementTestData::inReviewSubmittedBy(createUser(), createUser());
 
-    mountAnnouncementReviewDetailAction('reject', $announcement)
+    AnnouncementPanelPages::mountDetailAction('reject', $announcement)
         ->set('mountedActions.0.data.comment', str_repeat('a', 1001))
         ->call('callMountedAction')
         ->assertHasErrors(['mountedActions.0.data.comment' => 'max']);
 
     expect($announcement->refresh()->status)->toBe(AnnouncementStatus::InReview)
         ->and($announcement->reviews()->count())->toBe(1)
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementRejected))->toBe(0);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementRejected))
+        ->toBeEmpty();
 });
 
 it('ignores an approval when the latest submission changes after the action is mounted', function (): void {
@@ -434,9 +363,9 @@ it('ignores an approval when the latest submission changes after the action is m
         AdminRole::Admin,
         AdminRole::AdminAnnouncementsReviewer,
     );
-    $announcement = announcementUnderReviewForActionTest(createUser(), createUser());
+    $announcement = AnnouncementTestData::inReviewSubmittedBy(createUser(), createUser());
     $announcementReview = $announcement->reviews()->sole();
-    $testable = mountAnnouncementReviewTableAction('approve', $announcement);
+    $testable = AnnouncementPanelPages::mountRowAction('approve', $announcement);
     $expectedSubmissionReviewId = $testable->get('mountedActions.0.data.expected_submission_review_id');
 
     $announcement->reviews()->create([
@@ -450,5 +379,6 @@ it('ignores an approval when the latest submission changes after the action is m
         ->and($announcement->refresh()->status)->toBe(AnnouncementStatus::InReview)
         ->and($announcement->reviews()->count())->toBe(2)
         ->and($announcement->reviews()->where('action', AnnouncementReviewAction::Approved->value)->exists())->toBeFalse()
-        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementApproved))->toBe(0);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementApproved))
+        ->toBeEmpty();
 });
