@@ -29,8 +29,6 @@ import { translate, type Translations } from "@/shared/lib/translation";
 
 const TOO_MANY_REQUESTS_STATUS = 429;
 
-export type { Translate } from "@/modules/announcement/types/announcement";
-
 type AnnouncementsByDisplay = Record<AnnouncementDisplayValues, Announcement[]>;
 
 interface UseAnnouncementDismissReturn {

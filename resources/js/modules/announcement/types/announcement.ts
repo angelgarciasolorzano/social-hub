@@ -4,15 +4,6 @@ import type { AnnouncementTypeValues } from "@/modules/announcement/enums/announ
 
 import type { TranslationReplacements } from "@/shared/lib/translation";
 
-export {
-  AnnouncementCategory,
-  type AnnouncementCategoryValues,
-} from "@/modules/announcement/enums/announcementCategory";
-export {
-  AnnouncementType,
-  type AnnouncementTypeValues,
-} from "@/modules/announcement/enums/announcementType";
-
 export interface Announcement {
   bodyHtml: string;
   buttonLabel: null | string;
