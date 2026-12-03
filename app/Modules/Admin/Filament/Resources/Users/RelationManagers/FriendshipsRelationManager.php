@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Filament\Resources\Users\RelationManagers;
 
 use App\Modules\Admin\Filament\Concerns\DescribesAccountStatus;
 use App\Modules\Admin\Filament\Concerns\ReadsAggregateCounts;
+use App\Modules\Admin\Filament\Concerns\ReadsDateState;
 use App\Modules\Admin\Filament\Resources\Users\Pages\ViewUser;
 use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Friendship\Enums\FriendshipStatus;
@@ -17,7 +18,6 @@ use App\User\Enums\UserImageType;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
 use Closure;
-use DateTimeInterface;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -38,6 +38,7 @@ class FriendshipsRelationManager extends RelationManager
 {
     use DescribesAccountStatus;
     use ReadsAggregateCounts;
+    use ReadsDateState;
 
     /**
      * Status keys of a row seen from the owner; each one is also its key under
@@ -205,10 +206,10 @@ class FriendshipsRelationManager extends RelationManager
                     ])
                     ->query(fn (Builder $query, array $data): Builder => $this->filterBySince(
                         $query,
-                        $this->filterDate($data['date_from'] ?? null),
-                        $this->filterDate($data['date_until'] ?? null),
+                        self::dateFrom($data['date_from'] ?? null),
+                        self::dateFrom($data['date_until'] ?? null),
                     ))
-                    ->indicateUsing(fn (array $data): array => $this->dateIndicators($this->filterDate($data['date_from'] ?? null), $this->filterDate($data['date_until'] ?? null))),
+                    ->indicateUsing(fn (array $data): array => $this->dateIndicators(self::dateFrom($data['date_from'] ?? null), self::dateFrom($data['date_until'] ?? null))),
             ])
             ->emptyStateHeading(TranslatedText::of('admin/users.relations.friendships.empty.heading'))
             ->emptyStateDescription(TranslatedText::of('admin/users.relations.friendships.empty.description'))
@@ -392,18 +393,6 @@ class FriendshipsRelationManager extends RelationManager
         }
 
         return $indicators;
-    }
-
-    /**
-     * A date chosen in a filter, or null when none was chosen.
-     */
-    private function filterDate(mixed $date): ?CarbonImmutable
-    {
-        if ($date instanceof DateTimeInterface) {
-            return CarbonImmutable::instance($date);
-        }
-
-        return \is_string($date) && $date !== '' ? CarbonImmutable::parse($date) : null;
     }
 
     /**
