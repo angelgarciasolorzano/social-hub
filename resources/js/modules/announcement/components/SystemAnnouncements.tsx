@@ -1,6 +1,6 @@
 import type { JSX } from "react";
 
-import AnnouncementCornerCard from "@/modules/announcement/components/AnnouncementCornerCard";
+import AnnouncementCornerCard from "@/modules/announcement/components/card/AnnouncementCornerCard";
 import AnnouncementDialog from "@/modules/announcement/components/dialog/AnnouncementDialog";
 import AnnouncementStack from "@/modules/announcement/components/stack/AnnouncementStack";
 import { useAnnouncementDismiss } from "@/modules/announcement/hooks/useAnnouncementDismiss";
