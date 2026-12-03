@@ -7,28 +7,31 @@ namespace App\Modules\Admin\Filament\Concerns;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 trait BuildsDailyActivityCharts
 {
     /**
      * The number of rows of each day from the start date, oldest first, by the given date column.
-     * A day without rows counts 0, and rows outside `[startDate, endDate)` do not count.
+     * A day without rows counts 0, and rows outside `[startDate, endDate)` do not count. A plain query builder serves
+     * tables without a model, such as a pivot table.
      *
      * @template TModel of Model
      *
-     * @param  Builder<TModel>  $query
+     * @param  Builder<TModel>|QueryBuilder  $query
      * @param  literal-string  $dateColumn
      * @return array<float>
      */
     protected function getDailyActivityChartData(
-        Builder $query,
+        Builder|QueryBuilder $query,
         CarbonImmutable $startDate,
         CarbonImmutable $endDate,
         int $days = 7,
         string $dateColumn = 'created_at',
     ): array {
-        $activityCountsByDate = (clone $query)
-            ->toBase()
+        $baseQuery = $query instanceof Builder ? (clone $query)->toBase() : clone $query;
+
+        $activityCountsByDate = $baseQuery
             ->where($dateColumn, '>=', $startDate)
             ->where($dateColumn, '<', $endDate)
             ->selectRaw('DATE('.$dateColumn.') as activity_date, COUNT(*) as aggregate')

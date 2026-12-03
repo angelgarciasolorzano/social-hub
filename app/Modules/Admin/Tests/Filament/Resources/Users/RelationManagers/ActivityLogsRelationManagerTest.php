@@ -40,8 +40,8 @@ it('loads the activity relation lazily and displays a loading skeleton', functio
 
     $table = FilamentTableRecords::table(activityLogsRelationManagerFor(createUser()))->getTable();
 
-    expect(ActivityLogsRelationManager::isLazy())->toBeTrue()
-        ->and($table->isLoadingDeferred())->toBeFalse()
+    expect(ActivityLogsRelationManager::isLazyLoaded())->toBeTrue()
+        ->and($table->isLazyLoaded())->toBeFalse()
         ->and($table->hasLoadingSkeleton())->toBeTrue();
 });
 

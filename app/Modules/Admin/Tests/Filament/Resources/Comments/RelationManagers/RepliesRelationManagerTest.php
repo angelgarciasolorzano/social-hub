@@ -132,8 +132,8 @@ it('loads replies lazily and displays a loading skeleton', function (): void {
 
     $table = FilamentTableRecords::table(repliesRelationManagerFor(createComment(createUser())))->getTable();
 
-    expect(RepliesRelationManager::isLazy())->toBeTrue()
-        ->and($table->isLoadingDeferred())->toBeFalse()
+    expect(RepliesRelationManager::isLazyLoaded())->toBeTrue()
+        ->and($table->isLazyLoaded())->toBeFalse()
         ->and($table->hasLoadingSkeleton())->toBeTrue();
 });
 
@@ -187,7 +187,7 @@ it('translates the replies table, filters and action in the active language', fu
 
     throw_unless($dateFilter instanceof Filter, LogicException::class, 'The replies table must expose its creation date filter.');
 
-    $dateFilterFields = $dateFilter->getSchemaComponents();
+    $dateFilterFields = $dateFilter->getFormSchema();
     $authorFilter = $table->getFilter('author');
     $viewAction = $table->getRecordActions()[0];
 

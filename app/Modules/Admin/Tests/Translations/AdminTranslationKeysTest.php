@@ -10,6 +10,7 @@ use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementType;
+use App\User\Enums\PreferredLocale;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Lang;
 
@@ -76,6 +77,10 @@ it('has labels and descriptions for announcement enum options in both languages'
         $displayKey = 'options.display.'.$announcementDisplay->value;
         $announcementOptionKeys[] = $displayKey;
         $announcementOptionKeys[] = $displayKey.'_description';
+    }
+
+    foreach (PreferredLocale::cases() as $preferredLocale) {
+        $announcementOptionKeys[] = 'options.locale.'.$preferredLocale->value;
     }
 
     $missingKeys = array_values(array_filter(

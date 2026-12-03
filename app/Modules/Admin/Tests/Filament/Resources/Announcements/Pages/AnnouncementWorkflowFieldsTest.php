@@ -106,7 +106,7 @@ it('warns before saving a content change to an approved announcement and allows 
         ->assertOk()
         ->assertDontSee($noticeTexts['heading'])
         ->assertDontSee($noticeTexts['description'])
-        ->set('data.title', 'Updated announcement title')
+        ->set('data.title.es', 'Updated announcement title')
         ->assertSee($noticeTexts['heading'])
         ->assertSee($noticeTexts['description']);
 

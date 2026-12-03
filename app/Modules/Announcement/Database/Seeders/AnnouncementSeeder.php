@@ -9,6 +9,7 @@ use App\Modules\Admin\Models\Role;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Database\Factories\AnnouncementReviewFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
@@ -17,15 +18,21 @@ use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
 use App\Support\Seeding\WeightedRandom;
 use App\User\Database\Seeders\UserSeeder;
+use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
 
 /**
- * Sample announcements with a history over the last days: five fixed ones that cover every case of the banner,
- * one per sample text with a random schedule, approval workflow examples with review history, and a few duplicates.
- * It writes through factories, never through the service, so it records no activity; ActivityLogSeeder derives the audit.
+ * Sample announcements with a history over the last days, written in Spanish. What runs now is fixed, so a fresh
+ * database always shows the same set: one guest banner, two toasts (a fixed one and the approved workflow example),
+ * one feed card, one corner card and the dialog for users without two-factor authentication, plus one scheduled and one ended
+ * announcement. The fixed running ones are also translated into English; the approved workflow toast is not, so an
+ * English-speaking user sees it in its original language. Every other
+ * sample already ended or was unpublished, the workflow examples cover each review status, and the duplicates are
+ * drafts, as AnnouncementService::duplicate() leaves them. It writes through factories, never through the service, so
+ * it records no activity; ActivityLogSeeder derives the audit.
  */
 class AnnouncementSeeder extends Seeder
 {
@@ -33,6 +40,12 @@ class AnnouncementSeeder extends Seeder
      * The title of the fixed announcement for users without two-factor authentication.
      */
     public const string TWO_FACTOR_TITLE = 'Activa la verificación en dos pasos';
+
+    public const string GUEST_BANNER_TITLE = 'Conecta con tus amigos en social-hub';
+
+    public const string NEWS_CARD_TITLE = 'Llegan las publicaciones con varias imágenes';
+
+    public const string CORNER_CARD_TITLE = 'Cuéntanos qué te gustaría ver';
 
     public const string DRAFT_WORKFLOW_TITLE = 'Borrador de anuncio sobre nuevas funciones';
 
@@ -51,36 +64,26 @@ class AnnouncementSeeder extends Seeder
     private const int EDITED_SHARE_PERCENT = 30;
 
     /**
-     * How often each schedule is drawn for a sample announcement.
+     * How often a sample was unpublished early instead of ending on its own.
      */
-    private const array SCHEDULE_WEIGHTS = [
-        'running' => 30,
-        'scheduled' => 20,
-        'ended' => 35,
-        'unpublished' => 15,
-    ];
+    private const int UNPUBLISHED_SHARE_PERCENT = 30;
 
-    /**
-     * One entry per sample announcement: title, body, type, audience and an optional button.
-     *
-     * @var list<array{title: string, body: string, type: string, audience: string, button?: array{label: string, url: string}}>
-     */
     private const array SAMPLE_ANNOUNCEMENTS = [
-        ['title' => 'Revisa tus dispositivos de confianza', 'body' => '<p>Te recomendamos revisar los dispositivos que recuerdan tu sesión y revocar los que ya no uses.</p>', 'type' => 'info', 'audience' => 'authenticated', 'button' => ['label' => 'Ver dispositivos', 'url' => '/setting/trusted-devices']],
-        ['title' => 'Actualiza tu perfil', 'body' => '<p>Agrega una biografía y una foto para que tus amigos te reconozcan.</p>', 'type' => 'info', 'audience' => 'authenticated', 'button' => ['label' => 'Editar perfil', 'url' => '/setting/profile']],
-        ['title' => 'Nuevo modo oscuro', 'body' => '<p>Ya puedes elegir el <strong>modo oscuro</strong> desde las preferencias de apariencia.</p>', 'type' => 'info', 'audience' => 'all', 'button' => ['label' => 'Probarlo', 'url' => '/setting/appearance']],
-        ['title' => 'Lentitud al cargar imágenes', 'body' => '<p>Algunas imágenes tardan más de lo normal en cargar. Estamos trabajando en ello.</p>', 'type' => 'warning', 'audience' => 'all'],
-        ['title' => 'Intentos de phishing', 'body' => '<p>Nunca te pediremos tu contraseña por correo. Si recibes un mensaje así, <em>no respondas</em>.</p>', 'type' => 'critical', 'audience' => 'all'],
-        ['title' => 'Cambios en la política de privacidad', 'body' => '<p>Actualizamos la política de privacidad para explicar mejor qué datos guardamos y por cuánto tiempo.</p>', 'type' => 'info', 'audience' => 'all', 'button' => ['label' => 'Leer la política', 'url' => 'https://example.com/privacidad']],
-        ['title' => 'Comentarios temporalmente desactivados', 'body' => '<p>Durante la actualización no se podrán publicar comentarios nuevos.</p>', 'type' => 'warning', 'audience' => 'authenticated'],
-        ['title' => 'Bienvenida a la nueva versión', 'body' => '<p>Renovamos el inicio para que encuentres antes las publicaciones de tus amigos.</p>', 'type' => 'info', 'audience' => 'all'],
-        ['title' => 'Protege tu cuenta', 'body' => '<p>Las cuentas sin verificación en dos pasos son las más expuestas a accesos no autorizados.</p>', 'type' => 'warning', 'audience' => 'without_two_factor', 'button' => ['label' => 'Configurar', 'url' => '/setting/two-factor-authentication']],
-        ['title' => 'Mantenimiento de la base de datos', 'body' => '<p>El domingo de madrugada el sitio estará en modo de solo lectura durante una hora.</p>', 'type' => 'warning', 'audience' => 'all'],
-        ['title' => 'Incidente de seguridad resuelto', 'body' => '<p>Detectamos y corregimos un fallo que afectaba a los enlaces de recuperación de contraseña.</p>', 'type' => 'critical', 'audience' => 'authenticated'],
-        ['title' => 'Encuesta de satisfacción', 'body' => '<p>Cuéntanos qué te gustaría mejorar. Solo te tomará dos minutos.</p>', 'type' => 'info', 'audience' => 'authenticated', 'button' => ['label' => 'Responder', 'url' => 'https://example.com/encuesta']],
-        ['title' => 'Límite de publicaciones por día', 'body' => '<p>Para frenar el spam, cada cuenta podrá publicar como máximo <strong>50 veces al día</strong>.</p>', 'type' => 'warning', 'audience' => 'authenticated'],
-        ['title' => 'Navegadores antiguos', 'body' => '<p>Dejaremos de dar soporte a navegadores de más de dos años. Actualiza el tuyo para seguir usando el sitio.</p>', 'type' => 'info', 'audience' => 'all'],
-        ['title' => 'Corte de servicio programado', 'body' => '<p>Nuestro proveedor hará trabajos en la red. Puede haber cortes breves durante la madrugada.</p>', 'type' => 'critical', 'audience' => 'all'],
+        ['title' => 'Revisa tus dispositivos de confianza', 'body' => '<p>Te recomendamos revisar los dispositivos que recuerdan tu sesión y revocar los que ya no uses.</p>', 'type' => 'info', 'category' => 'security', 'audience' => 'authenticated', 'button' => ['label' => 'Ver dispositivos', 'url' => '/setting/trusted-devices']],
+        ['title' => 'Actualiza tu perfil', 'body' => '<p>Agrega una biografía y una foto para que tus amigos te reconozcan.</p>', 'type' => 'info', 'category' => 'community', 'audience' => 'authenticated', 'button' => ['label' => 'Editar perfil', 'url' => '/setting/profile']],
+        ['title' => 'Nuevo modo oscuro', 'body' => '<p>Ya puedes elegir el <strong>modo oscuro</strong> desde las preferencias de apariencia.</p>', 'type' => 'info', 'category' => 'feature', 'audience' => 'all', 'button' => ['label' => 'Probarlo', 'url' => '/setting/appearance']],
+        ['title' => 'Lentitud al cargar imágenes', 'body' => '<p>Algunas imágenes tardan más de lo normal en cargar. Estamos trabajando en ello.</p>', 'type' => 'warning', 'category' => 'maintenance', 'audience' => 'all'],
+        ['title' => 'Intentos de phishing', 'body' => '<p>Nunca te pediremos tu contraseña por correo. Si recibes un mensaje así, <em>no respondas</em>.</p>', 'type' => 'critical', 'category' => 'security', 'audience' => 'all'],
+        ['title' => 'Cambios en la política de privacidad', 'body' => '<p>Actualizamos la política de privacidad para explicar mejor qué datos guardamos y por cuánto tiempo.</p>', 'type' => 'info', 'category' => 'community', 'audience' => 'all', 'button' => ['label' => 'Leer la política', 'url' => 'https://example.com/privacidad']],
+        ['title' => 'Comentarios temporalmente desactivados', 'body' => '<p>Durante la actualización no se podrán publicar comentarios nuevos.</p>', 'type' => 'warning', 'category' => 'maintenance', 'audience' => 'authenticated'],
+        ['title' => 'Bienvenida a la nueva versión', 'body' => '<p>Renovamos el inicio para que encuentres antes las publicaciones de tus amigos.</p>', 'type' => 'info', 'category' => 'feature', 'audience' => 'all'],
+        ['title' => 'Protege tu cuenta', 'body' => '<p>Las cuentas sin verificación en dos pasos son las más expuestas a accesos no autorizados.</p>', 'type' => 'warning', 'category' => 'security', 'audience' => 'without_two_factor', 'button' => ['label' => 'Configurar', 'url' => '/setting/two-factor-authentication']],
+        ['title' => 'Mantenimiento de la base de datos', 'body' => '<p>El domingo de madrugada el sitio estará en modo de solo lectura durante una hora.</p>', 'type' => 'warning', 'category' => 'maintenance', 'audience' => 'all'],
+        ['title' => 'Incidente de seguridad resuelto', 'body' => '<p>Detectamos y corregimos un fallo que afectaba a los enlaces de recuperación de contraseña.</p>', 'type' => 'critical', 'category' => 'security', 'audience' => 'authenticated'],
+        ['title' => 'Encuesta de satisfacción', 'body' => '<p>Cuéntanos qué te gustaría mejorar. Solo te tomará dos minutos.</p>', 'type' => 'info', 'category' => 'community', 'audience' => 'authenticated', 'button' => ['label' => 'Responder', 'url' => 'https://example.com/encuesta']],
+        ['title' => 'Límite de publicaciones por día', 'body' => '<p>Para frenar el spam, cada cuenta podrá publicar como máximo <strong>50 veces al día</strong>.</p>', 'type' => 'warning', 'category' => 'community', 'audience' => 'authenticated'],
+        ['title' => 'Navegadores antiguos', 'body' => '<p>Dejaremos de dar soporte a navegadores de más de dos años. Actualiza el tuyo para seguir usando el sitio.</p>', 'type' => 'info', 'category' => 'maintenance', 'audience' => 'all'],
+        ['title' => 'Corte de servicio programado', 'body' => '<p>Nuestro proveedor hará trabajos en la red. Puede haber cortes breves durante la madrugada.</p>', 'type' => 'critical', 'category' => 'maintenance', 'audience' => 'all'],
     ];
 
     /**
@@ -107,8 +110,8 @@ class AnnouncementSeeder extends Seeder
     }
 
     /**
-     * Five fixed announcements, so the banner always has a running warning for everyone, a critical one for users
-     * without two-factor authentication with a button, one that cannot be dismissed, a scheduled one and an expired one.
+     * The fixed announcements: the guest banner, a maintenance toast, a feed card, a corner card and the dialog for users without
+     * two-factor authentication run now; the community rules are scheduled and the mail outage already ended.
      *
      * @param  Collection<int, User>  $administrators
      */
@@ -117,47 +120,94 @@ class AnnouncementSeeder extends Seeder
         $now = CarbonImmutable::now();
 
         $this->announcementFactory($administrators)
+            ->asBanner()
+            ->ofType(AnnouncementType::Info)
+            ->ofCategory(AnnouncementCategory::Feature)
+            ->createOne([
+                'title' => $this->inSpanishAndEnglish(self::GUEST_BANNER_TITLE, 'Connect with your friends on social-hub'),
+                'body' => $this->inSpanishAndEnglish(
+                    '<p>Envía solicitudes de amistad y mira en tu inicio lo que publican tus amigos.</p>',
+                    '<p>Send friend requests and see what your friends post on your home page.</p>',
+                ),
+                'button_label' => $this->inSpanishAndEnglish('Crear cuenta', 'Create account'),
+                'button_url' => '/register',
+                ...$this->dates($now->subDays(2), $now->subDay(), $now->addWeeks(2)),
+            ]);
+
+        $this->announcementFactory($administrators)
             ->ofType(AnnouncementType::Warning)
+            ->ofCategory(AnnouncementCategory::Maintenance)
             ->forAudience(AnnouncementAudience::All)
             ->createOne([
-                'title' => 'Mantenimiento programado del sitio',
-                'body' => '<p>El <strong>sábado a las 22:00</strong> haremos un mantenimiento de dos horas. Guarda tus cambios antes de esa hora.</p>',
+                'title' => $this->inSpanishAndEnglish('Mantenimiento programado del sitio', 'Scheduled site maintenance'),
+                'body' => $this->inSpanishAndEnglish(
+                    '<p>El <strong>sábado a las 22:00</strong> haremos un mantenimiento de dos horas. Guarda tus cambios antes de esa hora.</p>',
+                    '<p>On <strong>Saturday at 10 p.m.</strong> the site will be under maintenance for two hours. Save your changes before then.</p>',
+                ),
                 ...$this->dates($now->subDays(2), $now->subDay(), $now->addDays(4)),
             ]);
 
         $this->announcementFactory($administrators)
-            ->ofType(AnnouncementType::Critical)
-            ->forAudience(AnnouncementAudience::WithoutTwoFactor)
-            ->asDialog()
+            ->asFeedCard()
+            ->ofType(AnnouncementType::Info)
+            ->ofCategory(AnnouncementCategory::Feature)
+            ->forAudience(AnnouncementAudience::Authenticated)
             ->createOne([
-                'title' => self::TWO_FACTOR_TITLE,
-                'body' => '<p>Protege tu cuenta con un segundo factor: aunque alguien conozca tu contraseña, no podrá entrar sin tu teléfono.</p>',
-                'button_label' => 'Activar ahora',
+                'title' => $this->inSpanishAndEnglish(self::NEWS_CARD_TITLE, 'Posts with several images are coming'),
+                'body' => $this->inSpanishAndEnglish(
+                    '<p>Muy pronto podrás adjuntar <em>varias imágenes</em> en una misma publicación.</p>',
+                    '<p>Soon you will be able to attach <em>several images</em> to a single post.</p>',
+                ),
+                'button_label' => $this->inSpanishAndEnglish('Ir al inicio', 'Go to home'),
+                'button_url' => '/home',
+                ...$this->dates($now->subDay(), $now->subHours(6), $now->addDays(9)),
+            ]);
+
+        $this->announcementFactory($administrators)
+            ->asCard()
+            ->ofType(AnnouncementType::Info)
+            ->ofCategory(AnnouncementCategory::Community)
+            ->forAudience(AnnouncementAudience::Authenticated)
+            ->createOne([
+                'title' => $this->inSpanishAndEnglish(self::CORNER_CARD_TITLE, 'Tell us what you would like to see'),
+                'body' => $this->inSpanishAndEnglish(
+                    '<p>Responde una encuesta de dos minutos <strong>antes del viernes</strong> y ayúdanos a elegir la próxima función.</p>',
+                    '<p>Answer a two-minute survey <strong>before Friday</strong> and help us choose the next feature.</p>',
+                ),
+                'button_label' => $this->inSpanishAndEnglish('Responder', 'Answer'),
+                'button_url' => 'https://example.com/encuesta',
+                ...$this->dates($now->subDay(), $now->subHours(3), $now->addDays(4)),
+            ]);
+
+        $this->announcementFactory($administrators)
+            ->asDialog()
+            ->ofType(AnnouncementType::Critical)
+            ->ofCategory(AnnouncementCategory::Security)
+            ->forAudience(AnnouncementAudience::WithoutTwoFactor)
+            ->createOne([
+                'title' => $this->inSpanishAndEnglish(self::TWO_FACTOR_TITLE, 'Turn on two-step verification'),
+                'body' => $this->inSpanishAndEnglish(
+                    '<p>Protege tu cuenta con un segundo factor: aunque alguien conozca tu contraseña, no podrá entrar sin tu teléfono.</p>',
+                    '<p>Protect your account with a second factor: even if someone knows your password, they cannot sign in without your phone.</p>',
+                ),
+                'button_label' => $this->inSpanishAndEnglish('Activar ahora', 'Turn on now'),
                 'button_url' => '/setting/two-factor-authentication',
                 ...$this->dates($now->subDays(4), $now->subDays(3), null),
             ]);
 
         $this->announcementFactory($administrators)
             ->ofType(AnnouncementType::Info)
+            ->ofCategory(AnnouncementCategory::Community)
             ->forAudience(AnnouncementAudience::Authenticated)
-            ->notDismissible()
             ->createOne([
                 'title' => 'Nuevas reglas de la comunidad',
                 'body' => '<p>Actualizamos las reglas de la comunidad. Los cambios principales son:</p><ul><li>Más claridad sobre el contenido permitido.</li><li>Nuevos motivos de suspensión.</li></ul>',
-                ...$this->dates($now->subDay(), $now->subHours(6), $now->addWeek()),
-            ]);
-
-        $this->announcementFactory($administrators)
-            ->ofType(AnnouncementType::Info)
-            ->forAudience(AnnouncementAudience::All)
-            ->createOne([
-                'title' => 'Llegan las publicaciones con varias imágenes',
-                'body' => '<p>Muy pronto podrás adjuntar <em>varias imágenes</em> en una misma publicación.</p>',
                 ...$this->dates($now->subDay(), $now->addDays(2), $now->addDays(9)),
             ]);
 
         $this->announcementFactory($administrators)
             ->ofType(AnnouncementType::Warning)
+            ->ofCategory(AnnouncementCategory::Maintenance)
             ->forAudience(AnnouncementAudience::All)
             ->createOne([
                 'title' => 'Interrupción del servicio de correo',
@@ -167,43 +217,44 @@ class AnnouncementSeeder extends Seeder
     }
 
     /**
-     * One sample announcement with a random schedule, shown as a dialog when it is critical; an unpublished one keeps
+     * One sample announcement that already ended, on its own or unpublished early: an unpublished one keeps
      * `ends_at` equal to `updated_at`, as AnnouncementService::unpublish() leaves it, and some others were edited.
+     * New features are feed cards, community samples with a button corner cards, critical samples dialogs and the
+     * rest toasts.
      *
-     * @param  array{title: string, body: string, type: string, audience: string, button?: array{label: string, url: string}}  $sampleAnnouncement
+     * @param  array{title: string, body: string, type: string, category: string, audience: string, button?: array{label: string, url: string}}  $sampleAnnouncement
      * @param  Collection<int, User>  $administrators
      */
     private function seedSampleAnnouncement(array $sampleAnnouncement, Collection $administrators): Announcement
     {
         $now = CarbonImmutable::now();
-        $schedule = WeightedRandom::pick(self::SCHEDULE_WEIGHTS);
-
-        [$createdAt, $startsAt, $endsAt] = match ($schedule) {
-            'running' => $this->runningDates($now),
-            'scheduled' => $this->scheduledDates($now),
-            default => $this->endedDates($now),
-        };
-
+        [$createdAt, $startsAt, $endsAt] = $this->endedDates($now);
         $updatedAt = $createdAt;
         $announcementType = AnnouncementType::from($sampleAnnouncement['type']);
+        $announcementCategory = AnnouncementCategory::from($sampleAnnouncement['category']);
 
-        if ($schedule === 'unpublished') {
+        if (WeightedRandom::chance(self::UNPUBLISHED_SHARE_PERCENT)) {
             $endsAt = $startsAt->addHours(random_int(12, 5 * 24));
             $updatedAt = $endsAt;
         } elseif (WeightedRandom::chance(self::EDITED_SHARE_PERCENT)) {
-            $updatedAt = $this->momentBetween($createdAt, $endsAt instanceof CarbonImmutable && $endsAt->isBefore($now) ? $endsAt->subHour() : $now);
+            $updatedAt = $this->momentBetween($createdAt, $endsAt->subHour());
         }
 
         return $this->announcementFactory($administrators)
             ->ofType($announcementType)
+            ->ofCategory($announcementCategory)
             ->forAudience(AnnouncementAudience::from($sampleAnnouncement['audience']))
             ->createOne([
-                'display' => $announcementType === AnnouncementType::Critical ? AnnouncementDisplay::Dialog : AnnouncementDisplay::Toast,
+                'display' => match (true) {
+                    $announcementCategory === AnnouncementCategory::Feature => AnnouncementDisplay::Feed,
+                    $announcementCategory === AnnouncementCategory::Community && isset($sampleAnnouncement['button']) => AnnouncementDisplay::Card,
+                    $announcementType === AnnouncementType::Critical => AnnouncementDisplay::Dialog,
+                    default => AnnouncementDisplay::Toast,
+                },
                 'title' => $sampleAnnouncement['title'],
                 'body' => $sampleAnnouncement['body'],
                 'button_label' => $sampleAnnouncement['button']['label'] ?? null,
                 'button_url' => $sampleAnnouncement['button']['url'] ?? null,
-                'is_dismissible' => WeightedRandom::chance(85),
                 'starts_at' => $startsAt,
                 'ends_at' => $endsAt,
                 'created_at' => $createdAt,
@@ -212,8 +263,8 @@ class AnnouncementSeeder extends Seeder
     }
 
     /**
-     * Copy a few announcements as AnnouncementService::duplicate() does: the same content, starting the day after
-     * the copy was made and without end date.
+     * Copy a few announcements as AnnouncementService::duplicate() does: the same content as a draft, starting the day
+     * after the copy was made and without end date, so no copy is ever shown.
      *
      * @param  list<Announcement>  $sampleAnnouncements
      * @param  Collection<int, User>  $administrators
@@ -229,13 +280,15 @@ class AnnouncementSeeder extends Seeder
         foreach ($sources as $source) {
             $copiedAt = $this->momentBetween($source->created_at ?? $now, $now->subDay());
 
-            $this->announcementFactory($administrators)->createOne([
-                ...$source->only(['title', 'body', 'type', 'audience', 'display', 'button_label', 'button_url', 'is_dismissible']),
-                'starts_at' => $copiedAt->addDay(),
-                'ends_at' => null,
-                'created_at' => $copiedAt,
-                'updated_at' => $copiedAt,
-            ]);
+            $this->announcementFactory($administrators)
+                ->withStatus(AnnouncementStatus::Draft)
+                ->createOne([
+                    ...$source->only(['title', 'body', 'type', 'category', 'audience', 'display', 'button_label', 'button_url']),
+                    'starts_at' => $copiedAt->addDay(),
+                    'ends_at' => null,
+                    'created_at' => $copiedAt,
+                    'updated_at' => $copiedAt,
+                ]);
         }
     }
 
@@ -256,6 +309,7 @@ class AnnouncementSeeder extends Seeder
             AnnouncementStatus::Draft,
             self::DRAFT_WORKFLOW_TITLE,
             '<p>Este borrador todavía no se ha enviado para revisión.</p>',
+            AnnouncementCategory::Feature,
             $now->subDays(2),
         );
 
@@ -265,6 +319,7 @@ class AnnouncementSeeder extends Seeder
             AnnouncementStatus::InReview,
             self::PENDING_REVIEW_WORKFLOW_TITLE,
             '<p>Este anuncio espera la decisión de una persona revisora.</p>',
+            AnnouncementCategory::Community,
             $now->subDays(6),
             $now->subDays(5),
         );
@@ -283,6 +338,7 @@ class AnnouncementSeeder extends Seeder
             AnnouncementStatus::Approved,
             self::APPROVED_WORKFLOW_TITLE,
             '<p>Este anuncio completó el flujo de aprobación.</p>',
+            AnnouncementCategory::Community,
             $now->subDays(10),
             $now->subDays(8),
         );
@@ -303,6 +359,7 @@ class AnnouncementSeeder extends Seeder
             AnnouncementStatus::Rejected,
             self::REJECTED_WORKFLOW_TITLE,
             '<p>Este anuncio necesita cambios antes de publicarse.</p>',
+            AnnouncementCategory::Maintenance,
             $now->subDays(8),
             $now->subDays(6),
         );
@@ -328,6 +385,7 @@ class AnnouncementSeeder extends Seeder
         AnnouncementStatus $announcementStatus,
         string $title,
         string $body,
+        AnnouncementCategory $announcementCategory,
         CarbonImmutable $createdAt,
         ?CarbonImmutable $updatedAt = null,
     ): Announcement {
@@ -342,6 +400,7 @@ class AnnouncementSeeder extends Seeder
                 'title' => $title,
                 'body' => $body,
                 'type' => AnnouncementType::Info,
+                'category' => $announcementCategory,
                 'audience' => AnnouncementAudience::All,
                 'display' => AnnouncementDisplay::Toast,
                 'starts_at' => $createdAt->addDay(),
@@ -349,6 +408,19 @@ class AnnouncementSeeder extends Seeder
                 'created_at' => $createdAt,
                 'updated_at' => $updatedAt ?? $createdAt,
             ]);
+    }
+
+    /**
+     * A text in Spanish, the language every seeded announcement is written in, with its English translation.
+     *
+     * @return array<string, string>
+     */
+    private function inSpanishAndEnglish(string $spanishText, string $englishText): array
+    {
+        return [
+            PreferredLocale::SPANISH->value => $spanishText,
+            PreferredLocale::ENGLISH->value => $englishText,
+        ];
     }
 
     /**
@@ -370,27 +442,6 @@ class AnnouncementSeeder extends Seeder
             'reviewed_by' => $user?->id,
             'created_at' => $createdAt,
         ]);
-    }
-
-    /**
-     * @return array{CarbonImmutable, CarbonImmutable, CarbonImmutable|null}
-     */
-    private function runningDates(CarbonImmutable $now): array
-    {
-        $createdAt = $now->subHours(random_int(2, 20 * 24));
-        $startsAt = $this->momentBetween($createdAt, $now->subHour());
-
-        return [$createdAt, $startsAt, WeightedRandom::chance(30) ? null : $now->addDays(random_int(2, 14))];
-    }
-
-    /**
-     * @return array{CarbonImmutable, CarbonImmutable, CarbonImmutable|null}
-     */
-    private function scheduledDates(CarbonImmutable $now): array
-    {
-        $startsAt = $now->addDays(random_int(1, 14));
-
-        return [$now->subHours(random_int(1, 5 * 24)), $startsAt, WeightedRandom::chance(20) ? null : $startsAt->addDays(random_int(2, 10))];
     }
 
     /**

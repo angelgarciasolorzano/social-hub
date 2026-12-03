@@ -136,7 +136,7 @@ class RoleUsersTable
                     ->query(fn (Builder $query, array $data): Builder => self::filterByOtherRoles($query, $data['values'] ?? [], $role)),
                 Filter::make('assigned_between')
                     ->label(TranslatedText::of('admin/roles.relations.users.filters.assigned_between'))
-                    ->schema([
+                    ->form([
                         DatePicker::make('assigned_from')->label(TranslatedText::of('admin/roles.relations.users.filters.assigned_from')),
                         DatePicker::make('assigned_until')->label(TranslatedText::of('admin/roles.relations.users.filters.assigned_until')),
                     ])

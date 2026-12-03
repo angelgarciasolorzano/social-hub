@@ -12,37 +12,88 @@ import {
 
 import { Button } from "@/shared/components/shadcn/ui/button";
 
-interface AnnouncementContentProps {
+import { cn } from "@/shared/lib/utils";
+
+interface AnnouncementTypeStyle {
+  badgeClassName: string;
+  Icon: LucideIcon;
+  iconClassName: string;
+}
+
+export const announcementTypeStyles: Record<AnnouncementTypeValues, AnnouncementTypeStyle> = {
+  [AnnouncementType.CRITICAL]: {
+    badgeClassName: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
+    Icon: OctagonAlert,
+    iconClassName: "bg-red-50 text-red-600 dark:bg-red-950 dark:text-red-400",
+  },
+  [AnnouncementType.INFO]: {
+    badgeClassName: "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
+    Icon: Info,
+    iconClassName: "bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-400",
+  },
+  [AnnouncementType.WARNING]: {
+    badgeClassName: "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+    Icon: TriangleAlert,
+    iconClassName: "bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
+  },
+};
+
+interface AnnouncementTypeIconProps {
   announcement: Announcement;
 }
 
-function AnnouncementContent({ announcement }: AnnouncementContentProps): JSX.Element {
+export function AnnouncementTypeIcon(props: AnnouncementTypeIconProps): JSX.Element {
+  const { announcement } = props;
+
+  const { Icon, iconClassName } = announcementTypeStyles[announcement.type];
+
   return (
-    <div className="flex w-full gap-3">
-      {announcement.imageUrl !== null && (
-        <img
-          alt=""
-          className="hidden size-14 shrink-0 rounded-md object-cover sm:block"
-          src={announcement.imageUrl}
-        />
+    <span
+      className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", iconClassName)}
+    >
+      <Icon aria-hidden="true" className="size-4" />
+    </span>
+  );
+}
+
+interface AnnouncementBadgeProps {
+  announcement: Announcement;
+  label: string;
+}
+
+export function AnnouncementBadge(props: AnnouncementBadgeProps): JSX.Element {
+  const { announcement, label } = props;
+
+  const { badgeClassName } = announcementTypeStyles[announcement.type];
+
+  return (
+    <span
+      className={cn(
+        "inline-flex w-fit items-center rounded-full px-2 py-0.5 text-xs font-semibold",
+        badgeClassName,
       )}
-      <div className="min-w-0 flex-1 space-y-2">
-        <AnnouncementBody announcement={announcement} />
-        <AnnouncementButton announcement={announcement} />
-      </div>
-    </div>
+    >
+      {label}
+    </span>
   );
 }
 
 interface AnnouncementBodyProps {
   announcement: Announcement;
+  className?: string;
 }
 
-export function AnnouncementBody({ announcement }: AnnouncementBodyProps): JSX.Element {
+export function AnnouncementBody(props: AnnouncementBodyProps): JSX.Element {
+  const { announcement, className } = props;
+
   return (
     <div
-      className="[&_a]:underline [&_h2]:font-semibold [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+      className={cn(
+        "text-sm leading-relaxed text-muted-foreground [&_a]:underline [&_h2]:font-semibold [&_h2]:text-foreground [&_h3]:font-semibold [&_h3]:text-foreground [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:text-foreground [&_ul]:list-disc [&_ul]:pl-5",
+        className,
+      )}
       dangerouslySetInnerHTML={{ __html: announcement.bodyHtml }}
+      lang={announcement.locale}
     />
   );
 }
@@ -50,12 +101,12 @@ export function AnnouncementBody({ announcement }: AnnouncementBodyProps): JSX.E
 interface AnnouncementButtonProps {
   announcement: Announcement;
   onAction?: () => void;
+  variant?: "default" | "outline";
 }
 
-export function AnnouncementButton({
-  announcement,
-  onAction,
-}: AnnouncementButtonProps): JSX.Element | null {
+export function AnnouncementButton(props: AnnouncementButtonProps): JSX.Element | null {
+  const { announcement, onAction, variant = "outline" } = props;
+
   const { buttonLabel, buttonUrl } = announcement;
 
   if (buttonLabel === null || buttonUrl === null) {
@@ -63,41 +114,22 @@ export function AnnouncementButton({
   }
 
   return (
-    <Button asChild size="sm" variant="outline">
+    <Button asChild size="sm" variant={variant}>
       {buttonUrl.startsWith("/") ? (
-        <Link href={buttonUrl} onClick={onAction}>
+        <Link href={buttonUrl} lang={announcement.locale} onClick={onAction}>
           {buttonLabel}
         </Link>
       ) : (
-        <a href={buttonUrl} onClick={onAction} rel="noopener noreferrer" target="_blank">
+        <a
+          href={buttonUrl}
+          lang={announcement.locale}
+          onClick={onAction}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
           {buttonLabel}
         </a>
       )}
     </Button>
   );
 }
-
-interface AnnouncementTypeStyle {
-  className: string;
-  Icon: LucideIcon;
-}
-
-export const announcementTypeStyles: Record<AnnouncementTypeValues, AnnouncementTypeStyle> = {
-  [AnnouncementType.CRITICAL]: {
-    className:
-      "border-red-300 bg-red-50 text-red-950 dark:border-red-800 dark:bg-red-950 dark:text-red-50",
-    Icon: OctagonAlert,
-  },
-  [AnnouncementType.INFO]: {
-    className:
-      "border-sky-300 bg-sky-50 text-sky-950 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-50",
-    Icon: Info,
-  },
-  [AnnouncementType.WARNING]: {
-    className:
-      "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-50",
-    Icon: TriangleAlert,
-  },
-};
-
-export default AnnouncementContent;

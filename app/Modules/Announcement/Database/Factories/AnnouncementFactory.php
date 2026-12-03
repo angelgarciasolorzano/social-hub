@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Announcement\Database\Factories;
 
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Override;
@@ -35,7 +37,8 @@ class AnnouncementFactory extends Factory
     }
 
     /**
-     * Define the model's default state: an active, dismissible toast for everyone, without a button.
+     * Define the model's default state: an active toast for everyone written in Spanish, without a
+     * button.
      *
      * @return array<string, mixed>
      *
@@ -44,16 +47,17 @@ class AnnouncementFactory extends Factory
     public function definition(): array
     {
         return [
-            'title' => fake()->sentence(4),
-            'body' => '<p>'.fake()->paragraph().'</p>',
+            'source_locale' => PreferredLocale::SPANISH,
+            'title' => [PreferredLocale::SPANISH->value => fake()->sentence(4)],
+            'body' => [PreferredLocale::SPANISH->value => '<p>'.fake()->paragraph().'</p>'],
             'type' => fake()->randomElement(AnnouncementType::cases()),
+            'category' => AnnouncementCategory::Feature,
             'audience' => AnnouncementAudience::All,
             'display' => AnnouncementDisplay::Toast,
             'starts_at' => now()->subDays(random_int(1, 5)),
             'ends_at' => now()->addDays(random_int(1, 10)),
             'button_label' => null,
             'button_url' => null,
-            'is_dismissible' => true,
             'created_by' => User::factory(),
         ];
     }
@@ -115,18 +119,8 @@ class AnnouncementFactory extends Factory
     public function withButton(): static
     {
         return $this->state(fn (): array => [
-            'button_label' => 'Más información',
+            'button_label' => [PreferredLocale::SPANISH->value => 'Más información'],
             'button_url' => 'https://'.fake()->domainName().'/'.fake()->slug(),
-        ]);
-    }
-
-    /**
-     * An announcement the user cannot dismiss.
-     */
-    public function notDismissible(): static
-    {
-        return $this->state(fn (): array => [
-            'is_dismissible' => false,
         ]);
     }
 
@@ -138,6 +132,77 @@ class AnnouncementFactory extends Factory
         return $this->state(fn (): array => [
             'display' => AnnouncementDisplay::Dialog,
         ]);
+    }
+
+    /**
+     * An announcement shown as a card in the bottom corner of every page.
+     */
+    public function asCard(): static
+    {
+        return $this->state(fn (): array => [
+            'display' => AnnouncementDisplay::Card,
+        ]);
+    }
+
+    /**
+     * An announcement shown as a card at the top of the home feed.
+     */
+    public function asFeedCard(): static
+    {
+        return $this->state(fn (): array => [
+            'display' => AnnouncementDisplay::Feed,
+        ]);
+    }
+
+    /**
+     * An announcement shown as the guest banner of the landing page, which always targets everyone.
+     */
+    public function asBanner(): static
+    {
+        return $this->state(fn (): array => [
+            'display' => AnnouncementDisplay::Banner,
+            'audience' => AnnouncementAudience::All,
+        ]);
+    }
+
+    /**
+     * An announcement filed under the given category.
+     */
+    public function ofCategory(AnnouncementCategory $announcementCategory): static
+    {
+        return $this->state(fn (): array => [
+            'category' => $announcementCategory,
+        ]);
+    }
+
+    /**
+     * An announcement written in the given language, with the default texts moved to it.
+     */
+    public function sourceLocale(PreferredLocale $preferredLocale): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'source_locale' => $preferredLocale,
+            ...array_map(
+                fn (mixed $translations): mixed => \is_array($translations) && count($translations) === 1
+                    ? [$preferredLocale->value => reset($translations)]
+                    : $translations,
+                array_intersect_key($attributes, array_flip(['title', 'body', 'button_label'])),
+            ),
+        ]);
+    }
+
+    /**
+     * An announcement with a translation into the given language.
+     *
+     * @param  array{title: string, body: string, button_label?: string}  $texts
+     */
+    public function withTranslation(PreferredLocale $preferredLocale, array $texts): static
+    {
+        return $this->afterMaking(function (Announcement $announcement) use ($preferredLocale, $texts): void {
+            foreach ($texts as $attribute => $text) {
+                $announcement->setTranslation($attribute, $preferredLocale->value, $text);
+            }
+        });
     }
 
     /**

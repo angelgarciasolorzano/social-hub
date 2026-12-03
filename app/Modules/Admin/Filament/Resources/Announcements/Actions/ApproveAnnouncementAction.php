@@ -11,8 +11,11 @@ use App\Support\Translation\TranslatedText;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
+use Filament\Schemas\Components\Callout;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use LogicException;
 
 class ApproveAnnouncementAction
@@ -31,6 +34,10 @@ class ApproveAnnouncementAction
             ->successNotificationTitle(TranslatedText::of('admin/announcements.notifications.approved.title'))
             ->failureNotificationTitle(TranslatedText::of('admin/announcements.actions.review_action_failed'))
             ->schema([
+                Callout::make(TranslatedText::of('admin/announcements.form.overlapping_slot_heading'))
+                    ->description(fn (Announcement $record): ?HtmlString => self::overlapWarning($record))
+                    ->warning()
+                    ->visible(fn (Announcement $record): bool => self::overlapWarning($record) instanceof HtmlString),
                 Hidden::make('expected_submission_review_id')
                     ->default(fn (Announcement $record): ?int => self::latestSubmissionReview($record)?->id)
                     ->required(),
@@ -58,5 +65,25 @@ class ApproveAnnouncementAction
                 $record->refresh();
                 $action->success();
             });
+    }
+
+    /**
+     * A warning naming the announcements this one would compete with for its presentation once approved, so the
+     * reviewer knows before approving; it never blocks the approval. The titles are escaped and shown in bold.
+     */
+    private static function overlapWarning(Announcement $announcement): ?HtmlString
+    {
+        $overlappingAnnouncements = $announcement->overlappingAnnouncements();
+
+        if ($overlappingAnnouncements->isEmpty()) {
+            return null;
+        }
+
+        return new HtmlString(trans_choice('admin/announcements.actions.approve.overlap_warning', $overlappingAnnouncements->count(), [
+            'titles' => $overlappingAnnouncements
+                ->map(fn (Announcement $overlappingAnnouncement): string => '<strong>'.e($overlappingAnnouncement->title).'</strong>')
+                ->implode(', '),
+            'display' => e(Str::lower($announcement->display->label())),
+        ]));
     }
 }

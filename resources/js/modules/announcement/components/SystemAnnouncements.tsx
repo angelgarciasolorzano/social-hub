@@ -1,111 +1,54 @@
-import { type CSSProperties, type JSX, useEffect, useMemo, useRef } from "react";
+import type { JSX } from "react";
 
-import { toast } from "sonner";
-
+import AnnouncementCornerCard from "@/modules/announcement/components/AnnouncementCornerCard";
 import AnnouncementDialog from "@/modules/announcement/components/AnnouncementDialog";
-import AnnouncementToast from "@/modules/announcement/components/AnnouncementToast";
+import AnnouncementStack from "@/modules/announcement/components/AnnouncementStack";
 import { useAnnouncementDismiss } from "@/modules/announcement/hooks/useAnnouncementDismiss";
-import { useGuestDismissalSync } from "@/modules/announcement/hooks/useGuestDismissalSync";
-import type { Announcement } from "@/modules/announcement/types/announcement";
-
-import { Toaster } from "@/shared/components/shadcn/ui/sonner";
-
-const ANNOUNCEMENT_TOASTER_ID = "announcements";
-
-const MAX_VISIBLE_ANNOUNCEMENTS = 3;
-
-const announcementToasterStyle = { "--width": "min(40rem, calc(100vw - 2rem))" } as CSSProperties;
 
 interface SystemAnnouncementsProps {
-  initialAnnouncements: Announcement[];
-  initialIsAuthenticated: boolean;
+  initialPageProps: Record<string, unknown>;
 }
 
-/**
- * The system announcements of every page: toasts stacked in their own collapsed toaster, separate from the flash
- * toaster, and dialogs one at a time in the server's order (the most severe first); closing one shows the next.
- * Toasts wait while a dialog is open, since the toaster would otherwise be drawn above the dialog's backdrop.
- */
-function SystemAnnouncements({
-  initialAnnouncements,
-  initialIsAuthenticated,
-}: SystemAnnouncementsProps): JSX.Element {
-  const {
-    closeAnnouncement,
-    dialogAnnouncements,
-    dismissingAnnouncementIds,
-    isAuthenticated,
-    toastAnnouncements,
-  } = useAnnouncementDismiss(initialAnnouncements, initialIsAuthenticated);
+function SystemAnnouncements(props: SystemAnnouncementsProps): JSX.Element | null {
+  const { initialPageProps } = props;
 
-  const shownDialogAnnouncement = dialogAnnouncements.at(0);
+  const { announcementsByDisplay, closeAnnouncement, closeAnnouncements, t } =
+    useAnnouncementDismiss(initialPageProps);
 
-  const shownToastAnnouncements = useMemo<Announcement[]>(
-    () => (shownDialogAnnouncement === undefined ? toastAnnouncements : []),
-    [shownDialogAnnouncement, toastAnnouncements],
-  );
+  const shownDialogAnnouncement = announcementsByDisplay.dialog.at(0);
 
-  useGuestDismissalSync(isAuthenticated);
-
-  const shownToastIdsRef = useRef<Set<string>>(new Set<string>());
-
-  useEffect(() => {
-    const visibleToastIds = new Set<string>(
-      shownToastAnnouncements.map((announcement) => announcementToastId(announcement)),
+  if (shownDialogAnnouncement !== undefined) {
+    return (
+      <AnnouncementDialog
+        announcement={shownDialogAnnouncement}
+        key={shownDialogAnnouncement.id}
+        onClose={closeAnnouncement}
+        t={t}
+      />
     );
+  }
 
-    for (const shownToastId of shownToastIdsRef.current) {
-      if (!visibleToastIds.has(shownToastId)) {
-        toast.dismiss(shownToastId);
-      }
-    }
-
-    for (const announcement of [...shownToastAnnouncements].reverse()) {
-      toast.custom(
-        () => (
-          <AnnouncementToast
-            announcement={announcement}
-            isDismissing={dismissingAnnouncementIds.includes(announcement.id)}
-            onDismiss={closeAnnouncement}
-          />
-        ),
-        {
-          dismissible: false,
-          duration: Infinity,
-          id: announcementToastId(announcement),
-          toasterId: ANNOUNCEMENT_TOASTER_ID,
-        },
-      );
-    }
-
-    shownToastIdsRef.current = visibleToastIds;
-  }, [closeAnnouncement, dismissingAnnouncementIds, shownToastAnnouncements]);
+  const shownCornerCard = announcementsByDisplay.card.at(0);
 
   return (
     <>
-      <Toaster
-        containerAriaLabel="Avisos del sistema"
-        expand={false}
-        id={ANNOUNCEMENT_TOASTER_ID}
-        position="top-center"
-        style={announcementToasterStyle}
-        toastOptions={{ className: "w-(--width)", unstyled: true }}
-        visibleToasts={MAX_VISIBLE_ANNOUNCEMENTS}
+      <AnnouncementStack
+        announcements={announcementsByDisplay.toast}
+        onClose={closeAnnouncement}
+        onCloseAll={closeAnnouncements}
+        t={t}
       />
 
-      {shownDialogAnnouncement !== undefined && (
-        <AnnouncementDialog
-          announcement={shownDialogAnnouncement}
-          key={shownDialogAnnouncement.id}
+      {shownCornerCard !== undefined && (
+        <AnnouncementCornerCard
+          announcement={shownCornerCard}
+          key={shownCornerCard.id}
           onClose={closeAnnouncement}
+          t={t}
         />
       )}
     </>
   );
-}
-
-function announcementToastId(announcement: Announcement): string {
-  return `announcement-${String(announcement.id)}`;
 }
 
 export default SystemAnnouncements;

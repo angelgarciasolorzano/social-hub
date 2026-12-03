@@ -10,9 +10,20 @@ use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
-use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
+use App\User\Enums\PreferredLocale;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * The title of an announcement in Spanish, the language every seeded announcement is written in.
+ */
+function spanishTitleOf(Announcement $announcement): string
+{
+    $title = $announcement->getTranslation('title', PreferredLocale::SPANISH->value);
+
+    return is_string($title) ? $title : '';
+}
 
 it('seeds scheduled, running and expired examples as approved announcements', function (): void {
     $this->seed(AnnouncementSeeder::class);
@@ -32,10 +43,10 @@ it('seeds all workflow states with matching chronological history and distinct r
 
     $this->seed(AnnouncementSeeder::class);
 
-    $draftAnnouncement = Announcement::query()->where('title', AnnouncementSeeder::DRAFT_WORKFLOW_TITLE)->sole();
-    $pendingAnnouncement = Announcement::query()->where('title', AnnouncementSeeder::PENDING_REVIEW_WORKFLOW_TITLE)->sole();
-    $approvedAnnouncement = Announcement::query()->where('title', AnnouncementSeeder::APPROVED_WORKFLOW_TITLE)->sole();
-    $rejectedAnnouncement = Announcement::query()->where('title', AnnouncementSeeder::REJECTED_WORKFLOW_TITLE)->sole();
+    $draftAnnouncement = Announcement::query()->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::DRAFT_WORKFLOW_TITLE)->sole();
+    $pendingAnnouncement = Announcement::query()->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::PENDING_REVIEW_WORKFLOW_TITLE)->sole();
+    $approvedAnnouncement = Announcement::query()->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::APPROVED_WORKFLOW_TITLE)->sole();
+    $rejectedAnnouncement = Announcement::query()->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::REJECTED_WORKFLOW_TITLE)->sole();
 
     expect($draftAnnouncement->status)->toBe(AnnouncementStatus::Draft)
         ->and($draftAnnouncement->reviews)
@@ -82,7 +93,7 @@ it('seeds all workflow states with matching chronological history and distinct r
 it('seeds the running announcement for users without two-factor with a button', function (): void {
     $this->seed(AnnouncementSeeder::class);
 
-    $announcement = Announcement::query()->where('title', AnnouncementSeeder::TWO_FACTOR_TITLE)->sole();
+    $announcement = Announcement::query()->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::TWO_FACTOR_TITLE)->sole();
 
     expect($announcement->isRunning())->toBeTrue()
         ->and($announcement->status)->toBe(AnnouncementStatus::Approved)
@@ -93,18 +104,53 @@ it('seeds the running announcement for users without two-factor with a button', 
 it('shows the announcement for users without two-factor as a dialog and keeps running toasts', function (): void {
     $this->seed(AnnouncementSeeder::class);
 
-    expect(Announcement::query()->where('title', AnnouncementSeeder::TWO_FACTOR_TITLE)->sole()->display)->toBe(AnnouncementDisplay::Dialog)
+    expect(Announcement::query()->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::TWO_FACTOR_TITLE)->sole()->display)->toBe(AnnouncementDisplay::Dialog)
         ->and(Announcement::query()->running()->where('display', AnnouncementDisplay::Toast)->exists())->toBeTrue();
 });
 
-it('shows every critical sample as a dialog and every other one as a toast', function (): void {
+it('shows a guest only the fixed banner', function (): void {
     $this->seed(AnnouncementSeeder::class);
 
-    $mismatched = Announcement::query()
-        ->get()
-        ->filter(fn (Announcement $announcement): bool => ($announcement->type === AnnouncementType::Critical) !== ($announcement->display === AnnouncementDisplay::Dialog));
+    expect(Announcement::shownTo(null)->map(spanishTitleOf(...))->all())->toBe([AnnouncementSeeder::GUEST_BANNER_TITLE]);
+});
 
-    expect($mismatched)->toBeEmpty();
+it('shows a user without two-factor the dialog, the feed card, the corner card and two toasts', function (): void {
+    $this->seed(AnnouncementSeeder::class);
+
+    $shownAnnouncements = Announcement::shownTo(createUser());
+
+    expect($shownAnnouncements->countBy(fn (Announcement $announcement): string => $announcement->display->value)->sortKeys()->all())
+        ->toBe(['card' => 1, 'dialog' => 1, 'feed' => 1, 'toast' => 2])
+        ->and($shownAnnouncements->map(spanishTitleOf(...))->all())
+        ->toContain(AnnouncementSeeder::TWO_FACTOR_TITLE, AnnouncementSeeder::NEWS_CARD_TITLE, AnnouncementSeeder::CORNER_CARD_TITLE, AnnouncementSeeder::APPROVED_WORKFLOW_TITLE);
+});
+
+it('never runs two approved announcements with the same title', function (): void {
+    $this->seed(AnnouncementSeeder::class);
+
+    $runningTitles = Announcement::query()
+        ->running()
+        ->where('status', AnnouncementStatus::Approved->value)
+        ->get()
+        ->pluck('title');
+
+    expect($runningTitles->duplicates())->toBeEmpty();
+});
+
+it('seeds the duplicates as drafts that start after they were copied and never end', function (): void {
+    $this->seed(AnnouncementSeeder::class);
+
+    $duplicates = Announcement::query()
+        ->whereNull('ends_at')
+        ->where('status', AnnouncementStatus::Draft->value)
+        ->whereNot(fn (Builder $builder): Builder => $builder->whereJsonContainsLocale('title', 'es', AnnouncementSeeder::DRAFT_WORKFLOW_TITLE))
+        ->get();
+
+    expect($duplicates)->not->toBeEmpty()
+        ->and($duplicates->every(fn (Announcement $announcement): bool => Announcement::query()
+            ->whereJsonContainsLocale('title', 'es', $announcement->title)
+            ->whereKeyNot($announcement->id)
+            ->exists()))->toBeTrue();
 });
 
 it('points every internal button to an existing page', function (): void {
@@ -118,12 +164,6 @@ it('points every internal button to an existing page', function (): void {
     foreach ($announcements as $announcement) {
         expect($this->get((string) $announcement->button_url)->status())->not->toBe(404);
     }
-});
-
-it('seeds a running announcement that users cannot dismiss', function (): void {
-    $this->seed(AnnouncementSeeder::class);
-
-    expect(Announcement::query()->running()->where('is_dismissible', false)->exists())->toBeTrue();
 });
 
 it('credits the seeded announcements to an administrator', function (): void {
@@ -157,4 +197,26 @@ it('does nothing when announcements already exist', function (): void {
 
     expect(Announcement::query()->count())->toBe($announcementCount)
         ->and(AnnouncementReview::query()->count())->toBe($reviewCount);
+});
+
+it('shows an English-speaking user the translated announcements and the untranslated toast in Spanish', function (): void {
+    $this->seed(AnnouncementSeeder::class);
+    app()->setLocale(PreferredLocale::ENGLISH->value);
+
+    $shownAnnouncements = Announcement::shownTo(createUser())->keyBy(spanishTitleOf(...));
+    $announcement = Announcement::shownTo(null)->sole();
+
+    expect($announcement->title)->toBe('Connect with your friends on social-hub')
+        ->and($announcement->displayedLocale())->toBe('en')
+        ->and($shownAnnouncements->get(AnnouncementSeeder::NEWS_CARD_TITLE)?->title)->toBe('Posts with several images are coming')
+        ->and($shownAnnouncements->get(AnnouncementSeeder::TWO_FACTOR_TITLE)?->title)->toBe('Turn on two-step verification')
+        ->and($shownAnnouncements->get(AnnouncementSeeder::TWO_FACTOR_TITLE)?->button_label)->toBe('Turn on now')
+        ->and($shownAnnouncements->get(AnnouncementSeeder::APPROVED_WORKFLOW_TITLE)?->title)->toBe(AnnouncementSeeder::APPROVED_WORKFLOW_TITLE)
+        ->and($shownAnnouncements->get(AnnouncementSeeder::APPROVED_WORKFLOW_TITLE)?->displayedLocale())->toBe('es');
+});
+
+it('writes every seeded announcement in Spanish', function (): void {
+    $this->seed(AnnouncementSeeder::class);
+
+    expect(Announcement::query()->where('source_locale', '!=', PreferredLocale::SPANISH->value)->exists())->toBeFalse();
 });

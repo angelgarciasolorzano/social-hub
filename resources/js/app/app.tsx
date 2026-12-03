@@ -9,10 +9,7 @@ import "dayjs/locale/es";
 import relativeTime from "dayjs/plugin/relativeTime";
 
 import SystemAnnouncements from "@/modules/announcement/components/SystemAnnouncements";
-import {
-  isAuthenticatedPage,
-  sharedAnnouncementsOf,
-} from "@/modules/announcement/hooks/useAnnouncementDismiss";
+import { isAuthenticatedPage } from "@/modules/announcement/hooks/useAnnouncementDismiss";
 import AuthCardLayout from "@/modules/auth/layouts/AuthCardLayout";
 import NotificationRealtimeListener from "@/modules/notification/components/NotificationRealtimeListener";
 import SettingLayout from "@/modules/setting/shared/layouts/SettingLayout";
@@ -80,10 +77,7 @@ void createInertiaApp({
           initialUserId={authenticatedUserId}
         />
 
-        <SystemAnnouncements
-          initialAnnouncements={sharedAnnouncementsOf(page.props)}
-          initialIsAuthenticated={isAuthenticatedPage(page.props)}
-        />
+        <SystemAnnouncements initialPageProps={page.props} />
 
         {app}
 

@@ -5,12 +5,14 @@ declare(strict_types=1);
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Database\Factories\AnnouncementReviewFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
+use App\User\Enums\PreferredLocale;
 use Carbon\CarbonImmutable;
 
 /**
@@ -43,7 +45,6 @@ it('reads a new announcement status as draft', function (): void {
         'audience',
         'starts_at',
         'ends_at',
-        'is_dismissible',
     ]);
     $announcement = Announcement::query()->create($attributes)->refresh();
 
@@ -96,12 +97,11 @@ it('returns no review actor after that user is deleted', function (): void {
     expect($announcementReview->refresh()->reviewedBy)->toBeNull();
 });
 
-it('creates a dismissible toast for everyone that is active now by default', function (): void {
+it('creates a toast for everyone that is active now by default', function (): void {
     $announcement = announcementFactory()->createOne();
 
     expect($announcement->audience)->toBe(AnnouncementAudience::All)
         ->and($announcement->display)->toBe(AnnouncementDisplay::Toast)
-        ->and($announcement->is_dismissible)->toBeTrue()
         ->and($announcement->button_label)->toBeNull()
         ->and($announcement->starts_at->isPast())->toBeTrue()
         ->and($announcement->ends_at?->isFuture())->toBeTrue()
@@ -120,12 +120,11 @@ it('creates each state with coherent dates', function (AnnouncementFactory $anno
     'expired' => [fn (): AnnouncementFactory => announcementFactory()->expired(), true, true],
 ]);
 
-it('applies the button, dismissible, audience, type and author states', function (): void {
+it('applies the button, audience, type and author states', function (): void {
     $user = createUser();
 
     $announcement = announcementFactory()
         ->withButton()
-        ->notDismissible()
         ->forAudience(AnnouncementAudience::WithoutTwoFactor)
         ->ofType(AnnouncementType::Critical)
         ->createdBy($user)
@@ -134,7 +133,6 @@ it('applies the button, dismissible, audience, type and author states', function
 
     expect($announcement->button_label)->not->toBeNull()
         ->and($announcement->button_url)->toStartWith('https://')
-        ->and($announcement->is_dismissible)->toBeFalse()
         ->and($announcement->audience)->toBe(AnnouncementAudience::WithoutTwoFactor)
         ->and($announcement->type)->toBe(AnnouncementType::Critical)
         ->and($announcement->creator?->is($user))->toBeTrue();
@@ -145,9 +143,40 @@ it('shows an announcement as a dialog with the asDialog state', function (): voi
 });
 
 it('reads an announcement created without display as a toast', function (): void {
-    $attributes = announcementFactory()->makeOne()->only(['title', 'body', 'type', 'audience', 'starts_at', 'ends_at', 'is_dismissible']);
+    $attributes = announcementFactory()->makeOne()->only(['title', 'body', 'type', 'audience', 'starts_at', 'ends_at']);
 
     expect(Announcement::query()->create($attributes)->refresh()->display)->toBe(AnnouncementDisplay::Toast);
+});
+
+it('reads an announcement created without category as a new feature', function (): void {
+    $attributes = announcementFactory()->makeOne()->only(['title', 'body', 'type', 'audience', 'starts_at', 'ends_at']);
+
+    expect(Announcement::query()->create($attributes)->refresh()->category)->toBe(AnnouncementCategory::Feature);
+});
+
+it('casts each persisted category to its enum', function (AnnouncementCategory $announcementCategory): void {
+    expect(announcementFactory()->ofCategory($announcementCategory)->createOne()->refresh()->category)->toBe($announcementCategory);
+})->with(AnnouncementCategory::cases());
+
+it('rejects a category outside the enum', function (): void {
+    $announcement = announcementFactory()->createOne();
+
+    expect(fn (): bool => $announcement->forceFill(['category' => 'news'])->save())->toThrow(ValueError::class);
+});
+
+it('shows an announcement as a corner card with the asCard state', function (): void {
+    expect(announcementFactory()->asCard()->createOne()->refresh()->display)->toBe(AnnouncementDisplay::Card);
+});
+
+it('shows an announcement as a guest banner for everyone with the asBanner state', function (): void {
+    $announcement = announcementFactory()
+        ->forAudience(AnnouncementAudience::Authenticated)
+        ->asBanner()
+        ->createOne()
+        ->refresh();
+
+    expect($announcement->display)->toBe(AnnouncementDisplay::Banner)
+        ->and($announcement->audience)->toBe(AnnouncementAudience::All);
 });
 
 it('rejects a display outside the enum', function (): void {
@@ -175,4 +204,55 @@ it('returns no creator once the author is deleted', function (): void {
 
     expect($announcement->refresh()->creator)->toBeNull()
         ->and($announcement->created_by)->toBeNull();
+});
+
+it('reads the translation of the application language and falls back to the language it was written in', function (): void {
+    app()->setLocale(PreferredLocale::ENGLISH->value);
+    $translatedAnnouncement = announcementFactory()
+        ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Scheduled maintenance', 'body' => '<p>Tonight.</p>'])
+        ->createOne(['title' => ['es' => 'Mantenimiento programado']])
+        ->refresh();
+    $untranslatedAnnouncement = announcementFactory()->createOne(['title' => ['es' => 'Solo en español']])->refresh();
+
+    expect($translatedAnnouncement->title)->toBe('Scheduled maintenance')
+        ->and($translatedAnnouncement->safeBodyHtml())->toContain('Tonight.')
+        ->and($translatedAnnouncement->displayedLocale())->toBe('en')
+        ->and($translatedAnnouncement->missingLocales())
+        ->toBeEmpty()
+        ->and($untranslatedAnnouncement->title)->toBe('Solo en español')
+        ->and($untranslatedAnnouncement->displayedLocale())->toBe('es')
+        ->and($untranslatedAnnouncement->missingLocales())->toBe([PreferredLocale::ENGLISH]);
+});
+
+it('shows the original text for a language the application does not have', function (): void {
+    $announcement = announcementFactory()->createOne(['title' => ['es' => 'Hola']])->refresh();
+
+    app()->setLocale('fr');
+
+    expect($announcement->title)->toBe('Hola')
+        ->and($announcement->displayedLocale())->toBe('es');
+});
+
+it('stores a single text in the language the announcement was written in and keeps a missing button label null', function (): void {
+    app()->setLocale(PreferredLocale::SPANISH->value);
+    $announcement = announcementFactory()->sourceLocale(PreferredLocale::ENGLISH)->createOne()->refresh();
+
+    $announcement->update(['title' => 'Release notes', 'button_label' => null]);
+    $announcement->refresh();
+
+    expect($announcement->source_locale)->toBe(PreferredLocale::ENGLISH)
+        ->and($announcement->getTranslations('title'))->toBe(['en' => 'Release notes'])
+        ->and($announcement->title)->toBe('Release notes')
+        ->and($announcement->button_label)->toBeNull()
+        ->and($announcement->getTranslatedLocales('body'))->toBe(['en']);
+});
+
+it('replaces every stored translation with the ones it receives', function (): void {
+    $announcement = announcementFactory()
+        ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Maintenance', 'body' => '<p>Tonight.</p>'])
+        ->createOne(['title' => ['es' => 'Mantenimiento']]);
+
+    $announcement->update(['title' => ['es' => 'Mantenimiento nocturno']]);
+
+    expect($announcement->refresh()->getTranslations('title'))->toBe(['es' => 'Mantenimiento nocturno']);
 });

@@ -29,7 +29,7 @@ class ActivityLogsTable
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['causer', 'subject']))
-            ->deferLoading($deferLoading)
+            ->lazyLoaded($deferLoading)
             ->loadingSkeleton()
             ->columns([
                 TextColumn::make('created_at')
@@ -82,7 +82,7 @@ class ActivityLogsTable
     {
         return Filter::make('causer')
             ->label(TranslatedText::of('admin/activity-log.table.performed_by'))
-            ->schema([
+            ->form([
                 Select::make('causer_id')
                     ->label(TranslatedText::of('admin/activity-log.table.performed_by'))
                     ->searchable()
@@ -106,7 +106,7 @@ class ActivityLogsTable
     {
         return Filter::make('created_at')
             ->label(TranslatedText::of('admin/common.fields.date'))
-            ->schema([
+            ->form([
                 DatePicker::make('created_from')->label(TranslatedText::of('admin/common.filters.from')),
                 DatePicker::make('created_until')->label(TranslatedText::of('admin/common.filters.until')),
             ])

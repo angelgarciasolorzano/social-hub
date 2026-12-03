@@ -27,8 +27,8 @@ function runAnnouncementMigration(string $command): void
 function insertAnnouncement(array $attributes = []): int
 {
     return DB::table('announcements')->insertGetId([
-        'title' => 'Mantenimiento programado',
-        'body' => '<p>El sitio estará en mantenimiento.</p>',
+        'title' => json_encode(['es' => 'Mantenimiento programado'], JSON_THROW_ON_ERROR),
+        'body' => json_encode(['es' => '<p>El sitio estará en mantenimiento.</p>'], JSON_THROW_ON_ERROR),
         'type' => 'info',
         'audience' => 'all',
         'starts_at' => now(),
@@ -71,10 +71,20 @@ it('drops both tables on rollback and recreates them with their indexes', functi
     }
 });
 
-it('makes announcements dismissible by default', function (): void {
-    $announcementId = insertAnnouncement();
+it('drops the dismissible flag, and restores it as dismissible for the existing announcements on rollback', function (): void {
+    $migrationPath = __DIR__.'/../../Database/Migrations/2026_11_30_193811_drop_is_dismissible_from_announcements_table.php';
 
-    expect(DB::table('announcements')->where('id', $announcementId)->value('is_dismissible'))->toBe(1);
+    try {
+        expect(Schema::hasColumn('announcements', 'is_dismissible'))->toBeFalse();
+
+        $announcementId = insertAnnouncement();
+
+        Artisan::call('migrate:rollback', ['--path' => $migrationPath, '--realpath' => true]);
+
+        expect(DB::table('announcements')->where('id', $announcementId)->value('is_dismissible'))->toBe(1);
+    } finally {
+        Artisan::call('migrate:fresh');
+    }
 });
 
 it('rejects a second dismissal of the same announcement by the same user', function (): void {

@@ -10,12 +10,14 @@ use App\Modules\Admin\Filament\Resources\Announcements\Pages\EditAnnouncement;
 use App\Modules\Admin\Filament\Resources\Announcements\Pages\ListAnnouncements;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
+use App\User\Enums\PreferredLocale;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
@@ -130,7 +132,7 @@ describe('with the announcements manager role', function (): void {
 
         $testable = editAnnouncementPage($announcement)->assertOk();
 
-        expect($testable->get('data.title'))->toBe($announcement->title)
+        expect($testable->get('data.title.es'))->toBe($announcement->title)
             ->and($testable->get('data.has_button'))->toBeTrue()
             ->and($testable->get('data.button_url'))->toBe($announcement->button_url)
             ->and(editPageShowsDeleteAction($testable))->toBeTrue();
@@ -146,7 +148,7 @@ describe('with the announcements manager role', function (): void {
         $announcement = editAnnouncementFactory()->ofType(AnnouncementType::Info)->createOne();
 
         editAnnouncementPage($announcement)
-            ->set('data.title', 'Título corregido')
+            ->set('data.title.es', 'Título corregido')
             ->set('data.type', AnnouncementType::Critical->value)
             ->call('save')
             ->assertHasNoErrors();
@@ -281,7 +283,7 @@ describe('with the announcements manager role', function (): void {
         }
 
         editAnnouncementPage($announcement)
-            ->set('data.title', 'Título actualizado')
+            ->set('data.title.es', 'Título actualizado')
             ->set('data.image', [UploadedFile::fake()->image('combined-banner.jpg')])
             ->call('save')
             ->assertHasNoErrors();
@@ -330,9 +332,9 @@ describe('with the announcements manager role', function (): void {
         $announcement = editAnnouncementFactory()->createOne();
 
         editAnnouncementPage($announcement)
-            ->set('data.title', '')
+            ->set('data.title.es', '')
             ->call('save')
-            ->assertHasErrors(['data.title']);
+            ->assertHasErrors(['data.title.es']);
 
         expect($announcement->refresh()->title)->not->toBeEmpty()
             ->and(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty();
@@ -364,9 +366,68 @@ describe('with the announcements manager role', function (): void {
             ->and($announcement->type)->toBe(AnnouncementType::Info);
     });
 
-    it('does not count the announcement being edited as an overlapping dialog', function (): void {
+    it('changes the category and sends an approved announcement back to review', function (): void {
+        $announcement = editAnnouncementFactory()->createOne();
+
+        editAnnouncementPage($announcement)
+            ->assertSet('data.category', AnnouncementCategory::Feature->value)
+            ->set('data.category', AnnouncementCategory::Security->value)
+            ->assertSee('Changes need approval')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect($announcement->refresh()->category)->toBe(AnnouncementCategory::Security)
+            ->and($announcement->status)->toBe(AnnouncementStatus::InReview);
+    });
+
+    it('does not count the announcement being edited as an overlapping one', function (): void {
         $announcement = editAnnouncementFactory()->asDialog()->createOne(['ends_at' => null]);
 
-        editAnnouncementPage($announcement)->assertDontSee('other dialog');
+        editAnnouncementPage($announcement)->assertDontSee('This announcement might not be shown');
+    });
+
+    it('shows every translation in its own tab whatever the language of the panel', function (PreferredLocale $preferredLocale): void {
+        $originalLocale = app()->getLocale();
+
+        try {
+            app()->setLocale($preferredLocale->value);
+            $announcement = editAnnouncementFactory()
+                ->withButton()
+                ->withTranslation(PreferredLocale::ENGLISH, [
+                    'title' => 'Scheduled maintenance',
+                    'body' => '<p>Tonight.</p>',
+                    'button_label' => 'Learn more',
+                ])
+                ->createOne(['title' => ['es' => 'Mantenimiento programado']]);
+
+            $testable = editAnnouncementPage($announcement)->assertOk();
+
+            expect($testable->get('data.source_locale'))->toBe(PreferredLocale::SPANISH->value)
+                ->and($testable->get('data.title.es'))->toBe('Mantenimiento programado')
+                ->and($testable->get('data.title.en'))->toBe('Scheduled maintenance')
+                ->and($testable->get('data.button_label.es'))->toBe('Más información')
+                ->and($testable->get('data.button_label.en'))->toBe('Learn more');
+        } finally {
+            app()->setLocale($originalLocale);
+        }
+    })->with(PreferredLocale::cases());
+
+    it('removes a translation whose tab is emptied and sends an approved announcement back to review', function (): void {
+        $announcement = editAnnouncementFactory()
+            ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Scheduled maintenance', 'body' => '<p>Tonight.</p>'])
+            ->createOne();
+
+        editAnnouncementPage($announcement)
+            ->set('data.title.en', '')
+            ->set('data.body.en', '')
+            ->assertSee('Changes need approval')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $announcement->refresh();
+
+        expect($announcement->getTranslatedLocales('title'))->toBe(['es'])
+            ->and($announcement->getTranslatedLocales('body'))->toBe(['es'])
+            ->and($announcement->status)->toBe(AnnouncementStatus::InReview);
     });
 });

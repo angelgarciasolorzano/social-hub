@@ -13,8 +13,8 @@ use App\User\Models\User;
 
 /**
  * Administrators manage announcements from the Admin panel with the announcements permissions;
- * bulk deletion and restoring do not exist. In the application, a user may dismiss an
- * announcement that is dismissible and currently shown to them.
+ * bulk deletion and restoring do not exist. In the application, a user may dismiss any
+ * announcement currently available to them.
  */
 final class AnnouncementPolicy
 {
@@ -106,12 +106,12 @@ final class AnnouncementPolicy
     }
 
     /**
-     * A user may dismiss a dismissible announcement that is running for their audience;
-     * dismissing it again is allowed so a repeated request stays harmless.
+     * A user may dismiss any announcement available to them: approved, running, for their audience and in a
+     * presentation signed-in users see (never the guest banner). Dismissing it again is allowed so a repeated
+     * request stays harmless.
      */
     public function dismiss(User $authenticatedUser, Announcement $announcement): bool
     {
-        return $announcement->is_dismissible
-            && Announcement::query()->dismissibleBy($authenticatedUser)->whereKey($announcement->getKey())->exists();
+        return Announcement::query()->availableTo($authenticatedUser)->whereKey($announcement->getKey())->exists();
     }
 }

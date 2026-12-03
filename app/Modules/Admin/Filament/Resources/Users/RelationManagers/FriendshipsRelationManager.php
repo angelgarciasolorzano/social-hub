@@ -199,7 +199,7 @@ class FriendshipsRelationManager extends RelationManager
                     ->query(fn (Builder $query, array $data): Builder => $this->filterByOtherUserAccount($query, \is_string($data['value'] ?? null) ? AccountStatus::tryFrom($data['value']) : null)),
                 Filter::make('date')
                     ->label(TranslatedText::of('admin/users.relations.friendships.filters.date'))
-                    ->schema([
+                    ->form([
                         DatePicker::make('date_from')->label(TranslatedText::of('admin/users.relations.friendships.filters.date_from')),
                         DatePicker::make('date_until')->label(TranslatedText::of('admin/users.relations.friendships.filters.date_until')),
                     ])

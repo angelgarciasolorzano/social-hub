@@ -7,7 +7,9 @@ use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\User\Enums\PreferredLocale;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -45,11 +47,11 @@ function countAnnouncementQueriesOnHome(TestCase $testCase): int
     return count($announcementQueries);
 }
 
-it('shares only the announcements for everyone with a guest on the login page', function (): void {
-    $announcement = sharedAnnouncementFactory()->forAudience(AnnouncementAudience::All)->createOne();
+it('shares only the running banner with a guest on the login page', function (): void {
+    $announcement = sharedAnnouncementFactory()->asBanner()->createOne();
+    sharedAnnouncementFactory()->forAudience(AnnouncementAudience::All)->createOne();
     sharedAnnouncementFactory()->forAudience(AnnouncementAudience::Authenticated)->createOne();
-    sharedAnnouncementFactory()->forAudience(AnnouncementAudience::WithoutTwoFactor)->createOne();
-    sharedAnnouncementFactory()->expired()->createOne();
+    sharedAnnouncementFactory()->asBanner()->expired()->createOne();
 
     $this->get(route('login'))
         ->assertOk()
@@ -57,12 +59,15 @@ it('shares only the announcements for everyone with a guest on the login page', 
             ->has('announcements', 1)
             ->where('announcements.0.id', $announcement->id)
             ->has('announcements.0', fn (Assert $assert): Assert => $assert
-                ->hasAll(['id', 'title', 'bodyHtml', 'type', 'display', 'buttonLabel', 'buttonUrl', 'isDismissible', 'imageUrl'])
+                ->hasAll(['id', 'locale', 'title', 'bodyHtml', 'type', 'category', 'display', 'buttonLabel', 'buttonUrl', 'imageUrl'])
+                ->missing('isDismissible')
             )
         );
 });
 
 it('shares only approved announcements with guests and signed-in users', function (AnnouncementStatus $announcementStatus): void {
+    $banner = sharedAnnouncementFactory()->asBanner()->withStatus(AnnouncementStatus::Approved)->createOne();
+    sharedAnnouncementFactory()->asBanner()->withStatus($announcementStatus)->createOne();
     $announcement = sharedAnnouncementFactory()->withStatus(AnnouncementStatus::Approved)->createOne();
     sharedAnnouncementFactory()->withStatus($announcementStatus)->createOne();
 
@@ -70,7 +75,7 @@ it('shares only approved announcements with guests and signed-in users', functio
         ->assertOk()
         ->assertInertia(fn (Assert $assert): Assert => $assert
             ->has('announcements', 1)
-            ->where('announcements.0.id', $announcement->id)
+            ->where('announcements.0.id', $banner->id)
         );
 
     $this->actingAs(createUser())
@@ -106,6 +111,32 @@ it('shares the announcements for users without two-factor with a signed-in user 
         );
 });
 
+it('shares at most one dialog, three toasts and one card with a signed-in user', function (): void {
+    sharedAnnouncementFactory()->count(2)->asDialog()->create();
+    sharedAnnouncementFactory()->count(5)->create();
+    sharedAnnouncementFactory()->count(2)->asCard()->create();
+    sharedAnnouncementFactory()->asBanner()->createOne();
+
+    $this->actingAs(createUser())
+        ->get(route('home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $assert): Assert => $assert
+            ->has('announcements', 5)
+            ->where(
+                'announcements',
+                fn (Collection $announcements): bool => $announcements->countBy('display')->sortKeys()->all() === ['card' => 1, 'dialog' => 1, 'toast' => 3],
+            )
+        );
+});
+
+it('shares at most one banner with a guest', function (): void {
+    sharedAnnouncementFactory()->count(2)->asBanner()->create();
+
+    $this->get(route('login'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $assert): Assert => $assert->has('announcements', 1)->where('announcements.0.display', 'banner'));
+});
+
 it('does not share an announcement the user dismissed', function (): void {
     $user = createUser();
     $announcement = sharedAnnouncementFactory()->createOne();
@@ -136,4 +167,19 @@ it('reads the announcements with a fixed number of queries however many there ar
 
     expect($queriesWithOneAnnouncement)->toBeGreaterThan(0)
         ->and(countAnnouncementQueriesOnHome($testCase))->toBe($queriesWithOneAnnouncement);
+});
+
+it('shares the announcements in the language the user prefers', function (): void {
+    sharedAnnouncementFactory()
+        ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Scheduled maintenance', 'body' => '<p>Tonight</p>'])
+        ->createOne(['title' => 'Mantenimiento programado']);
+
+    $this->actingAs(createUserPreferring(PreferredLocale::ENGLISH))
+        ->get(route('home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $assert): Assert => $assert
+            ->where('announcements.0.locale', 'en')
+            ->where('announcements.0.title', 'Scheduled maintenance')
+            ->where('announcements.0.bodyHtml', '<p>Tonight</p>')
+        );
 });

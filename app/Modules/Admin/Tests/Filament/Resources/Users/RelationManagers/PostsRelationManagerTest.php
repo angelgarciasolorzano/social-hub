@@ -45,8 +45,8 @@ it('loads the posts relation lazily and displays a loading skeleton', function (
 
     $table = FilamentTableRecords::table(postsRelationManagerFor(createUser()))->getTable();
 
-    expect(PostsRelationManager::isLazy())->toBeTrue()
-        ->and($table->isLoadingDeferred())->toBeFalse()
+    expect(PostsRelationManager::isLazyLoaded())->toBeTrue()
+        ->and($table->isLazyLoaded())->toBeFalse()
         ->and($table->hasLoadingSkeleton())->toBeTrue();
 });
 

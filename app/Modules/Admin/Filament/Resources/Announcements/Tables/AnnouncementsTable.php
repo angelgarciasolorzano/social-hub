@@ -5,54 +5,99 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Resources\Announcements\Tables;
 
 use App\Modules\Admin\Filament\Concerns\ConstrainsAnnouncementSubmissionReview;
+use App\Modules\Admin\Filament\Concerns\ResolvesAnnouncementAdministrator;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\ApproveAnnouncementAction;
+use App\Modules\Admin\Filament\Resources\Announcements\Actions\DuplicateAnnouncementAction;
+use App\Modules\Admin\Filament\Resources\Announcements\Actions\PreviewAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\RejectAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\SubmitAnnouncementForReviewAction;
-use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
+use App\Modules\Admin\Filament\Resources\Announcements\Actions\UnpublishAnnouncementAction;
+use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Services\AnnouncementService;
 use App\Support\Translation\TranslatedText;
+use App\User\Enums\PreferredLocale;
+use App\User\Enums\UserImageType;
 use App\User\Models\User;
-use Filament\Actions\Action;
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Fieldset;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\Indicator;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use LogicException;
 
 class AnnouncementsTable
 {
     use ConstrainsAnnouncementSubmissionReview;
+    use ResolvesAnnouncementAdministrator;
 
     public static function configure(Table $table): Table
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
-                ->with('creator:id,name')
+                ->with(['creator:id,name,email', 'creator.media'])
                 ->with([
                     'reviews' => static function (Relation $reviewQuery): void {
                         self::constrainLatestSubmissionReview($reviewQuery);
                     },
                 ]))
-            ->deferLoading()
+            ->lazyLoaded()
             ->loadingSkeleton()
             ->defaultSort('starts_at', 'desc')
             ->columns([
+                ImageColumn::make('creator_picture')
+                    ->label(TranslatedText::of('admin/announcements.table.creator_picture'))
+                    ->state(fn (Announcement $record): ?string => $record->creator instanceof User
+                        ? url($record->creator->getFirstMediaUrl(UserImageType::PROFILE_PICTURE->value()))
+                        : null)
+                    ->defaultImageUrl(asset(User::DEFAULT_PROFILE_PICTURE_PATH))
+                    ->imageSize(40)
+                    ->circular()
+                    ->alt(fn (Announcement $record): string => TranslatedText::of('admin/announcements.table.creator_picture_alt', [
+                        'name' => $record->creator->name ?? TranslatedText::of('admin/announcements.table.deleted_user'),
+                    ])),
+                TextColumn::make('creator.name')
+                    ->label(TranslatedText::of('admin/announcements.fields.created_by'))
+                    ->description(fn (Announcement $record): ?string => $record->creator?->email)
+                    ->weight(FontWeight::Medium)
+                    ->placeholder(TranslatedText::of('admin/announcements.table.deleted_user'))
+                    ->url(fn (Announcement $record): ?string => $record->creator instanceof User && UserResource::canView($record->creator)
+                        ? UserResource::getUrl('view', ['record' => $record->creator])
+                        : null),
                 TextColumn::make('title')
                     ->label(TranslatedText::of('admin/announcements.fields.title'))
-                    ->searchable()
+                    ->description(fn (Announcement $record): string => $record->category->label())
+                    ->searchable(query: fn (Builder $query, string $search): Builder => self::searchTitle($query, $search))
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => self::orderByTitle($query, $direction))
                     ->limit(60),
+                TextColumn::make('languages')
+                    ->label(TranslatedText::of('admin/announcements.table.languages'))
+                    ->state(fn (): array => array_map(fn (PreferredLocale $preferredLocale): string => $preferredLocale->value, PreferredLocale::cases()))
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => TranslatedText::of('admin/announcements.options.locale.'.$state))
+                    ->color(fn (string $state, Announcement $record): string => \in_array($state, $record->getTranslatedLocales('title'), true) ? 'success' : 'gray')
+                    ->toggleable(),
                 TextColumn::make('status')
                     ->label(TranslatedText::of('admin/common.fields.status'))
                     ->state(fn (Announcement $record): ?AnnouncementStatus => self::statusForRecord($record))
@@ -65,15 +110,13 @@ class AnnouncementsTable
                     ->badge()
                     ->formatStateUsing(fn (AnnouncementType $state): string => $state->label())
                     ->color(fn (AnnouncementType $state): string => self::typeColor($state)),
-                TextColumn::make('audience')
-                    ->label(TranslatedText::of('admin/announcements.fields.audience'))
-                    ->formatStateUsing(fn (AnnouncementAudience $state): string => $state->label()),
                 TextColumn::make('display')
                     ->label(TranslatedText::of('admin/announcements.fields.display'))
                     ->badge()
                     ->color('gray')
                     ->formatStateUsing(fn (AnnouncementDisplay $state): string => $state->label())
-                    ->icon(fn (AnnouncementDisplay $state): Heroicon => self::displayIcon($state)),
+                    ->icon(fn (AnnouncementDisplay $state): Heroicon => self::displayIcon($state))
+                    ->description(fn (Announcement $record): string => $record->audience->label()),
                 TextColumn::make('starts_at')
                     ->label(TranslatedText::of('admin/announcements.table.starts'))
                     ->dateTime()
@@ -83,9 +126,6 @@ class AnnouncementsTable
                     ->dateTime()
                     ->placeholder(TranslatedText::of('admin/announcements.table.no_end_date'))
                     ->sortable(),
-                TextColumn::make('creator.name')
-                    ->label(TranslatedText::of('admin/announcements.fields.created_by'))
-                    ->placeholder(TranslatedText::of('admin/announcements.table.deleted_user')),
             ])
             ->filters([
                 SelectFilter::make('status')
@@ -94,27 +134,164 @@ class AnnouncementsTable
                 SelectFilter::make('type')
                     ->label(TranslatedText::of('admin/announcements.filters.type'))
                     ->options(self::typeOptions()),
+                SelectFilter::make('category')
+                    ->label(TranslatedText::of('admin/announcements.fields.category'))
+                    ->options(self::categoryOptions()),
                 SelectFilter::make('audience')
                     ->label(TranslatedText::of('admin/announcements.filters.audience'))
                     ->options(self::audienceOptions()),
                 SelectFilter::make('display')
                     ->label(TranslatedText::of('admin/announcements.filters.display'))
                     ->options(self::displayOptions()),
+                self::visibleBetweenFilter(),
+                Filter::make('created_by_me')
+                    ->label(TranslatedText::of('admin/announcements.filters.created_by_me'))
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => self::filterCreatedByMe($query)),
             ])
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make(),
                 ActionGroup::make([
-                    SubmitAnnouncementForReviewAction::make(),
-                    ApproveAnnouncementAction::make(),
-                    RejectAnnouncementAction::make(),
+                    ActionGroup::make([
+                        SubmitAnnouncementForReviewAction::make(),
+                        ApproveAnnouncementAction::make(),
+                        RejectAnnouncementAction::make(),
+                    ])->dropdown(false),
+                    ActionGroup::make([
+                        PreviewAnnouncementAction::make(),
+                        DuplicateAnnouncementAction::make(),
+                        UnpublishAnnouncementAction::make(),
+                    ])->dropdown(false),
                 ]),
-                ActionGroup::make([
-                    self::previewAction(),
-                    self::duplicateAction(),
-                    self::unpublishAction(),
-                ]),
+            ])
+            ->toolbarActions([
+                self::bulkUnpublishAction(),
             ]);
+    }
+
+    /**
+     * Keep the announcements whose schedule crosses the chosen days: they end after the first day starts (or never
+     * end) and start before the last day ends. Either side may be left empty.
+     */
+    private static function visibleBetweenFilter(): Filter
+    {
+        return Filter::make('visible_between')
+            ->label(TranslatedText::of('admin/announcements.filters.visible_between'))
+            ->form([
+                Fieldset::make(TranslatedText::of('admin/announcements.filters.visible_between'))
+                    ->columns(1)
+                    ->schema([
+                        DatePicker::make('visible_from')->label(TranslatedText::of('admin/announcements.filters.visible_from')),
+                        DatePicker::make('visible_until')->label(TranslatedText::of('admin/announcements.filters.visible_until')),
+                    ]),
+            ])
+            ->query(fn (Builder $query, array $data): Builder => self::filterVisibleBetween($query, $data))
+            ->indicateUsing(function (array $data): array {
+                $indicators = [];
+                $visibleFrom = self::filterDate($data['visible_from'] ?? null);
+                $visibleUntil = self::filterDate($data['visible_until'] ?? null);
+
+                if ($visibleFrom instanceof CarbonImmutable) {
+                    $indicators[] = Indicator::make(TranslatedText::of('admin/announcements.filters.visible_from_indicator', [
+                        'date' => $visibleFrom->isoFormat('ll'),
+                    ]))->removeField('visible_from');
+                }
+
+                if ($visibleUntil instanceof CarbonImmutable) {
+                    $indicators[] = Indicator::make(TranslatedText::of('admin/announcements.filters.visible_until_indicator', [
+                        'date' => $visibleUntil->isoFormat('ll'),
+                    ]))->removeField('visible_until');
+                }
+
+                return $indicators;
+            });
+    }
+
+    /**
+     * @param  Builder<Announcement>  $query
+     * @param  array<mixed>  $data
+     * @return Builder<Announcement>
+     */
+    private static function filterVisibleBetween(Builder $query, array $data): Builder
+    {
+        $visibleFrom = self::filterDate($data['visible_from'] ?? null);
+        $visibleUntil = self::filterDate($data['visible_until'] ?? null);
+
+        if ($visibleFrom instanceof CarbonImmutable) {
+            $query->where(fn (Builder $endQuery): Builder => $endQuery
+                ->whereNull('ends_at')
+                ->orWhere('ends_at', '>', $visibleFrom->startOfDay()));
+        }
+
+        if ($visibleUntil instanceof CarbonImmutable) {
+            $query->where('starts_at', '<', $visibleUntil->addDay()->startOfDay());
+        }
+
+        return $query;
+    }
+
+    /**
+     * @param  Builder<Announcement>  $query
+     * @return Builder<Announcement>
+     */
+    private static function filterCreatedByMe(Builder $query): Builder
+    {
+        return $query->where('created_by', Filament::auth()->id());
+    }
+
+    private static function filterDate(mixed $value): ?CarbonImmutable
+    {
+        if ($value instanceof DateTimeInterface) {
+            return CarbonImmutable::instance($value);
+        }
+
+        return \is_string($value) && $value !== '' ? CarbonImmutable::parse($value) : null;
+    }
+
+    /**
+     * End every selected announcement that users see now, skipping the ones that are not approved or not running,
+     * and say how many were unpublished and skipped.
+     */
+    private static function bulkUnpublishAction(): BulkAction
+    {
+        return BulkAction::make('bulkUnpublish')
+            ->label(TranslatedText::of('admin/announcements.actions.bulk_unpublish.label'))
+            ->icon(Heroicon::OutlinedNoSymbol)
+            ->color('warning')
+            ->authorize('update')
+            ->requiresConfirmation()
+            ->modalDescription(TranslatedText::of('admin/announcements.actions.bulk_unpublish.modal_description'))
+            ->deselectRecordsAfterCompletion()
+            ->action(function (Collection $records, AnnouncementService $announcementService): void {
+                $administrator = self::administrator();
+                $unpublishedCount = 0;
+
+                foreach ($records as $record) {
+                    if (! $record instanceof Announcement
+                        || $record->status !== AnnouncementStatus::Approved
+                        || ! $record->isRunning()) {
+                        continue;
+                    }
+
+                    try {
+                        $announcementService->unpublish($record, $administrator);
+                    } catch (LogicException) {
+                        continue;
+                    }
+
+                    $unpublishedCount++;
+                }
+
+                $skippedCount = $records->count() - $unpublishedCount;
+
+                Notification::make()
+                    ->title(trans_choice('admin/announcements.actions.bulk_unpublish.unpublished', $unpublishedCount))
+                    ->body($skippedCount > 0 ? trans_choice('admin/announcements.actions.bulk_unpublish.skipped', $skippedCount) : null)
+                    ->color($unpublishedCount > 0 ? 'success' : 'warning')
+                    ->icon($unpublishedCount > 0 ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedExclamationTriangle)
+                    ->send();
+            });
     }
 
     /**
@@ -171,87 +348,11 @@ class AnnouncementsTable
     {
         return match ($announcementDisplay) {
             AnnouncementDisplay::Toast => Heroicon::OutlinedChatBubbleBottomCenterText,
+            AnnouncementDisplay::Card => Heroicon::OutlinedSparkles,
+            AnnouncementDisplay::Feed => Heroicon::OutlinedNewspaper,
             AnnouncementDisplay::Dialog => Heroicon::OutlinedWindow,
+            AnnouncementDisplay::Banner => Heroicon::OutlinedMegaphone,
         };
-    }
-
-    /**
-     * Show the banner as users would see it, with its body sanitized.
-     */
-    private static function previewAction(): Action
-    {
-        return Action::make('preview')
-            ->label(TranslatedText::of('admin/announcements.actions.preview'))
-            ->icon(Heroicon::OutlinedEye)
-            ->authorize('view')
-            ->modalHeading(TranslatedText::of('admin/announcements.actions.preview_heading'))
-            ->modalContent(fn (Announcement $record): View => view('admin::filament.announcements.preview', [
-                'announcement' => $record,
-                'typeColor' => self::typeColor($record->type),
-            ]))
-            ->modalSubmitAction(false)
-            ->modalCancelActionLabel(TranslatedText::of('admin/announcements.actions.close'));
-    }
-
-    /**
-     * Copy the announcement as a new one scheduled for tomorrow, then open the copy to review it.
-     */
-    private static function duplicateAction(): Action
-    {
-        return Action::make('duplicate')
-            ->label(TranslatedText::of('admin/announcements.actions.duplicate'))
-            ->icon(Heroicon::OutlinedSquare2Stack)
-            ->authorize('replicate')
-            ->requiresConfirmation()
-            ->modalDescription(TranslatedText::of('admin/announcements.actions.duplicate_description'))
-            ->successNotificationTitle(TranslatedText::of('admin/announcements.actions.duplicated'))
-            ->action(function (Action $action, Announcement $record): void {
-                $announcement = resolve(AnnouncementService::class)->duplicate($record, self::administrator());
-
-                $action->success();
-                $action->redirect(AnnouncementResource::getUrl('edit', ['record' => $announcement]));
-            });
-    }
-
-    /**
-     * End a running announcement now, so users stop seeing it.
-     */
-    private static function unpublishAction(): Action
-    {
-        return Action::make('unpublish')
-            ->label(TranslatedText::of('admin/announcements.actions.unpublish'))
-            ->icon(Heroicon::OutlinedNoSymbol)
-            ->color('warning')
-            ->visible(fn (Announcement $record): bool => $record->isRunning())
-            ->authorize('update')
-            ->requiresConfirmation()
-            ->modalDescription(TranslatedText::of('admin/announcements.actions.unpublish_description'))
-            ->successNotificationTitle(TranslatedText::of('admin/announcements.actions.unpublished'))
-            ->failureNotificationTitle(TranslatedText::of('admin/announcements.actions.no_longer_running'))
-            ->action(function (Action $action, Announcement $record): void {
-                try {
-                    resolve(AnnouncementService::class)->unpublish($record, self::administrator());
-                } catch (LogicException) {
-                    $action->failure();
-
-                    return;
-                }
-
-                $action->success();
-            });
-    }
-
-    private static function administrator(): User
-    {
-        $authenticatedUser = Filament::auth()->user();
-
-        throw_unless(
-            $authenticatedUser instanceof User,
-            LogicException::class,
-            TranslatedText::of('admin/announcements.actions.administrator_only'),
-        );
-
-        return $authenticatedUser;
     }
 
     /**
@@ -285,6 +386,20 @@ class AnnouncementsTable
     /**
      * @return array<string, string>
      */
+    private static function categoryOptions(): array
+    {
+        $categoryOptions = [];
+
+        foreach (AnnouncementCategory::cases() as $announcementCategory) {
+            $categoryOptions[$announcementCategory->value] = $announcementCategory->label();
+        }
+
+        return $categoryOptions;
+    }
+
+    /**
+     * @return array<string, string>
+     */
     private static function displayOptions(): array
     {
         $displayOptions = [];
@@ -308,5 +423,44 @@ class AnnouncementsTable
         }
 
         return $audienceOptions;
+    }
+
+    /**
+     * Limit the announcements to the ones whose title contains the search in any language, ignoring case.
+     *
+     * @param  Builder<Announcement>  $query
+     * @return Builder<Announcement>
+     */
+    private static function searchTitle(Builder $query, string $search): Builder
+    {
+        return $query->whereTranslationLike(
+            'title',
+            $search,
+            array_map(fn (PreferredLocale $preferredLocale): string => $preferredLocale->value, PreferredLocale::cases()),
+        );
+    }
+
+    /**
+     * Order the announcements by their title in the panel's language, falling back to the other languages in the
+     * order of the enum, so an announcement without that translation still sorts by the title it has. The JSON
+     * paths are bound, so the SQL itself stays fixed.
+     *
+     * @param  Builder<Announcement>  $query
+     * @return Builder<Announcement>
+     */
+    private static function orderByTitle(Builder $query, string $direction): Builder
+    {
+        $locales = array_unique(array_filter(
+            [app()->getLocale(), ...array_map(fn (PreferredLocale $preferredLocale): string => $preferredLocale->value, PreferredLocale::cases())],
+            fn (string $locale): bool => PreferredLocale::tryFrom($locale) instanceof PreferredLocale,
+        ));
+
+        $titleExpressions = implode(', ', array_fill(0, \count($locales), 'json_unquote(json_extract(title, ?))'));
+        $jsonPaths = array_values(array_map(fn (string $locale): string => '$."'.$locale.'"', $locales));
+
+        return $query->orderByRaw(
+            'coalesce('.$titleExpressions.') '.($direction === 'desc' ? 'desc' : 'asc'),
+            $jsonPaths,
+        );
     }
 }

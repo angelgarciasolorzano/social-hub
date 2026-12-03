@@ -33,6 +33,27 @@ class EditAnnouncement extends EditRecord
 
     private ?int $submissionReviewIdBeforeSave = null;
 
+    /**
+     * Fill every language tab with its translation; Filament alone would fill each text as a single string in the
+     * panel's language.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    #[Override]
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $model = $this->getRecord();
+
+        throw_unless($model instanceof Announcement, LogicException::class, 'Only announcements can be edited here.');
+
+        foreach (Announcement::TRANSLATABLE_ATTRIBUTES as $attribute) {
+            $data[$attribute] = $model->getTranslations($attribute);
+        }
+
+        return $data;
+    }
+
     protected function beforeSave(): void
     {
         $model = $this->getRecord();

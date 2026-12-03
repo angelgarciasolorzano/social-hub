@@ -6,6 +6,7 @@ use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
+use App\User\Database\Factories\UserFactory;
 use App\User\Models\User;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -66,6 +67,19 @@ it('keeps a single dismissal when the request is repeated', function (): void {
     expect(announcementDismissalCount($announcement))->toBe(1);
 });
 
+it('lets a user who has not verified their email dismiss an announcement they see', function (): void {
+    /** @var UserFactory $userFactory */
+    $userFactory = User::factory();
+    $user = $userFactory->unverified()->createOne();
+    $announcement = dismissAnnouncementFactory()->createOne();
+
+    dismissAnnouncementAs($this, $user, $announcement)
+        ->assertOk()
+        ->assertExactJson(['dismissed' => true]);
+
+    expect(announcementDismissalCount($announcement))->toBe(1);
+});
+
 it('rejects a guest without dismissing anything', function (): void {
     $announcement = dismissAnnouncementFactory()->createOne();
 
@@ -81,7 +95,7 @@ it('forbids dismissing an announcement the user cannot dismiss', function (Annou
 
     expect(announcementDismissalCount($announcement))->toBe(0);
 })->with([
-    'not dismissible' => fn (): AnnouncementFactory => dismissAnnouncementFactory()->notDismissible(),
+    'guest banner' => fn (): AnnouncementFactory => dismissAnnouncementFactory()->asBanner(),
     'expired' => fn (): AnnouncementFactory => dismissAnnouncementFactory()->expired(),
     'scheduled' => fn (): AnnouncementFactory => dismissAnnouncementFactory()->scheduled(),
     'for another audience' => fn (): AnnouncementFactory => dismissAnnouncementFactory()->forAudience(AnnouncementAudience::WithoutTwoFactor),

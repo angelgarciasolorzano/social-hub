@@ -53,8 +53,8 @@ it('loads account status history lazily and displays a loading skeleton', functi
 
     $table = FilamentTableRecords::table(accountStatusChangesRelationManagerFor(createUser()))->getTable();
 
-    expect(AccountStatusChangesRelationManager::isLazy())->toBeTrue()
-        ->and($table->isLoadingDeferred())->toBeFalse()
+    expect(AccountStatusChangesRelationManager::isLazyLoaded())->toBeTrue()
+        ->and($table->isLazyLoaded())->toBeFalse()
         ->and($table->hasLoadingSkeleton())->toBeTrue();
 });
 

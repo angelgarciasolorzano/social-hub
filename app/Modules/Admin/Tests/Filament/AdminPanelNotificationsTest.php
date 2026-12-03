@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use Filament\Facades\Filament;
+use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use Filament\Notifications\DatabaseNotification as FilamentDatabaseNotification;
 use Filament\Notifications\Notification as FilamentNotification;
 
 it('enables database notifications in the admin panel with Filament polling', function (): void {
-    $adminPanel = Filament::getPanel('admin');
+    $adminPanel = AdminFilamentTestContext::adminPanel();
 
     expect($adminPanel->hasDatabaseNotifications())->toBeTrue()
         ->and($adminPanel->getDatabaseNotificationsPollingInterval())->toBe('30s');

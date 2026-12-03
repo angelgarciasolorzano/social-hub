@@ -8,7 +8,6 @@ use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use App\Modules\Admin\Filament\Widgets\RegistrationSummaryWidget;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\RegistrationDashboardTestData;
-use Filament\Facades\Filament;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -20,7 +19,7 @@ beforeEach(function (): void {
 });
 
 it('discovers the registration widgets through the existing admin panel discovery', function (): void {
-    expect(Filament::getPanel('admin')->getWidgets())
+    expect(AdminFilamentTestContext::adminPanel()->getWidgets())
         ->toContain(RegistrationsChart::class, RegistrationSummaryWidget::class, OperationalSummaryWidget::class);
 });
 
@@ -40,7 +39,7 @@ it('forbids panel users without dashboard permission from both registration widg
     $authenticatedUser = createUser();
     $authenticatedUser->assignRole(AdminRole::Admin->value);
 
-    expect($authenticatedUser->canAccessPanel(Filament::getPanel('admin')))->toBeTrue();
+    expect($authenticatedUser->canAccessPanel(AdminFilamentTestContext::adminPanel()))->toBeTrue();
 
     $this->actingAs($authenticatedUser, 'admin');
 

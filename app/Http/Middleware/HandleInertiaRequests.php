@@ -22,11 +22,12 @@ class HandleInertiaRequests extends Middleware
     /**
      * Translation groups every page receives, on top of the ones its controller registers in
      * FrontendTranslations. `dates` feeds the date helpers that several modules use; `friendship/button`
-     * and `home/sidebar` feed the friendship button and the sidebars of every page with `HomeLayout`.
+     * and `home/sidebar` feed the friendship button and the sidebars of every page with `HomeLayout`;
+     * `announcement/system` feeds the system announcements, which any page can show.
      *
      * @var list<string>
      */
-    private const array ALWAYS_SHARED_TRANSLATION_GROUPS = ['dates', 'friendship/button', 'home/sidebar'];
+    private const array ALWAYS_SHARED_TRANSLATION_GROUPS = ['dates', 'friendship/button', 'home/sidebar', 'announcement/system'];
 
     /**
      * The root template that's loaded on the first page visit.
@@ -82,8 +83,8 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * The system announcements the visitor should see now, serialized for the banner. The
-     * visibility rule lives in Announcement::visibleTo(); this only loads and serializes.
+     * The system announcements the visitor should see now, serialized for the banner. Which ones and how many
+     * of each presentation live in Announcement::shownTo(); this only serializes them.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -91,11 +92,7 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
 
-        $announcements = Announcement::query()
-            ->visibleTo($user instanceof User ? $user : null)
-            ->with('media')
-            ->get();
-
-        return AnnouncementBannerResource::collection($announcements)->resolve($request);
+        return AnnouncementBannerResource::collection(Announcement::shownTo($user instanceof User ? $user : null))
+            ->resolve($request);
     }
 }

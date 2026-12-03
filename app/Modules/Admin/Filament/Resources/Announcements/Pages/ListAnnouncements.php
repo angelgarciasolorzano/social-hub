@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Filament\Resources\Announcements\Pages;
 
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
+use App\Modules\Admin\Filament\Resources\Announcements\Widgets\AnnouncementsOverview;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
 use App\Support\Translation\TranslatedText;
@@ -14,6 +15,7 @@ use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
 use Override;
 
@@ -38,7 +40,7 @@ class ListAnnouncements extends ListRecords
             'active_dialogs' => Tab::make(TranslatedText::of('admin/announcements.tabs.active_dialogs'))
                 ->modifyQueryUsing($this->onlyRunningDialogs(...))
                 ->badge(Announcement::query()
-                    ->where('status', AnnouncementStatus::Approved->value)
+                    ->approved()
                     ->running()
                     ->dialogs()
                     ->count())
@@ -73,6 +75,17 @@ class ListAnnouncements extends ListRecords
         ];
     }
 
+    /**
+     * @return array<class-string<Widget>>
+     */
+    #[Override]
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            AnnouncementsOverview::class,
+        ];
+    }
+
     #[Override]
     public function getDefaultActiveTab(): string
     {
@@ -89,12 +102,15 @@ class ListAnnouncements extends ListRecords
     }
 
     /**
+     * Limit the list to what users see now: approved announcements that are running, never drafts or announcements in
+     * review whose dates have arrived.
+     *
      * @param  Builder<Announcement>  $query
      * @return Builder<Announcement>
      */
     private function onlyRunning(Builder $query): Builder
     {
-        return $query->running();
+        return $query->approved()->running();
     }
 
     /**
@@ -104,7 +120,7 @@ class ListAnnouncements extends ListRecords
     private function onlyRunningDialogs(Builder $query): Builder
     {
         return $query
-            ->where('status', AnnouncementStatus::Approved->value)
+            ->approved()
             ->running()
             ->dialogs();
     }

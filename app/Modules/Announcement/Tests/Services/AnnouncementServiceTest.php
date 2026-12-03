@@ -9,6 +9,7 @@ use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Announcement\Data\AnnouncementData;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
@@ -25,6 +26,29 @@ use Illuminate\Support\Facades\Storage;
 const ANNOUNCEMENT_TITLE_SENTINEL = 'centinela-titulo-de-anuncio';
 const ANNOUNCEMENT_BODY_SENTINEL = 'centinela-cuerpo-de-anuncio';
 const ANNOUNCEMENT_REVIEW_COMMENT_SENTINEL = 'centinela-comentario-de-revision';
+
+/**
+ * The button of a stored panel notification, as Filament saves it.
+ *
+ * @param  array<array-key, mixed>  $notificationData
+ * @return array{label: mixed, url: mixed, shouldMarkAsRead: mixed}
+ */
+function announcementNotificationButton(array $notificationData): array
+{
+    $actions = $notificationData['actions'] ?? null;
+
+    throw_unless(is_array($actions) && count($actions) === 1, LogicException::class, 'The notification must have exactly one button.');
+
+    $action = $actions[0] ?? null;
+
+    throw_unless(is_array($action), LogicException::class, 'The notification button must be stored as an array.');
+
+    return [
+        'label' => $action['label'] ?? null,
+        'url' => $action['url'] ?? null,
+        'shouldMarkAsRead' => $action['shouldMarkAsRead'] ?? null,
+    ];
+}
 
 /**
  * Resolve the service from the container, as the admin panel does.
@@ -53,14 +77,14 @@ function announcementDataForService(
     AnnouncementDisplay $announcementDisplay = AnnouncementDisplay::Toast,
 ): AnnouncementData {
     return new AnnouncementData(
-        title: $title,
-        body: '<p>'.ANNOUNCEMENT_BODY_SENTINEL.'</p>',
+        sourceLocale: PreferredLocale::SPANISH,
+        title: ['es' => $title],
+        body: ['es' => '<p>'.ANNOUNCEMENT_BODY_SENTINEL.'</p>'],
         type: AnnouncementType::Warning,
         audience: AnnouncementAudience::Authenticated,
         startsAt: now()->subHour()->toImmutable(),
         endsAt: now()->addDay()->toImmutable(),
-        isDismissible: true,
-        buttonLabel: null,
+        buttonLabel: [],
         buttonUrl: null,
         display: $announcementDisplay,
     );
@@ -152,11 +176,11 @@ function announcementDataWithContentChangeForService(
 
     switch ($contentAttribute) {
         case 'title':
-            $updatedAnnouncementData->title = 'Título actualizado';
+            $updatedAnnouncementData->title = ['es' => 'Título actualizado'];
 
             break;
         case 'body':
-            $updatedAnnouncementData->body = '<p>Contenido actualizado.</p>';
+            $updatedAnnouncementData->body = ['es' => '<p>Contenido actualizado.</p>'];
 
             break;
         case 'type':
@@ -171,12 +195,12 @@ function announcementDataWithContentChangeForService(
             $updatedAnnouncementData->display = AnnouncementDisplay::Dialog;
 
             break;
-        case 'dismissibility':
-            $updatedAnnouncementData->isDismissible = false;
+        case 'category':
+            $updatedAnnouncementData->category = AnnouncementCategory::Security;
 
             break;
         case 'button':
-            $updatedAnnouncementData->buttonLabel = 'Más información';
+            $updatedAnnouncementData->buttonLabel = ['es' => 'Más información'];
             $updatedAnnouncementData->buttonUrl = 'https://example.com/announcement';
 
             break;
@@ -294,6 +318,11 @@ it('notifies eligible reviewers about submissions without exposing announcement 
         ->and($nonReviewer->notifications()->count())->toBe(0)
         ->and($notificationData['title'])->toBe('Anuncio pendiente de revisión')
         ->and($notificationData['body'])->toBe('Se envió un anuncio del sistema para revisión.')
+        ->and(announcementNotificationButton($notificationData))->toBe([
+            'label' => 'Revisar anuncio',
+            'url' => route('filament.admin.resources.announcements.view', ['record' => $announcement->id]),
+            'shouldMarkAsRead' => true,
+        ])
         ->and($serializedNotificationData)->not->toContain(ANNOUNCEMENT_TITLE_SENTINEL)
         ->and($serializedNotificationData)->not->toContain(ANNOUNCEMENT_BODY_SENTINEL)
         ->and($serializedNotificationData)->not->toContain(ANNOUNCEMENT_REVIEW_COMMENT_SENTINEL);
@@ -351,6 +380,11 @@ it('approves the latest submission with an optional comment', function (?string 
         ->and($notificationData['body'])->toBe($comment === null
             ? 'Se aprobó tu anuncio.'
             : 'Se aprobó tu anuncio. Comentario de revisión: '.$comment)
+        ->and(announcementNotificationButton($notificationData))->toBe([
+            'label' => 'Ver anuncio',
+            'url' => route('filament.admin.resources.announcements.view', ['record' => $approvedAnnouncement->id]),
+            'shouldMarkAsRead' => true,
+        ])
         ->and(json_encode($notificationData, JSON_THROW_ON_ERROR))->not->toContain(ANNOUNCEMENT_TITLE_SENTINEL)
         ->and(json_encode($notificationData, JSON_THROW_ON_ERROR))->not->toContain(ANNOUNCEMENT_BODY_SENTINEL);
 })->with([
@@ -449,6 +483,11 @@ it('rejects with a 1000-character comment and keeps its content in review histor
         ->and($activities)->not->toContain($comment)
         ->and($notificationData['title'])->toBe('Anuncio rechazado')
         ->and($notificationData['body'])->toBe('Se rechazó tu anuncio. Comentario de revisión: '.$comment)
+        ->and(announcementNotificationButton($notificationData))->toBe([
+            'label' => 'Ver anuncio',
+            'url' => route('filament.admin.resources.announcements.view', ['record' => $rejectedAnnouncement->id]),
+            'shouldMarkAsRead' => true,
+        ])
         ->and(json_encode($notificationData, JSON_THROW_ON_ERROR))->not->toContain(ANNOUNCEMENT_TITLE_SENTINEL)
         ->and(json_encode($notificationData, JSON_THROW_ON_ERROR))->not->toContain(ANNOUNCEMENT_BODY_SENTINEL);
 });
@@ -615,7 +654,7 @@ it('resubmits an approved announcement when its content changes', function (stri
     'type' => 'type',
     'audience' => 'audience',
     'presentation' => 'display',
-    'dismissibility' => 'dismissibility',
+    'category' => 'category',
 ]);
 
 it('notifies eligible reviewers when reviewed announcements are resubmitted', function (AnnouncementStatus $announcementStatus, string $resubmissionType): void {
@@ -752,7 +791,7 @@ it('rolls back an approved content change when the resubmission audit cannot be 
     $unchangedAnnouncement = $announcement->fresh();
 
     expect($unchangedAnnouncement?->status)->toBe(AnnouncementStatus::Approved)
-        ->and($unchangedAnnouncement?->title)->toBe($announcementData->title)
+        ->and($unchangedAnnouncement?->title)->toBe($announcementData->title['es'])
         ->and($unchangedAnnouncement?->reviews()->count())->toBe(2)
         ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty()
         ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
@@ -794,6 +833,49 @@ it('unpublishes a running announcement by ending it now', function (): void {
         ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toHaveCount(1);
 });
 
+it('notifies the author in their language when another administrator unpublishes their announcement', function (): void {
+    $user = createUser();
+    $user->forceFill(['preferred_locale' => PreferredLocale::SPANISH])->save();
+    $announcement = serviceAnnouncementFactory()->active()->createdBy($user)->createOne([
+        'title' => ANNOUNCEMENT_TITLE_SENTINEL,
+        'body' => ANNOUNCEMENT_BODY_SENTINEL,
+    ]);
+
+    commitAnnouncementServiceTestSetupTransaction();
+
+    announcementService()->unpublish($announcement, createUser());
+
+    $notificationData = $user->notifications()->sole()->data;
+
+    expect($notificationData['title'])->toBe('Anuncio desactivado')
+        ->and($notificationData['body'])->toBe('Otro administrador desactivó tu anuncio y los usuarios ya no lo ven.')
+        ->and(announcementNotificationButton($notificationData))->toBe([
+            'label' => 'Ver anuncio',
+            'url' => route('filament.admin.resources.announcements.view', ['record' => $announcement->id]),
+            'shouldMarkAsRead' => true,
+        ])
+        ->and(json_encode($notificationData, JSON_THROW_ON_ERROR))->not->toContain(ANNOUNCEMENT_TITLE_SENTINEL)
+        ->and(json_encode($notificationData, JSON_THROW_ON_ERROR))->not->toContain(ANNOUNCEMENT_BODY_SENTINEL);
+});
+
+it('does not notify anyone when the author unpublishes their own announcement or it has no author', function (bool $hasAuthor): void {
+    $user = createUser();
+    $announcement = serviceAnnouncementFactory()->active()->createdBy($user)->createOne();
+
+    if (! $hasAuthor) {
+        $announcement->forceFill(['created_by' => null])->save();
+    }
+
+    commitAnnouncementServiceTestSetupTransaction();
+
+    announcementService()->unpublish($announcement, $user);
+
+    expect(DB::table('notifications')->count())->toBe(0);
+})->with([
+    'unpublished by its author' => true,
+    'without an author' => false,
+]);
+
 it('refuses to unpublish an announcement that is not running, without writing anything', function (AnnouncementFactory $announcementFactory): void {
     $announcement = $announcementFactory->createOne();
     $endsAt = $announcement->ends_at?->toDateTimeString();
@@ -801,7 +883,8 @@ it('refuses to unpublish an announcement that is not running, without writing an
     expect(fn (): Announcement => announcementService()->unpublish($announcement, createUser()))
         ->toThrow(LogicException::class)
         ->and($announcement->refresh()->ends_at?->toDateTimeString())->toBe($endsAt)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toBeEmpty();
+        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toBeEmpty()
+        ->and(DB::table('notifications')->count())->toBe(0);
 })->with([
     'expired' => fn (): AnnouncementFactory => serviceAnnouncementFactory()->expired(),
     'scheduled' => fn (): AnnouncementFactory => serviceAnnouncementFactory()->scheduled(),
@@ -839,6 +922,7 @@ it('duplicates an announcement with its image as an unreviewed copy scheduled fo
     expect($copy->id)->not->toBe($announcement->id)
         ->and($copy->status)->toBe(AnnouncementStatus::Draft)
         ->and($copy->title)->toBe($announcement->title)
+        ->and($copy->category)->toBe($announcement->category)
         ->and($copy->button_url)->toBe($announcement->button_url)
         ->and($copy->starts_at->equalTo(now()->addDay()))->toBeTrue()
         ->and($copy->ends_at)->toBeNull()
@@ -881,4 +965,59 @@ it('never stores the title or body of an announcement in the activity log', func
     expect(ActivityLog::query()->where('log_name', 'admin')->count())->toBe(5)
         ->and($storedActivities)->not->toContain(ANNOUNCEMENT_TITLE_SENTINEL)
         ->and($storedActivities)->not->toContain(ANNOUNCEMENT_BODY_SENTINEL);
+});
+
+it('resubmits an approved announcement when only its English translation is added or edited', function (bool $hasEnglishTranslation): void {
+    $announcementData = announcementDataForService();
+    $announcement = approvedAnnouncementForService(createUser(), createUser(), $announcementData);
+
+    if ($hasEnglishTranslation) {
+        $announcement->forceFill([
+            'title' => [...$announcementData->title, 'en' => 'Scheduled maintenance'],
+            'body' => [...$announcementData->body, 'en' => '<p>Tonight.</p>'],
+        ])->saveQuietly();
+    }
+
+    $translatedAnnouncementData = clone $announcementData;
+    $translatedAnnouncementData->title = [...$announcementData->title, 'en' => 'Maintenance tonight'];
+    $translatedAnnouncementData->body = [...$announcementData->body, 'en' => '<p>Tonight.</p>'];
+
+    $updatedAnnouncement = announcementService()->update($announcement, $translatedAnnouncementData, createUser());
+
+    expect($updatedAnnouncement->status)->toBe(AnnouncementStatus::InReview)
+        ->and($updatedAnnouncement->refresh()->getTranslation('title', 'en'))->toBe('Maintenance tonight')
+        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(2);
+})->with([
+    'new translation' => false,
+    'edited translation' => true,
+]);
+
+it('records nothing when the same translations are saved again', function (): void {
+    $announcementData = announcementDataForService();
+    $announcementData->title = [...$announcementData->title, 'en' => 'Scheduled maintenance'];
+    $announcementData->body = [...$announcementData->body, 'en' => '<p>Tonight.</p>'];
+
+    $announcement = approvedAnnouncementForService(createUser(), createUser(), $announcementData);
+
+    $unchangedAnnouncement = announcementService()->update($announcement, clone $announcementData, createUser());
+
+    expect($unchangedAnnouncement->status)->toBe(AnnouncementStatus::Approved)
+        ->and($unchangedAnnouncement->reviews()->count())->toBe(2)
+        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty()
+        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
+});
+
+it('duplicates every translation and the language the announcement was written in', function (): void {
+    $announcement = serviceAnnouncementFactory()
+        ->sourceLocale(PreferredLocale::ENGLISH)
+        ->withButton()
+        ->withTranslation(PreferredLocale::SPANISH, ['title' => 'Mantenimiento', 'body' => '<p>Esta noche.</p>', 'button_label' => 'Ver más'])
+        ->createOne();
+
+    $copy = announcementService()->duplicate($announcement, createUser())->refresh();
+
+    expect($copy->source_locale)->toBe(PreferredLocale::ENGLISH)
+        ->and($copy->getTranslations('title'))->toBe($announcement->getTranslations('title'))
+        ->and($copy->getTranslations('body'))->toBe($announcement->getTranslations('body'))
+        ->and($copy->getTranslations('button_label'))->toBe($announcement->getTranslations('button_label'));
 });

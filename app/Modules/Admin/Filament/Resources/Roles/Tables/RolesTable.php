@@ -152,7 +152,7 @@ class RolesTable
                     ),
                 Filter::make('last_changed_between')
                     ->label(TranslatedText::of('admin/roles.table.filters.last_changed_between'))
-                    ->schema([
+                    ->form([
                         DatePicker::make('last_changed_from')->label(TranslatedText::of('admin/roles.table.filters.last_changed_from')),
                         DatePicker::make('last_changed_until')->label(TranslatedText::of('admin/roles.table.filters.last_changed_until')),
                     ])

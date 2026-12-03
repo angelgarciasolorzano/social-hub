@@ -243,7 +243,7 @@ it('defers loading the users table and displays a loading skeleton', function ()
     $table = $listUsers->getTable();
 
     expect($table->hasLoadingSkeleton())->toBeTrue()
-        ->and($table->isLoadingDeferred())->toBeTrue();
+        ->and($table->isLazyLoaded())->toBeTrue();
 });
 
 it('filters users by verification status registration date and post presence alone and together', function (): void {

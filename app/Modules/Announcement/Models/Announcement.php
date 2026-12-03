@@ -6,10 +6,12 @@ namespace App\Modules\Announcement\Models;
 
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Policies\AnnouncementPolicy;
+use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\RichEditor\RichContentRenderer;
@@ -27,14 +29,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Override;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\Translatable\Attributes\Translatable;
+use Spatie\Translatable\HasTranslations;
 
 /**
- * A system announcement shown as a banner in the application between its start and end dates.
+ * A system announcement shown in the application between its start and end dates. Its title, body and button label
+ * hold one text per language and read in the application's language, falling back to the language it was written in.
  *
  * @property int $id
+ * @property PreferredLocale $source_locale
  * @property string $title
  * @property string $body
  * @property AnnouncementType $type
+ * @property AnnouncementCategory $category
  * @property AnnouncementAudience $audience
  * @property AnnouncementDisplay $display
  * @property AnnouncementStatus $status
@@ -42,7 +49,6 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property CarbonImmutable|null $ends_at
  * @property string|null $button_label
  * @property string|null $button_url
- * @property bool $is_dismissible
  * @property int|null $created_by
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -54,17 +60,19 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  */
 #[UseFactory(AnnouncementFactory::class)]
 #[UsePolicy(AnnouncementPolicy::class)]
+#[Translatable(self::TRANSLATABLE_ATTRIBUTES)]
 #[Fillable([
+    'source_locale',
     'title',
     'body',
     'type',
+    'category',
     'audience',
     'display',
     'starts_at',
     'ends_at',
     'button_label',
     'button_url',
-    'is_dismissible',
     'created_by',
 ])]
 class Announcement extends Model implements HasMedia
@@ -72,6 +80,9 @@ class Announcement extends Model implements HasMedia
     /** @use HasFactory<AnnouncementFactory> */
     use HasFactory;
 
+    use HasTranslations {
+        HasTranslations::setAttribute as setTranslatableAttribute;
+    }
     use InteractsWithMedia;
 
     /**
@@ -85,6 +96,13 @@ class Announcement extends Model implements HasMedia
     public const string IMAGE_MEDIA_COLLECTION = 'announcement_image';
 
     /**
+     * The texts that hold one translation per language.
+     *
+     * @var list<string>
+     */
+    public const array TRANSLATABLE_ATTRIBUTES = ['title', 'body', 'button_label'];
+
+    /**
      * The maximum length of the title, shared by the migration and the admin form.
      */
     public const int TITLE_MAX_LENGTH = 120;
@@ -95,9 +113,14 @@ class Announcement extends Model implements HasMedia
     public const int BUTTON_LABEL_MAX_LENGTH = 40;
 
     /**
-     * The maximum number of announcements shown at the same time.
+     * The model's default attribute values: a new announcement is written in Spanish unless it says otherwise.
+     *
+     * @var array<string, mixed>
      */
-    public const int MAX_VISIBLE = 3;
+    #[Override]
+    protected $attributes = [
+        'source_locale' => 'es',
+    ];
 
     /**
      * The attributes that should be cast.
@@ -108,14 +131,107 @@ class Announcement extends Model implements HasMedia
     protected function casts(): array
     {
         return [
+            'source_locale' => PreferredLocale::class,
             'type' => AnnouncementType::class,
+            'category' => AnnouncementCategory::class,
             'audience' => AnnouncementAudience::class,
             'display' => AnnouncementDisplay::class,
             'status' => AnnouncementStatus::class,
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',
-            'is_dismissible' => 'boolean',
         ];
+    }
+
+    /**
+     * Set an attribute. A translatable text without any filled translation is stored as null, so a missing button
+     * label stays null instead of becoming an empty translation, a single text is the one in the language the
+     * announcement was written in, and an array of translations replaces the stored ones, so a language left out of it
+     * is removed.
+     *
+     * @param  string  $key
+     */
+    #[Override]
+    public function setAttribute($key, mixed $value): mixed
+    {
+        if (! $this->isTranslatableAttribute($key)) {
+            return $this->setTranslatableAttribute($key, $value);
+        }
+
+        if (! $this->hasFilledTranslation($value)) {
+            $this->attributes[$key] = null;
+
+            return $this;
+        }
+
+        if (\is_string($value)) {
+            return $this->setTranslation($key, $this->source_locale->value, $value);
+        }
+
+        $this->attributes[$key] = null;
+
+        return $this->setTranslatableAttribute($key, $value);
+    }
+
+    /**
+     * Whether an attribute still holds its stored value. Translated texts compare by their translations, not by their
+     * JSON text: the database returns it formatted differently from how it is written, and the same texts in another
+     * order are no change.
+     *
+     * @param  string  $key
+     */
+    #[Override]
+    public function originalIsEquivalent($key): bool
+    {
+        if (! $this->isTranslatableAttribute($key) || ! \array_key_exists($key, $this->original)) {
+            return parent::originalIsEquivalent($key);
+        }
+
+        $translations = $this->translationsFromJson($this->attributes[$key] ?? null);
+        $originalTranslations = $this->translationsFromJson($this->original[$key]);
+
+        ksort($translations);
+        ksort($originalTranslations);
+
+        return $translations === $originalTranslations;
+    }
+
+    /**
+     * The language a translation falls back to when the requested one is missing: the one the announcement was
+     * written in.
+     */
+    public function getFallbackLocale(): string
+    {
+        return $this->source_locale->value;
+    }
+
+    /**
+     * The language the announcement is shown in: the application's language when it has a translation, otherwise
+     * the language it was written in.
+     */
+    public function displayedLocale(): string
+    {
+        $applicationLocale = $this->getLocale();
+
+        if (\in_array($applicationLocale, $this->getTranslatedLocales('title'), true)) {
+            return $applicationLocale;
+        }
+
+        return $this->source_locale->value;
+    }
+
+    /**
+     * The languages of the application the announcement has no title in yet.
+     *
+     * @return list<PreferredLocale>
+     */
+    public function missingLocales(): array
+    {
+        $translatedLocales = $this->getTranslatedLocales('title');
+
+        return array_values(array_filter(
+            PreferredLocale::cases(),
+            fn (PreferredLocale $preferredLocale): bool => ! \in_array($preferredLocale->value, $translatedLocales, true),
+        ));
     }
 
     /**
@@ -138,12 +254,34 @@ class Announcement extends Model implements HasMedia
     }
 
     /**
-     * The body as HTML that is safe to render: the rich editor output passed through Filament's
-     * renderer, which drops unknown markup and sanitizes scripts, handlers and unsafe links.
+     * The announcements that compete with this one for its presentation, the earliest first; none once this one ended,
+     * since it no longer competes with anything. See `overlappingInSlot()`.
+     *
+     * @return Collection<int, static>
      */
-    public function safeBodyHtml(): string
+    public function overlappingAnnouncements(): Collection
     {
-        return RichContentRenderer::make($this->body)->toHtml();
+        if ($this->ends_at instanceof CarbonImmutable && ! $this->ends_at->isAfter(now())) {
+            return new Collection;
+        }
+
+        return static::query()
+            ->overlappingInSlot($this->display, $this->starts_at, $this->ends_at, $this->id)
+            ->oldest('starts_at')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * The body as HTML that is safe to render: the rich editor output passed through Filament's
+     * renderer, which drops unknown markup and sanitizes scripts, handlers and unsafe links. Without a language it is
+     * the body the application shows; with one, the body in exactly that language, empty when it has no translation.
+     */
+    public function safeBodyHtml(?string $locale = null): string
+    {
+        $body = $locale === null ? $this->body : $this->getTranslationWithoutFallback('body', $locale);
+
+        return RichContentRenderer::make(\is_string($body) ? $body : '')->toHtml();
     }
 
     /**
@@ -177,6 +315,17 @@ class Announcement extends Model implements HasMedia
     {
         return $this->belongsToMany(User::class, 'announcement_dismissals')
             ->withPivot('created_at');
+    }
+
+    /**
+     * Limit the query to the approved announcements, the only ones the application can show.
+     *
+     * @param  Builder<static>  $builder
+     */
+    #[Scope]
+    protected function approved(Builder $builder): void
+    {
+        $builder->where('status', AnnouncementStatus::Approved->value);
     }
 
     /**
@@ -230,25 +379,34 @@ class Announcement extends Model implements HasMedia
     }
 
     /**
-     * Limit the query to the dialogs whose schedule crosses the given one (a missing end runs forever), leaving out
-     * the ones that already ended and the given announcement. Audiences are not compared: every pair of audiences
-     * shares viewers, since a signed-in user sees the announcements for everyone, for signed-in users and, without
-     * two-factor authentication, for users without it.
+     * Limit the query to the announcements that compete with the given schedule for a presentation that shows a
+     * single announcement at a time: the same presentation, a schedule that crosses the given one (a missing end runs
+     * forever), not ended yet, and approved or in review, since drafts and rejected announcements are never shown.
+     * A presentation that shows several announcements at once, like the notice stack, never overlaps. Audiences are
+     * not compared: every pair of audiences of one presentation shares viewers, since a signed-in user sees the
+     * announcements for everyone, for signed-in users and, without two-factor authentication, for users without it.
      *
      * @param  Builder<static>  $builder
      */
     #[Scope]
-    protected function dialogsOverlapping(
+    protected function overlappingInSlot(
         Builder $builder,
+        AnnouncementDisplay $announcementDisplay,
         CarbonImmutable $startsAt,
         ?CarbonImmutable $endsAt,
         ?int $exceptId = null,
     ): void {
+        if ($announcementDisplay->maxVisible() > 1) {
+            $builder->whereKey([]);
+
+            return;
+        }
+
         $now = now();
 
-        $this->dialogs($builder);
-
         $builder
+            ->where('display', $announcementDisplay->value)
+            ->whereIn('status', [AnnouncementStatus::Approved->value, AnnouncementStatus::InReview->value])
             ->where(fn (Builder $builder): Builder => $builder
                 ->whereNull('ends_at')
                 ->orWhere(fn (Builder $builder): Builder => $builder
@@ -259,8 +417,9 @@ class Announcement extends Model implements HasMedia
     }
 
     /**
-     * Limit the query to the announcements running now for the given visitor's audience,
-     * whether or not they dismissed them.
+     * Limit the query to the announcements running now for the given visitor's audience and presentation,
+     * whether or not they dismissed them: a guest only gets the presentations meant for guests (the banner),
+     * and a signed-in user every other one.
      *
      * @param  Builder<static>  $builder
      */
@@ -274,20 +433,11 @@ class Announcement extends Model implements HasMedia
             ->whereIn('audience', array_map(
                 fn (AnnouncementAudience $announcementAudience): string => $announcementAudience->value,
                 $this->audiencesFor($user),
+            ))
+            ->whereIn('display', array_map(
+                fn (AnnouncementDisplay $announcementDisplay): string => $announcementDisplay->value,
+                $this->displaysFor($user),
             ));
-    }
-
-    /**
-     * Limit the query to the announcements the given user may dismiss: dismissible and available to them.
-     *
-     * @param  Builder<static>  $builder
-     */
-    #[Scope]
-    protected function dismissibleBy(Builder $builder, User $user): void
-    {
-        $this->availableTo($builder, $user);
-
-        $builder->where('is_dismissible', true);
     }
 
     /**
@@ -317,8 +467,72 @@ class Announcement extends Model implements HasMedia
         $query
             ->orderByRaw('case type '.implode(' ', $severityCases).' else 0 end desc', $severityBindings)
             ->latest('starts_at')
-            ->orderByDesc('id')
-            ->limit(self::MAX_VISIBLE);
+            ->orderByDesc('id');
+    }
+
+    /**
+     * The announcements the given visitor sees now, the most severe first, with their image loaded: at most
+     * `AnnouncementDisplay::maxVisible()` of each presentation, so a long list of toasts never hides the only dialog.
+     *
+     * @return Collection<int, self>
+     */
+    public static function shownTo(?User $user): Collection
+    {
+        $shownPerDisplay = [];
+
+        return self::query()
+            ->visibleTo($user)
+            ->with('media')
+            ->get()
+            ->filter(function (self $announcement) use (&$shownPerDisplay): bool {
+                $displayValue = $announcement->display->value;
+                $shownPerDisplay[$displayValue] = ($shownPerDisplay[$displayValue] ?? 0) + 1;
+
+                return $shownPerDisplay[$displayValue] <= $announcement->display->maxVisible();
+            })
+            ->values();
+    }
+
+    /**
+     * The translations a stored JSON text holds, or none when it is null.
+     *
+     * @return array<array-key, mixed>
+     */
+    private function translationsFromJson(mixed $storedValue): array
+    {
+        if (! \is_string($storedValue)) {
+            return [];
+        }
+
+        $translations = json_decode($storedValue, true, flags: JSON_THROW_ON_ERROR);
+
+        return \is_array($translations) ? $translations : [];
+    }
+
+    /**
+     * Whether a value given for a translatable text holds at least one filled text: a string, or an array of
+     * translations with a filled one.
+     */
+    private function hasFilledTranslation(mixed $value): bool
+    {
+        if (! \is_array($value)) {
+            return filled($value);
+        }
+
+        return array_filter($value, filled(...)) !== [];
+    }
+
+    /**
+     * The presentations the given visitor can see: the ones for guests when signed out, the rest when signed in.
+     *
+     * @return list<AnnouncementDisplay>
+     */
+    private function displaysFor(?User $user): array
+    {
+        return array_values(array_filter(
+            AnnouncementDisplay::cases(),
+            fn (AnnouncementDisplay $announcementDisplay): bool => $announcementDisplay->isForGuests() === ! $user instanceof User,
+        ));
     }
 
     /**

@@ -10,6 +10,7 @@ use App\Modules\Admin\Filament\Resources\Announcements\Pages\ViewAnnouncement;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
+use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
@@ -260,6 +261,47 @@ it('shows the approved status immediately on the detail page', function (): void
         ->assertHasNoErrors();
 
     expect(announcementReviewActionRecord($testable)->status)->toBe(AnnouncementStatus::Approved);
+});
+
+it('warns the reviewer about overlapping announcements and still approves', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    AdminFilamentTestContext::actingAsAdminWithRoles(
+        $testCase,
+        AdminRole::Admin,
+        AdminRole::AdminAnnouncementsReviewer,
+    );
+    $announcement = announcementUnderReviewForActionTest(createUser(), createUser());
+    $announcement->update(['display' => AnnouncementDisplay::Banner, 'ends_at' => null]);
+    reviewActionsAnnouncementFactory()->asBanner()->createOne(['title' => ['es' => 'Lanzamiento'], 'starts_at' => now()->subDays(2), 'ends_at' => null]);
+    reviewActionsAnnouncementFactory()->asBanner()->createOne(['title' => ['es' => '<em>Encuesta</em>'], 'starts_at' => now()->subDay(), 'ends_at' => null]);
+
+    $testable = mountAnnouncementReviewDetailAction('approve', $announcement);
+
+    $testable->__call('assertMountedActionModalSee', ['This announcement might not be shown']);
+    $testable->__call('assertMountedActionModalSeeHtml', ['Its dates overlap <strong>Lanzamiento</strong>, <strong>&lt;em&gt;Encuesta&lt;/em&gt;</strong>, which are also shown as guest banner.']);
+
+    $testable->call('callMountedAction')->assertHasNoErrors();
+
+    expect($announcement->refresh()->status)->toBe(AnnouncementStatus::Approved)
+        ->and(announcementReviewActionEventCount(ActivityLogAdminEvent::AnnouncementApproved))->toBe(1);
+});
+
+it('does not warn the reviewer when nothing overlaps', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    AdminFilamentTestContext::actingAsAdminWithRoles(
+        $testCase,
+        AdminRole::Admin,
+        AdminRole::AdminAnnouncementsReviewer,
+    );
+    $announcement = announcementUnderReviewForActionTest(createUser(), createUser());
+    $announcement->update(['display' => AnnouncementDisplay::Banner, 'ends_at' => null]);
+    reviewActionsAnnouncementFactory()->asDialog()->createOne(['ends_at' => null]);
+
+    $testable = mountAnnouncementReviewDetailAction('approve', $announcement);
+
+    $testable->__call('assertMountedActionModalDontSee', ['This announcement might not be shown']);
 });
 
 it('does not mount review actions for an administrator without review permission', function (): void {

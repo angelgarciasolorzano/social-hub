@@ -8,6 +8,8 @@ use App\Modules\Admin\Database\Seeders\AdminAuthorizationSeeder;
 use App\Modules\Admin\Enums\AdminRole;
 use App\User\Models\User;
 use Filament\Facades\Filament;
+use Filament\Panel;
+use LogicException;
 use Tests\TestCase;
 
 final class AdminFilamentTestContext
@@ -17,6 +19,18 @@ final class AdminFilamentTestContext
         $testCase->seed(AdminAuthorizationSeeder::class);
 
         Filament::setCurrentPanel('admin');
+    }
+
+    /**
+     * The admin panel, which the application always registers.
+     */
+    public static function adminPanel(): Panel
+    {
+        $panel = Filament::getPanel('admin');
+
+        throw_unless($panel instanceof Panel, LogicException::class, 'The admin panel is not registered.');
+
+        return $panel;
     }
 
     /**

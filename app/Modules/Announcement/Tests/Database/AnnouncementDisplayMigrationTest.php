@@ -23,8 +23,8 @@ function runAnnouncementDisplayMigration(string $command): void
 function insertAnnouncementWithoutDisplay(): int
 {
     return DB::table('announcements')->insertGetId([
-        'title' => 'Mantenimiento programado',
-        'body' => '<p>El sitio estará en mantenimiento.</p>',
+        'title' => json_encode(['es' => 'Mantenimiento programado'], JSON_THROW_ON_ERROR),
+        'body' => json_encode(['es' => '<p>El sitio estará en mantenimiento.</p>'], JSON_THROW_ON_ERROR),
         'type' => 'info',
         'audience' => 'all',
         'starts_at' => now(),
@@ -51,7 +51,7 @@ it('drops only the display column on rollback', function (): void {
         runAnnouncementDisplayMigration('migrate:rollback');
 
         expect(Schema::hasColumn('announcements', 'display'))->toBeFalse()
-            ->and(Schema::hasColumns('announcements', ['title', 'type', 'audience', 'is_dismissible']))->toBeTrue()
+            ->and(Schema::hasColumns('announcements', ['title', 'type', 'audience']))->toBeTrue()
             ->and(Schema::hasTable('announcement_dismissals'))->toBeTrue();
     } finally {
         Artisan::call('migrate:fresh');

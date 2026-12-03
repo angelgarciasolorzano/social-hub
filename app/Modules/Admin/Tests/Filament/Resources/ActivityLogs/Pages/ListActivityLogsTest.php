@@ -157,7 +157,7 @@ it('defers loading the activity log table and displays a loading skeleton', func
     $testable = Livewire::test(ListActivityLogs::class)->assertOk();
     $table = FilamentTableRecords::table($testable)->getTable();
 
-    expect($table->isLoadingDeferred())->toBeTrue()
+    expect($table->isLazyLoaded())->toBeTrue()
         ->and($table->hasLoadingSkeleton())->toBeTrue();
 });
 

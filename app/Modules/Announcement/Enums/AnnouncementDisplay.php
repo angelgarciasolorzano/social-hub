@@ -8,15 +8,15 @@ use App\Support\Translation\TranslatedText;
 
 enum AnnouncementDisplay: string
 {
-    /**
-     * A floating card that informs without blocking the page.
-     */
     case Toast = 'toast';
 
-    /**
-     * A modal window that interrupts the user until they close it.
-     */
+    case Card = 'card';
+
+    case Feed = 'feed';
+
     case Dialog = 'dialog';
+
+    case Banner = 'banner';
 
     /**
      * Readable name shown in the admin panel, in the panel's current language.
@@ -32,5 +32,24 @@ enum AnnouncementDisplay: string
     public function description(): string
     {
         return TranslatedText::of('admin/announcements.options.display.'.$this->value.'_description');
+    }
+
+    /**
+     * How many announcements of this presentation a visitor sees at the same time.
+     */
+    public function maxVisible(): int
+    {
+        return match ($this) {
+            self::Toast => 3,
+            self::Card, self::Feed, self::Dialog, self::Banner => 1,
+        };
+    }
+
+    /**
+     * Whether only guests see this presentation; signed-in users never do.
+     */
+    public function isForGuests(): bool
+    {
+        return $this === self::Banner;
     }
 }

@@ -10,10 +10,15 @@ use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\User\Enums\PreferredLocale;
+use App\User\Models\User;
+use Carbon\CarbonImmutable;
+use Filament\Tables\Columns\TextColumn;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -115,7 +120,7 @@ describe('with the announcements manager role', function (): void {
 
         expect(AnnouncementResource::canAccess())->toBeTrue()
             ->and($testable->get('activeTab'))->toBe('active')
-            ->and($table->isLoadingDeferred())->toBeTrue()
+            ->and($table->isLazyLoaded())->toBeTrue()
             ->and($table->hasLoadingSkeleton())->toBeTrue();
     });
 
@@ -194,6 +199,16 @@ describe('with the announcements manager role', function (): void {
             ->and(listedAnnouncementKeys('all'))->toHaveCount(4);
     });
 
+    it('keeps running drafts, announcements in review and rejected ones off the active tab', function (): void {
+        $announcement = listAnnouncementFactory()->active()->createOne();
+        listAnnouncementFactory()->active()->withStatus(AnnouncementStatus::Draft)->createOne();
+        listAnnouncementFactory()->active()->withStatus(AnnouncementStatus::InReview)->createOne();
+        listAnnouncementFactory()->active()->withStatus(AnnouncementStatus::Rejected)->createOne();
+
+        expect(listedAnnouncementKeys('active'))->toBe([FilamentTableRecords::recordKey($announcement)])
+            ->and(listedAnnouncementKeys('all'))->toHaveCount(4);
+    });
+
     it('filters the list by type and by audience', function (): void {
         $announcement = listAnnouncementFactory()->ofType(AnnouncementType::Critical)->createOne();
         $withoutTwoFactor = listAnnouncementFactory()
@@ -210,16 +225,32 @@ describe('with the announcements manager role', function (): void {
             ->toBe([FilamentTableRecords::recordKey($withoutTwoFactor)]);
     });
 
-    it('shows the type label, the author, a deleted author and a missing end date', function (): void {
+    it('shows the author first with their email, the type, a deleted author and a missing end date', function (): void {
         $user = createUser();
         listAnnouncementFactory()->ofType(AnnouncementType::Critical)->createdBy($user)->createOne();
         listAnnouncementFactory()->createOne(['created_by' => null, 'ends_at' => null]);
 
-        announcementsListPage()
+        $testable = announcementsListPage()
             ->assertSee('Critical')
             ->assertSee($user->name)
+            ->assertSee($user->email)
+            ->assertSee('Profile picture of '.$user->name)
             ->assertSee('Deleted user')
             ->assertSee('No end date');
+
+        expect(array_slice(array_keys(FilamentTableRecords::table($testable)->getTable()->getColumns()), 0, 2))
+            ->toBe(['creator_picture', 'creator.name']);
+    });
+
+    it('shows the category under the title and the audience under how it is shown', function (): void {
+        listAnnouncementFactory()
+            ->ofCategory(AnnouncementCategory::Maintenance)
+            ->forAudience(AnnouncementAudience::WithoutTwoFactor)
+            ->createOne();
+
+        announcementsListPage()
+            ->assertSeeText('Maintenance')
+            ->assertSeeText('Users without two-factor authentication');
     });
 
     it('does not add queries per row', function (): void {
@@ -258,6 +289,74 @@ describe('with the announcements manager role', function (): void {
 
         expect(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class))
             ->toBe([FilamentTableRecords::recordKey($announcement)]);
+    });
+
+    it('filters the list by category and by the corner card presentation', function (): void {
+        $announcement = listAnnouncementFactory()->ofCategory(AnnouncementCategory::Security)->createOne();
+        $card = listAnnouncementFactory()->asCard()->createOne();
+        listAnnouncementFactory()->createOne();
+
+        $testable = announcementsListPage()->set('tableFilters.category', ['value' => AnnouncementCategory::Security->value]);
+        $byCard = announcementsListPage()->set('tableFilters.display', ['value' => AnnouncementDisplay::Card->value]);
+
+        expect(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class))
+            ->toBe([FilamentTableRecords::recordKey($announcement)])
+            ->and(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($byCard), Announcement::class))
+            ->toBe([FilamentTableRecords::recordKey($card)]);
+    });
+
+    it('filters by the days an announcement is visible, with either side optional', function (): void {
+        /** @var TestCase $testCase */
+        $testCase = $this;
+        $testCase->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00'));
+
+        $announcement = listAnnouncementFactory()->createOne(['starts_at' => '2026-12-05 09:00:00', 'ends_at' => '2026-12-10 09:00:00']);
+        $withoutEnd = listAnnouncementFactory()->createOne(['starts_at' => '2026-11-20 09:00:00', 'ends_at' => null]);
+        $endedBefore = listAnnouncementFactory()->createOne(['starts_at' => '2026-11-20 09:00:00', 'ends_at' => '2026-11-30 18:00:00']);
+        $startsAfter = listAnnouncementFactory()->createOne(['starts_at' => '2026-12-08 09:00:00', 'ends_at' => null]);
+
+        $between = announcementsListPage('all')->set('tableFilters.visible_between', ['visible_from' => '2026-12-01', 'visible_until' => '2026-12-07']);
+        $onlyFrom = announcementsListPage('all')->set('tableFilters.visible_between', ['visible_from' => '2026-12-01', 'visible_until' => null]);
+        $onlyUntil = announcementsListPage('all')->set('tableFilters.visible_between', ['visible_from' => null, 'visible_until' => '2026-11-25']);
+
+        $sortedKeys = static function (Testable $testable): array {
+            $keys = FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class);
+            sort($keys);
+
+            return $keys;
+        };
+        $expectedKeys = static function (Announcement ...$announcements): array {
+            $keys = array_map(FilamentTableRecords::recordKey(...), $announcements);
+            sort($keys);
+
+            return $keys;
+        };
+
+        expect($sortedKeys($between))->toBe($expectedKeys($announcement, $withoutEnd))
+            ->and($sortedKeys($onlyFrom))->toBe($expectedKeys($announcement, $withoutEnd, $startsAfter))
+            ->and($sortedKeys($onlyUntil))->toBe($expectedKeys($withoutEnd, $endedBefore));
+    });
+
+    it('filters the announcements the signed-in administrator created', function (): void {
+        $administrator = auth('admin')->user();
+        throw_unless($administrator instanceof User, LogicException::class, 'An administrator must be signed in.');
+
+        $announcement = listAnnouncementFactory()->createdBy($administrator)->createOne();
+        listAnnouncementFactory()->createOne();
+        listAnnouncementFactory()->createOne(['created_by' => null]);
+
+        $testable = announcementsListPage('all')->set('tableFilters.created_by_me', ['isActive' => true]);
+
+        expect(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class))
+            ->toBe([FilamentTableRecords::recordKey($announcement)]);
+    });
+
+    it('shows the category of each announcement', function (): void {
+        listAnnouncementFactory()->ofCategory(AnnouncementCategory::Maintenance)->createOne();
+
+        announcementsListPage()
+            ->assertSee('Category')
+            ->assertSee('Maintenance');
     });
 
     it('shows how each announcement is shown', function (): void {
@@ -304,3 +403,62 @@ it('shows reviewers the pending-review tab with only in-review announcements and
     'English' => ['en', 'Pending review'],
     'Spanish' => ['es', 'Pendientes de revisión'],
 ]);
+
+describe('in several languages', function (): void {
+    beforeEach(function (): void {
+        /** @var TestCase $testCase */
+        $testCase = $this;
+
+        AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminAnnouncementsManager);
+    });
+
+    it('marks the languages an announcement is not translated into', function (): void {
+        $translatedAnnouncement = listAnnouncementFactory()
+            ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Scheduled maintenance', 'body' => '<p>Tonight.</p>'])
+            ->createOne();
+        $untranslatedAnnouncement = listAnnouncementFactory()->createOne();
+        $languagesColumn = FilamentTableRecords::table(announcementsListPage())->getTable()->getColumn('languages');
+
+        throw_unless($languagesColumn instanceof TextColumn, LogicException::class, 'The list has no languages column.');
+
+        expect($languagesColumn->record($translatedAnnouncement)->getColor('en'))->toBe('success')
+            ->and($languagesColumn->record($untranslatedAnnouncement)->getColor('en'))->toBe('gray')
+            ->and($languagesColumn->record($untranslatedAnnouncement)->getColor('es'))->toBe('success');
+    });
+
+    it('finds an announcement by its title in any language', function (): void {
+        $translatedAnnouncement = listAnnouncementFactory()
+            ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Scheduled maintenance', 'body' => '<p>Tonight.</p>'])
+            ->createOne(['title' => ['es' => 'Mantenimiento programado']]);
+        listAnnouncementFactory()->createOne(['title' => ['es' => 'Otro anuncio']]);
+
+        foreach (['scheduled MAINTENANCE', 'mantenimiento'] as $search) {
+            $testable = announcementsListPage()->set('tableSearch', $search);
+
+            expect(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class))
+                ->toBe([(string) $translatedAnnouncement->id]);
+        }
+    });
+
+    it('sorts by the title in the panel language, or the title an untranslated announcement has', function (): void {
+        $originalLocale = app()->getLocale();
+
+        try {
+            app()->setLocale(PreferredLocale::ENGLISH->value);
+            $zebra = listAnnouncementFactory()
+                ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Zebra crossing', 'body' => '<p>Zebra.</p>'])
+                ->createOne(['title' => ['es' => 'Alfa paso de cebra']]);
+            $middle = listAnnouncementFactory()->createOne(['title' => ['es' => 'Mitad sin traducir']]);
+            $apple = listAnnouncementFactory()
+                ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Apple harvest', 'body' => '<p>Apple.</p>'])
+                ->createOne(['title' => ['es' => 'Zeta cosecha']]);
+
+            $testable = announcementsListPage()->call('sortTable', 'title');
+
+            expect(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class))
+                ->toBe(array_map(fn (Announcement $announcement): string => (string) $announcement->id, [$apple, $middle, $zebra]));
+        } finally {
+            app()->setLocale($originalLocale);
+        }
+    });
+});

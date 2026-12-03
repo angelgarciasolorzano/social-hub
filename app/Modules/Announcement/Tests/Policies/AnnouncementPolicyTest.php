@@ -223,25 +223,30 @@ it('denies bulk deletion and restoring even to the announcements manager', funct
     expect(Gate::forUser($user)->allows($ability, $arguments))->toBeFalse();
 })->with(['deleteAny', 'restore', 'restoreAny', 'forceDelete', 'forceDeleteAny']);
 
-it('lets a user dismiss a dismissible announcement shown to them, even twice', function (): void {
+it('lets a user dismiss any announcement shown to them, even twice', function (Closure $makeAnnouncement): void {
     $user = createUser();
-    $announcement = policyAnnouncementFactory()->createOne();
+    /** @var Announcement $announcement */
+    $announcement = $makeAnnouncement();
 
     expect(Gate::forUser($user)->allows('dismiss', $announcement))->toBeTrue();
 
     $announcement->dismissedBy()->attach($user, ['created_at' => now()]);
 
     expect(Gate::forUser($user)->allows('dismiss', $announcement))->toBeTrue();
-});
+})->with([
+    'toast' => [fn (): Announcement => policyAnnouncementFactory()->createOne()],
+    'card' => [fn (): Announcement => policyAnnouncementFactory()->asCard()->createOne()],
+    'dialog' => [fn (): Announcement => policyAnnouncementFactory()->asDialog()->createOne()],
+]);
 
-it('denies dismissing an announcement that is not dismissible or not shown to the user', function (Closure $makeAnnouncement): void {
+it('denies dismissing an announcement that is not shown to the user', function (Closure $makeAnnouncement): void {
     $user = createUserWithTwoFactor();
     /** @var Announcement $announcement */
     $announcement = $makeAnnouncement();
 
     expect(Gate::forUser($user)->allows('dismiss', $announcement))->toBeFalse();
 })->with([
-    'not dismissible' => [fn (): Announcement => policyAnnouncementFactory()->notDismissible()->createOne()],
+    'guest banner' => [fn (): Announcement => policyAnnouncementFactory()->asBanner()->createOne()],
     'expired' => [fn (): Announcement => policyAnnouncementFactory()->expired()->createOne()],
     'scheduled' => [fn (): Announcement => policyAnnouncementFactory()->scheduled()->createOne()],
     'for another audience' => [fn (): Announcement => policyAnnouncementFactory()->forAudience(AnnouncementAudience::WithoutTwoFactor)->createOne()],

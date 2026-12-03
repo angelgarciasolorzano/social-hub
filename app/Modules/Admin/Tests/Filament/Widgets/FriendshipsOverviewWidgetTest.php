@@ -9,7 +9,6 @@ use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\QueryLog;
 use App\Modules\Friendship\Models\Friendship;
 use Carbon\CarbonImmutable;
-use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Livewire\Livewire;
@@ -114,7 +113,7 @@ it('hides the widget from the dashboard without admin.users.friendships', functi
 it('is discovered by the panel and shown with admin.users.friendships', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminUsersReader);
 
-    expect(Filament::getPanel('admin')->getWidgets())->toContain(FriendshipsOverviewWidget::class)
+    expect(AdminFilamentTestContext::adminPanel()->getWidgets())->toContain(FriendshipsOverviewWidget::class)
         ->and(FriendshipsOverviewWidget::canView())->toBeTrue();
 });
 

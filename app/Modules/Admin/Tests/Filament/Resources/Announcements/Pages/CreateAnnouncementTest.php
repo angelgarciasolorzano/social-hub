@@ -11,9 +11,15 @@ use App\Modules\Admin\Filament\Resources\Announcements\Pages\CreateAnnouncement;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
+use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
+use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\Support\Translation\TranslatedText;
+use App\User\Enums\PreferredLocale;
+use App\User\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
@@ -29,13 +35,13 @@ use Tests\TestCase;
 function filledCreateAnnouncementPage(array $overrides = []): Testable
 {
     $state = [
-        'title' => 'Mantenimiento programado',
-        'body' => '<p>El sitio estará en mantenimiento esta noche.</p>',
+        'source_locale' => PreferredLocale::SPANISH->value,
+        'title.es' => 'Mantenimiento programado',
+        'body.es' => '<p>El sitio estará en mantenimiento esta noche.</p>',
         'type' => AnnouncementType::Warning->value,
         'audience' => AnnouncementAudience::Authenticated->value,
         'starts_at' => now()->subHour()->format('Y-m-d H:i:s'),
         'ends_at' => now()->addDay()->format('Y-m-d H:i:s'),
-        'is_dismissible' => true,
         ...$overrides,
     ];
 
@@ -55,14 +61,14 @@ function filledCreateAnnouncementPage(array $overrides = []): Testable
  */
 function invalidAnnouncementFormOverrides(string $invalidCase): array
 {
-    $withButton = ['has_button' => true, 'button_label' => 'Abrir'];
+    $withButton = ['has_button' => true, 'button_label.es' => 'Abrir'];
 
     return match ($invalidCase) {
-        'empty title' => ['title' => ''],
-        'title too long' => ['title' => str_repeat('a', Announcement::TITLE_MAX_LENGTH + 1)],
-        'empty message' => ['body' => ''],
+        'empty title' => ['title.es' => ''],
+        'title too long' => ['title.es' => str_repeat('a', Announcement::TITLE_MAX_LENGTH + 1)],
+        'empty message' => ['body.es' => ''],
         'end before start' => ['ends_at' => now()->subDay()->format('Y-m-d H:i:s')],
-        'button without text' => [...$withButton, 'button_label' => '', 'button_url' => 'https://example.com'],
+        'button without text' => [...$withButton, 'button_label.es' => '', 'button_url' => 'https://example.com'],
         'javascript link' => [...$withButton, 'button_url' => 'javascript:alert(1)'],
         'http link' => [...$withButton, 'button_url' => 'http://example.com'],
         'protocol-relative link' => [...$withButton, 'button_url' => '//evil.example.com'],
@@ -104,7 +110,7 @@ describe('with the announcements manager role', function (): void {
         filledCreateAnnouncementPage([
             'image' => [UploadedFile::fake()->image('banner.jpg')],
             'has_button' => true,
-            'button_label' => 'Ver detalles',
+            'button_label.es' => 'Ver detalles',
             'button_url' => 'https://example.com/estado',
         ])
             ->call('create')
@@ -168,9 +174,9 @@ describe('with the announcements manager role', function (): void {
             'announcements',
             'Announcements',
             [
-                'Content', 'Title', 'Message', 'Image', 'Display', 'Type', 'Audience', 'Shown as',
+                'Content', 'Title', 'Message', 'Image', 'Display', 'Schedule', 'Type', 'Audience', 'Shown as',
                 'Starts at', 'Ends at', 'Leave empty to keep it until it is unpublished.',
-                'Users can dismiss it', 'Button', 'Has button',
+                'Category', 'Button', 'Has button',
             ],
             [
                 'Button text', 'Button link',
@@ -183,9 +189,9 @@ describe('with the announcements manager role', function (): void {
             'anuncios',
             'Anuncios',
             [
-                'Contenido', 'Título', 'Mensaje', 'Imagen', 'Presentación', 'Tipo', 'Audiencia', 'Se muestra como',
+                'Contenido', 'Título', 'Mensaje', 'Imagen', 'Presentación', 'Programación', 'Tipo', 'Audiencia', 'Se muestra como',
                 'Fecha de inicio', 'Fecha de finalización', 'Déjalo vacío para mantenerlo publicado hasta que se desactive.',
-                'Los usuarios pueden cerrar el anuncio', 'Botón', 'Incluir botón',
+                'Categoría', 'Botón', 'Incluir botón',
             ],
             [
                 'Texto del botón', 'Enlace del botón',
@@ -212,37 +218,45 @@ describe('with the announcements manager role', function (): void {
         'Spanish' => ['es', 'El enlace debe comenzar con https:// o ser una ruta de este sitio que comience con /.'],
     ]);
 
-    it('translates overlapping dialog hints for each locale and count', function (
+    it('translates the overlap warning for each locale and count', function (
         string $locale,
-        int $overlappingDialogCount,
+        int $overlappingCount,
         string $hint,
     ): void {
+        /** @var TestCase $testCase */
+        $testCase = $this;
+        $testCase->travelTo(CarbonImmutable::parse('2026-06-15 12:00:00'));
+
         $originalLocale = app()->getLocale();
 
         try {
             app()->setLocale($locale);
 
-            for ($dialogIndex = 0; $dialogIndex < $overlappingDialogCount; $dialogIndex++) {
+            for ($announcementIndex = 0; $announcementIndex < $overlappingCount; $announcementIndex++) {
                 /** @var AnnouncementFactory $announcementFactory */
                 $announcementFactory = Announcement::factory();
-                $announcementFactory->asDialog()->active()->createOne(['ends_at' => null]);
+                $announcementFactory->asFeedCard()->createOne([
+                    'title' => ['es' => 'Novedad '.($announcementIndex + 1)],
+                    'starts_at' => '2026-06-14 09:00:00',
+                    'ends_at' => null,
+                ]);
             }
 
-            filledCreateAnnouncementPage(['display' => AnnouncementDisplay::Dialog->value])
-                ->assertSee($hint);
+            filledCreateAnnouncementPage(['display' => AnnouncementDisplay::Feed->value])
+                ->assertSeeHtml($hint);
         } finally {
             app()->setLocale($originalLocale);
         }
     })->with([
-        'one dialog in Spanish' => ['es', 1, 'Hay 1 diálogo más en el mismo período.'],
-        'multiple dialogs in English' => ['en', 2, '2 other dialogs are shown in the same period.'],
-        'multiple dialogs in Spanish' => ['es', 2, 'Hay 2 diálogos más en el mismo período.'],
+        'one announcement in Spanish' => ['es', 1, 'Coincide en fechas con <strong>Novedad 1</strong> (desde el 14 de jun. de 2026 9:00, sin fecha de finalización). Solo se muestra un anuncio como tarjeta en el feed a la vez.'],
+        'several announcements in English' => ['en', 2, 'Its dates overlap <strong>Novedad 1</strong> (from Jun 14, 2026 9:00 AM, with no end date) and 1 more announcement. Only one announcement is shown as feed card at a time.'],
+        'several announcements in Spanish' => ['es', 3, 'Coincide en fechas con <strong>Novedad 1</strong> (desde el 14 de jun. de 2026 9:00, sin fecha de finalización) y 2 anuncios más.'],
     ]);
 
     it('accepts a path of this site as the button link', function (): void {
         filledCreateAnnouncementPage([
             'has_button' => true,
-            'button_label' => 'Activar 2FA',
+            'button_label.es' => 'Activar 2FA',
             'button_url' => '/setting/two-factor-authentication',
         ])
             ->call('create')
@@ -258,11 +272,11 @@ describe('with the announcements manager role', function (): void {
 
         expect(Announcement::query()->count())->toBe(0);
     })->with([
-        'empty title' => ['empty title', 'title'],
-        'title too long' => ['title too long', 'title'],
-        'empty message' => ['empty message', 'body'],
+        'empty title' => ['empty title', 'title.es'],
+        'title too long' => ['title too long', 'title.es'],
+        'empty message' => ['empty message', 'body.es'],
         'end before start' => ['end before start', 'ends_at'],
-        'button without text' => ['button without text', 'button_label'],
+        'button without text' => ['button without text', 'button_label.es'],
         'javascript link' => ['javascript link', 'button_url'],
         'http link' => ['http link', 'button_url'],
         'protocol-relative link' => ['protocol-relative link', 'button_url'],
@@ -275,7 +289,7 @@ describe('with the announcements manager role', function (): void {
     it('ignores the button fields once has button is switched off', function (): void {
         filledCreateAnnouncementPage([
             'has_button' => true,
-            'button_label' => 'Ver detalles',
+            'button_label.es' => 'Ver detalles',
             'button_url' => 'javascript:alert(1)',
         ])
             ->set('data.has_button', false)
@@ -305,6 +319,56 @@ describe('with the announcements manager role', function (): void {
             ->assertSet('data.display', AnnouncementDisplay::Toast->value);
     });
 
+    it('suggests a feed card once an image is uploaded and keeps the dialog for a critical announcement', function (): void {
+        Storage::fake('public');
+
+        Livewire::test(CreateAnnouncement::class)
+            ->set('data.image', [UploadedFile::fake()->image('banner.jpg')])
+            ->assertSet('data.display', AnnouncementDisplay::Feed->value)
+            ->set('data.type', AnnouncementType::Critical->value)
+            ->assertSet('data.display', AnnouncementDisplay::Dialog->value)
+            ->set('data.type', AnnouncementType::Info->value)
+            ->assertSet('data.display', AnnouncementDisplay::Feed->value);
+    });
+
+    it('does not change a presentation the administrator picked when an image is uploaded', function (): void {
+        Storage::fake('public');
+
+        Livewire::test(CreateAnnouncement::class)
+            ->set('data.display', AnnouncementDisplay::Toast->value)
+            ->set('data.image', [UploadedFile::fake()->image('banner.jpg')])
+            ->assertSet('data.display', AnnouncementDisplay::Toast->value)
+            ->assertSee('look best as a feed or corner card');
+    });
+
+    it('saves the chosen category and a new feature when none is chosen', function (): void {
+        filledCreateAnnouncementPage(['category' => AnnouncementCategory::Maintenance->value])
+            ->call('create')
+            ->assertHasNoErrors();
+
+        filledCreateAnnouncementPage(['title.es' => 'Otro anuncio'])
+            ->call('create')
+            ->assertHasNoErrors();
+
+        expect(Announcement::query()->whereJsonContainsLocale('title', 'es', 'Mantenimiento programado')->sole()->category)->toBe(AnnouncementCategory::Maintenance)
+            ->and(Announcement::query()->whereJsonContainsLocale('title', 'es', 'Otro anuncio')->sole()->category)->toBe(AnnouncementCategory::Feature);
+    });
+
+    it('saves a banner for everyone even when another audience was chosen before', function (): void {
+        filledCreateAnnouncementPage()
+            ->assertSet('data.audience', AnnouncementAudience::Authenticated->value)
+            ->set('data.display', AnnouncementDisplay::Banner->value)
+            ->assertSet('data.audience', AnnouncementAudience::All->value)
+            ->assertSee('Only guests see the banner')
+            ->call('create')
+            ->assertHasNoErrors();
+
+        $announcement = Announcement::query()->sole();
+
+        expect($announcement->display)->toBe(AnnouncementDisplay::Banner)
+            ->and($announcement->audience)->toBe(AnnouncementAudience::All);
+    });
+
     it('keeps the presentation the administrator picked when the type changes', function (): void {
         filledCreateAnnouncementPage()
             ->set('data.display', AnnouncementDisplay::Toast->value)
@@ -316,26 +380,121 @@ describe('with the announcements manager role', function (): void {
         expect(Announcement::query()->sole()->display)->toBe(AnnouncementDisplay::Toast);
     });
 
-    it('warns about another dialog in the same period without blocking the save', function (): void {
+    it('warns about an announcement of the same single-slot presentation without blocking the save', function (AnnouncementDisplay $announcementDisplay): void {
+        /** @var TestCase $testCase */
+        $testCase = $this;
+        $testCase->travelTo(CarbonImmutable::parse('2026-06-15 12:00:00'));
+
         /** @var AnnouncementFactory $factory */
         $factory = Announcement::factory();
-        $factory->asDialog()->active()->createOne(['ends_at' => null]);
+        $factory->createOne([
+            'title' => ['es' => 'Encuesta de diciembre'],
+            'display' => $announcementDisplay,
+            'audience' => AnnouncementAudience::All,
+            'starts_at' => '2026-06-14 09:00:00',
+            'ends_at' => '2026-06-20 18:00:00',
+        ]);
 
-        filledCreateAnnouncementPage(['display' => AnnouncementDisplay::Dialog->value])
-            ->assertSee('1 other dialog is shown in the same period.')
+        filledCreateAnnouncementPage([
+            'display' => $announcementDisplay->value,
+            'audience' => AnnouncementAudience::All->value,
+        ])
+            ->assertSee('This announcement might not be shown')
+            ->assertSeeHtml('Its dates overlap <strong>Encuesta de diciembre</strong> (from Jun 14, 2026 9:00 AM to Jun 20, 2026 6:00 PM).')
             ->call('create')
             ->assertHasNoErrors();
 
-        expect(Announcement::query()->where('display', AnnouncementDisplay::Dialog)->count())->toBe(2);
+        expect(Announcement::query()->where('display', $announcementDisplay)->count())->toBe(2);
+    })->with([
+        'corner card' => AnnouncementDisplay::Card,
+        'feed card' => AnnouncementDisplay::Feed,
+        'dialog' => AnnouncementDisplay::Dialog,
+        'guest banner' => AnnouncementDisplay::Banner,
+    ]);
+
+    it('escapes the title of the overlapping announcement in the warning', function (): void {
+        /** @var AnnouncementFactory $factory */
+        $factory = Announcement::factory();
+        $factory->asDialog()->active()->createOne(['title' => ['es' => '<em>Encuesta</em>'], 'ends_at' => null]);
+
+        filledCreateAnnouncementPage(['display' => AnnouncementDisplay::Dialog->value])
+            ->assertSeeHtml('<strong>&lt;em&gt;Encuesta&lt;/em&gt;</strong>')
+            ->assertDontSeeHtml('<em>Encuesta</em>');
     });
 
-    it('does not warn when no other dialog shares the period', function (): void {
+    it('does not warn about the notice stack, other presentations, drafts or ended announcements', function (string $display): void {
         /** @var AnnouncementFactory $factory */
         $factory = Announcement::factory();
         $factory->asDialog()->expired()->createOne();
+        $factory->asDialog()->withStatus(AnnouncementStatus::Draft)->createOne(['ends_at' => null]);
+        $factory->asCard()->active()->createOne(['ends_at' => null]);
+        $factory->active()->createOne(['ends_at' => null]);
         $factory->active()->createOne(['ends_at' => null]);
 
-        filledCreateAnnouncementPage(['display' => AnnouncementDisplay::Dialog->value])
-            ->assertDontSee('other dialog');
+        filledCreateAnnouncementPage(['display' => $display])
+            ->assertDontSee('This announcement might not be shown');
+    })->with([
+        'dialog' => AnnouncementDisplay::Dialog->value,
+        'notice stack' => AnnouncementDisplay::Toast->value,
+    ]);
+});
+
+describe('in several languages', function (): void {
+    beforeEach(function (): void {
+        /** @var TestCase $testCase */
+        $testCase = $this;
+
+        AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminAnnouncementsManager);
+    });
+
+    it('shows a tab with a title, a message and a button text for every language of the application', function (): void {
+        $testable = Livewire::test(CreateAnnouncement::class)->set('data.has_button', true);
+
+        foreach (PreferredLocale::cases() as $preferredLocale) {
+            $testable
+                ->assertSeeText(TranslatedText::of('admin/announcements.options.locale.'.$preferredLocale->value))
+                ->assertSeeHtml('data.title.'.$preferredLocale->value)
+                ->assertSeeHtml('data.body.'.$preferredLocale->value)
+                ->assertSeeHtml('data.button_label.'.$preferredLocale->value);
+        }
+    });
+
+    it('writes a new announcement in the language of the administrator by default', function (PreferredLocale $preferredLocale): void {
+        $administrator = auth('admin')->user();
+        expect($administrator)->toBeInstanceOf(User::class);
+        $administrator?->forceFill(['preferred_locale' => $preferredLocale])->save();
+
+        expect(Livewire::test(CreateAnnouncement::class)->get('data.source_locale'))->toBe($preferredLocale->value);
+    })->with(PreferredLocale::cases());
+
+    it('saves the original texts together with a complete translation', function (): void {
+        filledCreateAnnouncementPage([
+            'title.en' => 'Scheduled maintenance',
+            'body.en' => '<p>The site will be under maintenance tonight.</p>',
+        ])
+            ->call('create')
+            ->assertHasNoErrors();
+
+        $announcement = Announcement::query()->sole();
+
+        expect($announcement->source_locale)->toBe(PreferredLocale::SPANISH)
+            ->and($announcement->getTranslations('title'))->toEqual(['es' => 'Mantenimiento programado', 'en' => 'Scheduled maintenance'])
+            ->and($announcement->getTranslation('body', 'en'))->toBe('<p>The site will be under maintenance tonight.</p>');
+    });
+
+    it('asks for the message of a translation that only has a title and saves nothing', function (): void {
+        filledCreateAnnouncementPage(['title.en' => 'Scheduled maintenance'])
+            ->call('create')
+            ->assertHasErrors(['data.body.en']);
+
+        expect(Announcement::query()->count())->toBe(0);
+    });
+
+    it('asks for the title of a translation that only has a message and saves nothing', function (): void {
+        filledCreateAnnouncementPage(['body.en' => '<p>The site will be under maintenance tonight.</p>'])
+            ->call('create')
+            ->assertHasErrors(['data.title.en' => [TranslatedText::of('admin/announcements.form.translation_requires_title_and_body')]]);
+
+        expect(Announcement::query()->count())->toBe(0);
     });
 });

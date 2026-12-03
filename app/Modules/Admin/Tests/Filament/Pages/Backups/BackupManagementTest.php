@@ -92,7 +92,7 @@ it('defers loading the backups table and displays a loading skeleton', function 
     $testable = backupManagementPageForTesting()->assertOk();
     $table = FilamentTableRecords::table($testable)->getTable();
 
-    expect($table->isLoadingDeferred())->toBeTrue()
+    expect($table->isLazyLoaded())->toBeTrue()
         ->and($table->hasLoadingSkeleton())->toBeTrue();
 });
 
