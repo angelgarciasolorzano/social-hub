@@ -256,3 +256,16 @@ it('replaces every stored translation with the ones it receives', function (): v
 
     expect($announcement->refresh()->getTranslations('title'))->toBe(['es' => 'Mantenimiento nocturno']);
 });
+
+it('limits the in review scope to the announcements waiting for review', function (): void {
+    $announcementsByStatus = [];
+
+    foreach (AnnouncementStatus::cases() as $announcementStatus) {
+        $announcementsByStatus[$announcementStatus->value] = announcementFactory()->withStatus($announcementStatus)->createOne();
+    }
+
+    expect(Announcement::query()->inReview()->pluck('id')->all())
+        ->toBe([$announcementsByStatus[AnnouncementStatus::InReview->value]->id])
+        ->and(Announcement::query()->approved()->pluck('id')->all())
+        ->toBe([$announcementsByStatus[AnnouncementStatus::Approved->value]->id]);
+});
