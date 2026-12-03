@@ -5,8 +5,7 @@ import { Link, usePage } from "@inertiajs/react";
 
 import { SearchIcon } from "lucide-react";
 
-import AnnouncementFeedCard from "@/modules/announcement/components/AnnouncementFeedCard";
-import { useAnnouncementDismiss } from "@/modules/announcement/hooks/useAnnouncementDismiss";
+import { AnnouncementFeedCard, useAnnouncementDismiss } from "@/modules/announcement";
 
 import { search } from "@/shared/wayfinder/routes/friendships";
 
