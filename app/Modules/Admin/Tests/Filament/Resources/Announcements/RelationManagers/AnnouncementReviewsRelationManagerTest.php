@@ -9,11 +9,10 @@ use App\Modules\Admin\Filament\Resources\Announcements\Pages\ViewAnnouncement;
 use App\Modules\Admin\Filament\Resources\Announcements\RelationManagers\AnnouncementReviewsRelationManager;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
-use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
-use App\Modules\Announcement\Database\Factories\AnnouncementReviewFactory;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
+use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
 use Livewire\Component;
@@ -42,28 +41,6 @@ function announcementReviewsRelationManagerFor(Announcement $announcement): Test
 }
 
 /**
- * The announcement factory, typed for static analysis.
- */
-function announcementFactoryForReviewHistory(): AnnouncementFactory
-{
-    /** @var AnnouncementFactory $factory */
-    $factory = Announcement::factory();
-
-    return $factory;
-}
-
-/**
- * The review factory, typed for static analysis.
- */
-function announcementReviewFactoryForHistory(): AnnouncementReviewFactory
-{
-    /** @var AnnouncementReviewFactory $factory */
-    $factory = AnnouncementReview::factory();
-
-    return $factory;
-}
-
-/**
  * Create a review history row for the given announcement.
  */
 function createAnnouncementReviewEntry(
@@ -73,7 +50,7 @@ function createAnnouncementReviewEntry(
     string $createdAt,
     ?string $comment = null,
 ): AnnouncementReview {
-    return announcementReviewFactoryForHistory()
+    return AnnouncementTestData::reviewFactory()
         ->for($announcement)
         ->createOne([
             'action' => $announcementReviewAction,
@@ -87,7 +64,7 @@ it('lists only this announcement review history in chronological order with comm
     /** @var TestCase $testCase */
     $testCase = $this;
     AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminAnnouncementsManager);
-    $announcement = announcementFactoryForReviewHistory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
     $user = createUser();
     $announcementReview = createAnnouncementReviewEntry(
         $announcement,
@@ -104,7 +81,7 @@ it('lists only this announcement review history in chronological order with comm
         'Approval comment',
     );
     createAnnouncementReviewEntry(
-        announcementFactoryForReviewHistory()->createOne(),
+        AnnouncementTestData::factory()->createOne(),
         AnnouncementReviewAction::Rejected,
         $user,
         '2026-10-04 10:00:00',
@@ -135,7 +112,7 @@ it('shows a deleted reviewer as a deleted user', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
     AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminAnnouncementsManager);
-    $announcement = announcementFactoryForReviewHistory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
     createAnnouncementReviewEntry(
         $announcement,
         AnnouncementReviewAction::Rejected,
@@ -154,7 +131,7 @@ it('offers no create, edit or delete actions', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
     AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminAnnouncementsManager);
-    $announcement = announcementFactoryForReviewHistory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
     createAnnouncementReviewEntry(
         $announcement,
         AnnouncementReviewAction::Submitted,
@@ -176,7 +153,7 @@ it('registers the review history for authorized announcement details only', func
     /** @var TestCase $testCase */
     $testCase = $this;
     AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminAnnouncementsManager);
-    $announcement = announcementFactoryForReviewHistory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
 
     expect(AnnouncementResource::getRelations())
         ->toContain(AnnouncementReviewsRelationManager::class)

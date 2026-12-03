@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Admin\Filament\Concerns;
+namespace App\Modules\Admin\Filament\Resources\Announcements\Concerns;
 
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -17,10 +17,7 @@ trait ConstrainsAnnouncementSubmissionReview
     protected static function constrainLatestSubmissionReview(Relation $reviewQuery): void
     {
         $reviewQuery
-            ->whereIn('action', [
-                AnnouncementReviewAction::Submitted->value,
-                AnnouncementReviewAction::Resubmitted->value,
-            ])
+            ->whereIn('action', AnnouncementReviewAction::submissionValues())
             ->reorder()
             ->latest()
             ->orderByDesc('id')

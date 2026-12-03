@@ -1,4 +1,4 @@
-import type { Announcement } from "@/modules/announcement/types/announcement";
+import type { Announcement } from "@/modules/announcement";
 import type { FriendshipListItem } from "@/modules/friendship/types/friendshipList";
 
 import type { Auth } from "./user";

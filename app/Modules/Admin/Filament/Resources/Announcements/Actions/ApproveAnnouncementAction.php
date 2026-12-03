@@ -4,22 +4,20 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Announcements\Actions;
 
-use App\Modules\Admin\Filament\Concerns\SupportsAnnouncementReviewActions;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementOverlaps;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\SupportsAnnouncementReviewActions;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Services\AnnouncementService;
 use App\Support\Translation\TranslatedText;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Textarea;
 use Filament\Schemas\Components\Callout;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Str;
-use LogicException;
 
 class ApproveAnnouncementAction
 {
+    use DescribesAnnouncementOverlaps;
     use SupportsAnnouncementReviewActions;
 
     public static function make(): Action
@@ -38,13 +36,8 @@ class ApproveAnnouncementAction
                     ->description(fn (Announcement $record): ?HtmlString => self::overlapWarning($record))
                     ->warning()
                     ->visible(fn (Announcement $record): bool => self::overlapWarning($record) instanceof HtmlString),
-                Hidden::make('expected_submission_review_id')
-                    ->default(fn (Announcement $record): ?int => self::latestSubmissionReview($record)?->id)
-                    ->required(),
-                Textarea::make('comment')
-                    ->label(TranslatedText::of('admin/announcements.actions.review_comment'))
-                    ->maxLength(1000)
-                    ->rows(4),
+                self::expectedSubmissionReviewField(),
+                self::reviewCommentField(isRequired: false),
             ])
             ->action(function (array $data, Action $action, Announcement $record, AnnouncementService $announcementService): void {
                 $user = self::reviewAdministrator();
@@ -53,17 +46,7 @@ class ApproveAnnouncementAction
                 $expectedSubmissionReviewId = self::expectedSubmissionReviewId($data);
                 $comment = self::optionalComment($data);
 
-                try {
-                    $announcementService->approve($record, $user, $expectedSubmissionReviewId, $comment);
-                } catch (LogicException) {
-                    $record->refresh();
-                    $action->failure();
-
-                    return;
-                }
-
-                $record->refresh();
-                $action->success();
+                self::runReviewTransition($action, $record, fn (): Announcement => $announcementService->approve($record, $user, $expectedSubmissionReviewId, $comment));
             });
     }
 
@@ -81,9 +64,9 @@ class ApproveAnnouncementAction
 
         return new HtmlString(trans_choice('admin/announcements.actions.approve.overlap_warning', $overlappingAnnouncements->count(), [
             'titles' => $overlappingAnnouncements
-                ->map(fn (Announcement $overlappingAnnouncement): string => '<strong>'.e($overlappingAnnouncement->title).'</strong>')
+                ->map(fn (Announcement $overlappingAnnouncement): string => self::overlapTitle($overlappingAnnouncement))
                 ->implode(', '),
-            'display' => e(Str::lower($announcement->display->label())),
+            'display' => e(self::overlapDisplayName($announcement->display)),
         ]));
     }
 }

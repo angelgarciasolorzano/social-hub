@@ -6,12 +6,12 @@ use App\Modules\Admin\Database\Seeders\AdminAuthorizationSeeder;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Models\Role;
-use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Policies\AnnouncementPolicy;
+use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\User\Models\User;
 use Illuminate\Support\Facades\Gate;
 
@@ -29,35 +29,6 @@ function createUserWithAnnouncementPermission(AdminPermission $adminPermission):
     return $user;
 }
 
-/**
- * The announcement factory, typed for static analysis.
- */
-function policyAnnouncementFactory(): AnnouncementFactory
-{
-    /** @var AnnouncementFactory $factory */
-    $factory = Announcement::factory();
-
-    return $factory;
-}
-
-/**
- * An announcement in review with a submission attributed to its latest sender.
- */
-function inReviewPolicyAnnouncement(User $author, User $submitter): Announcement
-{
-    $announcement = policyAnnouncementFactory()
-        ->withStatus(AnnouncementStatus::InReview)
-        ->createdBy($author)
-        ->createOne();
-
-    $announcement->reviews()->create([
-        'action' => AnnouncementReviewAction::Submitted,
-        'reviewed_by' => $submitter->id,
-    ]);
-
-    return $announcement;
-}
-
 beforeEach(function (): void {
     $this->seed(AdminAuthorizationSeeder::class);
 });
@@ -67,7 +38,7 @@ it('resolves AnnouncementPolicy from the model attribute', function (): void {
 });
 
 it('allows each panel ability only with its own permission', function (string $ability, AdminPermission $adminPermission): void {
-    $announcement = policyAnnouncementFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
     $allowedUser = createUserWithAnnouncementPermission($adminPermission);
     $otherPermission = $adminPermission === AdminPermission::AdminAnnouncementsView
         ? AdminPermission::AdminAnnouncementsViewAny
@@ -90,7 +61,7 @@ it('allows each panel ability only with its own permission', function (string $a
 
 it('allows an authorized author to submit drafts and rejected announcements', function (AnnouncementStatus $announcementStatus): void {
     $user = createUserWithAnnouncementPermission(AdminPermission::AdminAnnouncementsUpdate);
-    $announcement = policyAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus($announcementStatus)
         ->createdBy($user)
         ->createOne();
@@ -103,7 +74,7 @@ it('allows an authorized author to submit drafts and rejected announcements', fu
 
 it('denies submitting when the author lacks the edit permission', function (): void {
     $user = createUser();
-    $announcement = policyAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus(AnnouncementStatus::Draft)
         ->createdBy($user)
         ->createOne();
@@ -114,7 +85,7 @@ it('denies submitting when the author lacks the edit permission', function (): v
 it('denies submitting when an editor is not the announcement author', function (): void {
     $user = createUser();
     $editor = createUserWithAnnouncementPermission(AdminPermission::AdminAnnouncementsUpdate);
-    $announcement = policyAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus(AnnouncementStatus::Draft)
         ->createdBy($user)
         ->createOne();
@@ -124,7 +95,7 @@ it('denies submitting when an editor is not the announcement author', function (
 
 it('denies submitting announcements outside draft or rejected states', function (AnnouncementStatus $announcementStatus): void {
     $user = createUserWithAnnouncementPermission(AdminPermission::AdminAnnouncementsUpdate);
-    $announcement = policyAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus($announcementStatus)
         ->createdBy($user)
         ->createOne();
@@ -138,7 +109,7 @@ it('denies submitting announcements outside draft or rejected states', function 
 it('allows reviewers with permission to review a submission from another user', function (): void {
     $user = createUser();
     $reviewer = createUserWithAnnouncementPermission(AdminPermission::AdminAnnouncementsReview);
-    $announcement = inReviewPolicyAnnouncement($user, $user);
+    $announcement = AnnouncementTestData::inReviewSubmittedBy($user, $user);
 
     expect(Gate::forUser($reviewer)->allows('review', $announcement))->toBeTrue();
 });
@@ -146,7 +117,7 @@ it('allows reviewers with permission to review a submission from another user', 
 it('denies review without the review permission', function (): void {
     $user = createUser();
     $reviewer = createUser();
-    $announcement = inReviewPolicyAnnouncement($user, $user);
+    $announcement = AnnouncementTestData::inReviewSubmittedBy($user, $user);
 
     expect(Gate::forUser($reviewer)->allows('review', $announcement))->toBeFalse();
 });
@@ -154,7 +125,7 @@ it('denies review without the review permission', function (): void {
 it('denies the announcement author from reviewing even when another user submitted it', function (): void {
     $user = createUserWithAnnouncementPermission(AdminPermission::AdminAnnouncementsReview);
     $submitter = createUser();
-    $announcement = inReviewPolicyAnnouncement($user, $submitter);
+    $announcement = AnnouncementTestData::inReviewSubmittedBy($user, $submitter);
 
     expect(Gate::forUser($user)->allows('review', $announcement))->toBeFalse();
 });
@@ -163,7 +134,7 @@ it('denies the latest submitter but allows an earlier submitter to review', func
     $user = createUser();
     $earlierSubmitter = createUserWithAnnouncementPermission(AdminPermission::AdminAnnouncementsReview);
     $latestSubmitter = createUserWithAnnouncementPermission(AdminPermission::AdminAnnouncementsReview);
-    $announcement = policyAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus(AnnouncementStatus::InReview)
         ->createdBy($user)
         ->createOne();
@@ -186,7 +157,7 @@ it('allows the dedicated reviewer role to view announcements without write permi
     $user->assignRole(AdminRole::AdminAnnouncementsReviewer->value);
 
     $author = createUser();
-    $announcement = inReviewPolicyAnnouncement($author, $author);
+    $announcement = AnnouncementTestData::inReviewSubmittedBy($author, $author);
 
     expect(Gate::forUser($user)->allows('viewAny', Announcement::class))->toBeTrue()
         ->and(Gate::forUser($user)->allows('view', $announcement))->toBeTrue()
@@ -199,11 +170,11 @@ it('allows the dedicated reviewer role to view announcements without write permi
 it('denies review outside in-review status and when there is no submission history', function (): void {
     $user = createUser();
     $reviewer = createUserWithAnnouncementPermission(AdminPermission::AdminAnnouncementsReview);
-    $announcement = policyAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus(AnnouncementStatus::Draft)
         ->createdBy($user)
         ->createOne();
-    $announcementWithoutSubmission = policyAnnouncementFactory()
+    $announcementWithoutSubmission = AnnouncementTestData::factory()
         ->withStatus(AnnouncementStatus::InReview)
         ->createdBy($user)
         ->createOne();
@@ -216,7 +187,7 @@ it('denies bulk deletion and restoring even to the announcements manager', funct
     $user = createUser();
     $user->assignRole(AdminRole::AdminAnnouncementsManager->value);
 
-    $announcement = policyAnnouncementFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
 
     $arguments = str_ends_with($ability, 'Any') ? Announcement::class : $announcement;
 
@@ -234,9 +205,9 @@ it('lets a user dismiss any announcement shown to them, even twice', function (C
 
     expect(Gate::forUser($user)->allows('dismiss', $announcement))->toBeTrue();
 })->with([
-    'toast' => [fn (): Announcement => policyAnnouncementFactory()->createOne()],
-    'card' => [fn (): Announcement => policyAnnouncementFactory()->asCard()->createOne()],
-    'dialog' => [fn (): Announcement => policyAnnouncementFactory()->asDialog()->createOne()],
+    'toast' => [fn (): Announcement => AnnouncementTestData::factory()->createOne()],
+    'card' => [fn (): Announcement => AnnouncementTestData::factory()->asCard()->createOne()],
+    'dialog' => [fn (): Announcement => AnnouncementTestData::factory()->asDialog()->createOne()],
 ]);
 
 it('denies dismissing an announcement that is not shown to the user', function (Closure $makeAnnouncement): void {
@@ -246,8 +217,8 @@ it('denies dismissing an announcement that is not shown to the user', function (
 
     expect(Gate::forUser($user)->allows('dismiss', $announcement))->toBeFalse();
 })->with([
-    'guest banner' => [fn (): Announcement => policyAnnouncementFactory()->asBanner()->createOne()],
-    'expired' => [fn (): Announcement => policyAnnouncementFactory()->expired()->createOne()],
-    'scheduled' => [fn (): Announcement => policyAnnouncementFactory()->scheduled()->createOne()],
-    'for another audience' => [fn (): Announcement => policyAnnouncementFactory()->forAudience(AnnouncementAudience::WithoutTwoFactor)->createOne()],
+    'guest banner' => [fn (): Announcement => AnnouncementTestData::factory()->asBanner()->createOne()],
+    'expired' => [fn (): Announcement => AnnouncementTestData::factory()->expired()->createOne()],
+    'scheduled' => [fn (): Announcement => AnnouncementTestData::factory()->scheduled()->createOne()],
+    'for another audience' => [fn (): Announcement => AnnouncementTestData::factory()->forAudience(AnnouncementAudience::WithoutTwoFactor)->createOne()],
 ]);

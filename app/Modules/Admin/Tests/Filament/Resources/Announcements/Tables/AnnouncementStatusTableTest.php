@@ -3,39 +3,14 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
-use App\Modules\Admin\Filament\Resources\Announcements\Pages\ListAnnouncements;
 use App\Modules\Admin\Filament\Resources\Announcements\Tables\AnnouncementsTable;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\AnnouncementPanelPages;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
-use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use Tests\TestCase;
-
-/**
- * The announcement factory, typed for static analysis.
- */
-function announcementStatusTableFactory(): AnnouncementFactory
-{
-    /** @var AnnouncementFactory $factory */
-    $factory = Announcement::factory();
-
-    return $factory;
-}
-
-/**
- * The announcements table with all schedule tabs included.
- *
- * @return Testable<ListAnnouncements>
- */
-function announcementStatusTablePage(): Testable
-{
-    return Livewire::test(ListAnnouncements::class)
-        ->set('activeTab', 'all')
-        ->call('loadTable');
-}
 
 beforeEach(function (): void {
     /** @var TestCase $testCase */
@@ -52,12 +27,12 @@ it('renders every announcement status as a localized badge', function (string $l
         app()->setLocale($locale);
 
         foreach (AnnouncementStatus::cases() as $announcementStatus) {
-            announcementStatusTableFactory()
+            AnnouncementTestData::factory()
                 ->withStatus($announcementStatus)
                 ->createOne();
         }
 
-        $testable = announcementStatusTablePage();
+        $testable = AnnouncementPanelPages::list('all');
         $testable->assertSeeText($columnLabel);
 
         foreach ($expectedStatusLabels as $expectedStatusLabel) {
@@ -80,7 +55,7 @@ it('renders every announcement status as a localized badge', function (string $l
 ]);
 
 it('filters announcements by each stored status value', function (AnnouncementStatus $selectedStatus): void {
-    $selectedAnnouncement = announcementStatusTableFactory()
+    $selectedAnnouncement = AnnouncementTestData::factory()
         ->withStatus($selectedStatus)
         ->createOne();
 
@@ -89,12 +64,12 @@ it('filters announcements by each stored status value', function (AnnouncementSt
             continue;
         }
 
-        announcementStatusTableFactory()
+        AnnouncementTestData::factory()
             ->withStatus($announcementStatus)
             ->createOne();
     }
 
-    $testable = announcementStatusTablePage()
+    $testable = AnnouncementPanelPages::list('all')
         ->set('tableFilters.status', ['value' => $selectedStatus->value]);
 
     expect(FilamentTableRecords::visibleRecordKeys(

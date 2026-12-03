@@ -2,27 +2,16 @@
 
 declare(strict_types=1);
 
-use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Resources\AnnouncementBannerResource;
+use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-
-/**
- * The announcement factory, typed for static analysis.
- */
-function bannerAnnouncementFactory(): AnnouncementFactory
-{
-    /** @var AnnouncementFactory $factory */
-    $factory = Announcement::factory();
-
-    return $factory;
-}
 
 /**
  * Serialize the announcement as the application banner receives it, for the given user or a guest.
@@ -38,7 +27,7 @@ function announcementBannerPayload(Announcement $announcement, ?User $user = nul
 }
 
 it('serializes exactly the fields the banner shows', function (): void {
-    $announcement = bannerAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->ofType(AnnouncementType::Warning)
         ->ofCategory(AnnouncementCategory::Maintenance)
         ->withButton()
@@ -60,22 +49,22 @@ it('serializes exactly the fields the banner shows', function (): void {
 });
 
 it('sends a new feature as the category by default', function (): void {
-    expect(announcementBannerPayload(bannerAnnouncementFactory()->createOne())['category'])->toBe('feature');
+    expect(announcementBannerPayload(AnnouncementTestData::factory()->createOne())['category'])->toBe('feature');
 });
 
 it('sends a toast by default', function (): void {
-    expect(announcementBannerPayload(bannerAnnouncementFactory()->createOne())['display'])->toBe('toast');
+    expect(announcementBannerPayload(AnnouncementTestData::factory()->createOne())['display'])->toBe('toast');
 });
 
 it('never exposes the author, audience or dates', function (): void {
-    $payload = announcementBannerPayload(bannerAnnouncementFactory()->createOne());
+    $payload = announcementBannerPayload(AnnouncementTestData::factory()->createOne());
 
     expect($payload)->not->toHaveKeys(['createdBy', 'created_by', 'creator', 'audience', 'startsAt', 'endsAt', 'starts_at', 'ends_at', 'isDismissible', 'is_dismissible']);
 });
 
 it('includes the image url when the announcement has an image', function (): void {
     Storage::fake('public');
-    $announcement = bannerAnnouncementFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
     $announcement->addMedia(UploadedFile::fake()->image('banner.jpg'))
         ->toMediaCollection(Announcement::IMAGE_MEDIA_COLLECTION);
 
@@ -84,7 +73,7 @@ it('includes the image url when the announcement has an image', function (): voi
 });
 
 it('strips scripts, event handlers and javascript links from the body', function (): void {
-    $announcement = bannerAnnouncementFactory()->createOne([
+    $announcement = AnnouncementTestData::factory()->createOne([
         'body' => '<p>Seguro</p><script>alert(1)</script><img src="x" onerror="alert(2)"><a href="javascript:alert(3)">enlace</a>',
     ]);
 
@@ -98,7 +87,7 @@ it('strips scripts, event handlers and javascript links from the body', function
 
 it('sends the texts in the application language with that language', function (): void {
     app()->setLocale(PreferredLocale::ENGLISH->value);
-    $announcement = bannerAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withButton()
         ->withTranslation(PreferredLocale::ENGLISH, [
             'title' => 'Scheduled maintenance',
@@ -115,7 +104,7 @@ it('sends the texts in the application language with that language', function ()
 
 it('sends the original texts with their language when the application language has no translation', function (): void {
     app()->setLocale(PreferredLocale::ENGLISH->value);
-    $announcement = bannerAnnouncementFactory()->withButton()->createOne([
+    $announcement = AnnouncementTestData::factory()->withButton()->createOne([
         'title' => 'Mantenimiento programado',
         'body' => '<p>Esta noche</p>',
     ]);

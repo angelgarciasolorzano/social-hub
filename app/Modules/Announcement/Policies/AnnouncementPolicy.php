@@ -55,10 +55,7 @@ final class AnnouncementPolicy
 
         $latestSubmission = $announcement->reviews()
             ->reorder()
-            ->whereIn('action', [
-                AnnouncementReviewAction::Submitted->value,
-                AnnouncementReviewAction::Resubmitted->value,
-            ])
+            ->whereIn('action', AnnouncementReviewAction::submissionValues())
             ->latest()
             ->orderByDesc('id')
             ->first();

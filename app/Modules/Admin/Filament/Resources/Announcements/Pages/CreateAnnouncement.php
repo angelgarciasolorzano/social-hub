@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Resources\Announcements\Pages;
 
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\ResolvesAnnouncementAdministrator;
 use App\Modules\Announcement\Data\AnnouncementData;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Services\AnnouncementService;
-use App\User\Models\User;
-use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
-use LogicException;
 use Override;
 
 class CreateAnnouncement extends CreateRecord
 {
+    use ResolvesAnnouncementAdministrator;
+
     #[Override]
     protected static string $resource = AnnouncementResource::class;
 
@@ -28,10 +28,6 @@ class CreateAnnouncement extends CreateRecord
     #[Override]
     protected function handleRecordCreation(array $data): Announcement
     {
-        $authenticatedUser = Filament::auth()->user();
-
-        throw_unless($authenticatedUser instanceof User, LogicException::class, 'Only a signed-in administrator can create announcements.');
-
-        return resolve(AnnouncementService::class)->create(AnnouncementData::fromFormState($data), $authenticatedUser);
+        return resolve(AnnouncementService::class)->create(AnnouncementData::fromFormState($data), self::administrator());
     }
 }

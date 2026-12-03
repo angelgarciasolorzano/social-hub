@@ -330,10 +330,7 @@ final readonly class AnnouncementService
 
             $latestSubmission = AnnouncementReview::query()
                 ->where('announcement_id', $lockedAnnouncement->getKey())
-                ->whereIn('action', [
-                    AnnouncementReviewAction::Submitted->value,
-                    AnnouncementReviewAction::Resubmitted->value,
-                ])
+                ->whereIn('action', AnnouncementReviewAction::submissionValues())
                 ->latest()
                 ->orderByDesc('id')
                 ->lockForUpdate()

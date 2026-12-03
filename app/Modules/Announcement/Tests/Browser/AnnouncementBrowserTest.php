@@ -2,23 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\User\Enums\PreferredLocale;
 use Tests\TestCase;
-
-/**
- * The announcement factory, typed for static analysis.
- */
-function browserAnnouncementFactory(): AnnouncementFactory
-{
-    /** @var AnnouncementFactory $factory */
-    $factory = Announcement::factory();
-
-    return $factory;
-}
 
 /**
  * An English text of the announcements the frontend shows.
@@ -37,8 +26,8 @@ function announcementText(string $key, array $replacements = []): string
 }
 
 it('shows a guest the banner above the landing header, keeps it closed and never shows it elsewhere', function (): void {
-    $announcement = browserAnnouncementFactory()->asBanner()->createOne(['title' => 'A banner for guests']);
-    browserAnnouncementFactory()->createOne(['title' => 'A notice for users']);
+    $announcement = AnnouncementTestData::factory()->asBanner()->createOne(['title' => 'A banner for guests']);
+    AnnouncementTestData::factory()->createOne(['title' => 'A notice for users']);
 
     visit('/login')
         ->assertDontSee('A banner for guests')
@@ -59,10 +48,10 @@ it('shows a guest the banner above the landing header, keeps it closed and never
 it('shows a signed-in user the notice stack, closes every notice and keeps them closed after navigating', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
-    browserAnnouncementFactory()->ofType(AnnouncementType::Warning)->createOne(['title' => 'First notice', 'starts_at' => now()->subDay()]);
-    browserAnnouncementFactory()->ofType(AnnouncementType::Info)->createOne(['title' => 'Second notice', 'starts_at' => now()->subDays(2)]);
-    browserAnnouncementFactory()->ofType(AnnouncementType::Info)->createOne(['title' => 'Third notice', 'starts_at' => now()->subDays(3)]);
-    browserAnnouncementFactory()->asBanner()->createOne(['title' => 'A banner for guests']);
+    AnnouncementTestData::factory()->ofType(AnnouncementType::Warning)->createOne(['title' => 'First notice', 'starts_at' => now()->subDay()]);
+    AnnouncementTestData::factory()->ofType(AnnouncementType::Info)->createOne(['title' => 'Second notice', 'starts_at' => now()->subDays(2)]);
+    AnnouncementTestData::factory()->ofType(AnnouncementType::Info)->createOne(['title' => 'Third notice', 'starts_at' => now()->subDays(3)]);
+    AnnouncementTestData::factory()->asBanner()->createOne(['title' => 'A banner for guests']);
 
     $testCase->actingAs(createUser());
 
@@ -91,8 +80,8 @@ it('shows a signed-in user the notice stack, closes every notice and keeps them 
 it('shows one dialog over everything else and never brings it back once closed', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
-    $announcement = browserAnnouncementFactory()->asDialog()->ofType(AnnouncementType::Critical)->createOne(['title' => 'An important dialog']);
-    browserAnnouncementFactory()->createOne(['title' => 'A notice behind the dialog']);
+    $announcement = AnnouncementTestData::factory()->asDialog()->ofType(AnnouncementType::Critical)->createOne(['title' => 'An important dialog']);
+    AnnouncementTestData::factory()->createOne(['title' => 'A notice behind the dialog']);
 
     $testCase->actingAs(createUser());
 
@@ -116,7 +105,7 @@ it('shows the feed card only at the top of the home feed', function (): void {
     $friend = createUser();
     createFriendship($user, $friend);
     createPost($friend, ['content' => 'A post from a friend']);
-    $announcement = browserAnnouncementFactory()->asFeedCard()->ofCategory(AnnouncementCategory::Feature)->createOne(['title' => 'A feed card']);
+    $announcement = AnnouncementTestData::factory()->asFeedCard()->ofCategory(AnnouncementCategory::Feature)->createOne(['title' => 'A feed card']);
 
     $testCase->actingAs($user);
 
@@ -139,7 +128,7 @@ it('shows the feed card only at the top of the home feed', function (): void {
 it('shows the corner card on every page, the home page included', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
-    browserAnnouncementFactory()->asCard()->ofCategory(AnnouncementCategory::Community)->createOne(['title' => 'A corner card']);
+    AnnouncementTestData::factory()->asCard()->ofCategory(AnnouncementCategory::Community)->createOne(['title' => 'A corner card']);
 
     $testCase->actingAs(createUser());
 
@@ -154,7 +143,7 @@ it('shows the corner card on every page, the home page included', function (): v
 });
 
 it("does not carry one account's closes over to the next one signed in on the same tab", function (): void {
-    $announcement = browserAnnouncementFactory()->asCard()->createOne(['title' => 'A corner card']);
+    $announcement = AnnouncementTestData::factory()->asCard()->createOne(['title' => 'A corner card']);
     $firstUser = createUser();
     $secondUser = createUser();
 
@@ -182,11 +171,11 @@ it("does not carry one account's closes over to the next one signed in on the sa
 it('shows an English-speaking user the translation, or the original text marked with its language', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
-    browserAnnouncementFactory()
+    AnnouncementTestData::factory()
         ->asCard()
         ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Posts with several images', 'body' => '<p>Coming soon.</p>'])
         ->createOne(['title' => 'Publicaciones con varias imágenes']);
-    browserAnnouncementFactory()->createOne([
+    AnnouncementTestData::factory()->createOne([
         'title' => 'Aviso solo en español',
         'body' => '<p>Este aviso no tiene traducción.</p>',
     ]);

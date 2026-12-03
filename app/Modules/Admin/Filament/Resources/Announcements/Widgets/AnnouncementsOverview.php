@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Announcements\Widgets;
 
-use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Concerns\BuildsDailyActivityCharts;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\ResolvesAnnouncementAdministrator;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
-use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
 use App\Support\Translation\TranslatedText;
@@ -24,6 +23,7 @@ use Override;
 class AnnouncementsOverview extends StatsOverviewWidget
 {
     use BuildsDailyActivityCharts;
+    use ResolvesAnnouncementAdministrator;
 
     /**
      * How long an announcement may wait for review before the stat turns into a warning.
@@ -63,7 +63,7 @@ class AnnouncementsOverview extends StatsOverviewWidget
     {
         return array_values(array_filter([
             $this->visibleNowStat(),
-            $this->canReviewAnnouncements() ? $this->pendingReviewStat() : null,
+            self::canReviewAnnouncements() ? $this->pendingReviewStat() : null,
             $this->startingSoonStat(),
             $this->dismissalsStat(),
         ]));
@@ -101,13 +101,11 @@ class AnnouncementsOverview extends StatsOverviewWidget
      */
     private function pendingReviewStat(): Stat
     {
-        $pendingCount = Announcement::query()
-            ->where('status', AnnouncementStatus::InReview->value)
-            ->count();
+        $pendingCount = Announcement::query()->inReview()->count();
 
         $oldestSubmission = AnnouncementReview::query()
-            ->whereIn('action', [AnnouncementReviewAction::Submitted->value, AnnouncementReviewAction::Resubmitted->value])
-            ->whereIn('announcement_id', Announcement::query()->where('status', AnnouncementStatus::InReview->value)->select('id'))
+            ->whereIn('action', AnnouncementReviewAction::submissionValues())
+            ->whereIn('announcement_id', Announcement::query()->inReview()->select('id'))
             ->toBase()
             ->groupBy('announcement_id')
             ->selectRaw('MAX(created_at) as submitted_at')
@@ -183,13 +181,5 @@ class AnnouncementsOverview extends StatsOverviewWidget
                 : TranslatedText::of('admin/announcements.widgets.overview.dismissals_empty'))
             ->chart($this->getDailyActivityChartData(DB::table('announcement_dismissals'), $startDate, $endDate, self::DISMISSAL_CHART_DAYS))
             ->color('gray');
-    }
-
-    private function canReviewAnnouncements(): bool
-    {
-        $authenticatedUser = auth('admin')->user();
-
-        return $authenticatedUser instanceof User
-            && $authenticatedUser->can(AdminPermission::AdminAnnouncementsReview->value);
     }
 }

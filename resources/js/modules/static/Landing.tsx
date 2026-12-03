@@ -8,7 +8,7 @@ import { IoLogoFacebook, IoLogoGithub, IoLogoLinkedin, IoLogoTwitch } from "reac
 import type { VariantProps } from "class-variance-authority";
 import { motion } from "motion/react";
 
-import AnnouncementBanner from "@/modules/announcement/components/AnnouncementBanner";
+import { AnnouncementBanner } from "@/modules/announcement";
 
 import { AppLogoIcon } from "@/shared/components/logo";
 import { GradientText, LightRays, LogoLoop, ShinyText } from "@/shared/components/reactBits";
