@@ -11,6 +11,7 @@ use App\Modules\Admin\Filament\Resources\Announcements\Actions\RejectAnnouncemen
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\SubmitAnnouncementForReviewAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\UnpublishAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Concerns\ConstrainsAnnouncementSubmissionReview;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementPresentation;
 use App\Modules\Admin\Filament\Resources\Announcements\Concerns\ResolvesAnnouncementAdministrator;
 use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
@@ -50,6 +51,7 @@ use LogicException;
 class AnnouncementsTable
 {
     use ConstrainsAnnouncementSubmissionReview;
+    use DescribesAnnouncementPresentation;
     use ResolvesAnnouncementAdministrator;
 
     public static function configure(Table $table): Table
@@ -292,67 +294,6 @@ class AnnouncementsTable
                     ->icon($unpublishedCount > 0 ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedExclamationTriangle)
                     ->send();
             });
-    }
-
-    /**
-     * The badge color of each announcement type, matching how severe it is.
-     */
-    public static function typeColor(AnnouncementType $announcementType): string
-    {
-        return match ($announcementType) {
-            AnnouncementType::Info => 'info',
-            AnnouncementType::Warning => 'warning',
-            AnnouncementType::Critical => 'danger',
-        };
-    }
-
-    /**
-     * Resolve an announcement's raw status without casting an unknown database value.
-     */
-    public static function statusForRecord(Announcement $announcement): ?AnnouncementStatus
-    {
-        $rawStatus = $announcement->getRawOriginal('status');
-
-        return \is_string($rawStatus) ? AnnouncementStatus::tryFrom($rawStatus) : null;
-    }
-
-    /**
-     * Translate a valid announcement status for the table badge.
-     */
-    public static function statusLabel(?AnnouncementStatus $announcementStatus): ?string
-    {
-        if (! $announcementStatus instanceof AnnouncementStatus) {
-            return null;
-        }
-
-        return TranslatedText::of('admin/announcements.options.status.'.$announcementStatus->value);
-    }
-
-    /**
-     * Select the badge tone from the status enum case.
-     */
-    public static function statusColor(?AnnouncementStatus $announcementStatus): string
-    {
-        return match ($announcementStatus) {
-            null, AnnouncementStatus::Draft => 'gray',
-            AnnouncementStatus::InReview => 'warning',
-            AnnouncementStatus::Approved => 'success',
-            AnnouncementStatus::Rejected => 'danger',
-        };
-    }
-
-    /**
-     * The icon of each presentation, shared by the table and the detail.
-     */
-    public static function displayIcon(AnnouncementDisplay $announcementDisplay): Heroicon
-    {
-        return match ($announcementDisplay) {
-            AnnouncementDisplay::Toast => Heroicon::OutlinedChatBubbleBottomCenterText,
-            AnnouncementDisplay::Card => Heroicon::OutlinedSparkles,
-            AnnouncementDisplay::Feed => Heroicon::OutlinedNewspaper,
-            AnnouncementDisplay::Dialog => Heroicon::OutlinedWindow,
-            AnnouncementDisplay::Banner => Heroicon::OutlinedMegaphone,
-        };
     }
 
     /**
