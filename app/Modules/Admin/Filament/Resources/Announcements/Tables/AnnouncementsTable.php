@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Announcements\Tables;
 
+use App\Modules\Admin\Filament\Concerns\ReadsDateState;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\ApproveAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\DuplicateAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\PreviewAnnouncementAction;
@@ -11,11 +12,10 @@ use App\Modules\Admin\Filament\Resources\Announcements\Actions\RejectAnnouncemen
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\SubmitAnnouncementForReviewAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\UnpublishAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Concerns\ConstrainsAnnouncementSubmissionReview;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementOptions;
 use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementPresentation;
 use App\Modules\Admin\Filament\Resources\Announcements\Concerns\ResolvesAnnouncementAdministrator;
 use App\Modules\Admin\Filament\Resources\Users\UserResource;
-use App\Modules\Announcement\Enums\AnnouncementAudience;
-use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
@@ -26,7 +26,6 @@ use App\User\Enums\PreferredLocale;
 use App\User\Enums\UserImageType;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
-use DateTimeInterface;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
@@ -51,7 +50,9 @@ use LogicException;
 class AnnouncementsTable
 {
     use ConstrainsAnnouncementSubmissionReview;
+    use DescribesAnnouncementOptions;
     use DescribesAnnouncementPresentation;
+    use ReadsDateState;
     use ResolvesAnnouncementAdministrator;
 
     public static function configure(Table $table): Table
@@ -191,8 +192,8 @@ class AnnouncementsTable
             ->query(fn (Builder $query, array $data): Builder => self::filterVisibleBetween($query, $data))
             ->indicateUsing(function (array $data): array {
                 $indicators = [];
-                $visibleFrom = self::filterDate($data['visible_from'] ?? null);
-                $visibleUntil = self::filterDate($data['visible_until'] ?? null);
+                $visibleFrom = self::dateFrom($data['visible_from'] ?? null);
+                $visibleUntil = self::dateFrom($data['visible_until'] ?? null);
 
                 if ($visibleFrom instanceof CarbonImmutable) {
                     $indicators[] = Indicator::make(TranslatedText::of('admin/announcements.filters.visible_from_indicator', [
@@ -217,8 +218,8 @@ class AnnouncementsTable
      */
     private static function filterVisibleBetween(Builder $query, array $data): Builder
     {
-        $visibleFrom = self::filterDate($data['visible_from'] ?? null);
-        $visibleUntil = self::filterDate($data['visible_until'] ?? null);
+        $visibleFrom = self::dateFrom($data['visible_from'] ?? null);
+        $visibleUntil = self::dateFrom($data['visible_until'] ?? null);
 
         if ($visibleFrom instanceof CarbonImmutable) {
             $query->where(fn (Builder $endQuery): Builder => $endQuery
@@ -240,15 +241,6 @@ class AnnouncementsTable
     private static function filterCreatedByMe(Builder $query): Builder
     {
         return $query->where('created_by', Filament::auth()->id());
-    }
-
-    private static function filterDate(mixed $value): ?CarbonImmutable
-    {
-        if ($value instanceof DateTimeInterface) {
-            return CarbonImmutable::instance($value);
-        }
-
-        return \is_string($value) && $value !== '' ? CarbonImmutable::parse($value) : null;
     }
 
     /**
@@ -294,76 +286,6 @@ class AnnouncementsTable
                     ->icon($unpublishedCount > 0 ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedExclamationTriangle)
                     ->send();
             });
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function typeOptions(): array
-    {
-        $typeOptions = [];
-
-        foreach (AnnouncementType::cases() as $announcementType) {
-            $typeOptions[$announcementType->value] = $announcementType->label();
-        }
-
-        return $typeOptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function statusOptions(): array
-    {
-        $statusOptions = [];
-
-        foreach (AnnouncementStatus::cases() as $announcementStatus) {
-            $statusOptions[$announcementStatus->value] = TranslatedText::of('admin/announcements.options.status.'.$announcementStatus->value);
-        }
-
-        return $statusOptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function categoryOptions(): array
-    {
-        $categoryOptions = [];
-
-        foreach (AnnouncementCategory::cases() as $announcementCategory) {
-            $categoryOptions[$announcementCategory->value] = $announcementCategory->label();
-        }
-
-        return $categoryOptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function displayOptions(): array
-    {
-        $displayOptions = [];
-
-        foreach (AnnouncementDisplay::cases() as $announcementDisplay) {
-            $displayOptions[$announcementDisplay->value] = $announcementDisplay->label();
-        }
-
-        return $displayOptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function audienceOptions(): array
-    {
-        $audienceOptions = [];
-
-        foreach (AnnouncementAudience::cases() as $announcementAudience) {
-            $audienceOptions[$announcementAudience->value] = $announcementAudience->label();
-        }
-
-        return $audienceOptions;
     }
 
     /**

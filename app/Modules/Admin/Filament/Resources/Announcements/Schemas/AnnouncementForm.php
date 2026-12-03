@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Announcements\Schemas;
 
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementOptions;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
@@ -40,6 +41,8 @@ use Illuminate\Support\Str;
 
 class AnnouncementForm
 {
+    use DescribesAnnouncementOptions;
+
     /**
      * The largest banner image accepted, in kilobytes.
      */
@@ -589,75 +592,5 @@ class AnnouncementForm
         }
 
         return $localeOptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function displayOptions(): array
-    {
-        $displayOptions = [];
-
-        foreach (AnnouncementDisplay::cases() as $announcementDisplay) {
-            $displayOptions[$announcementDisplay->value] = $announcementDisplay->label();
-        }
-
-        return $displayOptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function displayDescriptions(): array
-    {
-        $displayDescriptions = [];
-
-        foreach (AnnouncementDisplay::cases() as $announcementDisplay) {
-            $displayDescriptions[$announcementDisplay->value] = $announcementDisplay->description();
-        }
-
-        return $displayDescriptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function typeOptions(): array
-    {
-        $typeOptions = [];
-
-        foreach (AnnouncementType::cases() as $announcementType) {
-            $typeOptions[$announcementType->value] = $announcementType->label();
-        }
-
-        return $typeOptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function categoryOptions(): array
-    {
-        $categoryOptions = [];
-
-        foreach (AnnouncementCategory::cases() as $announcementCategory) {
-            $categoryOptions[$announcementCategory->value] = $announcementCategory->label();
-        }
-
-        return $categoryOptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function audienceOptions(): array
-    {
-        $audienceOptions = [];
-
-        foreach (AnnouncementAudience::cases() as $announcementAudience) {
-            $audienceOptions[$announcementAudience->value] = $announcementAudience->label();
-        }
-
-        return $audienceOptions;
     }
 }

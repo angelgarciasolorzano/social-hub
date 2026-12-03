@@ -48,7 +48,7 @@ trait DescribesAnnouncementPresentation
             return null;
         }
 
-        return TranslatedText::of('admin/announcements.options.status.'.$announcementStatus->value);
+        return self::statusText($announcementStatus);
     }
 
     /**
@@ -76,5 +76,29 @@ trait DescribesAnnouncementPresentation
             AnnouncementDisplay::Dialog => Heroicon::OutlinedWindow,
             AnnouncementDisplay::Banner => Heroicon::OutlinedMegaphone,
         };
+    }
+
+    /**
+     * Every status keyed by its stored value, for the status filter.
+     *
+     * @return array<string, string>
+     */
+    private static function statusOptions(): array
+    {
+        $statusOptions = [];
+
+        foreach (AnnouncementStatus::cases() as $announcementStatus) {
+            $statusOptions[$announcementStatus->value] = self::statusText($announcementStatus);
+        }
+
+        return $statusOptions;
+    }
+
+    /**
+     * The translated name of a status.
+     */
+    private static function statusText(AnnouncementStatus $announcementStatus): string
+    {
+        return TranslatedText::of('admin/announcements.options.status.'.$announcementStatus->value);
     }
 }
