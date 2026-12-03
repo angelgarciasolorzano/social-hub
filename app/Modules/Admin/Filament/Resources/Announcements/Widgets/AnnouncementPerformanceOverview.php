@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Resources\Announcements\Widgets;
 
 use App\Modules\Admin\Filament\Concerns\BuildsDailyActivityCharts;
-use App\Modules\Admin\Filament\Resources\Announcements\Tables\AnnouncementsTable;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementPresentation;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
@@ -27,6 +27,7 @@ use Override;
 class AnnouncementPerformanceOverview extends StatsOverviewWidget
 {
     use BuildsDailyActivityCharts;
+    use DescribesAnnouncementPresentation;
 
     /**
      * The most days the chart of closes covers, counted back from today or from the day the announcement ended.
@@ -78,13 +79,13 @@ class AnnouncementPerformanceOverview extends StatsOverviewWidget
     private function visibilityStat(Announcement $announcement): Stat
     {
         $label = TranslatedText::of('admin/announcements.widgets.performance.visibility');
-        $status = AnnouncementsTable::statusForRecord($announcement);
+        $status = self::statusForRecord($announcement);
         $now = CarbonImmutable::now();
 
         if ($status !== AnnouncementStatus::Approved) {
             return Stat::make($label, TranslatedText::of('admin/announcements.widgets.performance.not_shown'))
                 ->description(TranslatedText::of('admin/announcements.widgets.performance.not_approved', [
-                    'status' => AnnouncementsTable::statusLabel($status) ?? '',
+                    'status' => self::statusLabel($status) ?? '',
                 ]))
                 ->descriptionIcon(Heroicon::OutlinedEyeSlash)
                 ->color('gray');
