@@ -13,4 +13,17 @@ enum AnnouncementReviewAction: string
     case Rejected = 'rejected';
 
     case Resubmitted = 'resubmitted';
+
+    /**
+     * The stored values of the actions that send an announcement to review: the first submission and every resubmission.
+     *
+     * @return list<string>
+     */
+    public static function submissionValues(): array
+    {
+        return [
+            self::Submitted->value,
+            self::Resubmitted->value,
+        ];
+    }
 }

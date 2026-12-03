@@ -77,6 +77,12 @@ it('converts each persisted review action to its matching case', function (strin
     'resubmitted' => ['resubmitted', AnnouncementReviewAction::Resubmitted],
 ]);
 
+it('lists only the submitted and resubmitted actions as submissions to review', function (): void {
+    expect(AnnouncementReviewAction::submissionValues())->toBe(['submitted', 'resubmitted'])
+        ->not->toContain(AnnouncementReviewAction::Approved->value)
+        ->not->toContain(AnnouncementReviewAction::Rejected->value);
+});
+
 it('explains when to use each display', function (AnnouncementDisplay $announcementDisplay): void {
     expect($announcementDisplay->description())->not->toBeEmpty();
 })->with(AnnouncementDisplay::cases());
