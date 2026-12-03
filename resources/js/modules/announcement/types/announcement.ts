@@ -1,20 +1,14 @@
-export const AnnouncementType = {
-  CRITICAL: "critical",
-  INFO: "info",
-  WARNING: "warning",
-} as const;
+import type { AnnouncementCategoryValues } from "@/modules/announcement/enums/announcementCategory";
+import type { AnnouncementTypeValues } from "@/modules/announcement/enums/announcementType";
 
-export type AnnouncementTypeValues = (typeof AnnouncementType)[keyof typeof AnnouncementType];
-
-export const AnnouncementCategory = {
-  COMMUNITY: "community",
-  FEATURE: "feature",
-  MAINTENANCE: "maintenance",
-  SECURITY: "security",
-} as const;
-
-export type AnnouncementCategoryValues =
-  (typeof AnnouncementCategory)[keyof typeof AnnouncementCategory];
+export {
+  AnnouncementCategory,
+  type AnnouncementCategoryValues,
+} from "@/modules/announcement/enums/announcementCategory";
+export {
+  AnnouncementType,
+  type AnnouncementTypeValues,
+} from "@/modules/announcement/enums/announcementType";
 
 export const AnnouncementDisplay = {
   BANNER: "banner",
