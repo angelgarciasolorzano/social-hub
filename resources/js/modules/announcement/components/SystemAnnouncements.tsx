@@ -1,8 +1,8 @@
 import type { JSX } from "react";
 
 import AnnouncementCornerCard from "@/modules/announcement/components/AnnouncementCornerCard";
-import AnnouncementDialog from "@/modules/announcement/components/AnnouncementDialog";
-import AnnouncementStack from "@/modules/announcement/components/AnnouncementStack";
+import AnnouncementDialog from "@/modules/announcement/components/dialog/AnnouncementDialog";
+import AnnouncementStack from "@/modules/announcement/components/stack/AnnouncementStack";
 import { useAnnouncementDismiss } from "@/modules/announcement/hooks/useAnnouncementDismiss";
 
 interface SystemAnnouncementsProps {

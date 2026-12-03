@@ -6,9 +6,9 @@ import {
   AnnouncementBody,
   AnnouncementButton,
   AnnouncementTypeIcon,
-} from "@/modules/announcement/components/AnnouncementContent";
-import type { Translate } from "@/modules/announcement/hooks/useAnnouncementDismiss";
-import { type Announcement, AnnouncementType } from "@/modules/announcement/types/announcement";
+} from "@/modules/announcement/components/ui/AnnouncementContent";
+import { AnnouncementType } from "@/modules/announcement/enums/announcementType";
+import type { Announcement, Translate } from "@/modules/announcement/types/announcement";
 
 import { Button } from "@/shared/components/shadcn/ui/button";
 
