@@ -5,10 +5,10 @@ import { http, router } from "@inertiajs/react";
 import { toast } from "sonner";
 
 import {
-  type Announcement,
   AnnouncementDisplay,
   type AnnouncementDisplayValues,
-} from "@/modules/announcement/types/announcement";
+} from "@/modules/announcement/enums/announcementDisplay";
+import type { Announcement, Translate } from "@/modules/announcement/types/announcement";
 import {
   addGuestDismissedId,
   getClosedAnnouncementIds,
@@ -21,15 +21,11 @@ import {
 
 import { dismiss } from "@/shared/wayfinder/actions/App/Modules/Announcement/Controllers/AnnouncementDismissalController";
 
-import {
-  translate,
-  type TranslationReplacements,
-  type Translations,
-} from "@/shared/lib/translation";
+import { translate, type Translations } from "@/shared/lib/translation";
 
 const TOO_MANY_REQUESTS_STATUS = 429;
 
-export type Translate = (key: string, replacements?: TranslationReplacements) => string;
+export type { Translate } from "@/modules/announcement/types/announcement";
 
 type AnnouncementsByDisplay = Record<AnnouncementDisplayValues, Announcement[]>;
 
