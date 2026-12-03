@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Announcements\Actions;
 
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementOverlaps;
 use App\Modules\Admin\Filament\Resources\Announcements\Concerns\SupportsAnnouncementReviewActions;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Services\AnnouncementService;
@@ -13,10 +14,10 @@ use Filament\Schemas\Components\Callout;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Str;
 
 class ApproveAnnouncementAction
 {
+    use DescribesAnnouncementOverlaps;
     use SupportsAnnouncementReviewActions;
 
     public static function make(): Action
@@ -63,9 +64,9 @@ class ApproveAnnouncementAction
 
         return new HtmlString(trans_choice('admin/announcements.actions.approve.overlap_warning', $overlappingAnnouncements->count(), [
             'titles' => $overlappingAnnouncements
-                ->map(fn (Announcement $overlappingAnnouncement): string => '<strong>'.e($overlappingAnnouncement->title).'</strong>')
+                ->map(fn (Announcement $overlappingAnnouncement): string => self::overlapTitle($overlappingAnnouncement))
                 ->implode(', '),
-            'display' => e(Str::lower($announcement->display->label())),
+            'display' => e(self::overlapDisplayName($announcement->display)),
         ]));
     }
 }
