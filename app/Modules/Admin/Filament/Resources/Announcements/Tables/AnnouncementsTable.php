@@ -12,6 +12,7 @@ use App\Modules\Admin\Filament\Resources\Announcements\Actions\RejectAnnouncemen
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\SubmitAnnouncementForReviewAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\UnpublishAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\Concerns\ConstrainsAnnouncementSubmissionReview;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementLocales;
 use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementOptions;
 use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementPresentation;
 use App\Modules\Admin\Filament\Resources\Announcements\Concerns\ResolvesAnnouncementAdministrator;
@@ -50,6 +51,7 @@ use LogicException;
 class AnnouncementsTable
 {
     use ConstrainsAnnouncementSubmissionReview;
+    use DescribesAnnouncementLocales;
     use DescribesAnnouncementOptions;
     use DescribesAnnouncementPresentation;
     use ReadsDateState;
@@ -96,9 +98,9 @@ class AnnouncementsTable
                     ->limit(60),
                 TextColumn::make('languages')
                     ->label(TranslatedText::of('admin/announcements.table.languages'))
-                    ->state(fn (): array => array_map(fn (PreferredLocale $preferredLocale): string => $preferredLocale->value, PreferredLocale::cases()))
+                    ->state(fn (): array => self::localeValues())
                     ->badge()
-                    ->formatStateUsing(fn (string $state): string => TranslatedText::of('admin/announcements.options.locale.'.$state))
+                    ->formatStateUsing(fn (string $state): string => self::localeLabel($state))
                     ->color(fn (string $state, Announcement $record): string => \in_array($state, $record->getTranslatedLocales('title'), true) ? 'success' : 'gray')
                     ->toggleable(),
                 TextColumn::make('status')
@@ -299,7 +301,7 @@ class AnnouncementsTable
         return $query->whereTranslationLike(
             'title',
             $search,
-            array_map(fn (PreferredLocale $preferredLocale): string => $preferredLocale->value, PreferredLocale::cases()),
+            self::localeValues(),
         );
     }
 
@@ -314,7 +316,7 @@ class AnnouncementsTable
     private static function orderByTitle(Builder $query, string $direction): Builder
     {
         $locales = array_unique(array_filter(
-            [app()->getLocale(), ...array_map(fn (PreferredLocale $preferredLocale): string => $preferredLocale->value, PreferredLocale::cases())],
+            [app()->getLocale(), ...self::localeValues()],
             fn (string $locale): bool => PreferredLocale::tryFrom($locale) instanceof PreferredLocale,
         ));
 

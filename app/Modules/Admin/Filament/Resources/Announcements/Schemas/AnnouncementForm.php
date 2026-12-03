@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Announcements\Schemas;
 
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementLocales;
 use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementOptions;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
@@ -41,6 +42,7 @@ use Illuminate\Support\Str;
 
 class AnnouncementForm
 {
+    use DescribesAnnouncementLocales;
     use DescribesAnnouncementOptions;
 
     /**
@@ -224,7 +226,7 @@ class AnnouncementForm
                 ? []
                 : ['required' => TranslatedText::of('admin/announcements.form.translation_requires_title_and_body')];
 
-            $tabs[] = Tab::make(TranslatedText::of('admin/announcements.options.locale.'.$locale))
+            $tabs[] = Tab::make(self::localeLabel($locale))
                 ->schema([
                     TextInput::make('title.'.$locale)
                         ->label(TranslatedText::of('admin/announcements.fields.title'))
@@ -253,22 +255,6 @@ class AnnouncementForm
         }
 
         return $tabs;
-    }
-
-    /**
-     * The languages of the application, the given one first and the rest in the order of the enum.
-     *
-     * @return list<PreferredLocale>
-     */
-    private static function localesWithSourceFirst(PreferredLocale $sourceLocale): array
-    {
-        return [
-            $sourceLocale,
-            ...array_values(array_filter(
-                PreferredLocale::cases(),
-                fn (PreferredLocale $preferredLocale): bool => $preferredLocale !== $sourceLocale,
-            )),
-        ];
     }
 
     /**
@@ -578,19 +564,5 @@ class AnnouncementForm
         }
 
         return \is_string($value) && $value !== '' ? CarbonImmutable::parse($value) : null;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function localeOptions(): array
-    {
-        $localeOptions = [];
-
-        foreach (PreferredLocale::cases() as $preferredLocale) {
-            $localeOptions[$preferredLocale->value] = TranslatedText::of('admin/announcements.options.locale.'.$preferredLocale->value);
-        }
-
-        return $localeOptions;
     }
 }
