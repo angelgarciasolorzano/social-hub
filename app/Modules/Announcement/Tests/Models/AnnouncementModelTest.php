@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
-use App\Modules\Announcement\Database\Factories\AnnouncementReviewFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
@@ -11,34 +10,12 @@ use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
-use App\Modules\Announcement\Models\AnnouncementReview;
+use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\User\Enums\PreferredLocale;
 use Carbon\CarbonImmutable;
 
-/**
- * The announcement factory, typed for static analysis.
- */
-function announcementFactory(): AnnouncementFactory
-{
-    /** @var AnnouncementFactory $factory */
-    $factory = Announcement::factory();
-
-    return $factory;
-}
-
-/**
- * The review factory, typed for static analysis.
- */
-function announcementReviewFactory(): AnnouncementReviewFactory
-{
-    /** @var AnnouncementReviewFactory $factory */
-    $factory = AnnouncementReview::factory();
-
-    return $factory;
-}
-
 it('reads a new announcement status as draft', function (): void {
-    $attributes = announcementFactory()->makeOne()->only([
+    $attributes = AnnouncementTestData::factory()->makeOne()->only([
         'title',
         'body',
         'type',
@@ -52,16 +29,16 @@ it('reads a new announcement status as draft', function (): void {
 });
 
 it('casts each persisted review action to its enum', function (AnnouncementReviewAction $announcementReviewAction): void {
-    $announcementReview = announcementReviewFactory()->createOne(['action' => $announcementReviewAction])->refresh();
+    $announcementReview = AnnouncementTestData::reviewFactory()->createOne(['action' => $announcementReviewAction])->refresh();
 
     expect($announcementReview->action)->toBe($announcementReviewAction)
         ->and($announcementReview->created_at)->toBeInstanceOf(CarbonImmutable::class);
 })->with(AnnouncementReviewAction::cases());
 
 it('returns the announcement and user associated with a review', function (): void {
-    $announcement = announcementFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
     $user = createUser();
-    $announcementReview = announcementReviewFactory()
+    $announcementReview = AnnouncementTestData::reviewFactory()
         ->for($announcement, 'announcement')
         ->createOne(['reviewed_by' => $user->id]);
 
@@ -70,14 +47,14 @@ it('returns the announcement and user associated with a review', function (): vo
 });
 
 it('returns review history by creation time and then id', function (): void {
-    $announcement = announcementFactory()->createOne();
-    $announcementReview = announcementReviewFactory()->for($announcement, 'announcement')->createOne([
+    $announcement = AnnouncementTestData::factory()->createOne();
+    $announcementReview = AnnouncementTestData::reviewFactory()->for($announcement, 'announcement')->createOne([
         'created_at' => CarbonImmutable::parse('2026-10-03 12:00:00'),
     ]);
-    $firstSameTimeReview = announcementReviewFactory()->for($announcement, 'announcement')->createOne([
+    $firstSameTimeReview = AnnouncementTestData::reviewFactory()->for($announcement, 'announcement')->createOne([
         'created_at' => CarbonImmutable::parse('2026-10-01 12:00:00'),
     ]);
-    $secondSameTimeReview = announcementReviewFactory()->for($announcement, 'announcement')->createOne([
+    $secondSameTimeReview = AnnouncementTestData::reviewFactory()->for($announcement, 'announcement')->createOne([
         'created_at' => CarbonImmutable::parse('2026-10-01 12:00:00'),
     ]);
 
@@ -90,7 +67,7 @@ it('returns review history by creation time and then id', function (): void {
 
 it('returns no review actor after that user is deleted', function (): void {
     $user = createUser();
-    $announcementReview = announcementReviewFactory()->createOne(['reviewed_by' => $user->id]);
+    $announcementReview = AnnouncementTestData::reviewFactory()->createOne(['reviewed_by' => $user->id]);
 
     $user->delete();
 
@@ -98,7 +75,7 @@ it('returns no review actor after that user is deleted', function (): void {
 });
 
 it('creates a toast for everyone that is active now by default', function (): void {
-    $announcement = announcementFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
 
     expect($announcement->audience)->toBe(AnnouncementAudience::All)
         ->and($announcement->display)->toBe(AnnouncementDisplay::Toast)
@@ -115,15 +92,15 @@ it('creates each state with coherent dates', function (AnnouncementFactory $anno
         ->and($announcement->ends_at?->isPast())->toBe($hasEnded)
         ->and($announcement->ends_at?->greaterThan($announcement->starts_at))->toBeTrue();
 })->with([
-    'scheduled' => [fn (): AnnouncementFactory => announcementFactory()->scheduled(), false, false],
-    'active' => [fn (): AnnouncementFactory => announcementFactory()->active(), true, false],
-    'expired' => [fn (): AnnouncementFactory => announcementFactory()->expired(), true, true],
+    'scheduled' => [fn (): AnnouncementFactory => AnnouncementTestData::factory()->scheduled(), false, false],
+    'active' => [fn (): AnnouncementFactory => AnnouncementTestData::factory()->active(), true, false],
+    'expired' => [fn (): AnnouncementFactory => AnnouncementTestData::factory()->expired(), true, true],
 ]);
 
 it('applies the button, audience, type and author states', function (): void {
     $user = createUser();
 
-    $announcement = announcementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withButton()
         ->forAudience(AnnouncementAudience::WithoutTwoFactor)
         ->ofType(AnnouncementType::Critical)
@@ -139,37 +116,37 @@ it('applies the button, audience, type and author states', function (): void {
 });
 
 it('shows an announcement as a dialog with the asDialog state', function (): void {
-    expect(announcementFactory()->asDialog()->createOne()->refresh()->display)->toBe(AnnouncementDisplay::Dialog);
+    expect(AnnouncementTestData::factory()->asDialog()->createOne()->refresh()->display)->toBe(AnnouncementDisplay::Dialog);
 });
 
 it('reads an announcement created without display as a toast', function (): void {
-    $attributes = announcementFactory()->makeOne()->only(['title', 'body', 'type', 'audience', 'starts_at', 'ends_at']);
+    $attributes = AnnouncementTestData::factory()->makeOne()->only(['title', 'body', 'type', 'audience', 'starts_at', 'ends_at']);
 
     expect(Announcement::query()->create($attributes)->refresh()->display)->toBe(AnnouncementDisplay::Toast);
 });
 
 it('reads an announcement created without category as a new feature', function (): void {
-    $attributes = announcementFactory()->makeOne()->only(['title', 'body', 'type', 'audience', 'starts_at', 'ends_at']);
+    $attributes = AnnouncementTestData::factory()->makeOne()->only(['title', 'body', 'type', 'audience', 'starts_at', 'ends_at']);
 
     expect(Announcement::query()->create($attributes)->refresh()->category)->toBe(AnnouncementCategory::Feature);
 });
 
 it('casts each persisted category to its enum', function (AnnouncementCategory $announcementCategory): void {
-    expect(announcementFactory()->ofCategory($announcementCategory)->createOne()->refresh()->category)->toBe($announcementCategory);
+    expect(AnnouncementTestData::factory()->ofCategory($announcementCategory)->createOne()->refresh()->category)->toBe($announcementCategory);
 })->with(AnnouncementCategory::cases());
 
 it('rejects a category outside the enum', function (): void {
-    $announcement = announcementFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
 
     expect(fn (): bool => $announcement->forceFill(['category' => 'news'])->save())->toThrow(ValueError::class);
 });
 
 it('shows an announcement as a corner card with the asCard state', function (): void {
-    expect(announcementFactory()->asCard()->createOne()->refresh()->display)->toBe(AnnouncementDisplay::Card);
+    expect(AnnouncementTestData::factory()->asCard()->createOne()->refresh()->display)->toBe(AnnouncementDisplay::Card);
 });
 
 it('shows an announcement as a guest banner for everyone with the asBanner state', function (): void {
-    $announcement = announcementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->forAudience(AnnouncementAudience::Authenticated)
         ->asBanner()
         ->createOne()
@@ -180,14 +157,14 @@ it('shows an announcement as a guest banner for everyone with the asBanner state
 });
 
 it('rejects a display outside the enum', function (): void {
-    $announcement = announcementFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
 
     expect(fn (): bool => $announcement->forceFill(['display' => 'popup'])->save())->toThrow(ValueError::class);
 });
 
 it('lists only the users who dismissed the announcement', function (): void {
-    $announcement = announcementFactory()->createOne();
-    $otherAnnouncement = announcementFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
+    $otherAnnouncement = AnnouncementTestData::factory()->createOne();
     $dismissingUser = createUser();
     $otherUser = createUser();
     $announcement->dismissedBy()->attach($dismissingUser, ['created_at' => now()]);
@@ -198,7 +175,7 @@ it('lists only the users who dismissed the announcement', function (): void {
 
 it('returns no creator once the author is deleted', function (): void {
     $user = createUser();
-    $announcement = announcementFactory()->createdBy($user)->createOne();
+    $announcement = AnnouncementTestData::factory()->createdBy($user)->createOne();
 
     $user->delete();
 
@@ -208,11 +185,11 @@ it('returns no creator once the author is deleted', function (): void {
 
 it('reads the translation of the application language and falls back to the language it was written in', function (): void {
     app()->setLocale(PreferredLocale::ENGLISH->value);
-    $translatedAnnouncement = announcementFactory()
+    $translatedAnnouncement = AnnouncementTestData::factory()
         ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Scheduled maintenance', 'body' => '<p>Tonight.</p>'])
         ->createOne(['title' => ['es' => 'Mantenimiento programado']])
         ->refresh();
-    $untranslatedAnnouncement = announcementFactory()->createOne(['title' => ['es' => 'Solo en español']])->refresh();
+    $untranslatedAnnouncement = AnnouncementTestData::factory()->createOne(['title' => ['es' => 'Solo en español']])->refresh();
 
     expect($translatedAnnouncement->title)->toBe('Scheduled maintenance')
         ->and($translatedAnnouncement->safeBodyHtml())->toContain('Tonight.')
@@ -225,7 +202,7 @@ it('reads the translation of the application language and falls back to the lang
 });
 
 it('shows the original text for a language the application does not have', function (): void {
-    $announcement = announcementFactory()->createOne(['title' => ['es' => 'Hola']])->refresh();
+    $announcement = AnnouncementTestData::factory()->createOne(['title' => ['es' => 'Hola']])->refresh();
 
     app()->setLocale('fr');
 
@@ -235,7 +212,7 @@ it('shows the original text for a language the application does not have', funct
 
 it('stores a single text in the language the announcement was written in and keeps a missing button label null', function (): void {
     app()->setLocale(PreferredLocale::SPANISH->value);
-    $announcement = announcementFactory()->sourceLocale(PreferredLocale::ENGLISH)->createOne()->refresh();
+    $announcement = AnnouncementTestData::factory()->sourceLocale(PreferredLocale::ENGLISH)->createOne()->refresh();
 
     $announcement->update(['title' => 'Release notes', 'button_label' => null]);
     $announcement->refresh();
@@ -248,7 +225,7 @@ it('stores a single text in the language the announcement was written in and kee
 });
 
 it('replaces every stored translation with the ones it receives', function (): void {
-    $announcement = announcementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Maintenance', 'body' => '<p>Tonight.</p>'])
         ->createOne(['title' => ['es' => 'Mantenimiento']]);
 
@@ -261,7 +238,7 @@ it('limits the in review scope to the announcements waiting for review', functio
     $announcementsByStatus = [];
 
     foreach (AnnouncementStatus::cases() as $announcementStatus) {
-        $announcementsByStatus[$announcementStatus->value] = announcementFactory()->withStatus($announcementStatus)->createOne();
+        $announcementsByStatus[$announcementStatus->value] = AnnouncementTestData::factory()->withStatus($announcementStatus)->createOne();
     }
 
     expect(Announcement::query()->inReview()->pluck('id')->all())

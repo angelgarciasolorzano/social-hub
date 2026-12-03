@@ -17,6 +17,7 @@ use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
 use App\Modules\Announcement\Services\AnnouncementService;
+use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -59,17 +60,6 @@ function announcementService(): AnnouncementService
 }
 
 /**
- * The announcement factory, typed for static analysis.
- */
-function serviceAnnouncementFactory(): AnnouncementFactory
-{
-    /** @var AnnouncementFactory $factory */
-    $factory = Announcement::factory();
-
-    return $factory;
-}
-
-/**
  * Announcement data as the admin form would submit it.
  */
 function announcementDataForService(
@@ -88,16 +78,6 @@ function announcementDataForService(
         buttonUrl: null,
         display: $announcementDisplay,
     );
-}
-
-/**
- * Activity log rows recorded for the given admin event.
- *
- * @return array<int, ActivityLog>
- */
-function announcementActivities(ActivityLogAdminEvent $activityLogAdminEvent): array
-{
-    return ActivityLog::query()->where('event', $activityLogAdminEvent->value)->get()->all();
 }
 
 /**
@@ -124,7 +104,7 @@ function commitAnnouncementServiceTestSetupTransaction(): void
  */
 function submitAnnouncementForService(User $author, ?User $submitter = null): array
 {
-    $announcement = serviceAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus(AnnouncementStatus::Draft)
         ->createdBy($author)
         ->createOne();
@@ -219,7 +199,7 @@ it('creates an announcement authored by the administrator and audits it', functi
     $user = createUser();
 
     $announcement = announcementService()->create(announcementDataForService(), $user);
-    $activities = announcementActivities(ActivityLogAdminEvent::AnnouncementCreated);
+    $activities = AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementCreated);
 
     expect($announcement->created_by)->toBe($user->id)
         ->and($announcement->type)->toBe(AnnouncementType::Warning)
@@ -233,7 +213,7 @@ it('records only the names of the changed attributes when updating', function ()
     $announcement = announcementService()->create(announcementDataForService(), $user);
 
     announcementService()->update($announcement, announcementDataForService('Otro título'), $user);
-    $activities = announcementActivities(ActivityLogAdminEvent::AnnouncementUpdated);
+    $activities = AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUpdated);
 
     expect($announcement->refresh()->title)->toBe('Otro título')
         ->and($activities)->toHaveCount(1)
@@ -242,14 +222,14 @@ it('records only the names of the changed attributes when updating', function ()
 
 it('submits a draft for review and records the submitting administrator', function (): void {
     $user = createUser();
-    $announcement = serviceAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus(AnnouncementStatus::Draft)
         ->createdBy($user)
         ->createOne();
 
     $submittedAnnouncement = announcementService()->submitForReview($announcement, $user);
     $announcementReview = $submittedAnnouncement->reviews()->firstOrFail();
-    $activities = announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted);
+    $activities = AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted);
 
     expect($submittedAnnouncement->status)->toBe(AnnouncementStatus::InReview)
         ->and($announcementReview->action)->toBe(AnnouncementReviewAction::Submitted)
@@ -262,7 +242,7 @@ it('submits a draft for review and records the submitting administrator', functi
 
 it('resubmits a rejected announcement with a new submitter history entry', function (): void {
     $user = createUser();
-    $announcement = serviceAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus(AnnouncementStatus::Rejected)
         ->createdBy($user)
         ->createOne();
@@ -273,7 +253,7 @@ it('resubmits a rejected announcement with a new submitter history entry', funct
     expect($resubmittedAnnouncement->status)->toBe(AnnouncementStatus::InReview)
         ->and($announcementReview->action)->toBe(AnnouncementReviewAction::Resubmitted)
         ->and($announcementReview->reviewed_by)->toBe($user->id)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
 });
 
 it('notifies eligible reviewers about submissions without exposing announcement content or the previous rejection comment', function (AnnouncementStatus $announcementStatus, AnnouncementReviewAction $announcementReviewAction): void {
@@ -287,7 +267,7 @@ it('notifies eligible reviewers about submissions without exposing announcement 
     assignAnnouncementReviewerForService($actor);
     assignAnnouncementReviewerForService($eligibleReviewer, PreferredLocale::SPANISH);
 
-    $announcement = serviceAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus($announcementStatus)
         ->createdBy($user)
         ->createOne([
@@ -332,7 +312,7 @@ it('notifies eligible reviewers about submissions without exposing announcement 
 ]);
 
 it('refuses to submit an announcement outside a submittable state without writing history or audit', function (AnnouncementStatus $announcementStatus): void {
-    $announcement = serviceAnnouncementFactory()->withStatus($announcementStatus)->createOne();
+    $announcement = AnnouncementTestData::factory()->withStatus($announcementStatus)->createOne();
 
     expect(fn (): Announcement => announcementService()->submitForReview($announcement, createUser()))
         ->toThrow(LogicException::class)
@@ -341,7 +321,7 @@ it('refuses to submit an announcement outside a submittable state without writin
         ->and($announcement->reviews()
             ->count())
         ->toBe(0)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))
         ->toBeEmpty();
 })->with([
     'already in review' => AnnouncementStatus::InReview,
@@ -365,7 +345,7 @@ it('approves the latest submission with an optional comment', function (?string 
     $announcementReview = $approvedAnnouncement->reviews()
         ->where('action', AnnouncementReviewAction::Approved->value)
         ->firstOrFail();
-    $activities = announcementActivities(ActivityLogAdminEvent::AnnouncementApproved);
+    $activities = AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementApproved);
     $databaseNotification = $user->notifications()->sole();
     $notificationData = $databaseNotification->data;
 
@@ -417,7 +397,7 @@ it('skips the author notification when the announcement author has been deleted'
 });
 
 it('refuses approval or rejection unless the announcement has a current submission in review', function (AnnouncementStatus $announcementStatus, string $decision): void {
-    $announcement = serviceAnnouncementFactory()->withStatus($announcementStatus)->createOne();
+    $announcement = AnnouncementTestData::factory()->withStatus($announcementStatus)->createOne();
     $user = createUser();
 
     $reviewAttempt = match ($decision) {
@@ -432,9 +412,9 @@ it('refuses approval or rejection unless the announcement has a current submissi
         ->and($announcement->reviews()
             ->count())
         ->toBe(0)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementApproved))
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementApproved))
         ->toBeEmpty()
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementRejected))
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementRejected))
         ->toBeEmpty();
 })->with([
     'cannot approve a draft' => [AnnouncementStatus::Draft, 'approve'],
@@ -448,7 +428,7 @@ it('rejects with a 1000-character comment and keeps its content in review histor
     $user = createUser();
     $reviewer = createUser();
     $comment = str_repeat('ñ', 1000);
-    $announcement = serviceAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus(AnnouncementStatus::Draft)
         ->createdBy($user)
         ->createOne([
@@ -477,7 +457,7 @@ it('rejects with a 1000-character comment and keeps its content in review histor
     expect($rejectedAnnouncement->status)->toBe(AnnouncementStatus::Rejected)
         ->and($rejectionReview->comment)->toBe($comment)
         ->and($rejectionReview->reviewed_by)->toBe($reviewer->id)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementRejected))->toHaveCount(1)
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementRejected))->toHaveCount(1)
         ->and($activities)->not->toContain(ANNOUNCEMENT_TITLE_SENTINEL)
         ->and($activities)->not->toContain(ANNOUNCEMENT_BODY_SENTINEL)
         ->and($activities)->not->toContain($comment)
@@ -508,7 +488,7 @@ it('refuses a rejection comment that is empty or longer than 1000 characters wit
         ->and($submission['announcement']->reviews()
             ->count())
         ->toBe(1)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementRejected))
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementRejected))
         ->toBeEmpty();
 })->with([
     'empty' => '',
@@ -531,7 +511,7 @@ it('prevents the announcement author from approving their own submission', funct
         ->and($submission['announcement']->reviews()
             ->count())
         ->toBe(1)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementApproved))
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementApproved))
         ->toBeEmpty();
 });
 
@@ -551,7 +531,7 @@ it('prevents the latest submitter from rejecting their own submission', function
         ->and($submission['announcement']->reviews()
             ->count())
         ->toBe(1)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementRejected))
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementRejected))
         ->toBeEmpty();
 });
 
@@ -582,7 +562,7 @@ it('rejects a stale review decision after the announcement has been resubmitted'
         ->and($resubmittedAnnouncement->reviews()
             ->count())
         ->toBe(3)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementApproved))
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementApproved))
         ->toBeEmpty();
 });
 
@@ -590,7 +570,7 @@ it('rolls back a submission when its activity log cannot be written', function (
     $user = createUser();
     $eligibleReviewer = createUser();
     assignAnnouncementReviewerForService($eligibleReviewer);
-    $announcement = serviceAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus(AnnouncementStatus::Draft)
         ->createdBy($user)
         ->createOne();
@@ -606,7 +586,7 @@ it('rolls back a submission when its activity log cannot be written', function (
         ->and($announcement->reviews()
             ->count())
         ->toBe(0)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))
         ->toBeEmpty();
 
     commitAnnouncementServiceTestSetupTransaction();
@@ -620,7 +600,7 @@ it('records the display as the only changed attribute when only the presentation
     $announcement = announcementService()->create(announcementDataForService(), $user);
 
     announcementService()->update($announcement, announcementDataForService(announcementDisplay: AnnouncementDisplay::Dialog), $user);
-    $activities = announcementActivities(ActivityLogAdminEvent::AnnouncementUpdated);
+    $activities = AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUpdated);
 
     expect($announcement->refresh()->display)->toBe(AnnouncementDisplay::Dialog)
         ->and($activities)->toHaveCount(1)
@@ -645,8 +625,8 @@ it('resubmits an approved announcement when its content changes', function (stri
         ->and($announcementReview->action)->toBe(AnnouncementReviewAction::Resubmitted)
         ->and($announcementReview->reviewed_by)->toBe($editor->id)
         ->and($updatedAnnouncement->reviews()->count())->toBe(3)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toHaveCount(1)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(2);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toHaveCount(1)
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(2);
 })->with([
     'title' => 'title',
     'body' => 'body',
@@ -666,7 +646,7 @@ it('notifies eligible reviewers when reviewed announcements are resubmitted', fu
     assignAnnouncementReviewerForService($editor);
     assignAnnouncementReviewerForService($eligibleReviewer);
 
-    $announcement = serviceAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->withStatus($announcementStatus)
         ->createdBy($user)
         ->createOne([
@@ -738,8 +718,8 @@ it('keeps an approved announcement approved when only its dates change', functio
 
     expect($updatedAnnouncement->status)->toBe(AnnouncementStatus::Approved)
         ->and($updatedAnnouncement->reviews()->count())->toBe(2)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toHaveCount(1)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toHaveCount(1)
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
 });
 
 it('uses the current locked state when an editor submits data from a stale in-review model', function (): void {
@@ -767,8 +747,8 @@ it('uses the current locked state when an editor submits data from a stale in-re
         ->and($resubmissionReview->action)->toBe(AnnouncementReviewAction::Resubmitted)
         ->and($resubmissionReview->reviewed_by)->toBe($editor->id)
         ->and($updatedAnnouncement->reviews()->count())->toBe(3)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementApproved))->toHaveCount(1)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(2);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementApproved))->toHaveCount(1)
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(2);
 });
 
 it('rolls back an approved content change when the resubmission audit cannot be written', function (): void {
@@ -793,12 +773,12 @@ it('rolls back an approved content change when the resubmission audit cannot be 
     expect($unchangedAnnouncement?->status)->toBe(AnnouncementStatus::Approved)
         ->and($unchangedAnnouncement?->title)->toBe($announcementData->title['es'])
         ->and($unchangedAnnouncement?->reviews()->count())->toBe(2)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty()
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty()
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
 });
 
 it('keeps the presentation when duplicating a dialog', function (): void {
-    $announcement = serviceAnnouncementFactory()->asDialog()->createOne();
+    $announcement = AnnouncementTestData::factory()->asDialog()->createOne();
 
     $copy = announcementService()->duplicate($announcement, createUser());
 
@@ -817,26 +797,26 @@ it('records nothing when an update changes nothing', function (): void {
 
     expect($updatedAnnouncement->status)->toBe(AnnouncementStatus::Approved)
         ->and($updatedAnnouncement->reviews()->count())->toBe(2)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty()
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty()
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
 });
 
 it('unpublishes a running announcement by ending it now', function (): void {
     $this->freezeSecond();
     $user = createUser();
-    $announcement = serviceAnnouncementFactory()->active()->createOne();
+    $announcement = AnnouncementTestData::factory()->active()->createOne();
 
     announcementService()->unpublish($announcement, $user);
 
     expect($announcement->ends_at?->equalTo(now()))->toBeTrue()
         ->and(Announcement::query()->visibleTo(null)->exists())->toBeFalse()
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toHaveCount(1);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toHaveCount(1);
 });
 
 it('notifies the author in their language when another administrator unpublishes their announcement', function (): void {
     $user = createUser();
     $user->forceFill(['preferred_locale' => PreferredLocale::SPANISH])->save();
-    $announcement = serviceAnnouncementFactory()->active()->createdBy($user)->createOne([
+    $announcement = AnnouncementTestData::factory()->active()->createdBy($user)->createOne([
         'title' => ANNOUNCEMENT_TITLE_SENTINEL,
         'body' => ANNOUNCEMENT_BODY_SENTINEL,
     ]);
@@ -860,7 +840,7 @@ it('notifies the author in their language when another administrator unpublishes
 
 it('does not notify anyone when the author unpublishes their own announcement or it has no author', function (bool $hasAuthor): void {
     $user = createUser();
-    $announcement = serviceAnnouncementFactory()->active()->createdBy($user)->createOne();
+    $announcement = AnnouncementTestData::factory()->active()->createdBy($user)->createOne();
 
     if (! $hasAuthor) {
         $announcement->forceFill(['created_by' => null])->save();
@@ -883,15 +863,15 @@ it('refuses to unpublish an announcement that is not running, without writing an
     expect(fn (): Announcement => announcementService()->unpublish($announcement, createUser()))
         ->toThrow(LogicException::class)
         ->and($announcement->refresh()->ends_at?->toDateTimeString())->toBe($endsAt)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toBeEmpty()
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toBeEmpty()
         ->and(DB::table('notifications')->count())->toBe(0);
 })->with([
-    'expired' => fn (): AnnouncementFactory => serviceAnnouncementFactory()->expired(),
-    'scheduled' => fn (): AnnouncementFactory => serviceAnnouncementFactory()->scheduled(),
+    'expired' => fn (): AnnouncementFactory => AnnouncementTestData::factory()->expired(),
+    'scheduled' => fn (): AnnouncementFactory => AnnouncementTestData::factory()->scheduled(),
 ]);
 
 it('refuses to unpublish announcements that are not approved', function (AnnouncementStatus $announcementStatus): void {
-    $announcement = serviceAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->active()
         ->withStatus($announcementStatus)
         ->createOne();
@@ -901,7 +881,7 @@ it('refuses to unpublish announcements that are not approved', function (Announc
         ->toThrow(LogicException::class, 'Only approved announcements may be unpublished.')
         ->and($announcement->refresh()->status)->toBe($announcementStatus)
         ->and($announcement->ends_at?->toDateTimeString())->toBe($endsAt)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toBeEmpty();
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toBeEmpty();
 })->with([
     'draft' => AnnouncementStatus::Draft,
     'in review' => AnnouncementStatus::InReview,
@@ -912,12 +892,12 @@ it('duplicates an announcement with its image as an unreviewed copy scheduled fo
     Storage::fake('public');
     $this->freezeSecond();
     $user = createUser();
-    $announcement = serviceAnnouncementFactory()->withButton()->createOne();
+    $announcement = AnnouncementTestData::factory()->withButton()->createOne();
     $announcement->addMedia(UploadedFile::fake()->image('banner.jpg'))
         ->toMediaCollection(Announcement::IMAGE_MEDIA_COLLECTION);
 
     $copy = announcementService()->duplicate($announcement, $user);
-    $activities = announcementActivities(ActivityLogAdminEvent::AnnouncementDuplicated);
+    $activities = AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementDuplicated);
 
     expect($copy->id)->not->toBe($announcement->id)
         ->and($copy->status)->toBe(AnnouncementStatus::Draft)
@@ -937,11 +917,11 @@ it('duplicates an announcement with its image as an unreviewed copy scheduled fo
 
 it('deletes an announcement with its dismissals and keeps its id in the audit', function (): void {
     $user = createUser();
-    $announcement = serviceAnnouncementFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
     $announcement->dismissedBy()->attach(createUser(), ['created_at' => now()]);
 
     announcementService()->delete($announcement, $user);
-    $activities = announcementActivities(ActivityLogAdminEvent::AnnouncementDeleted);
+    $activities = AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementDeleted);
 
     expect(Announcement::query()->whereKey($announcement->id)->exists())->toBeFalse()
         ->and($announcement->dismissedBy()->count())->toBe(0)
@@ -986,7 +966,7 @@ it('resubmits an approved announcement when only its English translation is adde
 
     expect($updatedAnnouncement->status)->toBe(AnnouncementStatus::InReview)
         ->and($updatedAnnouncement->refresh()->getTranslation('title', 'en'))->toBe('Maintenance tonight')
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(2);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(2);
 })->with([
     'new translation' => false,
     'edited translation' => true,
@@ -1003,12 +983,12 @@ it('records nothing when the same translations are saved again', function (): vo
 
     expect($unchangedAnnouncement->status)->toBe(AnnouncementStatus::Approved)
         ->and($unchangedAnnouncement->reviews()->count())->toBe(2)
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty()
-        ->and(announcementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty()
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
 });
 
 it('duplicates every translation and the language the announcement was written in', function (): void {
-    $announcement = serviceAnnouncementFactory()
+    $announcement = AnnouncementTestData::factory()
         ->sourceLocale(PreferredLocale::ENGLISH)
         ->withButton()
         ->withTranslation(PreferredLocale::SPANISH, ['title' => 'Mantenimiento', 'body' => '<p>Esta noche.</p>', 'button_label' => 'Ver más'])
