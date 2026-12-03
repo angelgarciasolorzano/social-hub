@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Announcements\Actions;
 
-use App\Modules\Admin\Filament\Concerns\ResolvesAnnouncementAdministrator;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\ResolvesAnnouncementAdministrator;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Services\AnnouncementService;
 use App\Support\Translation\TranslatedText;
