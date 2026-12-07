@@ -255,6 +255,14 @@ class Announcement extends Model implements HasMedia
     }
 
     /**
+     * Whether the announcement shows a button: a link and a label in at least one language.
+     */
+    public function hasButton(): bool
+    {
+        return $this->button_url !== null && $this->getTranslations('button_label') !== [];
+    }
+
+    /**
      * The announcements that compete with this one for its presentation, the earliest first; none once this one ended,
      * since it no longer competes with anything. See `overlappingInSlot()`.
      *

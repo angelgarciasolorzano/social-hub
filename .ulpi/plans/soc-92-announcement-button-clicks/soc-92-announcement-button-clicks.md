@@ -104,7 +104,7 @@ Agregar a `Announcement` la relación `clickedBy(): BelongsToMany` hacia `User` 
 
 ### TASK-003: Permiso `click` en `AnnouncementPolicy`
 
-Agregar `AnnouncementPolicy::click(User, Announcement): bool`. Permite el clic si el anuncio cumple `availableTo($user)`, igual que `dismiss()`: aprobado, vigente, de su audiencia y en una presentación para usuarios con sesión, nunca la barra de invitados. `availableTo()` **no** excluye los anuncios ya cerrados, así que el botón que además cierra (tarjetas y diálogo) no compite con el cierre. Además, el anuncio debe tener botón (`button_url` y la etiqueta en algún idioma). Actualizar el docblock de la clase. Agregar a `AnnouncementPolicyTest` los casos del permiso.
+Agregar `AnnouncementPolicy::click(User, Announcement): bool`. Permite el clic si el anuncio cumple `availableTo($user)`, igual que `dismiss()`: aprobado, vigente, de su audiencia y en una presentación para usuarios con sesión, nunca la barra de invitados. `availableTo()` **no** excluye los anuncios ya cerrados, así que el botón que además cierra (tarjetas y diálogo) no compite con el cierre. Además, el anuncio debe tener botón: `Announcement::hasButton()`, nuevo en el modelo, exige `button_url` y la etiqueta en algún idioma. Lo reutilizan TASK-010 y TASK-012. Actualizar el docblock de la clase. Agregar a `AnnouncementPolicyTest` los casos del permiso.
 
 **Type:** feature · **Effort:** S · **Agent:** `laravel-senior-engineer` · **Priority:** P1 · **Review:** claude
 
@@ -117,6 +117,7 @@ Agregar `AnnouncementPolicy::click(User, Announcement): bool`. Permite el clic s
 
 **writeScope:**
 
+- `app/Modules/Announcement/Models/Announcement.php`
 - `app/Modules/Announcement/Policies/AnnouncementPolicy.php`
 - `app/Modules/Announcement/Tests/Policies/AnnouncementPolicyTest.php`
 
@@ -252,7 +253,7 @@ Agregar en `lang/en/admin/announcements.php` y `lang/es/admin/announcements.php`
 
 ### TASK-010: Estadística de clics en "Rendimiento del anuncio"
 
-Agregar `clicksStat()` a `AnnouncementPerformanceOverview`, entre los cierres y el alcance. Valor: el total de clics. Gráfica: clics por día, con la misma ventana que los cierres, máximo `MAX_CHART_DAYS`. Descripción: la tasa de clics sobre la audiencia con sesión (`Number::percentage`, como `reachStat`) o `clicks_empty` si no hay clics. Sin botón, el valor es '—' con `clicks_no_button`; en la barra de invitados, '—' con `clicks_guests`. Para no repetir lógica, extraer dentro del widget el cálculo de la ventana de días (`chartWindow()`) y el tamaño de la audiencia (`audienceCount()`), que hoy viven dentro de `dismissalsStat()` y `reachStat()`. Agregar los casos a `AnnouncementPerformanceOverviewTest`.
+Agregar `clicksStat()` a `AnnouncementPerformanceOverview`, entre los cierres y el alcance. Valor: el total de clics. Gráfica: clics por día, con la misma ventana que los cierres, máximo `MAX_CHART_DAYS`. Descripción: la tasa de clics sobre la audiencia con sesión (`Number::percentage`, como `reachStat`) o `clicks_empty` si no hay clics. Sin botón (`hasButton()`), el valor es '—' con `clicks_no_button`; en la barra de invitados, '—' con `clicks_guests`. Para no repetir lógica, extraer dentro del widget el cálculo de la ventana de días (`chartWindow()`) y el tamaño de la audiencia (`audienceCount()`), que hoy viven dentro de `dismissalsStat()` y `reachStat()`. Agregar los casos a `AnnouncementPerformanceOverviewTest`.
 
 **Type:** feature · **Effort:** M · **Agent:** `laravel-senior-engineer` · **Priority:** P1 · **Review:** claude
 
@@ -294,7 +295,7 @@ Agregar `clicksStat()` a `AnnouncementsOverview`, después de los cierres: los c
 
 ### TASK-012: Columna de clics en la tabla de anuncios (expansión)
 
-En `AnnouncementsTable`, agregar `withCount('clickedBy')` a `modifyQueryUsing` y una columna `TextColumn::make('clicked_by_count')` con la etiqueta `table.clicks`, ordenable, `toggleable()`, alineada a la derecha y con '—' de placeholder para los anuncios sin botón. Va después de `display`. Agregar a `ListAnnouncementsTest` un caso con el conteo, el orden y el anuncio sin botón.
+En `AnnouncementsTable`, agregar `withCount('clickedBy')` a `modifyQueryUsing` y una columna `TextColumn::make('clicked_by_count')` con la etiqueta `table.clicks`, ordenable, `toggleable()`, alineada a la derecha y con '—' para los anuncios sin botón (`hasButton()`). Va después de `display`. Agregar a `ListAnnouncementsTest` un caso con el conteo, el orden y el anuncio sin botón.
 
 **Type:** feature · **Effort:** S · **Agent:** `laravel-senior-engineer` · **Priority:** P2 · **Review:** claude
 

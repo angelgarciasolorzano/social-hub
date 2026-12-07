@@ -14,7 +14,7 @@ use App\User\Models\User;
 /**
  * Administrators manage announcements from the Admin panel with the announcements permissions;
  * bulk deletion and restoring do not exist. In the application, a user may dismiss any
- * announcement currently available to them.
+ * announcement currently available to them and record a click on its button.
  */
 final class AnnouncementPolicy
 {
@@ -108,6 +108,24 @@ final class AnnouncementPolicy
      * request stays harmless.
      */
     public function dismiss(User $authenticatedUser, Announcement $announcement): bool
+    {
+        return $this->isAvailableTo($authenticatedUser, $announcement);
+    }
+
+    /**
+     * A user may record a click on the button of any announcement available to them, even one they already closed,
+     * since the button of a card or a dialog also closes it. Clicking again is allowed so a repeated request stays
+     * harmless.
+     */
+    public function click(User $authenticatedUser, Announcement $announcement): bool
+    {
+        return $announcement->hasButton() && $this->isAvailableTo($authenticatedUser, $announcement);
+    }
+
+    /**
+     * Whether the announcement is approved, running, for the user's audience and in a presentation they see.
+     */
+    private function isAvailableTo(User $authenticatedUser, Announcement $announcement): bool
     {
         return Announcement::query()->availableTo($authenticatedUser)->whereKey($announcement->getKey())->exists();
     }
