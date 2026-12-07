@@ -173,6 +173,25 @@ it('lists only the users who dismissed the announcement', function (): void {
     expect($announcement->dismissedBy()->pluck('users.id')->all())->toBe([$dismissingUser->id]);
 });
 
+it('lists only the users who clicked the announcement button, with when they clicked', function (): void {
+    $announcement = AnnouncementTestData::factory()->withButton()->createOne();
+    $otherAnnouncement = AnnouncementTestData::factory()->withButton()->createOne();
+    $clickingUser = createUser();
+    $otherUser = createUser();
+    $clickedAt = CarbonImmutable::parse('2026-12-01 10:00:00');
+    $announcement->clickedBy()->attach($clickingUser, ['created_at' => $clickedAt]);
+    $otherAnnouncement->clickedBy()->attach($otherUser, ['created_at' => now()]);
+
+    expect($announcement->clickedBy()->pluck('users.id')->all())->toBe([$clickingUser->id])
+        ->and($announcement->clickedBy()->wherePivot('created_at', $clickedAt)->pluck('users.id')->all())->toBe([$clickingUser->id]);
+});
+
+it('lists nobody for an announcement without clicks', function (): void {
+    $announcement = AnnouncementTestData::factory()->withButton()->createOne();
+
+    expect($announcement->clickedBy)->toBeEmpty();
+});
+
 it('returns no creator once the author is deleted', function (): void {
     $user = createUser();
     $announcement = AnnouncementTestData::factory()->createdBy($user)->createOne();

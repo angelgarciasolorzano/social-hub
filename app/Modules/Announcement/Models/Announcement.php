@@ -53,6 +53,7 @@ use Spatie\Translatable\HasTranslations;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read User|null $creator
+ * @property-read Collection<int, User> $clickedBy
  * @property-read Collection<int, User> $dismissedBy
  * @property-read Collection<int, AnnouncementReview> $reviews
  *
@@ -304,6 +305,17 @@ class Announcement extends Model implements HasMedia
         return $this->hasMany(AnnouncementReview::class)
             ->oldest()
             ->orderBy('id');
+    }
+
+    /**
+     * Get the users who clicked the announcement's button; only the first click of each user is kept.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function clickedBy(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'announcement_clicks')
+            ->withPivot('created_at');
     }
 
     /**

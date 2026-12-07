@@ -289,7 +289,7 @@ final readonly class AnnouncementService
     }
 
     /**
-     * Delete an announcement with its image and dismissals; the audit keeps its id.
+     * Delete an announcement with its image, dismissals and clicks; the audit keeps its id.
      */
     public function delete(Announcement $announcement, User $user): void
     {
