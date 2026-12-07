@@ -52,10 +52,15 @@ function insertAnnouncementDismissal(int $announcementId, User $user): bool
 
 it('drops both tables on rollback and recreates them with their indexes', function (): void {
     try {
-        Artisan::call('migrate:rollback', [
-            '--path' => __DIR__.'/../../Database/Migrations/2026_10_30_173738_add_approval_workflow_to_announcements_table.php',
-            '--realpath' => true,
-        ]);
+        foreach ([
+            '2026_12_07_164716_create_announcement_clicks_table.php',
+            '2026_10_30_173738_add_approval_workflow_to_announcements_table.php',
+        ] as $laterMigration) {
+            Artisan::call('migrate:rollback', [
+                '--path' => __DIR__.'/../../Database/Migrations/'.$laterMigration,
+                '--realpath' => true,
+            ]);
+        }
 
         runAnnouncementMigration('migrate:rollback');
 

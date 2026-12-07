@@ -59,7 +59,7 @@ Se trabaja en el workspace de GitButler existente. Se ejecuta una tarea atómica
 
 ### TASK-001: Tabla `announcement_clicks`
 
-Crear con `php artisan make:migration` (y moverla a `app/Modules/Announcement/Database/Migrations/`, que `AnnouncementServiceProvider` ya carga) la tabla `announcement_clicks`, con la misma forma que `announcement_dismissals`: `id`, `announcement_id` y `user_id` con `constrained()->cascadeOnDelete()`, `created_at` nullable y `unique(['announcement_id', 'user_id'])`. Se guarda solo el primer clic de cada usuario. Agregar `AnnouncementClickMigrationTest`, siguiendo el patrón de `AnnouncementMigrationTest`.
+Crear con `php artisan make:migration` (y moverla a `app/Modules/Announcement/Database/Migrations/`, que `AnnouncementServiceProvider` ya carga) la tabla `announcement_clicks`, con la misma forma que `announcement_dismissals`: `id`, `announcement_id` y `user_id` con `constrained()->cascadeOnDelete()`, `created_at` nullable y `unique(['announcement_id', 'user_id'])`. Se guarda solo el primer clic de cada usuario. Agregar `AnnouncementClickMigrationTest`, siguiendo el patrón de `AnnouncementMigrationTest`. Esa prueba revierte la migración que crea `announcements`, así que antes debe revertir también la de clics (la clave foránea lo impide).
 
 **Type:** feature · **Effort:** S · **Agent:** `laravel-senior-engineer` · **Priority:** P0 · **Review:** claude
 
@@ -73,8 +73,9 @@ Crear con `php artisan make:migration` (y moverla a `app/Modules/Announcement/Da
 
 **writeScope:**
 
-- `app/Modules/Announcement/Database/Migrations/<timestamp>_create_announcement_clicks_table.php`
+- `app/Modules/Announcement/Database/Migrations/2026_12_07_164716_create_announcement_clicks_table.php`
 - `app/Modules/Announcement/Tests/Database/AnnouncementClickMigrationTest.php`
+- `app/Modules/Announcement/Tests/Database/AnnouncementMigrationTest.php`
 
 **validateCommand:** `vendor/bin/pint --format agent app/Modules/Announcement/Database/Migrations app/Modules/Announcement/Tests/Database/AnnouncementClickMigrationTest.php && php artisan test --compact app/Modules/Announcement/Tests/Database`
 
