@@ -6,7 +6,9 @@ namespace App\Modules\Admin\Filament\Resources\Announcements\Schemas;
 
 use App\Modules\Admin\Filament\Resources\Announcements\Actions\PreviewAnnouncementAction;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
-use App\Modules\Admin\Filament\Resources\Announcements\Tables\AnnouncementsTable;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementLocales;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementOverlaps;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementPresentation;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
@@ -25,10 +27,13 @@ use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Str;
 
 class AnnouncementInfolist
 {
+    use DescribesAnnouncementLocales;
+    use DescribesAnnouncementOverlaps;
+    use DescribesAnnouncementPresentation;
+
     public static function configure(Schema $schema): Schema
     {
         return $schema
@@ -59,7 +64,7 @@ class AnnouncementInfolist
                 TextEntry::make('source_locale')
                     ->label(TranslatedText::of('admin/announcements.fields.source_locale'))
                     ->icon(Heroicon::OutlinedLanguage)
-                    ->formatStateUsing(fn (PreferredLocale $state): string => TranslatedText::of('admin/announcements.options.locale.'.$state->value)),
+                    ->formatStateUsing(fn (PreferredLocale $state): string => self::localeLabel($state->value)),
                 Tabs::make(TranslatedText::of('admin/announcements.sections.translations'))
                     ->tabs(fn (?Announcement $record): array => self::translationTabs($record)),
                 TextEntry::make('button_url')
@@ -97,21 +102,21 @@ class AnnouncementInfolist
                     ->columnSpanFull(),
                 TextEntry::make('status')
                     ->label(TranslatedText::of('admin/common.fields.status'))
-                    ->state(fn (Announcement $record): ?AnnouncementStatus => AnnouncementsTable::statusForRecord($record))
+                    ->state(fn (Announcement $record): ?AnnouncementStatus => self::statusForRecord($record))
                     ->badge()
-                    ->formatStateUsing(fn (?AnnouncementStatus $state): ?string => AnnouncementsTable::statusLabel($state))
-                    ->color(fn (?AnnouncementStatus $state): string => AnnouncementsTable::statusColor($state)),
+                    ->formatStateUsing(fn (?AnnouncementStatus $state): ?string => self::statusLabel($state))
+                    ->color(fn (?AnnouncementStatus $state): string => self::statusColor($state)),
                 TextEntry::make('type')
                     ->label(TranslatedText::of('admin/announcements.fields.type'))
                     ->badge()
                     ->formatStateUsing(fn (AnnouncementType $state): string => $state->label())
-                    ->color(fn (AnnouncementType $state): string => AnnouncementsTable::typeColor($state)),
+                    ->color(fn (AnnouncementType $state): string => self::typeColor($state)),
                 TextEntry::make('display')
                     ->label(TranslatedText::of('admin/announcements.fields.display'))
                     ->badge()
                     ->color('gray')
                     ->formatStateUsing(fn (AnnouncementDisplay $state): string => $state->label())
-                    ->icon(fn (AnnouncementDisplay $state): Heroicon => AnnouncementsTable::displayIcon($state)),
+                    ->icon(fn (AnnouncementDisplay $state): Heroicon => self::displayIcon($state)),
                 TextEntry::make('category')
                     ->label(TranslatedText::of('admin/announcements.fields.category'))
                     ->badge()
@@ -141,14 +146,14 @@ class AnnouncementInfolist
     {
         return new HtmlString(view('admin::filament.announcements.overlap-list', [
             'description' => TranslatedText::of('admin/announcements.infolist.overlap.description', [
-                'display' => Str::lower($announcement->display->label()),
+                'display' => self::overlapDisplayName($announcement->display),
             ]),
             'listLabel' => TranslatedText::of('admin/announcements.infolist.overlap.label'),
             'overlappingAnnouncements' => $announcement->overlappingAnnouncements()
                 ->map(fn (Announcement $overlappingAnnouncement): array => [
                     'title' => $overlappingAnnouncement->title,
                     'url' => AnnouncementResource::getUrl('view', ['record' => $overlappingAnnouncement]),
-                    'dates' => AnnouncementForm::overlapDates($overlappingAnnouncement),
+                    'dates' => self::overlapDates($overlappingAnnouncement),
                 ])
                 ->values()
                 ->all(),
@@ -195,17 +200,12 @@ class AnnouncementInfolist
     {
         $sourceLocale = $announcement instanceof Announcement ? $announcement->source_locale : PreferredLocale::SPANISH;
 
-        $locales = [
-            $sourceLocale,
-            ...array_filter(PreferredLocale::cases(), fn (PreferredLocale $preferredLocale): bool => $preferredLocale !== $sourceLocale),
-        ];
-
         $tabs = [];
 
-        foreach ($locales as $preferredLocale) {
+        foreach (self::localesWithSourceFirst($sourceLocale) as $preferredLocale) {
             $locale = $preferredLocale->value;
 
-            $tabs[] = Tab::make(TranslatedText::of('admin/announcements.options.locale.'.$locale))
+            $tabs[] = Tab::make(self::localeLabel($locale))
                 ->schema([
                     TextEntry::make('title_'.$locale)
                         ->label(TranslatedText::of('admin/announcements.fields.title'))

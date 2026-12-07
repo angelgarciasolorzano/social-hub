@@ -2,25 +2,14 @@
 
 declare(strict_types=1);
 
-use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\User\Database\Factories\UserFactory;
 use App\User\Models\User;
 use App\User\Modules\TwoFactor\Enums\TwoFactorStatus;
-
-/**
- * The announcement factory, typed for static analysis.
- */
-function visibilityAnnouncementFactory(): AnnouncementFactory
-{
-    /** @var AnnouncementFactory $factory */
-    $factory = Announcement::factory();
-
-    return $factory;
-}
 
 /**
  * The ids of the announcements the given visitor sees, in display order.
@@ -79,20 +68,20 @@ function createUserWithTwoFactorStatus(TwoFactorStatus $twoFactorStatus): User
 }
 
 it('shows a guest only the active banners', function (): void {
-    $announcement = visibilityAnnouncementFactory()->active()->asBanner()->createOne();
-    visibilityAnnouncementFactory()->scheduled()->asBanner()->createOne();
-    visibilityAnnouncementFactory()->expired()->asBanner()->createOne();
-    visibilityAnnouncementFactory()->active()->createOne();
-    visibilityAnnouncementFactory()->active()->asCard()->createOne();
-    visibilityAnnouncementFactory()->active()->asDialog()->createOne();
+    $announcement = AnnouncementTestData::factory()->active()->asBanner()->createOne();
+    AnnouncementTestData::factory()->scheduled()->asBanner()->createOne();
+    AnnouncementTestData::factory()->expired()->asBanner()->createOne();
+    AnnouncementTestData::factory()->active()->createOne();
+    AnnouncementTestData::factory()->active()->asCard()->createOne();
+    AnnouncementTestData::factory()->active()->asDialog()->createOne();
 
     expect(visibleAnnouncementIds(null))->toBe([$announcement->id])
         ->and(availableAnnouncementIds(null))->toBe([$announcement->id]);
 });
 
 it('never shows a banner to a signed-in user', function (): void {
-    visibilityAnnouncementFactory()->active()->asBanner()->createOne();
-    $announcement = visibilityAnnouncementFactory()->active()->createOne();
+    AnnouncementTestData::factory()->active()->asBanner()->createOne();
+    $announcement = AnnouncementTestData::factory()->active()->createOne();
     $user = createUser();
 
     expect(visibleAnnouncementIds($user))->toBe([$announcement->id])
@@ -100,10 +89,10 @@ it('never shows a banner to a signed-in user', function (): void {
 });
 
 it('makes only approved announcements available and visible to guests and signed-in users', function (AnnouncementStatus $announcementStatus): void {
-    $announcement = visibilityAnnouncementFactory()->asBanner()->withStatus(AnnouncementStatus::Approved)->createOne();
-    visibilityAnnouncementFactory()->asBanner()->withStatus($announcementStatus)->createOne();
-    $toast = visibilityAnnouncementFactory()->withStatus(AnnouncementStatus::Approved)->createOne();
-    visibilityAnnouncementFactory()->withStatus($announcementStatus)->createOne();
+    $announcement = AnnouncementTestData::factory()->asBanner()->withStatus(AnnouncementStatus::Approved)->createOne();
+    AnnouncementTestData::factory()->asBanner()->withStatus($announcementStatus)->createOne();
+    $toast = AnnouncementTestData::factory()->withStatus(AnnouncementStatus::Approved)->createOne();
+    AnnouncementTestData::factory()->withStatus($announcementStatus)->createOne();
     $user = createUser();
 
     expect(availableAnnouncementIds(null))->toBe([$announcement->id])
@@ -118,18 +107,18 @@ it('makes only approved announcements available and visible to guests and signed
 
 it('shows an announcement from its start until just before its end, and forever without an end', function (): void {
     $this->freezeTime();
-    $announcement = visibilityAnnouncementFactory()->createOne(['starts_at' => now(), 'ends_at' => now()->addHour()]);
-    $withoutEnd = visibilityAnnouncementFactory()->createOne(['starts_at' => now()->subYear(), 'ends_at' => null]);
-    visibilityAnnouncementFactory()->createOne(['starts_at' => now()->subDay(), 'ends_at' => now()]);
+    $announcement = AnnouncementTestData::factory()->createOne(['starts_at' => now(), 'ends_at' => now()->addHour()]);
+    $withoutEnd = AnnouncementTestData::factory()->createOne(['starts_at' => now()->subYear(), 'ends_at' => null]);
+    AnnouncementTestData::factory()->createOne(['starts_at' => now()->subDay(), 'ends_at' => now()]);
 
     expect(visibleAnnouncementIds(createUser()))->toEqualCanonicalizing([$announcement->id, $withoutEnd->id]);
 });
 
 it('shows each audience only to the users it targets', function (TwoFactorStatus $twoFactorStatus, bool $seesWithoutTwoFactor): void {
     $user = createUserWithTwoFactorStatus($twoFactorStatus);
-    $announcement = visibilityAnnouncementFactory()->forAudience(AnnouncementAudience::All)->createOne();
-    $forSignedIn = visibilityAnnouncementFactory()->forAudience(AnnouncementAudience::Authenticated)->createOne();
-    $forWithoutTwoFactor = visibilityAnnouncementFactory()->forAudience(AnnouncementAudience::WithoutTwoFactor)->createOne();
+    $announcement = AnnouncementTestData::factory()->forAudience(AnnouncementAudience::All)->createOne();
+    $forSignedIn = AnnouncementTestData::factory()->forAudience(AnnouncementAudience::Authenticated)->createOne();
+    $forWithoutTwoFactor = AnnouncementTestData::factory()->forAudience(AnnouncementAudience::WithoutTwoFactor)->createOne();
 
     $expectedIds = [$announcement->id, $forSignedIn->id];
 
@@ -145,7 +134,7 @@ it('shows each audience only to the users it targets', function (TwoFactorStatus
 ]);
 
 it('hides a dismissed announcement only from the user who dismissed it', function (): void {
-    $announcement = visibilityAnnouncementFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
     $dismissingUser = createUser();
     $otherUser = createUser();
     $announcement->dismissedBy()->attach($dismissingUser, ['created_at' => now()]);
@@ -157,28 +146,28 @@ it('hides a dismissed announcement only from the user who dismissed it', functio
 });
 
 it('orders the visible announcements by severity and then by the most recent start', function (): void {
-    $announcement = visibilityAnnouncementFactory()->ofType(AnnouncementType::Info)->createOne(['starts_at' => now()->subDays(3)]);
-    $recentInfo = visibilityAnnouncementFactory()->ofType(AnnouncementType::Info)->createOne(['starts_at' => now()->subDay()]);
-    $warning = visibilityAnnouncementFactory()->ofType(AnnouncementType::Warning)->createOne(['starts_at' => now()->subDays(5)]);
-    $critical = visibilityAnnouncementFactory()->ofType(AnnouncementType::Critical)->createOne(['starts_at' => now()->subDays(9)]);
+    $announcement = AnnouncementTestData::factory()->ofType(AnnouncementType::Info)->createOne(['starts_at' => now()->subDays(3)]);
+    $recentInfo = AnnouncementTestData::factory()->ofType(AnnouncementType::Info)->createOne(['starts_at' => now()->subDay()]);
+    $warning = AnnouncementTestData::factory()->ofType(AnnouncementType::Warning)->createOne(['starts_at' => now()->subDays(5)]);
+    $critical = AnnouncementTestData::factory()->ofType(AnnouncementType::Critical)->createOne(['starts_at' => now()->subDays(9)]);
 
     expect(visibleAnnouncementIds(createUser()))->toBe([$critical->id, $warning->id, $recentInfo->id, $announcement->id]);
 });
 
 it('shows a user at most one dialog, three toasts and one card, the most severe first', function (): void {
-    $infoDialog = visibilityAnnouncementFactory()->asDialog()->ofType(AnnouncementType::Info)->createOne();
-    $criticalDialog = visibilityAnnouncementFactory()->asDialog()->ofType(AnnouncementType::Critical)->createOne();
-    visibilityAnnouncementFactory()->asDialog()->ofType(AnnouncementType::Warning)->createOne();
+    $infoDialog = AnnouncementTestData::factory()->asDialog()->ofType(AnnouncementType::Info)->createOne();
+    $criticalDialog = AnnouncementTestData::factory()->asDialog()->ofType(AnnouncementType::Critical)->createOne();
+    AnnouncementTestData::factory()->asDialog()->ofType(AnnouncementType::Warning)->createOne();
     $toastIds = array_map(
-        fn (int $daysAgo): int => visibilityAnnouncementFactory()
+        fn (int $daysAgo): int => AnnouncementTestData::factory()
             ->ofType(AnnouncementType::Info)
             ->createOne(['starts_at' => now()->subDays($daysAgo)])
             ->id,
         [1, 2, 3, 4, 5],
     );
-    $card = visibilityAnnouncementFactory()->asCard()->ofType(AnnouncementType::Warning)->createOne();
-    visibilityAnnouncementFactory()->asCard()->ofType(AnnouncementType::Info)->createOne();
-    visibilityAnnouncementFactory()->asBanner()->ofType(AnnouncementType::Critical)->createOne();
+    $card = AnnouncementTestData::factory()->asCard()->ofType(AnnouncementType::Warning)->createOne();
+    AnnouncementTestData::factory()->asCard()->ofType(AnnouncementType::Info)->createOne();
+    AnnouncementTestData::factory()->asBanner()->ofType(AnnouncementType::Critical)->createOne();
 
     $shownAnnouncements = Announcement::shownTo(createUser());
 
@@ -194,17 +183,17 @@ it('shows a user at most one dialog, three toasts and one card, the most severe 
 });
 
 it('shows a guest only the most severe banner', function (): void {
-    visibilityAnnouncementFactory()->asBanner()->ofType(AnnouncementType::Info)->createOne();
-    $announcement = visibilityAnnouncementFactory()->asBanner()->ofType(AnnouncementType::Critical)->createOne();
-    visibilityAnnouncementFactory()->ofType(AnnouncementType::Critical)->createOne();
+    AnnouncementTestData::factory()->asBanner()->ofType(AnnouncementType::Info)->createOne();
+    $announcement = AnnouncementTestData::factory()->asBanner()->ofType(AnnouncementType::Critical)->createOne();
+    AnnouncementTestData::factory()->ofType(AnnouncementType::Critical)->createOne();
 
     expect(shownAnnouncementIds(null))->toBe([$announcement->id]);
 });
 
 it('stops showing an announcement the user dismissed and lets the next one of its presentation in', function (): void {
     $user = createUser();
-    $announcement = visibilityAnnouncementFactory()->asDialog()->ofType(AnnouncementType::Critical)->createOne();
-    $nextDialog = visibilityAnnouncementFactory()->asDialog()->ofType(AnnouncementType::Info)->createOne();
+    $announcement = AnnouncementTestData::factory()->asDialog()->ofType(AnnouncementType::Critical)->createOne();
+    $nextDialog = AnnouncementTestData::factory()->asDialog()->ofType(AnnouncementType::Info)->createOne();
 
     expect(shownAnnouncementIds($user))->toBe([$announcement->id]);
 

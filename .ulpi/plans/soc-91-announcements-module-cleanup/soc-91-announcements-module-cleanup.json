@@ -1,0 +1,1537 @@
+{
+  "planName": "soc-91-announcements-module-cleanup",
+  "title": "SOC-91: Limpiar el módulo de anuncios (duplicación en Filament, concerns del recurso y carpetas del frontend)",
+  "issue": {
+    "id": "SOC-91",
+    "url": "https://linear.app/social-hub-ang/issue/SOC-91/refactor-clean-up-the-announcements-module-admin-duplication-module",
+    "title": "Refactor: Clean up the announcements module (admin duplication, module concerns, frontend folders)",
+    "statusAtPlanning": "Backlog",
+    "project": "Social Hub",
+    "team": "Social Hub ANG",
+    "blocks": [
+      "SOC-92"
+    ]
+  },
+  "planningMode": "EXPANSION",
+  "reviewDefault": "claude",
+  "scopeChallenge": {
+    "mode": "EXPANSION",
+    "reviewDefault": "claude",
+    "confirmedByUser": true,
+    "scopeDecision": "El foco es la duplicación del recurso de anuncios en Filament. Se incluyen las repeticiones extra que encontré (acciones de revisión, la lista de envíos y el estado 'en revisión', idiomas y textos en inglés escritos a mano), cualquier otra repetición que aparezca en el recurso y las funciones repetidas de las pruebas de anuncios. Por la expansión también se unifica `filterDate()` con Roles y Users en un concern global. En el frontend solo se reordena.",
+    "administratorDecision": "Un trait con dos métodos: `administrator()` lanza LogicException con el texto traducido y `reviewAdministrator()` responde 403. No cambia nada visible.",
+    "implementationApproval": "Falta que el usuario apruebe el plan antes de implementar."
+  },
+  "executionStyle": "Se trabaja en el workspace de GitButler existente. Se ejecuta una tarea atómica a la vez; al terminar, se resumen los cambios y las validaciones y se pausa para revisión, como pide .ai/rules/linear.md. La revisión por defecto la hace Claude.",
+  "overview": "SOC-89 dejó lógica repetida en el recurso de anuncios de Filament: opciones de enums, lectura de fechas, permisos de revisión, cómo se obtiene al administrador, el aviso de choques, idiomas, los badges de presentación y el try/catch de las acciones de revisión. Además, tres traits que solo usa este recurso viven en los concerns globales. El plan da a cada lógica un único dueño en `Resources/Announcements/Concerns/` (seis traits), en el enum y en el modelo de Announcement (`submissionValues()`, `inReview()`), o en un concern global cuando lo comparten varios recursos (`ReadsDateState`). También quita las funciones repetidas de las pruebas con dos clases de apoyo y reordena el frontend en carpetas, `enums/`, `utils/` y un barrel `index.ts`, sin cambiar nada visible.",
+  "prerequisites": [
+    "La rama de trabajo contiene SOC-89 tal como está en main (commit 0815514a): el recurso de anuncios con la aprobación, el widget de rendimiento, los filtros y las acciones extraídas.",
+    "Las claves `admin/announcements.actions.administrator_only` y `admin/announcements.review_actions.{submitted,approved,rejected,resubmitted}` existen en en y es (verificado).",
+    "`composer ide-helper` funciona en local, para el scope nuevo (TASK-002).",
+    "Chromium de Playwright está instalado para `composer test:browser` (TASK-036)."
+  ],
+  "nonGoals": [
+    "Cambios de comportamiento o de diseño visibles para el usuario o el administrador.",
+    "Unificar la columna de foto de perfil del creador y del revisor con la de Users: `.ai/rules/backend.md` pide declarar los componentes de Filament en su método nativo y no envolver cada componente en un método.",
+    "Los concerns que solo usa Roles (`EditsRolePermissions`, `DescribesPanelMfa`, `NotifiesAdminAuthorizationFailure`): son otra tarea, como dice SOC-91.",
+    "Repeticiones de pruebas fuera de anuncios, como el conteo inline de `ActivityLog` en las pruebas de Roles.",
+    "Quitar repetición en el frontend (por ejemplo, el `Translate` de `shared/hooks/useTranslation.ts`, que no se exporta): en el frontend solo se reordena.",
+    "El conteo de clics del botón del anuncio (SOC-92), que depende de esta tarea."
+  ],
+  "contracts": [
+    {
+      "name": "Superficie pública de AnnouncementsTable",
+      "rule": "`AnnouncementsTable::typeColor()`, `statusForRecord()`, `statusLabel()`, `statusColor()` y `displayIcon()` siguen resolviendo, porque la tabla usa `DescribesAnnouncementPresentation`. `AnnouncementStatusTableTest` los llama así y no cambia."
+    },
+    {
+      "name": "Administrador sin sesión",
+      "rule": "`ResolvesAnnouncementAdministrator::administrator()` lanza LogicException con el texto traducido `administrator_only`, y `reviewAdministrator()` aborta con 403. Las acciones de revisión siguen respondiendo 403."
+    },
+    {
+      "name": "Envíos a revisión",
+      "rule": "`AnnouncementReviewAction::submissionValues()` es el único dueño de la lista `[submitted, resubmitted]`. `EditAnnouncement::latestSubmissionReviewId()` conserva su orden por id y su `lockForUpdate()`; `ConstrainsAnnouncementSubmissionReview` conserva `latest()->orderByDesc('id')->limit(1)`."
+    },
+    {
+      "name": "Escapado del aviso de choques",
+      "rule": "Los títulos que van al HTML se escapan con `e()` dentro de `overlapTitle()`. El nombre de la forma lo escapa quien arma el HTML, nunca la vista Blade."
+    },
+    {
+      "name": "Barrel del frontend",
+      "rule": "Fuera de `resources/js/modules/announcement/` solo se importa `@/modules/announcement`. Los re-exports temporales (TASK-027, TASK-028 y TASK-030) se borran en TASK-034."
+    },
+    {
+      "name": "Pruebas sin cambio de expectativas",
+      "rule": "Las tareas de pruebas solo cambian de dónde salen los helpers. Mantienen el mismo número de casos y las mismas aserciones."
+    }
+  ],
+  "existingCodeLeverage": [
+    "`app/Modules/Admin/Tests/Support/WidgetStats.php` ya lee las tarjetas de un widget; se le agrega `byLabel()` en lugar de reimplementarlo.",
+    "`app/Modules/Admin/Tests/Support/FilamentTableRecords::recordKey()` ya se usa para montar acciones de fila.",
+    "`Filament/Concerns/DescribesAccountStatus.php` es el patrón para un trait con labels y colores de badges.",
+    "`resources/js/modules/post/index.ts` y `notification/index.ts` son el patrón del barrel; `comment/enums/commentType.ts`, el de un enum por archivo; `friendship/components/ui/`, el de las piezas compartidas.",
+    "`AdminHardcodedTextTest` escanea `Resources/Announcements` completo, así que los traits movidos quedan cubiertos solos."
+  ],
+  "failureModes": [
+    {
+      "risk": "PHPStan no analiza un trait que nadie usa",
+      "mitigation": "TASK-006 se valida con `php -l` y Pint. El análisis completo llega en TASK-007 y TASK-008, en cuanto el trait tiene consumidores."
+    },
+    {
+      "risk": "Dos traits definen el mismo método en una clase",
+      "mitigation": "Cada método tiene un solo trait dueño, y `SupportsAnnouncementReviewActions` deja de definir `reviewAdministrator()`. PHPStan y PHP fallan si hay colisión."
+    },
+    {
+      "risk": "Nombres globales de Pest que chocan",
+      "mitigation": "Los helpers compartidos son métodos estáticos de clases en `Tests/Support`, no funciones globales. TASK-022 borra las funciones globales `announcementFactory()` y `announcementReviewFactory()` de `AnnouncementModelTest`."
+    },
+    {
+      "risk": "Cambia sin querer la consulta de la última revisión",
+      "mitigation": "El contrato fija el orden y el bloqueo de cada consulta. Las pruebas de editar y de las acciones de revisión cubren el reenvío y la carrera del modal."
+    },
+    {
+      "risk": "Se mueve un archivo del frontend y falla el SSR",
+      "mitigation": "TASK-034 corre `build` y `build:ssr`, y TASK-036 corre la prueba de navegador de anuncios."
+    }
+  ],
+  "shipCut": "Si la ejecución para a mitad: TASK-001 a TASK-011 se pueden entregar solas (enum, scope, concern global y concerns movidos, sin carpetas viejas). TASK-012 a TASK-016 suman la limpieza de opciones, presentación, idiomas y choques, y cada una deja el recurso verde. Las pruebas (TASK-017 a TASK-024) son independientes del backend. En el frontend, cada tarea deja tsc verde, pero los re-exports temporales solo desaparecen en TASK-034: no conviene entregar el frontend antes de esa tarea.",
+  "testCoverageMap": [
+    {
+      "area": "Enum y scope nuevos",
+      "tests": [
+        "AnnouncementEnumsTest (caso nuevo)",
+        "AnnouncementModelTest (caso nuevo)"
+      ]
+    },
+    {
+      "area": "Concern global ReadsDateState",
+      "tests": [
+        "Tests/Filament/Concerns/ReadsDateStateTest (nuevo)",
+        "pruebas de Roles y de FriendshipsRelationManager"
+      ]
+    },
+    {
+      "area": "Concerns del recurso",
+      "tests": [
+        "AnnouncementReviewActionsTest",
+        "AnnouncementTableActionsTest",
+        "Create/Edit/List/ViewAnnouncementTest",
+        "AnnouncementStatusTableTest",
+        "widgets y relation manager"
+      ]
+    },
+    {
+      "area": "Textos",
+      "tests": [
+        "AdminHardcodedTextTest",
+        "AnnouncementWorkflowTranslationsTest",
+        "AdminTranslationKeysTest"
+      ]
+    },
+    {
+      "area": "Frontend",
+      "tests": [
+        "npm run types/lint:check/format:check",
+        "build y build:ssr",
+        "AnnouncementBrowserTest (composer test:browser)"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "title": "Un solo dueño para las acciones de envío a revisión",
+      "description": "Agregar `AnnouncementReviewAction::submissionValues(): list<string>` con los valores de Submitted y Resubmitted, con su docblock (los cases siguen sin docblock). Es el dueño único de la lista `[Submitted, Resubmitted]` que hoy se repite en cinco lugares. Agregar a `AnnouncementEnumsTest` un caso que fija los dos valores y su orden.",
+      "type": "refactor",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToModify": [
+        "app/Modules/Announcement/Enums/AnnouncementReviewAction.php",
+        "app/Modules/Announcement/Tests/Enums/AnnouncementEnumsTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "`AnnouncementReviewAction::submissionValues()` devuelve exactamente `['submitted', 'resubmitted']`, y la prueba nueva lo comprueba.",
+        "Caso límite: la lista no incluye `approved` ni `rejected`. La prueba falla si alguien agrega otra acción a la lista."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Announcement/Enums/AnnouncementReviewAction.php && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Announcement/Enums/AnnouncementReviewAction.php && php artisan test --compact app/Modules/Announcement/Tests/Enums/AnnouncementEnumsTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Announcement/Enums/AnnouncementReviewAction.php",
+        "app/Modules/Announcement/Tests/Enums/AnnouncementEnumsTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-002",
+      "title": "Scope `inReview()` en el modelo Announcement",
+      "description": "Agregar el scope `#[Scope] inReview()` junto a `approved()`. Filtra `status = in_review` y sustituye las cuatro copias de `where('status', AnnouncementStatus::InReview->value)` del panel. Agregar un caso a `AnnouncementModelTest`. Después, `composer ide-helper` y Pint, para que `_ide_helper_models.php` conozca el scope.",
+      "type": "refactor",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToModify": [
+        "app/Modules/Announcement/Models/Announcement.php",
+        "app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php",
+        "_ide_helper_models.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "`Announcement::query()->inReview()` devuelve solo los anuncios en revisión, y la prueba lo comprueba con un anuncio de cada estado.",
+        "Caso límite: un anuncio aprobado o rechazado no aparece, y `approved()` sigue igual.",
+        "`_ide_helper_models.php` se regenera con `composer ide-helper` y no se edita a mano."
+      ],
+      "validateCommand": "composer ide-helper && vendor/bin/pint --format agent app/Modules/Announcement/Models/Announcement.php && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Announcement/Models/Announcement.php && php artisan test --compact app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Announcement/Models/Announcement.php",
+        "app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php",
+        "_ide_helper_models.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-003",
+      "title": "La política y el servicio usan `submissionValues()`",
+      "description": "Cambiar el `whereIn('action', [Submitted, Resubmitted])` de `AnnouncementPolicy` y de `AnnouncementService` por `AnnouncementReviewAction::submissionValues()`. Nada más cambia.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-001"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Policies/AnnouncementPolicy.php",
+        "app/Modules/Announcement/Services/AnnouncementService.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Ninguno de los dos archivos escribe a mano la lista `[Submitted, Resubmitted]`.",
+        "Las pruebas de la política y del servicio pasan sin cambios, incluidos los casos de reenvío tras un rechazo."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Announcement/Policies/AnnouncementPolicy.php app/Modules/Announcement/Services/AnnouncementService.php && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Announcement/Policies/AnnouncementPolicy.php app/Modules/Announcement/Services/AnnouncementService.php && php artisan test --compact app/Modules/Announcement/Tests/Policies/AnnouncementPolicyTest.php app/Modules/Announcement/Tests/Services/AnnouncementServiceTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Announcement/Policies/AnnouncementPolicy.php",
+        "app/Modules/Announcement/Services/AnnouncementService.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-004",
+      "title": "Concern global `ReadsDateState` para leer fechas del formulario",
+      "description": "Crear `Filament/Concerns/ReadsDateState.php` con `dateFrom(mixed $state): ?CarbonImmutable`: convierte un `DateTimeInterface` o un texto no vacío, y devuelve null en lo demás. Es el mismo cuerpo que hoy repiten cinco archivos de tres recursos (`AnnouncementForm::dateFrom`, `AnnouncementsTable::filterDate`, `RolesTable`, `RoleUsersTable` y `FriendshipsRelationManager`). Va en los concerns globales porque lo usan varios recursos. Su prueba vive en `Tests/Filament/Concerns/`, como la de los demás concerns globales.",
+      "type": "refactor",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToModify": [],
+      "filesToCreate": [
+        "app/Modules/Admin/Filament/Concerns/ReadsDateState.php",
+        "app/Modules/Admin/Tests/Filament/Concerns/ReadsDateStateTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Un `DateTime`, un `CarbonImmutable` y un texto de fecha válido dan el mismo `CarbonImmutable`.",
+        "Caso de fallo: null, un texto vacío, un número o un array dan null y no lanzan excepción."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Admin/Filament/Concerns/ReadsDateState.php && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Admin/Filament/Concerns/ReadsDateState.php && php artisan test --compact app/Modules/Admin/Tests/Filament/Concerns/ReadsDateStateTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Concerns/ReadsDateState.php",
+        "app/Modules/Admin/Tests/Filament/Concerns/ReadsDateStateTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-005",
+      "title": "Roles y Users usan `ReadsDateState`",
+      "description": "Quitar el `filterDate()` privado de `RolesTable`, `RoleUsersTable` y `FriendshipsRelationManager`, usar el trait y llamar a `dateFrom()`. En el relation manager el método era de instancia; el trait lo da estático, así que `self::dateFrom()` funciona igual.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-004"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Roles/Tables/RolesTable.php",
+        "app/Modules/Admin/Filament/Resources/Roles/Tables/RoleUsersTable.php",
+        "app/Modules/Admin/Filament/Resources/Users/RelationManagers/FriendshipsRelationManager.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "`grep -rn 'function filterDate' app/Modules/Admin/Filament/Resources/Roles app/Modules/Admin/Filament/Resources/Users` no encuentra nada.",
+        "Los filtros de fecha de roles, usuarios de un rol y amistades filtran igual que antes: sus pruebas pasan sin cambios, incluidos los filtros vacíos."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Admin/Filament/Resources/Roles/Tables/RolesTable.php app/Modules/Admin/Filament/Resources/Roles/Tables/RoleUsersTable.php app/Modules/Admin/Filament/Resources/Users/RelationManagers/FriendshipsRelationManager.php && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Admin/Filament/Resources/Roles/Tables/RolesTable.php app/Modules/Admin/Filament/Resources/Roles/Tables/RoleUsersTable.php app/Modules/Admin/Filament/Resources/Users/RelationManagers/FriendshipsRelationManager.php && php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Roles app/Modules/Admin/Tests/Filament/Resources/Users/RelationManagers/FriendshipsRelationManagerTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Roles/Tables/RolesTable.php",
+        "app/Modules/Admin/Filament/Resources/Roles/Tables/RoleUsersTable.php",
+        "app/Modules/Admin/Filament/Resources/Users/RelationManagers/FriendshipsRelationManager.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-006",
+      "title": "Crear los tres concerns de anuncios dentro del recurso",
+      "description": "Crear en `Resources/Announcements/Concerns/` (namespace `...\\Resources\\Announcements\\Concerns`) los tres traits que hoy están en `Filament/Concerns/`:\n- `ConstrainsAnnouncementSubmissionReview`: igual que hoy, pero usa `submissionValues()`.\n- `ResolvesAnnouncementAdministrator`: un solo dueño con dos comportamientos. `administrator()` lanza `LogicException` con el texto traducido `administrator_only`; `reviewAdministrator()` responde 403 (antes vivía en `SupportsAnnouncementReviewActions`). Suma `canReviewAnnouncements(): bool`, que hoy se repite en `ListAnnouncements` y en `AnnouncementsOverview`.\n- `SupportsAnnouncementReviewActions`: usa los otros dos traits. Suma `runReviewTransition(Action $action, Announcement $record, Closure $transition)`, que es el try/catch con refresh, failure y success que repiten Aprobar, Rechazar y Enviar. Suma también el campo oculto `expected_submission_review_id` y el campo de comentario de 1000 caracteres, porque Aprobar y Rechazar los declaran igual.\n\nLos traits viejos siguen en su sitio hasta TASK-011; nadie usa todavía los nuevos.",
+      "type": "refactor",
+      "priority": "P0",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-001"
+      ],
+      "filesToModify": [],
+      "filesToCreate": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/ConstrainsAnnouncementSubmissionReview.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/ResolvesAnnouncementAdministrator.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/SupportsAnnouncementReviewActions.php"
+      ],
+      "acceptanceCriteria": [
+        "El namespace de cada archivo coincide con su ruta, y `SupportsAnnouncementReviewActions` ya no define `reviewAdministrator()`, porque lo recibe de `ResolvesAnnouncementAdministrator`.",
+        "Sin sesión, `administrator()` lanza `LogicException` con el texto de `admin/announcements.actions.administrator_only` y `reviewAdministrator()` aborta con 403. Se conservan los dos comportamientos de hoy.",
+        "Los textos visibles de los campos compartidos salen de las mismas claves de hoy, y no se agregan claves nuevas."
+      ],
+      "validateCommand": "php -l app/Modules/Admin/Filament/Resources/Announcements/Concerns/ConstrainsAnnouncementSubmissionReview.php && php -l app/Modules/Admin/Filament/Resources/Announcements/Concerns/ResolvesAnnouncementAdministrator.php && php -l app/Modules/Admin/Filament/Resources/Announcements/Concerns/SupportsAnnouncementReviewActions.php && vendor/bin/pint --format agent app/Modules/Admin/Filament/Resources/Announcements/Concerns",
+      "notes": "PHPStan no analiza un trait que nadie usa, así que el análisis completo de estos traits llega en TASK-007 y TASK-008, cuando ya tienen consumidores.",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/ConstrainsAnnouncementSubmissionReview.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/ResolvesAnnouncementAdministrator.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/SupportsAnnouncementReviewActions.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-007",
+      "title": "Aprobar, Rechazar y Enviar usan el trait del recurso",
+      "description": "Cambiar el import de `SupportsAnnouncementReviewActions` al namespace nuevo en las tres acciones de revisión. Sustituir su try/catch por `runReviewTransition()`, y los campos repetidos de Aprobar y Rechazar por los del trait. El aviso de choques de Aprobar se queda como está; lo mueve TASK-015.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-006"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/ApproveAnnouncementAction.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/RejectAnnouncementAction.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/SubmitAnnouncementForReviewAction.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Ninguna de las tres acciones contiene un `try { ... } catch (LogicException)` propio ni declara a mano el campo `expected_submission_review_id`.",
+        "Caso de fallo: si la revisión cambió mientras el modal estaba abierto, la acción sigue mostrando la notificación de fallo y no escribe. Las pruebas de acciones de revisión pasan sin cambios.",
+        "Rechazar sigue exigiendo el comentario y Aprobar lo sigue dejando opcional."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Admin/Filament/Resources/Announcements/Actions app/Modules/Admin/Filament/Resources/Announcements/Concerns && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Admin/Filament/Resources/Announcements/Actions app/Modules/Admin/Filament/Resources/Announcements/Concerns && php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Actions/AnnouncementReviewActionsTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/ApproveAnnouncementAction.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/RejectAnnouncementAction.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/SubmitAnnouncementForReviewAction.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-008",
+      "title": "Duplicar, Desactivar y la tabla usan los traits del recurso",
+      "description": "Cambiar los imports de `ResolvesAnnouncementAdministrator` y `ConstrainsAnnouncementSubmissionReview` al namespace nuevo en `DuplicateAnnouncementAction`, `UnpublishAnnouncementAction` y `AnnouncementsTable`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-006"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/DuplicateAnnouncementAction.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/UnpublishAnnouncementAction.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Ninguno de los tres archivos importa `App\\Modules\\Admin\\Filament\\Concerns\\*Announcement*`.",
+        "Duplicar, Desactivar y la acción masiva funcionan igual, incluido el caso en que el anuncio ya no está corriendo. Las pruebas de acciones de la tabla pasan sin cambios."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Admin/Filament/Resources/Announcements/Actions app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php app/Modules/Admin/Filament/Resources/Announcements/Concerns && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Admin/Filament/Resources/Announcements/Actions app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php app/Modules/Admin/Filament/Resources/Announcements/Concerns && php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementTableActionsTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/DuplicateAnnouncementAction.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/UnpublishAnnouncementAction.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-009",
+      "title": "Las páginas de crear, editar y listar dejan de repetir lógica",
+      "description": "- `CreateAnnouncement` y `EditAnnouncement` obtienen al administrador con `ResolvesAnnouncementAdministrator::administrator()`. Esto reemplaza los dos `throw_unless` con mensaje en inglés.\n- `EditAnnouncement` concentra en un solo método las cuatro comprobaciones de 'Only announcements can be edited here.'. Su `latestSubmissionReviewId()` usa `submissionValues()` y conserva su orden por id y su `lockForUpdate()`.\n- `ListAnnouncements` usa `canReviewAnnouncements()` del trait y el scope `inReview()` en la pestaña y su badge. La consulta de diálogos activos queda en `onlyRunningDialogs()`, que también usa el badge.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-001",
+        "TASK-002",
+        "TASK-006"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Pages/CreateAnnouncement.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Pages/EditAnnouncement.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Pages/ListAnnouncements.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Ninguna página define su propio `administrator()` ni `canReviewAnnouncements()`, y `EditAnnouncement` tiene un solo `throw_unless` para el tipo de registro.",
+        "Las pestañas y sus badges cuentan lo mismo que antes: la de revisión solo aparece para quien puede revisar, y la de diálogos activos cuenta solo los aprobados que están corriendo. Las pruebas de crear, editar y listar pasan sin cambios.",
+        "Caso límite: cambiar la imagen de un anuncio en revisión lo sigue reenviando una sola vez. Se conserva el bloqueo de la fila al guardar."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Admin/Filament/Resources/Announcements/Pages app/Modules/Admin/Filament/Resources/Announcements/Concerns && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Admin/Filament/Resources/Announcements/Pages app/Modules/Admin/Filament/Resources/Announcements/Concerns && php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/CreateAnnouncementTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/EditAnnouncementTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Pages/CreateAnnouncement.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Pages/EditAnnouncement.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Pages/ListAnnouncements.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-010",
+      "title": "El widget general y el historial de revisiones dejan de repetir lógica",
+      "description": "- `AnnouncementsOverview` usa `canReviewAnnouncements()` del trait, el scope `inReview()` (dos veces) y `submissionValues()`.\n- `AnnouncementReviewsRelationManager` reemplaza el `match` de cuatro ramas por `'admin/announcements.review_actions.'.$state->value`, porque las claves coinciden con los valores del enum.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-001",
+        "TASK-002",
+        "TASK-006"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementsOverview.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/RelationManagers/AnnouncementReviewsRelationManager.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "El widget muestra la tarjeta de pendientes solo a quien puede revisar, y con las mismas cifras: sus pruebas pasan sin cambios.",
+        "El historial muestra el mismo texto para las cuatro acciones en inglés y en español, y las pruebas de traducción y del relation manager pasan.",
+        "Caso de fallo: una clave de acción que falte en un idioma sigue fallando en `AnnouncementWorkflowTranslationsTest`."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementsOverview.php app/Modules/Admin/Filament/Resources/Announcements/RelationManagers app/Modules/Admin/Filament/Resources/Announcements/Concerns && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementsOverview.php app/Modules/Admin/Filament/Resources/Announcements/RelationManagers app/Modules/Admin/Filament/Resources/Announcements/Concerns && php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Widgets/AnnouncementsOverviewTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/RelationManagers app/Modules/Admin/Tests/Translations/AnnouncementWorkflowTranslationsTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementsOverview.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/RelationManagers/AnnouncementReviewsRelationManager.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-011",
+      "title": "Borrar los tres concerns viejos de `Filament/Concerns/`",
+      "description": "Cuando nadie los usa ya, borrar los tres archivos viejos. Ese es el último paso del movimiento: primero se creó el archivo nuevo, después se cambiaron sus consumidores y al final se borra el viejo.",
+      "type": "chore",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-007",
+        "TASK-008"
+      ],
+      "filesToModify": [],
+      "filesToCreate": [],
+      "filesToDelete": [
+        "app/Modules/Admin/Filament/Concerns/ConstrainsAnnouncementSubmissionReview.php",
+        "app/Modules/Admin/Filament/Concerns/ResolvesAnnouncementAdministrator.php",
+        "app/Modules/Admin/Filament/Concerns/SupportsAnnouncementReviewActions.php"
+      ],
+      "acceptanceCriteria": [
+        "`grep -rn 'Filament\\\\Concerns\\\\\\(Constrains\\|Resolves\\|Supports\\)Announcement' app tests` no encuentra nada, y en `Filament/Concerns/` no queda ningún trait que use solo anuncios.",
+        "PHPStan sobre todo `app/Modules/Admin/Filament` pasa sin errores de clase o trait inexistente."
+      ],
+      "validateCommand": "! grep -rn 'Admin\\\\Filament\\\\Concerns\\\\\\(Constrains\\|Resolves\\|Supports\\)Announcement' app tests && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Admin/Filament && php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements",
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Concerns/ConstrainsAnnouncementSubmissionReview.php",
+        "app/Modules/Admin/Filament/Concerns/ResolvesAnnouncementAdministrator.php",
+        "app/Modules/Admin/Filament/Concerns/SupportsAnnouncementReviewActions.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-012",
+      "title": "Trait `DescribesAnnouncementPresentation` para los badges",
+      "description": "Mover de `AnnouncementsTable` a `Concerns/DescribesAnnouncementPresentation.php` los helpers públicos `typeColor()`, `statusForRecord()`, `statusLabel()`, `statusColor()` y `displayIcon()`. La tabla usa el trait, así que `AnnouncementsTable::statusColor()` y los demás siguen resolviendo para quien los llama hoy. Sigue el patrón de `DescribesAccountStatus`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-008"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php"
+      ],
+      "filesToCreate": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/DescribesAnnouncementPresentation.php"
+      ],
+      "acceptanceCriteria": [
+        "`AnnouncementsTable` ya no define ninguno de los cinco métodos, y los recibe del trait.",
+        "Caso límite: un estado desconocido en la base de datos sigue dando etiqueta null y color `gray`. `AnnouncementStatusTableTest` pasa sin cambios."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php app/Modules/Admin/Filament/Resources/Announcements/Concerns && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php app/Modules/Admin/Filament/Resources/Announcements/Concerns && php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementStatusTableTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ViewAnnouncementTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/DescribesAnnouncementPresentation.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-013",
+      "title": "Trait `DescribesAnnouncementOptions` para las opciones de los enums",
+      "description": "Crear `Concerns/DescribesAnnouncementOptions.php` con `typeOptions()`, `categoryOptions()`, `displayOptions()`, `displayDescriptions()`, `audienceOptions()` y `statusOptions()`. Las etiquetas de estado salen de `statusLabel()`, del trait de presentación. Quitar las copias de `AnnouncementForm` y `AnnouncementsTable`. De paso, la tabla cambia `filterDate()` por `ReadsDateState::dateFrom()`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-004",
+        "TASK-012"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php"
+      ],
+      "filesToCreate": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/DescribesAnnouncementOptions.php"
+      ],
+      "acceptanceCriteria": [
+        "Ni el formulario ni la tabla definen `*Options()` ni `filterDate()`. Cada opción tiene un solo dueño.",
+        "Los selects del formulario y los filtros de la tabla ofrecen las mismas opciones, en el mismo orden y con las mismas etiquetas, en inglés y en español.",
+        "Caso límite: el filtro 'Visible entre' con un solo lado o sin fechas filtra igual que antes."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php app/Modules/Admin/Filament/Resources/Announcements/Concerns && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php app/Modules/Admin/Filament/Resources/Announcements/Concerns && php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/CreateAnnouncementTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/DescribesAnnouncementOptions.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-014",
+      "title": "Trait `DescribesAnnouncementLocales` para los idiomas",
+      "description": "Crear `Concerns/DescribesAnnouncementLocales.php` con:\n- `localeValues()`, la lista de códigos que la tabla arma tres veces;\n- `localeLabel(string $locale)`, la clave `admin/announcements.options.locale.*`;\n- `localeOptions()`;\n- `localesWithSourceFirst(PreferredLocale)`, que hoy está en el formulario y copiado a mano en el infolist.\n\nEl formulario y la tabla usan el trait. El infolist cambia en TASK-016.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-013"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php"
+      ],
+      "filesToCreate": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/DescribesAnnouncementLocales.php"
+      ],
+      "acceptanceCriteria": [
+        "La tabla no repite `array_map(... PreferredLocale::cases())`, y el formulario ya no define `localeOptions()` ni `localesWithSourceFirst()`.",
+        "Las pestañas de idioma del formulario siguen con el idioma original primero, y el orden por título sigue usando el idioma del panel y después los demás, en el orden del enum.",
+        "Caso límite: la búsqueda por título sigue encontrando un anuncio por su título en cualquier idioma."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php app/Modules/Admin/Filament/Resources/Announcements/Concerns && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php app/Modules/Admin/Filament/Resources/Announcements/Concerns && php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/CreateAnnouncementTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/EditAnnouncementTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/DescribesAnnouncementLocales.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Tables/AnnouncementsTable.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-015",
+      "title": "Trait `DescribesAnnouncementOverlaps` para el aviso de choques",
+      "description": "Crear `Concerns/DescribesAnnouncementOverlaps.php` con:\n- `overlapDates()`, que sale del formulario;\n- `overlapTitle(Announcement)`, el título escapado en `<strong>`;\n- `overlapDisplayName(AnnouncementDisplay)`, el nombre de la forma en minúsculas, sin escapar; quien arma HTML lo escapa.\n\nEl formulario (`overlappingSlotWarning`, y además `dateFrom` pasa a `ReadsDateState`) y la acción Aprobar (`overlapWarning`) los usan. `AnnouncementForm::overlapDates()` sigue resolviendo por el trait hasta que el infolist cambie en TASK-016.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-004",
+        "TASK-007",
+        "TASK-014"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/ApproveAnnouncementAction.php"
+      ],
+      "filesToCreate": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/DescribesAnnouncementOverlaps.php"
+      ],
+      "acceptanceCriteria": [
+        "El formulario y Aprobar ya no arman a mano `'<strong>'.e(...).'</strong>'` ni `Str::lower(...->label())`, y el formulario ya no define `dateFrom()`.",
+        "Caso de seguridad: un título con `<script>` sigue saliendo escapado en el aviso del formulario y en el de Aprobar.",
+        "Los avisos dicen el mismo texto, en los dos idiomas, para un choque o para varios."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php app/Modules/Admin/Filament/Resources/Announcements/Actions/ApproveAnnouncementAction.php app/Modules/Admin/Filament/Resources/Announcements/Concerns && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php app/Modules/Admin/Filament/Resources/Announcements/Actions/ApproveAnnouncementAction.php app/Modules/Admin/Filament/Resources/Announcements/Concerns && php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/CreateAnnouncementTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/EditAnnouncementTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Actions/AnnouncementReviewActionsTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Concerns/DescribesAnnouncementOverlaps.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementForm.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/ApproveAnnouncementAction.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-016",
+      "title": "El infolist, el widget de rendimiento y la vista previa usan los traits",
+      "description": "- `AnnouncementInfolist` usa `DescribesAnnouncementPresentation`, `DescribesAnnouncementLocales` (`localesWithSourceFirst`, `localeLabel`) y `DescribesAnnouncementOverlaps` (`overlapDates`, `overlapDisplayName`), en lugar de llamar a `AnnouncementsTable::` y `AnnouncementForm::`.\n- `AnnouncementPerformanceOverview` y `PreviewAnnouncementAction` usan el trait de presentación.\n\nCon esto, ninguna clase del recurso llama a los helpers de otra.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-012",
+        "TASK-014",
+        "TASK-015"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementInfolist.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementPerformanceOverview.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/PreviewAnnouncementAction.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "`grep -rn 'AnnouncementsTable::\\|AnnouncementForm::' app/Modules/Admin/Filament` solo encuentra `AnnouncementResource` (el `configure()`).",
+        "El detalle, la vista previa y el widget de rendimiento muestran los mismos badges, colores, iconos y avisos de choque. Sus pruebas pasan sin cambios.",
+        "Caso límite: un anuncio sin traducción en un idioma sigue mostrando 'Sin traducción' en esa pestaña."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementInfolist.php app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementPerformanceOverview.php app/Modules/Admin/Filament/Resources/Announcements/Actions/PreviewAnnouncementAction.php app/Modules/Admin/Filament/Resources/Announcements/Concerns && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementInfolist.php app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementPerformanceOverview.php app/Modules/Admin/Filament/Resources/Announcements/Actions/PreviewAnnouncementAction.php app/Modules/Admin/Filament/Resources/Announcements/Concerns && php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ViewAnnouncementTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Widgets/AnnouncementPerformanceOverviewTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementTableActionsTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Schemas/AnnouncementInfolist.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementPerformanceOverview.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Actions/PreviewAnnouncementAction.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-017",
+      "title": "Clase de apoyo `AnnouncementTestData` para las pruebas",
+      "description": "Crear `app/Modules/Announcement/Tests/Support/AnnouncementTestData.php` (final, métodos estáticos, como `Admin/Tests/Support`). Reúne:\n- `factory()` y `reviewFactory()`, las factories tipadas que hoy se copian en 18 archivos con nombres distintos;\n- `inReviewSubmittedBy(User $author, User $submitter)`, repetido en `AnnouncementReviewActionsTest` y `AnnouncementPolicyTest`;\n- `recordSubmission(...)`;\n- `recordDismissal(Announcement, User, CarbonImmutable)`;\n- `adminActivities(ActivityLogAdminEvent)`, que hoy tiene cuatro variantes.\n\nEs una clase y no funciones globales: Pest carga todas las pruebas en el mismo proceso, y `announcementFactory()` ya existe como función global en `AnnouncementModelTest`.",
+      "type": "test",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToModify": [],
+      "filesToCreate": [
+        "app/Modules/Announcement/Tests/Support/AnnouncementTestData.php"
+      ],
+      "acceptanceCriteria": [
+        "La clase se autocarga por PSR-4 (`App\\Modules\\Announcement\\Tests\\Support`), Pest no la toma como archivo de pruebas y PHPStan la analiza sin errores.",
+        "Cada método devuelve un tipo concreto (`AnnouncementFactory`, `AnnouncementReviewFactory`, `Announcement`, `list<ActivityLog>`) sin `@var` en quien lo llama."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Announcement/Tests/Support && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Announcement/Tests/Support",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Announcement/Tests/Support/AnnouncementTestData.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-018",
+      "title": "`WidgetStats::byLabel()` y las pruebas de los widgets de anuncios",
+      "description": "`Admin/Tests/Support/WidgetStats` ya lee las tarjetas de un widget, pero las dos pruebas de widgets de anuncios lo reimplementan con reflexión, porque necesitan las tarjetas por etiqueta y pasarle el `record`. Agregar `WidgetStats::byLabel(string $widgetClass, array $parameters = []): array<string, Stat>` sin cambiar `of()`. Las dos pruebas usan `byLabel()` y `AnnouncementTestData`.",
+      "type": "test",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-017"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Tests/Support/WidgetStats.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Widgets/AnnouncementPerformanceOverviewTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Widgets/AnnouncementsOverviewTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Ninguna de las dos pruebas usa `ReflectionMethod` ni define su propia factory o su propio registro de cierres.",
+        "Caso de fallo: `byLabel()` lanza `LogicException` si una tarjeta no es un `Stat` o no tiene etiqueta de texto, igual que los helpers que reemplaza.",
+        "Las pruebas comprueban lo mismo de antes, y las otras pruebas que usan `WidgetStats::of()` siguen pasando."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Widgets app/Modules/Admin/Tests/Filament/Widgets app/Modules/Admin/Tests/Filament/Resources/Posts/Widgets",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Tests/Support/WidgetStats.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Widgets/AnnouncementPerformanceOverviewTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Widgets/AnnouncementsOverviewTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-019",
+      "title": "Clase de apoyo `AnnouncementPanelPages` y las pruebas de acciones",
+      "description": "Crear `Admin/Tests/Support/AnnouncementPanelPages.php` con:\n- `list(string $activeTab)`;\n- `mountRowAction(string $action, Announcement, string $activeTab = 'all')`, que está repetido en dos archivos;\n- `detail(Announcement)` y `mountDetailAction(...)`;\n- `edit(Announcement)`;\n- `hasMountedAction(Testable)`, que está repetido en dos archivos.\n\n`AnnouncementTableActionsTest` y `AnnouncementReviewActionsTest` usan esta clase y `AnnouncementTestData`.",
+      "type": "test",
+      "priority": "P2",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-017"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementTableActionsTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Actions/AnnouncementReviewActionsTest.php"
+      ],
+      "filesToCreate": [
+        "app/Modules/Admin/Tests/Support/AnnouncementPanelPages.php"
+      ],
+      "acceptanceCriteria": [
+        "Los dos archivos ya no definen `*Factory()`, `mount*Action`, `*IsMounted`/`*HasMountedAction` ni el conteo de eventos.",
+        "Las dos pruebas tienen el mismo número de casos y las mismas expectativas, incluidos los casos en que la acción no debe montarse."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementTableActionsTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Actions/AnnouncementReviewActionsTest.php && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Admin/Tests/Support",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Tests/Support/AnnouncementPanelPages.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementTableActionsTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Actions/AnnouncementReviewActionsTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-020",
+      "title": "Las pruebas de editar, ver y listar usan las clases de apoyo",
+      "description": "`EditAnnouncementTest`, `ViewAnnouncementTest` y `ListAnnouncementsTest` reemplazan sus factories, sus páginas y sus helpers de actividad por `AnnouncementTestData` y `AnnouncementPanelPages`. Se quedan los helpers propios de un solo archivo, como `countAnnouncementsListQueries()` y `attachEditAnnouncementImage()`.",
+      "type": "test",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-019"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/EditAnnouncementTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ViewAnnouncementTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Ninguno de los tres archivos define una factory tipada ni una función que monte la página de lista, de detalle o de edición.",
+        "El mismo número de casos pasa, con las mismas expectativas, incluido el conteo de consultas de la lista."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/EditAnnouncementTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ViewAnnouncementTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/EditAnnouncementTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ViewAnnouncementTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/ListAnnouncementsTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-021",
+      "title": "Las pruebas de estado, flujo y del historial usan las clases de apoyo",
+      "description": "`AnnouncementStatusTableTest`, `AnnouncementWorkflowFieldsTest` y `AnnouncementReviewsRelationManagerTest` reemplazan sus factories (de anuncio y de revisión) y sus páginas por `AnnouncementTestData` y `AnnouncementPanelPages`.",
+      "type": "test",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-019"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementStatusTableTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/AnnouncementWorkflowFieldsTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/RelationManagers/AnnouncementReviewsRelationManagerTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Ninguno de los tres archivos define `*Factory()` ni monta la página de edición o de detalle por su cuenta.",
+        "`AnnouncementStatusTableTest` sigue llamando a `AnnouncementsTable::statusColor()` y los demás, que siguen resolviendo por el trait. Pasa sin cambiar sus expectativas."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementStatusTableTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/AnnouncementWorkflowFieldsTest.php app/Modules/Admin/Tests/Filament/Resources/Announcements/RelationManagers",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Tables/AnnouncementStatusTableTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/Pages/AnnouncementWorkflowFieldsTest.php",
+        "app/Modules/Admin/Tests/Filament/Resources/Announcements/RelationManagers/AnnouncementReviewsRelationManagerTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-022",
+      "title": "Las pruebas del modelo, la política y el servicio usan `AnnouncementTestData`",
+      "description": "- `AnnouncementModelTest` borra sus funciones globales `announcementFactory()` y `announcementReviewFactory()`.\n- `AnnouncementPolicyTest` usa `inReviewSubmittedBy()`.\n- `AnnouncementServiceTest` usa la factory y `adminActivities()`.\n\nLos helpers propios del servicio, como `submitAnnouncementForService()`, se quedan.",
+      "type": "test",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-002",
+        "TASK-017"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php",
+        "app/Modules/Announcement/Tests/Policies/AnnouncementPolicyTest.php",
+        "app/Modules/Announcement/Tests/Services/AnnouncementServiceTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Ninguno de los tres archivos define una factory tipada ni un anuncio en revisión armado a mano.",
+        "El mismo número de casos pasa, incluido el caso nuevo del scope `inReview()` de TASK-002."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php app/Modules/Announcement/Tests/Policies/AnnouncementPolicyTest.php app/Modules/Announcement/Tests/Services/AnnouncementServiceTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php",
+        "app/Modules/Announcement/Tests/Policies/AnnouncementPolicyTest.php",
+        "app/Modules/Announcement/Tests/Services/AnnouncementServiceTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-023",
+      "title": "Las pruebas de props, recurso y choques usan `AnnouncementTestData`",
+      "description": "`SharedAnnouncementsTest`, `AnnouncementBannerResourceTest` y `AnnouncementSlotOverlapTest` cambian su factory tipada por `AnnouncementTestData::factory()`.",
+      "type": "test",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-017"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Tests/Props/SharedAnnouncementsTest.php",
+        "app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php",
+        "app/Modules/Announcement/Tests/Queries/AnnouncementSlotOverlapTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Ninguno de los tres archivos define una función `*Factory(): AnnouncementFactory`.",
+        "Las tres pruebas pasan sin cambiar sus expectativas, incluido el conteo de consultas de la home."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Announcement/Tests/Props/SharedAnnouncementsTest.php app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php app/Modules/Announcement/Tests/Queries/AnnouncementSlotOverlapTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Announcement/Tests/Props/SharedAnnouncementsTest.php",
+        "app/Modules/Announcement/Tests/Resources/AnnouncementBannerResourceTest.php",
+        "app/Modules/Announcement/Tests/Queries/AnnouncementSlotOverlapTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-024",
+      "title": "Las pruebas de visibilidad, cierre y navegador usan `AnnouncementTestData`",
+      "description": "`AnnouncementVisibilityTest`, `AnnouncementDismissTest` y `AnnouncementBrowserTest` cambian su factory tipada por `AnnouncementTestData::factory()`.",
+      "type": "test",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-017"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Tests/Queries/AnnouncementVisibilityTest.php",
+        "app/Modules/Announcement/Tests/Crud/AnnouncementDismissTest.php",
+        "app/Modules/Announcement/Tests/Browser/AnnouncementBrowserTest.php"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Ninguno de los tres archivos define una función `*Factory(): AnnouncementFactory`.",
+        "Las pruebas de visibilidad y de cierre pasan sin cambios. La de navegador sigue cargando y pasa en `composer test:browser` (TASK-036)."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Announcement/Tests/Queries/AnnouncementVisibilityTest.php app/Modules/Announcement/Tests/Crud/AnnouncementDismissTest.php && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Announcement/Tests/Browser/AnnouncementBrowserTest.php",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "app/Modules/Announcement/Tests/Queries/AnnouncementVisibilityTest.php",
+        "app/Modules/Announcement/Tests/Crud/AnnouncementDismissTest.php",
+        "app/Modules/Announcement/Tests/Browser/AnnouncementBrowserTest.php"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-025",
+      "title": "Barrel `index.ts` del módulo de anuncios y el shell de la app",
+      "description": "Crear `resources/js/modules/announcement/index.ts`, que exporta lo que usan otros módulos: `SystemAnnouncements`, `AnnouncementBanner`, `AnnouncementFeedCard`, `useAnnouncementDismiss`, `isAuthenticatedPage` y los tipos. Al principio apunta a las rutas actuales. `app/app.tsx` y `shared/types/index.d.ts` importan desde `@/modules/announcement`.",
+      "type": "refactor",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [],
+      "filesToModify": [
+        "resources/js/app/app.tsx",
+        "resources/js/shared/types/index.d.ts"
+      ],
+      "filesToCreate": [
+        "resources/js/modules/announcement/index.ts"
+      ],
+      "acceptanceCriteria": [
+        "`app.tsx` e `index.d.ts` ya no importan rutas internas de `modules/announcement/`.",
+        "`npm run types` pasa. Un import de un nombre que el barrel no exporta falla en tsc, y así se comprueba que el barrel es el contrato."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/announcement/index.ts resources/js/app/app.tsx resources/js/shared/types/index.d.ts && npx eslint resources/js/modules/announcement/index.ts resources/js/app/app.tsx resources/js/shared/types/index.d.ts && npm run types",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "resources/js/modules/announcement/index.ts",
+        "resources/js/app/app.tsx",
+        "resources/js/shared/types/index.d.ts"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-026",
+      "title": "Home y Landing importan anuncios desde el barrel",
+      "description": "`modules/home/Home.tsx` y `modules/static/Landing.tsx` importan `AnnouncementFeedCard`, `useAnnouncementDismiss` y `AnnouncementBanner` desde `@/modules/announcement`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-025"
+      ],
+      "filesToModify": [
+        "resources/js/modules/home/Home.tsx",
+        "resources/js/modules/static/Landing.tsx"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "`grep -rln 'modules/announcement/' resources/js | grep -v 'resources/js/modules/announcement/'` no encuentra nada.",
+        "tsc, ESLint y Prettier pasan, y las dos páginas renderizan lo mismo."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/home/Home.tsx resources/js/modules/static/Landing.tsx && npx eslint resources/js/modules/home/Home.tsx resources/js/modules/static/Landing.tsx && npm run types",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "resources/js/modules/home/Home.tsx",
+        "resources/js/modules/static/Landing.tsx"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-027",
+      "title": "Enums `announcementType` y `announcementCategory` en `enums/`",
+      "description": "Crear `enums/announcementType.ts` y `enums/announcementCategory.ts`, con el patrón const-as-keys y un archivo por enum, como `comment/enums/commentType.ts`. `types/announcement.ts` borra esas dos constantes y las vuelve a exportar desde `enums/`. Ese re-export es temporal y lo quita TASK-034.",
+      "type": "refactor",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [],
+      "filesToModify": [
+        "resources/js/modules/announcement/types/announcement.ts"
+      ],
+      "filesToCreate": [
+        "resources/js/modules/announcement/enums/announcementType.ts",
+        "resources/js/modules/announcement/enums/announcementCategory.ts"
+      ],
+      "acceptanceCriteria": [
+        "Los valores y los nombres de las constantes y de los tipos `*Values` son los mismos de antes.",
+        "`types/announcement.ts` ya no declara las constantes; solo las re-exporta, y está marcado para borrar en TASK-034. tsc pasa sin tocar a quien las usa."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/announcement/enums resources/js/modules/announcement/types/announcement.ts && npx eslint resources/js/modules/announcement/enums resources/js/modules/announcement/types/announcement.ts && npm run types",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "resources/js/modules/announcement/enums/announcementType.ts",
+        "resources/js/modules/announcement/enums/announcementCategory.ts",
+        "resources/js/modules/announcement/types/announcement.ts"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-028",
+      "title": "Enum `announcementDisplay` y el tipo `Translate` en `types/`",
+      "description": "Crear `enums/announcementDisplay.ts` y quitar `AnnouncementDisplay` de `types/announcement.ts`. `useAnnouncementDismiss` lo importa desde `enums/`, así que no hace falta re-exportarlo. El tipo `Translate`, que hoy declara el hook, pasa a `types/announcement.ts`. El hook lo vuelve a exportar de forma temporal hasta TASK-034, porque Dialog, CornerCard, FeedCard y Stack lo importan del hook.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-027"
+      ],
+      "filesToModify": [
+        "resources/js/modules/announcement/types/announcement.ts",
+        "resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts"
+      ],
+      "filesToCreate": [
+        "resources/js/modules/announcement/enums/announcementDisplay.ts"
+      ],
+      "acceptanceCriteria": [
+        "`types/announcement.ts` declara `Announcement` y `Translate` y ninguna constante de enum.",
+        "tsc pasa, y el hook agrupa los anuncios por forma de mostrarse con los mismos valores."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/announcement/enums resources/js/modules/announcement/types/announcement.ts resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts && npx eslint resources/js/modules/announcement/enums resources/js/modules/announcement/types/announcement.ts resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts && npm run types",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "resources/js/modules/announcement/enums/announcementDisplay.ts",
+        "resources/js/modules/announcement/types/announcement.ts",
+        "resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-029",
+      "title": "Lectores de props de página en `utils/announcementPageProps.ts`",
+      "description": "Mover `sharedAnnouncementsOf()` e `isAuthenticatedPage()` del hook a `utils/announcementPageProps.ts`: son funciones puras que leen props, no parte del hook. El hook las importa de ahí. `index.ts` exporta `isAuthenticatedPage` desde `utils/`, así que `app.tsx` no cambia.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-025",
+        "TASK-028"
+      ],
+      "filesToModify": [
+        "resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts",
+        "resources/js/modules/announcement/index.ts"
+      ],
+      "filesToCreate": [
+        "resources/js/modules/announcement/utils/announcementPageProps.ts"
+      ],
+      "acceptanceCriteria": [
+        "El hook ya no exporta `sharedAnnouncementsOf` ni `isAuthenticatedPage`.",
+        "Caso límite: con `auth` nulo, sin `user` o con `user: null`, `isAuthenticatedPage` sigue dando false. Con `announcements` que no es un array, `sharedAnnouncementsOf` sigue dando `[]`."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/announcement/utils resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts resources/js/modules/announcement/index.ts && npx eslint resources/js/modules/announcement/utils resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts resources/js/modules/announcement/index.ts && npm run types",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "resources/js/modules/announcement/utils/announcementPageProps.ts",
+        "resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts",
+        "resources/js/modules/announcement/index.ts"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-030",
+      "title": "Mover `AnnouncementContent` a `components/ui/`",
+      "description": "Mover con `git mv` `components/AnnouncementContent.tsx` a `components/ui/AnnouncementContent.tsx` (`ui/` es la carpeta de piezas compartidas, como en friendship). Su import de `AnnouncementType` pasa a `enums/`. En la ruta vieja queda un re-export temporal, que borra TASK-034, para que quien lo usa siga compilando.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-027"
+      ],
+      "filesToModify": [
+        "resources/js/modules/announcement/components/AnnouncementContent.tsx"
+      ],
+      "filesToMove": [
+        {
+          "from": "resources/js/modules/announcement/components/AnnouncementContent.tsx",
+          "to": "resources/js/modules/announcement/components/ui/AnnouncementContent.tsx"
+        }
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "El componente vive en `components/ui/` con el historial de git conservado, y su contenido solo cambia en los imports.",
+        "La ruta vieja contiene solo el re-export temporal, y tsc pasa."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/announcement/components && npx eslint resources/js/modules/announcement/components && npm run types",
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/announcement/components/AnnouncementContent.tsx",
+        "resources/js/modules/announcement/components/AnnouncementContent.tsx → resources/js/modules/announcement/components/ui/AnnouncementContent.tsx"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-031",
+      "title": "Mover el diálogo y el stack a sus carpetas",
+      "description": "Mover con `git mv` `AnnouncementDialog` a `components/dialog/` y `AnnouncementStack` a `components/stack/`. Sus imports pasan a las rutas finales: `ui/AnnouncementContent`, `types` para `Translate` y `enums` para `AnnouncementType`. `SystemAnnouncements` actualiza sus dos imports.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-028",
+        "TASK-030"
+      ],
+      "filesToModify": [
+        "resources/js/modules/announcement/components/SystemAnnouncements.tsx"
+      ],
+      "filesToMove": [
+        {
+          "from": "resources/js/modules/announcement/components/AnnouncementDialog.tsx",
+          "to": "resources/js/modules/announcement/components/dialog/AnnouncementDialog.tsx"
+        },
+        {
+          "from": "resources/js/modules/announcement/components/AnnouncementStack.tsx",
+          "to": "resources/js/modules/announcement/components/stack/AnnouncementStack.tsx"
+        }
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Los dos componentes ya no importan el re-export temporal de `components/AnnouncementContent` ni el `Translate` del hook.",
+        "tsc pasa, y el diálogo y el stack se ven y se cierran igual, como confirma la prueba de navegador en TASK-036."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/announcement/components && npx eslint resources/js/modules/announcement/components && npm run types",
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/announcement/components/SystemAnnouncements.tsx",
+        "resources/js/modules/announcement/components/AnnouncementDialog.tsx → resources/js/modules/announcement/components/dialog/AnnouncementDialog.tsx",
+        "resources/js/modules/announcement/components/AnnouncementStack.tsx → resources/js/modules/announcement/components/stack/AnnouncementStack.tsx"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-032",
+      "title": "Mover la tarjeta de esquina a `components/card/`",
+      "description": "Mover con `git mv` `AnnouncementCornerCard` a `components/card/`, con imports finales. `SystemAnnouncements` actualiza su import.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-031"
+      ],
+      "filesToModify": [
+        "resources/js/modules/announcement/components/SystemAnnouncements.tsx"
+      ],
+      "filesToMove": [
+        {
+          "from": "resources/js/modules/announcement/components/AnnouncementCornerCard.tsx",
+          "to": "resources/js/modules/announcement/components/card/AnnouncementCornerCard.tsx"
+        }
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "`components/` raíz ya no tiene `AnnouncementCornerCard.tsx`.",
+        "tsc, ESLint y Prettier pasan, y `SystemAnnouncements` sigue mostrando la tarjeta de esquina."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/announcement/components && npx eslint resources/js/modules/announcement/components && npm run types",
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/announcement/components/SystemAnnouncements.tsx",
+        "resources/js/modules/announcement/components/AnnouncementCornerCard.tsx → resources/js/modules/announcement/components/card/AnnouncementCornerCard.tsx"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-033",
+      "title": "Mover la tarjeta del feed y el banner a sus carpetas",
+      "description": "Mover con `git mv` `AnnouncementFeedCard` a `components/card/` y `AnnouncementBanner` a `components/banner/`, con imports finales. `index.ts` apunta a las rutas nuevas, y Home y Landing no cambian porque importan del barrel.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-026",
+        "TASK-029",
+        "TASK-030"
+      ],
+      "filesToModify": [
+        "resources/js/modules/announcement/index.ts"
+      ],
+      "filesToMove": [
+        {
+          "from": "resources/js/modules/announcement/components/AnnouncementFeedCard.tsx",
+          "to": "resources/js/modules/announcement/components/card/AnnouncementFeedCard.tsx"
+        },
+        {
+          "from": "resources/js/modules/announcement/components/AnnouncementBanner.tsx",
+          "to": "resources/js/modules/announcement/components/banner/AnnouncementBanner.tsx"
+        }
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "`components/` raíz solo conserva `SystemAnnouncements.tsx` y el re-export temporal.",
+        "tsc pasa sin tocar `Home.tsx` ni `Landing.tsx`: es la prueba de que el barrel aísla las rutas internas."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/announcement/components resources/js/modules/announcement/index.ts && npx eslint resources/js/modules/announcement/components resources/js/modules/announcement/index.ts && npm run types",
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/announcement/index.ts",
+        "resources/js/modules/announcement/components/AnnouncementFeedCard.tsx → resources/js/modules/announcement/components/card/AnnouncementFeedCard.tsx",
+        "resources/js/modules/announcement/components/AnnouncementBanner.tsx → resources/js/modules/announcement/components/banner/AnnouncementBanner.tsx"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-034",
+      "title": "Quitar los re-exports temporales del frontend",
+      "description": "Borrar `components/AnnouncementContent.tsx`, que es el re-export temporal. Quitar los re-exports de enums de `types/announcement.ts` y el de `Translate` de `useAnnouncementDismiss.ts`. Con esto cada símbolo tiene una sola ruta.",
+      "type": "chore",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "dependsOn": [
+        "TASK-029",
+        "TASK-031",
+        "TASK-032",
+        "TASK-033"
+      ],
+      "filesToModify": [
+        "resources/js/modules/announcement/types/announcement.ts",
+        "resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts"
+      ],
+      "filesToCreate": [],
+      "filesToDelete": [
+        "resources/js/modules/announcement/components/AnnouncementContent.tsx"
+      ],
+      "acceptanceCriteria": [
+        "El módulo queda así: `index.ts`, `components/{SystemAnnouncements.tsx,banner,card,dialog,stack,ui}`, `enums/` (3), `hooks/`, `types/` y `utils/` (2).",
+        "Caso de fallo: si algún archivo sigue importando una ruta temporal, `npm run types` falla. Debe pasar, junto con `npm run build` y `npm run build:ssr`."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/announcement && npx eslint resources/js/modules/announcement && npm run types && npm run build && npm run build:ssr",
+      "filesToMove": [],
+      "writeScope": [
+        "resources/js/modules/announcement/types/announcement.ts",
+        "resources/js/modules/announcement/hooks/useAnnouncementDismiss.ts",
+        "resources/js/modules/announcement/components/AnnouncementContent.tsx"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-035",
+      "title": "Documentación y regla de concerns por recurso",
+      "description": "- `docs/architecture/modules/announcement.md`: la viñeta \"Actions\" y la estructura del frontend, con carpetas, `enums/`, `index.ts` y `utils/announcementPageProps.ts`.\n- `docs/architecture/modules/admin.md`: `Resources/Announcements/Concerns/` con sus seis traits, el concern global `ReadsDateState`, las clases de apoyo de pruebas y el cambio de `AnnouncementsTable::displayIcon()` al trait.\n- `.ai/rules/backend.md`: la regla de que un concern que usa un solo recurso vive en `Resources/<Plural>/Concerns/`, y uno que usan varios en `Filament/Concerns/`.",
+      "type": "docs",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "general-purpose",
+      "dependsOn": [
+        "TASK-003",
+        "TASK-005",
+        "TASK-009",
+        "TASK-010",
+        "TASK-011",
+        "TASK-016",
+        "TASK-018",
+        "TASK-020",
+        "TASK-021",
+        "TASK-022",
+        "TASK-023",
+        "TASK-024",
+        "TASK-034"
+      ],
+      "filesToModify": [
+        "docs/architecture/modules/announcement.md",
+        "docs/architecture/modules/admin.md",
+        ".ai/rules/backend.md"
+      ],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Las rutas que nombran los documentos existen. Ninguno nombra `Filament/Concerns/*Announcement*` ni `modules/announcement/components/Announcement*.tsx` en la raíz.",
+        "La regla nueva de `backend.md` sigue el formato de las demás: título `##`, texto corto y un ejemplo correcto y otro incorrecto."
+      ],
+      "validateCommand": "! grep -rn 'Filament/Concerns/\\(Constrains\\|Resolves\\|Supports\\)Announcement' docs .ai && ! grep -rn 'modules/announcement/components/Announcement[A-Za-z]*\\.tsx' docs",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [
+        "docs/architecture/modules/announcement.md",
+        "docs/architecture/modules/admin.md",
+        ".ai/rules/backend.md"
+      ],
+      "review": "claude"
+    },
+    {
+      "id": "TASK-036",
+      "title": "Gates finales de calidad",
+      "description": "Correr los gates del criterio 5, en orden:\n1. `composer rector-clear-cache`, `composer rector-dry` y `composer rector`.\n2. `vendor/bin/pint --format agent` y `composer phpstan`.\n3. `npm run format:check`, `npm run lint:check`, `npm run types`, `npm run build` y `npm run build:ssr`.\n4. Las pruebas de anuncios: `php artisan test --compact` sobre Admin/Announcements, Announcement y Filament/Concerns, y las de navegador de anuncios (`composer test:browser`).\n5. Pedir al usuario que corra la suite completa.\n6. `composer doctor`, al final.\n\nSolo escribe si Rector o Pint corrigen algo.",
+      "type": "chore",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-035"
+      ],
+      "filesToModify": [],
+      "filesToCreate": [],
+      "acceptanceCriteria": [
+        "Todos los gates pasan. Si Rector propone algo, se revisa con `rector-dry` y se aplica.",
+        "La suite completa pasa sin que ninguna prueba cambie lo que comprueba, y `composer doctor` es lo último que se corre."
+      ],
+      "validateCommand": "composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build && npm run build:ssr && php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements app/Modules/Announcement/Tests app/Modules/Admin/Tests/Filament/Concerns && composer test:browser && composer doctor",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "writeScope": [],
+      "review": "claude"
+    }
+  ],
+  "dependencies": {
+    "TASK-001": [],
+    "TASK-002": [],
+    "TASK-003": [
+      "TASK-001"
+    ],
+    "TASK-004": [],
+    "TASK-005": [
+      "TASK-004"
+    ],
+    "TASK-006": [
+      "TASK-001"
+    ],
+    "TASK-007": [
+      "TASK-006"
+    ],
+    "TASK-008": [
+      "TASK-006"
+    ],
+    "TASK-009": [
+      "TASK-001",
+      "TASK-002",
+      "TASK-006"
+    ],
+    "TASK-010": [
+      "TASK-001",
+      "TASK-002",
+      "TASK-006"
+    ],
+    "TASK-011": [
+      "TASK-007",
+      "TASK-008"
+    ],
+    "TASK-012": [
+      "TASK-008"
+    ],
+    "TASK-013": [
+      "TASK-004",
+      "TASK-012"
+    ],
+    "TASK-014": [
+      "TASK-013"
+    ],
+    "TASK-015": [
+      "TASK-004",
+      "TASK-007",
+      "TASK-014"
+    ],
+    "TASK-016": [
+      "TASK-012",
+      "TASK-014",
+      "TASK-015"
+    ],
+    "TASK-017": [],
+    "TASK-018": [
+      "TASK-017"
+    ],
+    "TASK-019": [
+      "TASK-017"
+    ],
+    "TASK-020": [
+      "TASK-019"
+    ],
+    "TASK-021": [
+      "TASK-019"
+    ],
+    "TASK-022": [
+      "TASK-002",
+      "TASK-017"
+    ],
+    "TASK-023": [
+      "TASK-017"
+    ],
+    "TASK-024": [
+      "TASK-017"
+    ],
+    "TASK-025": [],
+    "TASK-026": [
+      "TASK-025"
+    ],
+    "TASK-027": [],
+    "TASK-028": [
+      "TASK-027"
+    ],
+    "TASK-029": [
+      "TASK-025",
+      "TASK-028"
+    ],
+    "TASK-030": [
+      "TASK-027"
+    ],
+    "TASK-031": [
+      "TASK-028",
+      "TASK-030"
+    ],
+    "TASK-032": [
+      "TASK-031"
+    ],
+    "TASK-033": [
+      "TASK-026",
+      "TASK-029",
+      "TASK-030"
+    ],
+    "TASK-034": [
+      "TASK-029",
+      "TASK-031",
+      "TASK-032",
+      "TASK-033"
+    ],
+    "TASK-035": [
+      "TASK-003",
+      "TASK-005",
+      "TASK-009",
+      "TASK-010",
+      "TASK-011",
+      "TASK-016",
+      "TASK-018",
+      "TASK-020",
+      "TASK-021",
+      "TASK-022",
+      "TASK-023",
+      "TASK-024",
+      "TASK-034"
+    ],
+    "TASK-036": [
+      "TASK-035"
+    ]
+  },
+  "executionSummary": {
+    "taskCount": 36,
+    "layers": {
+      "L0": [
+        "TASK-001",
+        "TASK-002",
+        "TASK-004",
+        "TASK-017",
+        "TASK-025",
+        "TASK-027"
+      ],
+      "L1": [
+        "TASK-003",
+        "TASK-005",
+        "TASK-006",
+        "TASK-018",
+        "TASK-019",
+        "TASK-022",
+        "TASK-023",
+        "TASK-024",
+        "TASK-026",
+        "TASK-028",
+        "TASK-030"
+      ],
+      "L2": [
+        "TASK-007",
+        "TASK-008",
+        "TASK-009",
+        "TASK-010",
+        "TASK-020",
+        "TASK-021",
+        "TASK-029",
+        "TASK-031"
+      ],
+      "L3": [
+        "TASK-011",
+        "TASK-012",
+        "TASK-032",
+        "TASK-033"
+      ],
+      "L4": [
+        "TASK-013",
+        "TASK-034"
+      ],
+      "L5": [
+        "TASK-014"
+      ],
+      "L6": [
+        "TASK-015"
+      ],
+      "L7": [
+        "TASK-016"
+      ],
+      "L8": [
+        "TASK-035"
+      ],
+      "L9": [
+        "TASK-036"
+      ]
+    },
+    "criticalPath": [
+      "TASK-001",
+      "TASK-006",
+      "TASK-008",
+      "TASK-012",
+      "TASK-013",
+      "TASK-014",
+      "TASK-015",
+      "TASK-016",
+      "TASK-035",
+      "TASK-036"
+    ],
+    "byPriority": {
+      "P0": [
+        "TASK-001",
+        "TASK-002",
+        "TASK-004",
+        "TASK-006",
+        "TASK-025",
+        "TASK-027"
+      ],
+      "P1": [
+        "TASK-003",
+        "TASK-005",
+        "TASK-007",
+        "TASK-008",
+        "TASK-009",
+        "TASK-010",
+        "TASK-011",
+        "TASK-012",
+        "TASK-013",
+        "TASK-014",
+        "TASK-015",
+        "TASK-016",
+        "TASK-026",
+        "TASK-028",
+        "TASK-029",
+        "TASK-030",
+        "TASK-031",
+        "TASK-032",
+        "TASK-033"
+      ],
+      "P2": [
+        "TASK-017",
+        "TASK-018",
+        "TASK-019",
+        "TASK-020",
+        "TASK-021",
+        "TASK-022",
+        "TASK-023",
+        "TASK-024",
+        "TASK-034"
+      ],
+      "P3": [
+        "TASK-035",
+        "TASK-036"
+      ]
+    }
+  }
+}

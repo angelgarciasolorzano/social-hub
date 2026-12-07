@@ -329,6 +329,17 @@ class Announcement extends Model implements HasMedia
     }
 
     /**
+     * Limit the query to the announcements waiting for a reviewer's decision.
+     *
+     * @param  Builder<static>  $builder
+     */
+    #[Scope]
+    protected function inReview(Builder $builder): void
+    {
+        $builder->where('status', AnnouncementStatus::InReview->value);
+    }
+
+    /**
      * Limit the query to the announcements that start in the future.
      *
      * @param  Builder<static>  $builder

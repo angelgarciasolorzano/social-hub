@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Announcements\Pages;
 
-use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\ResolvesAnnouncementAdministrator;
 use App\Modules\Admin\Filament\Resources\Announcements\Widgets\AnnouncementsOverview;
-use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use Filament\Actions\CreateAction;
-use Filament\Facades\Filament;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Widgets\Widget;
@@ -21,6 +18,8 @@ use Override;
 
 class ListAnnouncements extends ListRecords
 {
+    use ResolvesAnnouncementAdministrator;
+
     #[Override]
     protected static string $resource = AnnouncementResource::class;
 
@@ -39,26 +38,20 @@ class ListAnnouncements extends ListRecords
             'expired' => Tab::make(TranslatedText::of('admin/announcements.tabs.expired'))->modifyQueryUsing($this->onlyEnded(...)),
             'active_dialogs' => Tab::make(TranslatedText::of('admin/announcements.tabs.active_dialogs'))
                 ->modifyQueryUsing($this->onlyRunningDialogs(...))
-                ->badge(Announcement::query()
-                    ->approved()
-                    ->running()
-                    ->dialogs()
-                    ->count())
+                ->badge($this->onlyRunningDialogs(Announcement::query())->count())
                 ->badgeColor('warning')
                 ->badgeTooltip(TranslatedText::of('admin/announcements.tabs.active_dialogs_tooltip')),
             'all' => Tab::make(TranslatedText::of('admin/announcements.tabs.all')),
         ];
 
-        if (! $this->canReviewAnnouncements()) {
+        if (! self::canReviewAnnouncements()) {
             return $tabs;
         }
 
         return [
             'pending_review' => Tab::make(TranslatedText::of('admin/announcements.tabs.pending_review'))
                 ->modifyQueryUsing($this->onlyPendingReview(...))
-                ->badge(Announcement::query()
-                    ->where('status', AnnouncementStatus::InReview->value)
-                    ->count())
+                ->badge(Announcement::query()->inReview()->count())
                 ->badgeColor('warning'),
             ...$tabs,
         ];
@@ -133,7 +126,7 @@ class ListAnnouncements extends ListRecords
      */
     private function onlyPendingReview(Builder $query): Builder
     {
-        return $query->where('status', AnnouncementStatus::InReview->value);
+        return $query->inReview();
     }
 
     /**
@@ -143,13 +136,5 @@ class ListAnnouncements extends ListRecords
     private function onlyEnded(Builder $query): Builder
     {
         return $query->ended();
-    }
-
-    private function canReviewAnnouncements(): bool
-    {
-        $authenticatedUser = Filament::auth()->user();
-
-        return $authenticatedUser instanceof User
-            && $authenticatedUser->can(AdminPermission::AdminAnnouncementsReview->value);
     }
 }

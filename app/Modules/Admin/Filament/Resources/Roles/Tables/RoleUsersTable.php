@@ -9,6 +9,7 @@ use App\Modules\Admin\Filament\Concerns\DescribesAccountStatus;
 use App\Modules\Admin\Filament\Concerns\DescribesActivityLogParties;
 use App\Modules\Admin\Filament\Concerns\DescribesPanelMfa;
 use App\Modules\Admin\Filament\Concerns\ReadsAggregateCounts;
+use App\Modules\Admin\Filament\Concerns\ReadsDateState;
 use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Admin\Models\Role;
 use App\Support\Translation\TranslatedText;
@@ -16,7 +17,6 @@ use App\User\Enums\AccountStatus;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
 use Closure;
-use DateTimeInterface;
 use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -35,6 +35,7 @@ class RoleUsersTable
     use DescribesActivityLogParties;
     use DescribesPanelMfa;
     use ReadsAggregateCounts;
+    use ReadsDateState;
 
     /**
      * Alias of each user's latest grant date of the role, selected with the users.
@@ -249,8 +250,8 @@ class RoleUsersTable
      */
     private static function filterByAssignmentDate(Builder $query, array $data, Role $role): Builder
     {
-        $assignedFrom = self::filterDate($data['assigned_from'] ?? null);
-        $assignedUntil = self::filterDate($data['assigned_until'] ?? null);
+        $assignedFrom = self::dateFrom($data['assigned_from'] ?? null);
+        $assignedUntil = self::dateFrom($data['assigned_until'] ?? null);
 
         if ($assignedFrom instanceof CarbonImmutable) {
             self::whereLatestGrantDate($query, $role, '>=', $assignedFrom->startOfDay());
@@ -315,17 +316,5 @@ class RoleUsersTable
             ->orWhere('last_login_at', '<', now()->subDays($days)));
 
         return $query;
-    }
-
-    /**
-     * A date chosen in a filter, or null when none was chosen.
-     */
-    private static function filterDate(mixed $date): ?CarbonImmutable
-    {
-        if ($date instanceof DateTimeInterface) {
-            return CarbonImmutable::instance($date);
-        }
-
-        return \is_string($date) && $date !== '' ? CarbonImmutable::parse($date) : null;
     }
 }

@@ -80,12 +80,7 @@ class AnnouncementReviewsRelationManager extends RelationManager
                     ->description(fn (AnnouncementReview $record): ?string => $record->created_at?->diffForHumans()),
                 TextColumn::make('action')
                     ->label(TranslatedText::of('admin/announcements.review_history.action'))
-                    ->formatStateUsing(fn (AnnouncementReviewAction $state): string => match ($state) {
-                        AnnouncementReviewAction::Submitted => TranslatedText::of('admin/announcements.review_actions.submitted'),
-                        AnnouncementReviewAction::Approved => TranslatedText::of('admin/announcements.review_actions.approved'),
-                        AnnouncementReviewAction::Rejected => TranslatedText::of('admin/announcements.review_actions.rejected'),
-                        AnnouncementReviewAction::Resubmitted => TranslatedText::of('admin/announcements.review_actions.resubmitted'),
-                    }),
+                    ->formatStateUsing(fn (AnnouncementReviewAction $state): string => TranslatedText::of('admin/announcements.review_actions.'.$state->value)),
                 TextColumn::make('comment')
                     ->label(TranslatedText::of('admin/announcements.review_history.comment'))
                     ->placeholder(TranslatedText::of('admin/common.none'))

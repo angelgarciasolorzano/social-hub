@@ -8,8 +8,7 @@ import dayjs from "dayjs";
 import "dayjs/locale/es";
 import relativeTime from "dayjs/plugin/relativeTime";
 
-import SystemAnnouncements from "@/modules/announcement/components/SystemAnnouncements";
-import { isAuthenticatedPage } from "@/modules/announcement/hooks/useAnnouncementDismiss";
+import { isAuthenticatedPage, SystemAnnouncements } from "@/modules/announcement";
 import AuthCardLayout from "@/modules/auth/layouts/AuthCardLayout";
 import NotificationRealtimeListener from "@/modules/notification/components/NotificationRealtimeListener";
 import SettingLayout from "@/modules/setting/shared/layouts/SettingLayout";

@@ -3,13 +3,12 @@
 declare(strict_types=1);
 
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAdminEvent;
-use App\Modules\ActivityLog\Models\ActivityLog;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Resources\Announcements\Pages\EditAnnouncement;
 use App\Modules\Admin\Filament\Resources\Announcements\Pages\ListAnnouncements;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
-use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
+use App\Modules\Admin\Tests\Support\AnnouncementPanelPages;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
@@ -17,43 +16,12 @@ use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
+use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\User\Enums\PreferredLocale;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
 use Tests\TestCase;
-
-/**
- * The announcement factory, typed for static analysis.
- */
-function editAnnouncementFactory(): AnnouncementFactory
-{
-    /** @var AnnouncementFactory $factory */
-    $factory = Announcement::factory();
-
-    return $factory;
-}
-
-/**
- * The edit page of the given announcement.
- *
- * @return Testable<EditAnnouncement>
- */
-function editAnnouncementPage(Announcement $announcement): Testable
-{
-    return Livewire::test(EditAnnouncement::class, ['record' => $announcement->getKey()]);
-}
-
-/**
- * The audit rows recorded for the given admin event.
- *
- * @return array<int, ActivityLog>
- */
-function editAnnouncementActivities(ActivityLogAdminEvent $activityLogAdminEvent): array
-{
-    return ActivityLog::query()->where('event', $activityLogAdminEvent->value)->get()->all();
-}
 
 /**
  * Whether the delete action of the edit page is shown.
@@ -98,7 +66,7 @@ it('denies the edit page to an administrator without admin.announcements.update'
     $user = AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin);
     grantAdminPermissionThroughTestRole($user, AdminPermission::AdminAnnouncementsViewAny);
 
-    editAnnouncementPage(editAnnouncementFactory()->createOne())->assertForbidden();
+    AnnouncementPanelPages::edit(AnnouncementTestData::factory()->createOne())->assertForbidden();
 });
 
 it('hides the delete action and deletes nothing without admin.announcements.delete', function (): void {
@@ -107,16 +75,16 @@ it('hides the delete action and deletes nothing without admin.announcements.dele
     $user = AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin);
     grantAdminPermissionThroughTestRole($user, AdminPermission::AdminAnnouncementsViewAny);
     grantAdminPermissionThroughTestRole($user, AdminPermission::AdminAnnouncementsUpdate);
-    $announcement = editAnnouncementFactory()->createOne();
+    $announcement = AnnouncementTestData::factory()->createOne();
 
-    $testable = editAnnouncementPage($announcement)->assertOk();
+    $testable = AnnouncementPanelPages::edit($announcement)->assertOk();
 
     expect(editPageShowsDeleteAction($testable))->toBeFalse();
 
     $testable->call('mountAction', 'delete')->call('callMountedAction');
 
     expect(Announcement::query()->whereKey($announcement->id)->exists())->toBeTrue()
-        ->and(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementDeleted))->toBeEmpty();
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementDeleted))->toBeEmpty();
 });
 
 describe('with the announcements manager role', function (): void {
@@ -128,9 +96,9 @@ describe('with the announcements manager role', function (): void {
     });
 
     it('fills the form from the announcement, with the button toggle on when it has one', function (): void {
-        $announcement = editAnnouncementFactory()->withButton()->createOne();
+        $announcement = AnnouncementTestData::factory()->withButton()->createOne();
 
-        $testable = editAnnouncementPage($announcement)->assertOk();
+        $testable = AnnouncementPanelPages::edit($announcement)->assertOk();
 
         expect($testable->get('data.title.es'))->toBe($announcement->title)
             ->and($testable->get('data.has_button'))->toBeTrue()
@@ -139,21 +107,21 @@ describe('with the announcements manager role', function (): void {
     });
 
     it('uses a database transaction for announcement edits', function (): void {
-        $announcement = editAnnouncementFactory()->createOne();
+        $announcement = AnnouncementTestData::factory()->createOne();
 
-        expect(editAnnouncementPage($announcement)->instance()->hasDatabaseTransactions())->toBeTrue();
+        expect(AnnouncementPanelPages::edit($announcement)->instance()->hasDatabaseTransactions())->toBeTrue();
     });
 
     it('saves the changes and audits only the names of the changed attributes', function (): void {
-        $announcement = editAnnouncementFactory()->ofType(AnnouncementType::Info)->createOne();
+        $announcement = AnnouncementTestData::factory()->ofType(AnnouncementType::Info)->createOne();
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->set('data.title.es', 'Título corregido')
             ->set('data.type', AnnouncementType::Critical->value)
             ->call('save')
             ->assertHasNoErrors();
 
-        $activities = editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementUpdated);
+        $activities = AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUpdated);
 
         expect($announcement->refresh()->title)->toBe('Título corregido')
             ->and($announcement->type)->toBe(AnnouncementType::Critical)
@@ -162,27 +130,27 @@ describe('with the announcements manager role', function (): void {
     });
 
     it('records nothing when saving without changes', function (): void {
-        $announcement = editAnnouncementFactory()->withButton()->createOne();
+        $announcement = AnnouncementTestData::factory()->withButton()->createOne();
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->call('save')
             ->assertHasNoErrors();
 
-        expect(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty();
+        expect(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty();
     });
 
     it('resubmits an approved announcement when an image is added', function (): void {
         Storage::fake('public');
-        $announcement = editAnnouncementFactory()->createOne();
+        $announcement = AnnouncementTestData::factory()->createOne();
         $administratorId = auth('admin')->id();
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->set('data.image', [UploadedFile::fake()->image('added-banner.jpg')])
             ->call('save')
             ->assertHasNoErrors();
 
         $announcementReview = $announcement->reviews()->firstOrFail();
-        $updatedActivities = editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementUpdated);
+        $updatedActivities = AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUpdated);
 
         expect($announcement->refresh()->status)->toBe(AnnouncementStatus::InReview)
             ->and($announcement->getMedia(Announcement::IMAGE_MEDIA_COLLECTION))->toHaveCount(1)
@@ -192,16 +160,16 @@ describe('with the announcements manager role', function (): void {
             ->and($announcementReview->reviewed_by)->toBe($administratorId)
             ->and($updatedActivities)->toHaveCount(1)
             ->and($updatedActivities[0]->properties?->get('changed_attributes'))->toBe(['image'])
-            ->and(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
+            ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
     });
 
     it('resubmits an approved announcement when its image is replaced', function (): void {
         Storage::fake('public');
-        $announcement = editAnnouncementFactory()->createOne();
+        $announcement = AnnouncementTestData::factory()->createOne();
         attachEditAnnouncementImage($announcement, 'original-banner.jpg');
         $originalMediaUuid = $announcement->getFirstMedia(Announcement::IMAGE_MEDIA_COLLECTION)?->uuid;
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->set('data.image', [UploadedFile::fake()->image('replacement-banner.jpg')])
             ->call('save')
             ->assertHasNoErrors();
@@ -210,15 +178,15 @@ describe('with the announcements manager role', function (): void {
             ->and($announcement->getMedia(Announcement::IMAGE_MEDIA_COLLECTION))->toHaveCount(1)
             ->and($announcement->getFirstMedia(Announcement::IMAGE_MEDIA_COLLECTION)?->uuid)->not->toBe($originalMediaUuid)
             ->and($announcement->reviews()->where('action', AnnouncementReviewAction::Resubmitted)->count())->toBe(1)
-            ->and(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
+            ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
     });
 
     it('resubmits an approved announcement when its image is removed', function (): void {
         Storage::fake('public');
-        $announcement = editAnnouncementFactory()->createOne();
+        $announcement = AnnouncementTestData::factory()->createOne();
         attachEditAnnouncementImage($announcement, 'removed-banner.jpg');
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->set('data.image', [])
             ->call('save')
             ->assertHasNoErrors();
@@ -226,33 +194,33 @@ describe('with the announcements manager role', function (): void {
         expect($announcement->refresh()->status)->toBe(AnnouncementStatus::InReview)
             ->and($announcement->getMedia(Announcement::IMAGE_MEDIA_COLLECTION))->toBeEmpty()
             ->and($announcement->reviews()->where('action', AnnouncementReviewAction::Resubmitted)->count())->toBe(1)
-            ->and(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
+            ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
     });
 
     it('does not resubmit an approved announcement when its image is unchanged', function (): void {
         Storage::fake('public');
-        $announcement = editAnnouncementFactory()->createOne();
+        $announcement = AnnouncementTestData::factory()->createOne();
         attachEditAnnouncementImage($announcement, 'unchanged-banner.jpg');
         $originalMediaUuid = $announcement->getFirstMedia(Announcement::IMAGE_MEDIA_COLLECTION)?->uuid;
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->call('save')
             ->assertHasNoErrors();
 
         expect($announcement->refresh()->status)->toBe(AnnouncementStatus::Approved)
             ->and($announcement->getFirstMedia(Announcement::IMAGE_MEDIA_COLLECTION)?->uuid)->toBe($originalMediaUuid)
             ->and($announcement->reviews()->count())->toBe(0)
-            ->and(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty()
-            ->and(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toBeEmpty();
+            ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty()
+            ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toBeEmpty();
     });
 
     it('resubmits an in-review announcement when its image changes', function (): void {
         Storage::fake('public');
-        $announcement = editAnnouncementFactory()->withStatus(AnnouncementStatus::InReview)->createOne();
+        $announcement = AnnouncementTestData::factory()->withStatus(AnnouncementStatus::InReview)->createOne();
         $announcementReview = addEditAnnouncementSubmission($announcement);
         $administratorId = auth('admin')->id();
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->set('data.image', [UploadedFile::fake()->image('in-review-banner.jpg')])
             ->call('save')
             ->assertHasNoErrors();
@@ -262,7 +230,7 @@ describe('with the announcements manager role', function (): void {
             ->whereIn('action', [AnnouncementReviewAction::Submitted->value, AnnouncementReviewAction::Resubmitted->value])
             ->orderByDesc('id')
             ->firstOrFail();
-        $updatedActivities = editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementUpdated);
+        $updatedActivities = AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUpdated);
 
         expect($announcement->refresh()->status)->toBe(AnnouncementStatus::InReview)
             ->and($announcement->reviews()->count())->toBe(2)
@@ -271,18 +239,18 @@ describe('with the announcements manager role', function (): void {
             ->and($latestSubmission->reviewed_by)->toBe($administratorId)
             ->and($updatedActivities)->toHaveCount(1)
             ->and($updatedActivities[0]->properties?->get('changed_attributes'))->toBe(['image'])
-            ->and(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
+            ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
     });
 
     it('records only one resubmission when content and image change together', function (AnnouncementStatus $announcementStatus): void {
         Storage::fake('public');
-        $announcement = editAnnouncementFactory()->withStatus($announcementStatus)->createOne();
+        $announcement = AnnouncementTestData::factory()->withStatus($announcementStatus)->createOne();
 
         if ($announcementStatus === AnnouncementStatus::InReview) {
             addEditAnnouncementSubmission($announcement);
         }
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->set('data.title.es', 'Título actualizado')
             ->set('data.image', [UploadedFile::fake()->image('combined-banner.jpg')])
             ->call('save')
@@ -292,7 +260,7 @@ describe('with the announcements manager role', function (): void {
             ->and($announcement->title)->toBe('Título actualizado')
             ->and($announcement->getFirstMedia(Announcement::IMAGE_MEDIA_COLLECTION)?->mime_type)->toBe('image/jpeg')
             ->and($announcement->reviews()->where('action', AnnouncementReviewAction::Resubmitted)->count())->toBe(1)
-            ->and(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
+            ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toHaveCount(1);
     })->with([
         'approved' => AnnouncementStatus::Approved,
         'in review' => AnnouncementStatus::InReview,
@@ -300,9 +268,9 @@ describe('with the announcements manager role', function (): void {
 
     it('keeps draft and rejected statuses when their images change', function (AnnouncementStatus $announcementStatus): void {
         Storage::fake('public');
-        $announcement = editAnnouncementFactory()->withStatus($announcementStatus)->createOne();
+        $announcement = AnnouncementTestData::factory()->withStatus($announcementStatus)->createOne();
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->set('data.image', [UploadedFile::fake()->image('unapproved-banner.jpg')])
             ->call('save')
             ->assertHasNoErrors();
@@ -310,16 +278,16 @@ describe('with the announcements manager role', function (): void {
         expect($announcement->refresh()->status)->toBe($announcementStatus)
             ->and($announcement->getFirstMedia(Announcement::IMAGE_MEDIA_COLLECTION)?->mime_type)->toBe('image/jpeg')
             ->and($announcement->reviews()->count())->toBe(0)
-            ->and(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toBeEmpty();
+            ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementSubmitted))->toBeEmpty();
     })->with([
         'draft' => AnnouncementStatus::Draft,
         'rejected' => AnnouncementStatus::Rejected,
     ]);
 
     it('removes the button when has button is switched off', function (): void {
-        $announcement = editAnnouncementFactory()->withButton()->createOne();
+        $announcement = AnnouncementTestData::factory()->withButton()->createOne();
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->set('data.has_button', false)
             ->call('save')
             ->assertHasNoErrors();
@@ -329,33 +297,33 @@ describe('with the announcements manager role', function (): void {
     });
 
     it('rejects invalid changes without saving them', function (): void {
-        $announcement = editAnnouncementFactory()->createOne();
+        $announcement = AnnouncementTestData::factory()->createOne();
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->set('data.title.es', '')
             ->call('save')
             ->assertHasErrors(['data.title.es']);
 
         expect($announcement->refresh()->title)->not->toBeEmpty()
-            ->and(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty();
+            ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUpdated))->toBeEmpty();
     });
 
     it('deletes the announcement through the service and returns to the list', function (): void {
-        $announcement = editAnnouncementFactory()->createOne();
+        $announcement = AnnouncementTestData::factory()->createOne();
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->call('mountAction', 'delete')
             ->call('callMountedAction')
             ->assertRedirect(ListAnnouncements::getUrl());
 
         expect(Announcement::query()->whereKey($announcement->id)->exists())->toBeFalse()
-            ->and(editAnnouncementActivities(ActivityLogAdminEvent::AnnouncementDeleted))->toHaveCount(1);
+            ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementDeleted))->toHaveCount(1);
     });
 
     it('keeps the saved presentation when the type changes while editing', function (): void {
-        $announcement = editAnnouncementFactory()->asDialog()->ofType(AnnouncementType::Critical)->createOne();
+        $announcement = AnnouncementTestData::factory()->asDialog()->ofType(AnnouncementType::Critical)->createOne();
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->assertSet('data.display', AnnouncementDisplay::Dialog->value)
             ->set('data.type', AnnouncementType::Info->value)
             ->assertSet('data.display', AnnouncementDisplay::Dialog->value)
@@ -367,9 +335,9 @@ describe('with the announcements manager role', function (): void {
     });
 
     it('changes the category and sends an approved announcement back to review', function (): void {
-        $announcement = editAnnouncementFactory()->createOne();
+        $announcement = AnnouncementTestData::factory()->createOne();
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->assertSet('data.category', AnnouncementCategory::Feature->value)
             ->set('data.category', AnnouncementCategory::Security->value)
             ->assertSee('Changes need approval')
@@ -381,9 +349,9 @@ describe('with the announcements manager role', function (): void {
     });
 
     it('does not count the announcement being edited as an overlapping one', function (): void {
-        $announcement = editAnnouncementFactory()->asDialog()->createOne(['ends_at' => null]);
+        $announcement = AnnouncementTestData::factory()->asDialog()->createOne(['ends_at' => null]);
 
-        editAnnouncementPage($announcement)->assertDontSee('This announcement might not be shown');
+        AnnouncementPanelPages::edit($announcement)->assertDontSee('This announcement might not be shown');
     });
 
     it('shows every translation in its own tab whatever the language of the panel', function (PreferredLocale $preferredLocale): void {
@@ -391,7 +359,7 @@ describe('with the announcements manager role', function (): void {
 
         try {
             app()->setLocale($preferredLocale->value);
-            $announcement = editAnnouncementFactory()
+            $announcement = AnnouncementTestData::factory()
                 ->withButton()
                 ->withTranslation(PreferredLocale::ENGLISH, [
                     'title' => 'Scheduled maintenance',
@@ -400,7 +368,7 @@ describe('with the announcements manager role', function (): void {
                 ])
                 ->createOne(['title' => ['es' => 'Mantenimiento programado']]);
 
-            $testable = editAnnouncementPage($announcement)->assertOk();
+            $testable = AnnouncementPanelPages::edit($announcement)->assertOk();
 
             expect($testable->get('data.source_locale'))->toBe(PreferredLocale::SPANISH->value)
                 ->and($testable->get('data.title.es'))->toBe('Mantenimiento programado')
@@ -413,11 +381,11 @@ describe('with the announcements manager role', function (): void {
     })->with(PreferredLocale::cases());
 
     it('removes a translation whose tab is emptied and sends an approved announcement back to review', function (): void {
-        $announcement = editAnnouncementFactory()
+        $announcement = AnnouncementTestData::factory()
             ->withTranslation(PreferredLocale::ENGLISH, ['title' => 'Scheduled maintenance', 'body' => '<p>Tonight.</p>'])
             ->createOne();
 
-        editAnnouncementPage($announcement)
+        AnnouncementPanelPages::edit($announcement)
             ->set('data.title.en', '')
             ->set('data.body.en', '')
             ->assertSee('Changes need approval')

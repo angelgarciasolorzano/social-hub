@@ -5,10 +5,10 @@ import { Link } from "@inertiajs/react";
 import { Info, type LucideIcon, OctagonAlert, TriangleAlert } from "lucide-react";
 
 import {
-  type Announcement,
   AnnouncementType,
   type AnnouncementTypeValues,
-} from "@/modules/announcement/types/announcement";
+} from "@/modules/announcement/enums/announcementType";
+import type { Announcement } from "@/modules/announcement/types/announcement";
 
 import { Button } from "@/shared/components/shadcn/ui/button";
 

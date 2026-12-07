@@ -1,31 +1,8 @@
-export const AnnouncementType = {
-  CRITICAL: "critical",
-  INFO: "info",
-  WARNING: "warning",
-} as const;
+import type { AnnouncementCategoryValues } from "@/modules/announcement/enums/announcementCategory";
+import type { AnnouncementDisplayValues } from "@/modules/announcement/enums/announcementDisplay";
+import type { AnnouncementTypeValues } from "@/modules/announcement/enums/announcementType";
 
-export type AnnouncementTypeValues = (typeof AnnouncementType)[keyof typeof AnnouncementType];
-
-export const AnnouncementCategory = {
-  COMMUNITY: "community",
-  FEATURE: "feature",
-  MAINTENANCE: "maintenance",
-  SECURITY: "security",
-} as const;
-
-export type AnnouncementCategoryValues =
-  (typeof AnnouncementCategory)[keyof typeof AnnouncementCategory];
-
-export const AnnouncementDisplay = {
-  BANNER: "banner",
-  CARD: "card",
-  DIALOG: "dialog",
-  FEED: "feed",
-  TOAST: "toast",
-} as const;
-
-export type AnnouncementDisplayValues =
-  (typeof AnnouncementDisplay)[keyof typeof AnnouncementDisplay];
+import type { TranslationReplacements } from "@/shared/lib/translation";
 
 export interface Announcement {
   bodyHtml: string;
@@ -39,3 +16,5 @@ export interface Announcement {
   title: string;
   type: AnnouncementTypeValues;
 }
+
+export type Translate = (key: string, replacements?: TranslationReplacements) => string;

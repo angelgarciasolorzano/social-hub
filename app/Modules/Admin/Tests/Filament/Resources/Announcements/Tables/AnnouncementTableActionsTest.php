@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAdminEvent;
-use App\Modules\ActivityLog\Models\ActivityLog;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
 use App\Modules\Admin\Filament\Resources\Announcements\Pages\ListAnnouncements;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\AnnouncementPanelPages;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
@@ -16,6 +16,7 @@ use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\User\Enums\PreferredLocale;
 use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\Notification;
@@ -25,51 +26,6 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * The announcement factory, typed for static analysis.
- */
-function tableActionAnnouncementFactory(): AnnouncementFactory
-{
-    /** @var AnnouncementFactory $factory */
-    $factory = Announcement::factory();
-
-    return $factory;
-}
-
-/**
- * The announcements list on the given tab with the given row action mounted.
- *
- * @return Testable<ListAnnouncements>
- */
-function mountAnnouncementRowAction(string $actionName, Announcement $announcement, string $activeTab = 'all'): Testable
-{
-    return Livewire::test(ListAnnouncements::class)
-        ->set('activeTab', $activeTab)
-        ->call('loadTable')
-        ->call('mountAction', $actionName, [], [
-            'table' => true,
-            'recordKey' => FilamentTableRecords::recordKey($announcement),
-        ]);
-}
-
-/**
- * Whether the given list has an action mounted.
- *
- * @param  Testable<ListAnnouncements>  $testable
- */
-function announcementListHasMountedAction(Testable $testable): bool
-{
-    return $testable->instance()->mountedActions !== [];
-}
-
-/**
- * How many audit rows the given admin event has.
- */
-function announcementEventCount(ActivityLogAdminEvent $activityLogAdminEvent): int
-{
-    return ActivityLog::query()->where('event', $activityLogAdminEvent->value)->count();
-}
-
-/**
  * The announcements list on the All tab with the given announcements selected.
  *
  * @param  list<Announcement>  $announcements
@@ -77,9 +33,7 @@ function announcementEventCount(ActivityLogAdminEvent $activityLogAdminEvent): i
  */
 function announcementListWithSelection(array $announcements): Testable
 {
-    $testable = Livewire::test(ListAnnouncements::class)
-        ->set('activeTab', 'all')
-        ->call('loadTable');
+    $testable = AnnouncementPanelPages::list('all');
     $testable->__call('selectTableRecords', [array_map(
         FilamentTableRecords::recordKey(...),
         $announcements,
@@ -101,17 +55,18 @@ it('does not offer duplicate or unpublish without the create and update permissi
     $user = AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin);
     grantAdminPermissionThroughTestRole($user, AdminPermission::AdminAnnouncementsViewAny);
     grantAdminPermissionThroughTestRole($user, AdminPermission::AdminAnnouncementsView);
-    $announcement = tableActionAnnouncementFactory()->active()->createOne();
+    $announcement = AnnouncementTestData::factory()->active()->createOne();
     $endsAt = $announcement->ends_at?->toDateTimeString();
 
-    $testable = mountAnnouncementRowAction('unpublish', $announcement)->call('callMountedAction');
-    $duplicate = mountAnnouncementRowAction('duplicate', $announcement)->call('callMountedAction');
+    $testable = AnnouncementPanelPages::mountRowAction('unpublish', $announcement)->call('callMountedAction');
+    $duplicate = AnnouncementPanelPages::mountRowAction('duplicate', $announcement)->call('callMountedAction');
 
-    expect(announcementListHasMountedAction($testable))->toBeFalse()
-        ->and(announcementListHasMountedAction($duplicate))->toBeFalse()
+    expect(AnnouncementPanelPages::hasMountedAction($testable))->toBeFalse()
+        ->and(AnnouncementPanelPages::hasMountedAction($duplicate))->toBeFalse()
         ->and($announcement->refresh()->ends_at?->toDateTimeString())->toBe($endsAt)
         ->and(Announcement::query()->count())->toBe(1)
-        ->and(announcementEventCount(ActivityLogAdminEvent::AnnouncementUnpublished))->toBe(0);
+        ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUnpublished))
+        ->toBeEmpty();
 });
 
 it('does not offer the bulk unpublish without the update permission', function (): void {
@@ -121,7 +76,7 @@ it('does not offer the bulk unpublish without the update permission', function (
     grantAdminPermissionThroughTestRole($user, AdminPermission::AdminAnnouncementsViewAny);
     grantAdminPermissionThroughTestRole($user, AdminPermission::AdminAnnouncementsView);
 
-    $testable = announcementListWithSelection([tableActionAnnouncementFactory()->active()->createOne()]);
+    $testable = announcementListWithSelection([AnnouncementTestData::factory()->active()->createOne()]);
 
     $testable->__call('assertActionHidden', [TestAction::make('bulkUnpublish')->table()->bulk()]);
 });
@@ -136,14 +91,14 @@ describe('with the announcements manager role', function (): void {
 
     it('duplicates an announcement as a copy scheduled for tomorrow and opens it', function (): void {
         $this->freezeSecond();
-        $announcement = tableActionAnnouncementFactory()
+        $announcement = AnnouncementTestData::factory()
             ->active()
             ->withButton()
             ->asCard()
             ->ofCategory(AnnouncementCategory::Community)
             ->createOne();
 
-        $testable = mountAnnouncementRowAction('duplicate', $announcement)->call('callMountedAction');
+        $testable = AnnouncementPanelPages::mountRowAction('duplicate', $announcement)->call('callMountedAction');
 
         $copy = Announcement::query()->whereKeyNot($announcement->id)->sole();
 
@@ -156,13 +111,13 @@ describe('with the announcements manager role', function (): void {
             ->and($copy->status)->toBe(AnnouncementStatus::Draft)
             ->and($copy->starts_at->equalTo(now()->addDay()))->toBeTrue()
             ->and($copy->ends_at)->toBeNull()
-            ->and(announcementEventCount(ActivityLogAdminEvent::AnnouncementDuplicated))->toBe(1);
+            ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementDuplicated))->toHaveCount(1);
     });
 
     it('unpublishes the selected running announcements at once and says how many it skipped', function (): void {
-        $runningAnnouncements = tableActionAnnouncementFactory()->active()->count(2)->create()->all();
-        $expiredAnnouncement = tableActionAnnouncementFactory()->expired()->createOne();
-        $draft = tableActionAnnouncementFactory()->active()->withStatus(AnnouncementStatus::Draft)->createOne();
+        $runningAnnouncements = AnnouncementTestData::factory()->active()->count(2)->create()->all();
+        $expiredAnnouncement = AnnouncementTestData::factory()->expired()->createOne();
+        $draft = AnnouncementTestData::factory()->active()->withStatus(AnnouncementStatus::Draft)->createOne();
         $draftEndsAt = $draft->ends_at?->toDateTimeString();
 
         $testable = announcementListWithSelection([...$runningAnnouncements, $expiredAnnouncement, $draft]);
@@ -178,29 +133,30 @@ describe('with the announcements manager role', function (): void {
 
         expect(collect($runningAnnouncements)->every(fn (Announcement $announcement): bool => ! $announcement->refresh()->isRunning()))->toBeTrue()
             ->and($draft->refresh()->ends_at?->toDateTimeString())->toBe($draftEndsAt)
-            ->and(announcementEventCount(ActivityLogAdminEvent::AnnouncementUnpublished))->toBe(2);
+            ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toHaveCount(2);
     });
 
     it('says nothing was unpublished when no selected announcement is running', function (): void {
-        $testable = announcementListWithSelection([tableActionAnnouncementFactory()->expired()->createOne()]);
+        $testable = announcementListWithSelection([AnnouncementTestData::factory()->expired()->createOne()]);
         $testable->__call('callAction', [TestAction::make('bulkUnpublish')->table()->bulk()]);
 
         Notification::assertNotified('No announcement was unpublished.');
 
-        expect(announcementEventCount(ActivityLogAdminEvent::AnnouncementUnpublished))->toBe(0);
+        expect(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUnpublished))
+            ->toBeEmpty();
     });
 
     it('unpublishes a running announcement, which moves it to the expired tab', function (): void {
-        $announcement = tableActionAnnouncementFactory()->active()->createOne();
+        $announcement = AnnouncementTestData::factory()->active()->createOne();
 
-        mountAnnouncementRowAction('unpublish', $announcement, 'active')->call('callMountedAction');
+        AnnouncementPanelPages::mountRowAction('unpublish', $announcement, 'active')->call('callMountedAction');
 
         $testable = Livewire::test(ListAnnouncements::class)->set('activeTab', 'expired')->call('loadTable');
 
         expect($announcement->refresh()->isRunning())->toBeFalse()
             ->and(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class))
             ->toBe([FilamentTableRecords::recordKey($announcement)])
-            ->and(announcementEventCount(ActivityLogAdminEvent::AnnouncementUnpublished))->toBe(1);
+            ->and(AnnouncementTestData::adminActivities(ActivityLogAdminEvent::AnnouncementUnpublished))->toHaveCount(1);
     });
 
     it('shows the announcement table and filter labels in the selected locale', function (string $locale, array $tableLabels): void {
@@ -208,7 +164,7 @@ describe('with the announcements manager role', function (): void {
 
         try {
             app()->setLocale($locale);
-            tableActionAnnouncementFactory()->createOne(['created_by' => null, 'ends_at' => null]);
+            AnnouncementTestData::factory()->createOne(['created_by' => null, 'ends_at' => null]);
 
             $testable = Livewire::test(ListAnnouncements::class)->set('activeTab', 'all')->call('loadTable');
 
@@ -245,9 +201,9 @@ describe('with the announcements manager role', function (): void {
 
         try {
             app()->setLocale($locale);
-            $announcement = tableActionAnnouncementFactory()->active()->createOne();
+            $announcement = AnnouncementTestData::factory()->active()->createOne();
 
-            $testable = mountAnnouncementRowAction('duplicate', $announcement);
+            $testable = AnnouncementPanelPages::mountRowAction('duplicate', $announcement);
             $testable->__call('assertMountedActionModalSee', [[$actionLabel, $description]]);
             $testable->call('callMountedAction');
 
@@ -280,9 +236,9 @@ describe('with the announcements manager role', function (): void {
 
         try {
             app()->setLocale($locale);
-            $announcement = tableActionAnnouncementFactory()->active()->createOne();
+            $announcement = AnnouncementTestData::factory()->active()->createOne();
 
-            $testable = mountAnnouncementRowAction('unpublish', $announcement);
+            $testable = AnnouncementPanelPages::mountRowAction('unpublish', $announcement);
             $testable->__call('assertMountedActionModalSee', [[$actionLabel, $description]]);
             $testable->call('callMountedAction');
 
@@ -308,22 +264,22 @@ describe('with the announcements manager role', function (): void {
     it('does not offer unpublish for an announcement that is not running', function (AnnouncementFactory $announcementFactory): void {
         $announcement = $announcementFactory->createOne();
 
-        $testable = mountAnnouncementRowAction('unpublish', $announcement);
+        $testable = AnnouncementPanelPages::mountRowAction('unpublish', $announcement);
 
-        expect(announcementListHasMountedAction($testable))->toBeFalse();
+        expect(AnnouncementPanelPages::hasMountedAction($testable))->toBeFalse();
     })->with([
-        'scheduled' => fn (): AnnouncementFactory => tableActionAnnouncementFactory()->scheduled(),
-        'expired' => fn (): AnnouncementFactory => tableActionAnnouncementFactory()->expired(),
+        'scheduled' => fn (): AnnouncementFactory => AnnouncementTestData::factory()->scheduled(),
+        'expired' => fn (): AnnouncementFactory => AnnouncementTestData::factory()->expired(),
     ]);
 
     it('previews the banner with its sanitized message and without dangerous HTML', function (): void {
-        $announcement = tableActionAnnouncementFactory()->withButton()->createOne([
+        $announcement = AnnouncementTestData::factory()->withButton()->createOne([
             'body' => '<p>Mensaje <strong>importante</strong></p><script>alert("preview")</script><img src="x" onerror="alert(1)">',
         ]);
 
-        $testable = mountAnnouncementRowAction('preview', $announcement);
+        $testable = AnnouncementPanelPages::mountRowAction('preview', $announcement);
 
-        expect(announcementListHasMountedAction($testable))->toBeTrue();
+        expect(AnnouncementPanelPages::hasMountedAction($testable))->toBeTrue();
 
         $testable->__call('assertMountedActionModalSee', [[$announcement->title, (string) $announcement->button_label]]);
         $testable->__call('assertMountedActionModalSeeHtml', ['<strong>importante</strong>']);
@@ -331,20 +287,20 @@ describe('with the announcements manager role', function (): void {
     });
 
     it('previews a toast as a floating notice without the dialog button', function (): void {
-        $announcement = tableActionAnnouncementFactory()->createOne();
+        $announcement = AnnouncementTestData::factory()->createOne();
 
-        $testable = mountAnnouncementRowAction('preview', $announcement);
+        $testable = AnnouncementPanelPages::mountRowAction('preview', $announcement);
 
         $testable->__call('assertMountedActionModalSee', [['Shown as notice stack', $announcement->title]]);
         $testable->__call('assertMountedActionModalDontSee', ['Understood']);
     });
 
     it('previews a dialog with its close button and without dangerous HTML', function (): void {
-        $announcement = tableActionAnnouncementFactory()->asDialog()->withButton()->createOne([
+        $announcement = AnnouncementTestData::factory()->asDialog()->withButton()->createOne([
             'body' => '<p>Aviso <strong>urgente</strong></p><script>alert("dialog")</script>',
         ]);
 
-        $testable = mountAnnouncementRowAction('preview', $announcement);
+        $testable = AnnouncementPanelPages::mountRowAction('preview', $announcement);
 
         $testable->__call('assertMountedActionModalSee', [['Shown as dialog', 'Understood', (string) $announcement->button_label, 'Close (disabled in preview)']]);
         $testable->__call('assertMountedActionModalSeeHtml', ['<strong>urgente</strong>']);
@@ -352,26 +308,26 @@ describe('with the announcements manager role', function (): void {
     });
 
     it('previews a corner card, a feed card and a guest banner with their categories', function (): void {
-        $announcement = tableActionAnnouncementFactory()->asCard()->ofCategory(AnnouncementCategory::Maintenance)->withButton()->createOne();
-        $banner = tableActionAnnouncementFactory()->asBanner()->ofCategory(AnnouncementCategory::Community)->createOne([
+        $announcement = AnnouncementTestData::factory()->asCard()->ofCategory(AnnouncementCategory::Maintenance)->withButton()->createOne();
+        $banner = AnnouncementTestData::factory()->asBanner()->ofCategory(AnnouncementCategory::Community)->createOne([
             'body' => '<p>Barra <em>para invitados</em></p><script>alert("banner")</script>',
         ]);
 
-        $cardPreview = mountAnnouncementRowAction('preview', $announcement);
-        $cardPreview->__call('assertMountedActionModalSee', [['Shown as corner card', 'Maintenance', $announcement->title, (string) $announcement->button_label, 'Understood']]);
+        $testable = AnnouncementPanelPages::mountRowAction('preview', $announcement);
+        $testable->__call('assertMountedActionModalSee', [['Shown as corner card', 'Maintenance', $announcement->title, (string) $announcement->button_label, 'Understood']]);
 
-        $feedCard = tableActionAnnouncementFactory()->asFeedCard()->ofCategory(AnnouncementCategory::Feature)->withButton()->createOne();
-        $feedPreview = mountAnnouncementRowAction('preview', $feedCard);
+        $feedCard = AnnouncementTestData::factory()->asFeedCard()->ofCategory(AnnouncementCategory::Feature)->withButton()->createOne();
+        $feedPreview = AnnouncementPanelPages::mountRowAction('preview', $feedCard);
         $feedPreview->__call('assertMountedActionModalSee', [['Shown as feed card', 'New feature', 'News', $feedCard->title, (string) $feedCard->button_label]]);
 
-        $bannerPreview = mountAnnouncementRowAction('preview', $banner);
+        $bannerPreview = AnnouncementPanelPages::mountRowAction('preview', $banner);
         $bannerPreview->__call('assertMountedActionModalSee', [['Shown as guest banner to everyone', 'Community', $banner->title]]);
         $bannerPreview->__call('assertMountedActionModalSeeHtml', ['<em>para invitados</em>']);
         $bannerPreview->__call('assertMountedActionModalDontSeeHtml', ['<script>alert("banner")']);
     });
 
     it('previews every translation of an announcement in its own tab, marked with its language', function (AnnouncementDisplay $announcementDisplay): void {
-        $announcement = tableActionAnnouncementFactory()
+        $announcement = AnnouncementTestData::factory()
             ->withButton()
             ->withTranslation(PreferredLocale::ENGLISH, [
                 'title' => 'Scheduled maintenance',
@@ -384,16 +340,16 @@ describe('with the announcements manager role', function (): void {
                 'display' => $announcementDisplay,
             ]);
 
-        $testable = mountAnnouncementRowAction('preview', $announcement);
+        $testable = AnnouncementPanelPages::mountRowAction('preview', $announcement);
 
         $testable->__call('assertMountedActionModalSee', [['English', 'Spanish', 'Mantenimiento programado', 'Más información', 'Scheduled maintenance', 'Learn more']]);
         $testable->__call('assertMountedActionModalSeeHtml', [['lang="es"', 'lang="en"', '<em>esta noche</em>', '<strong>tonight</strong>']]);
     })->with(AnnouncementDisplay::cases());
 
     it('previews an untranslated announcement without language tabs', function (): void {
-        $announcement = tableActionAnnouncementFactory()->createOne(['title' => ['es' => 'Solo en español']]);
+        $announcement = AnnouncementTestData::factory()->createOne(['title' => ['es' => 'Solo en español']]);
 
-        $testable = mountAnnouncementRowAction('preview', $announcement);
+        $testable = AnnouncementPanelPages::mountRowAction('preview', $announcement);
 
         $testable->__call('assertMountedActionModalSee', ['Solo en español']);
         $testable->__call('assertMountedActionModalDontSee', ['English']);
@@ -413,7 +369,7 @@ describe('with the announcements manager role', function (): void {
         try {
             app()->setLocale($locale);
 
-            $announcement = tableActionAnnouncementFactory()->createOne([
+            $announcement = AnnouncementTestData::factory()->createOne([
                 'title' => 'Admin-authored announcement title',
                 'body' => '<p>Admin-authored message with <strong>formatting</strong>.</p>',
                 'audience' => AnnouncementAudience::All,
@@ -422,7 +378,7 @@ describe('with the announcements manager role', function (): void {
                 'display' => $announcementDisplay,
             ]);
 
-            $testable = mountAnnouncementRowAction('preview', $announcement);
+            $testable = AnnouncementPanelPages::mountRowAction('preview', $announcement);
 
             $testable->__call('assertMountedActionModalSee', [[
                 $announcement->title,

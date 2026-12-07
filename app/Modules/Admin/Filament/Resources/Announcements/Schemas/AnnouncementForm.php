@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Announcements\Schemas;
 
+use App\Modules\Admin\Filament\Concerns\ReadsDateState;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementLocales;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementOptions;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnouncementOverlaps;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
@@ -16,7 +20,6 @@ use App\User\Models\User;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Closure;
-use DateTimeInterface;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
@@ -36,10 +39,14 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Str;
 
 class AnnouncementForm
 {
+    use DescribesAnnouncementLocales;
+    use DescribesAnnouncementOptions;
+    use DescribesAnnouncementOverlaps;
+    use ReadsDateState;
+
     /**
      * The largest banner image accepted, in kilobytes.
      */
@@ -221,7 +228,7 @@ class AnnouncementForm
                 ? []
                 : ['required' => TranslatedText::of('admin/announcements.form.translation_requires_title_and_body')];
 
-            $tabs[] = Tab::make(TranslatedText::of('admin/announcements.options.locale.'.$locale))
+            $tabs[] = Tab::make(self::localeLabel($locale))
                 ->schema([
                     TextInput::make('title.'.$locale)
                         ->label(TranslatedText::of('admin/announcements.fields.title'))
@@ -250,22 +257,6 @@ class AnnouncementForm
         }
 
         return $tabs;
-    }
-
-    /**
-     * The languages of the application, the given one first and the rest in the order of the enum.
-     *
-     * @return list<PreferredLocale>
-     */
-    private static function localesWithSourceFirst(PreferredLocale $sourceLocale): array
-    {
-        return [
-            $sourceLocale,
-            ...array_values(array_filter(
-                PreferredLocale::cases(),
-                fn (PreferredLocale $preferredLocale): bool => $preferredLocale !== $sourceLocale,
-            )),
-        ];
     }
 
     /**
@@ -519,18 +510,6 @@ class AnnouncementForm
     }
 
     /**
-     * The dates an announcement is shown, for the overlap warnings of the form, the detail and the approval.
-     */
-    public static function overlapDates(Announcement $announcement): string
-    {
-        $startsAt = $announcement->starts_at->isoFormat('lll');
-
-        return $announcement->ends_at instanceof CarbonImmutable
-            ? TranslatedText::of('admin/announcements.overlap.dates', ['start' => $startsAt, 'end' => $announcement->ends_at->isoFormat('lll')])
-            : TranslatedText::of('admin/announcements.overlap.dates_open', ['start' => $startsAt]);
-    }
-
-    /**
      * A warning naming the earliest announcement that competes with this one for a presentation that shows a single
      * announcement at a time, and how many more do, so administrators avoid hiding one behind another; it never
      * blocks saving. The title is escaped and shown in bold.
@@ -562,102 +541,9 @@ class AnnouncementForm
         }
 
         return new HtmlString(trans_choice('admin/announcements.form.overlapping_slot', $overlappingAnnouncements->count() - 1, [
-            'title' => '<strong>'.e($earliestAnnouncement->title).'</strong>',
+            'title' => self::overlapTitle($earliestAnnouncement),
             'dates' => e(self::overlapDates($earliestAnnouncement)),
-            'display' => e(Str::lower($announcementDisplay->label())),
+            'display' => e(self::overlapDisplayName($announcementDisplay)),
         ]));
-    }
-
-    private static function dateFrom(mixed $value): ?CarbonImmutable
-    {
-        if ($value instanceof DateTimeInterface) {
-            return CarbonImmutable::instance($value);
-        }
-
-        return \is_string($value) && $value !== '' ? CarbonImmutable::parse($value) : null;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function localeOptions(): array
-    {
-        $localeOptions = [];
-
-        foreach (PreferredLocale::cases() as $preferredLocale) {
-            $localeOptions[$preferredLocale->value] = TranslatedText::of('admin/announcements.options.locale.'.$preferredLocale->value);
-        }
-
-        return $localeOptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function displayOptions(): array
-    {
-        $displayOptions = [];
-
-        foreach (AnnouncementDisplay::cases() as $announcementDisplay) {
-            $displayOptions[$announcementDisplay->value] = $announcementDisplay->label();
-        }
-
-        return $displayOptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function displayDescriptions(): array
-    {
-        $displayDescriptions = [];
-
-        foreach (AnnouncementDisplay::cases() as $announcementDisplay) {
-            $displayDescriptions[$announcementDisplay->value] = $announcementDisplay->description();
-        }
-
-        return $displayDescriptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function typeOptions(): array
-    {
-        $typeOptions = [];
-
-        foreach (AnnouncementType::cases() as $announcementType) {
-            $typeOptions[$announcementType->value] = $announcementType->label();
-        }
-
-        return $typeOptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function categoryOptions(): array
-    {
-        $categoryOptions = [];
-
-        foreach (AnnouncementCategory::cases() as $announcementCategory) {
-            $categoryOptions[$announcementCategory->value] = $announcementCategory->label();
-        }
-
-        return $categoryOptions;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private static function audienceOptions(): array
-    {
-        $audienceOptions = [];
-
-        foreach (AnnouncementAudience::cases() as $announcementAudience) {
-            $audienceOptions[$announcementAudience->value] = $announcementAudience->label();
-        }
-
-        return $audienceOptions;
     }
 }

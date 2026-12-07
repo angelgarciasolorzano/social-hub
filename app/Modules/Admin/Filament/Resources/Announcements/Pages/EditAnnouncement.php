@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Resources\Announcements\Pages;
 
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\ResolvesAnnouncementAdministrator;
 use App\Modules\Announcement\Data\AnnouncementData;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
 use App\Modules\Announcement\Services\AnnouncementService;
-use App\User\Models\User;
 use Filament\Actions\DeleteAction;
-use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -20,6 +19,8 @@ use Override;
 
 class EditAnnouncement extends EditRecord
 {
+    use ResolvesAnnouncementAdministrator;
+
     #[Override]
     protected static string $resource = AnnouncementResource::class;
 
@@ -43,12 +44,10 @@ class EditAnnouncement extends EditRecord
     #[Override]
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        $model = $this->getRecord();
-
-        throw_unless($model instanceof Announcement, LogicException::class, 'Only announcements can be edited here.');
+        $announcement = $this->editedAnnouncement($this->getRecord());
 
         foreach (Announcement::TRANSLATABLE_ATTRIBUTES as $attribute) {
-            $data[$attribute] = $model->getTranslations($attribute);
+            $data[$attribute] = $announcement->getTranslations($attribute);
         }
 
         return $data;
@@ -56,13 +55,11 @@ class EditAnnouncement extends EditRecord
 
     protected function beforeSave(): void
     {
-        $model = $this->getRecord();
-
-        throw_unless($model instanceof Announcement, LogicException::class, 'Only announcements can be edited here.');
+        $announcement = $this->editedAnnouncement($this->getRecord());
 
         $lockedAnnouncement = Announcement::query()
             ->lockForUpdate()
-            ->whereKey($model->getKey())
+            ->whereKey($announcement->getKey())
             ->firstOrFail();
 
         $this->imageMediaUuidBeforeSave = $lockedAnnouncement->getFirstMedia(Announcement::IMAGE_MEDIA_COLLECTION)?->uuid;
@@ -71,23 +68,21 @@ class EditAnnouncement extends EditRecord
 
     protected function afterSave(): void
     {
-        $model = $this->getRecord();
+        $announcement = $this->editedAnnouncement($this->getRecord());
 
-        throw_unless($model instanceof Announcement, LogicException::class, 'Only announcements can be edited here.');
+        $announcement->refresh();
 
-        $model->refresh();
-
-        $imageMediaUuidAfterSave = $model->getFirstMedia(Announcement::IMAGE_MEDIA_COLLECTION)?->uuid;
+        $imageMediaUuidAfterSave = $announcement->getFirstMedia(Announcement::IMAGE_MEDIA_COLLECTION)?->uuid;
 
         if ($imageMediaUuidAfterSave === $this->imageMediaUuidBeforeSave) {
             return;
         }
 
-        if ($this->latestSubmissionReviewId($model) !== $this->submissionReviewIdBeforeSave) {
+        if ($this->latestSubmissionReviewId($announcement) !== $this->submissionReviewIdBeforeSave) {
             return;
         }
 
-        resolve(AnnouncementService::class)->resubmitForImageChange($model, $this->administrator());
+        resolve(AnnouncementService::class)->resubmitForImageChange($announcement, self::administrator());
     }
 
     /**
@@ -99,7 +94,7 @@ class EditAnnouncement extends EditRecord
         return [
             DeleteAction::make()
                 ->using(function (Announcement $record): bool {
-                    resolve(AnnouncementService::class)->delete($record, $this->administrator());
+                    resolve(AnnouncementService::class)->delete($record, self::administrator());
 
                     return true;
                 }),
@@ -115,25 +110,24 @@ class EditAnnouncement extends EditRecord
     #[Override]
     protected function handleRecordUpdate(Model $record, array $data): Announcement
     {
-        throw_unless($record instanceof Announcement, LogicException::class, 'Only announcements can be edited here.');
-
-        return resolve(AnnouncementService::class)->update($record, AnnouncementData::fromFormState($data), $this->administrator());
+        return resolve(AnnouncementService::class)->update($this->editedAnnouncement($record), AnnouncementData::fromFormState($data), self::administrator());
     }
 
-    private function administrator(): User
+    /**
+     * The record of the page as an announcement; any other model means the page is misconfigured.
+     */
+    private function editedAnnouncement(Model $record): Announcement
     {
-        $authenticatedUser = Filament::auth()->user();
+        throw_unless($record instanceof Announcement, LogicException::class, 'Only announcements can be edited here.');
 
-        throw_unless($authenticatedUser instanceof User, LogicException::class, 'Only a signed-in administrator can change announcements.');
-
-        return $authenticatedUser;
+        return $record;
     }
 
     private function latestSubmissionReviewId(Announcement $announcement): ?int
     {
         $latestSubmissionReview = $announcement->reviews()
             ->reorder()
-            ->whereIn('action', [AnnouncementReviewAction::Submitted->value, AnnouncementReviewAction::Resubmitted->value])
+            ->whereIn('action', AnnouncementReviewAction::submissionValues())
             ->orderByDesc('id')
             ->lockForUpdate()
             ->first(['id']);

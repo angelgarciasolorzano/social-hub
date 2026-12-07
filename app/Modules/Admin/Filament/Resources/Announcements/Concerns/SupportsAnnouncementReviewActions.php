@@ -2,19 +2,31 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Admin\Filament\Concerns;
+namespace App\Modules\Admin\Filament\Resources\Announcements\Concerns;
 
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
+use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
+use Closure;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Textarea;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use LogicException;
 
 trait SupportsAnnouncementReviewActions
 {
     use ConstrainsAnnouncementSubmissionReview;
+    use ResolvesAnnouncementAdministrator;
+
+    /**
+     * The longest comment a reviewer may leave.
+     */
+    private const int REVIEW_COMMENT_MAX_LENGTH = 1000;
 
     private static function canSubmitAnnouncement(Announcement $announcement): bool
     {
@@ -56,13 +68,47 @@ trait SupportsAnnouncementReviewActions
         return $announcement->reviews->first();
     }
 
-    private static function reviewAdministrator(): User
+    /**
+     * The hidden id of the submission the reviewer is looking at, so the review fails if it changed meanwhile.
+     */
+    private static function expectedSubmissionReviewField(): Hidden
     {
-        $authenticatedUser = Filament::auth()->user();
+        return Hidden::make('expected_submission_review_id')
+            ->default(fn (Announcement $record): ?int => self::latestSubmissionReview($record)?->id)
+            ->required();
+    }
 
-        abort_unless($authenticatedUser instanceof User, 403);
+    /**
+     * The reviewer's comment, required when rejecting and optional when approving.
+     */
+    private static function reviewCommentField(bool $isRequired): Textarea
+    {
+        return Textarea::make('comment')
+            ->label(TranslatedText::of('admin/announcements.actions.review_comment'))
+            ->required($isRequired)
+            ->maxLength(self::REVIEW_COMMENT_MAX_LENGTH)
+            ->rows(4);
+    }
 
-        return $authenticatedUser;
+    /**
+     * Run a review step through the service: a step the announcement no longer allows shows the action's failure
+     * notification, and either way the record reloads so the page shows its current status.
+     *
+     * @param  Closure(): mixed  $transition
+     */
+    private static function runReviewTransition(Action $action, Announcement $announcement, Closure $transition): void
+    {
+        try {
+            $transition();
+        } catch (LogicException) {
+            $announcement->refresh();
+            $action->failure();
+
+            return;
+        }
+
+        $announcement->refresh();
+        $action->success();
     }
 
     /**

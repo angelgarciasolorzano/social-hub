@@ -8,12 +8,12 @@ use App\Modules\ActivityLog\Models\ActivityLog;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Concerns\DescribesActivityLogParties;
+use App\Modules\Admin\Filament\Concerns\ReadsDateState;
 use App\Modules\Admin\Filament\Resources\Roles\Pages\RolePermissionMatrix;
 use App\Modules\Admin\Filament\Resources\Roles\RoleResource;
 use App\Modules\Admin\Models\Role;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
-use DateTimeInterface;
 use Filament\Actions\BulkAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
@@ -34,6 +34,7 @@ use WeakMap;
 class RolesTable
 {
     use DescribesActivityLogParties;
+    use ReadsDateState;
 
     /**
      * Alias of each role's latest change date, selected with the roles.
@@ -387,8 +388,8 @@ class RolesTable
      */
     private static function filterByLastChangeDate(Builder $query, array $data): Builder
     {
-        $changedFrom = self::filterDate($data['last_changed_from'] ?? null);
-        $changedUntil = self::filterDate($data['last_changed_until'] ?? null);
+        $changedFrom = self::dateFrom($data['last_changed_from'] ?? null);
+        $changedUntil = self::dateFrom($data['last_changed_until'] ?? null);
 
         if ($changedFrom instanceof CarbonImmutable) {
             self::whereLastChangeDate($query, '>=', $changedFrom->startOfDay());
@@ -416,15 +417,6 @@ class RolesTable
                 ->selectRaw('max(created_at)')
                 ->mergeWheres($builder->wheres, $builder->getRawBindings()['where']);
         }, $operator, $date->toDateTimeString());
-    }
-
-    private static function filterDate(mixed $date): ?CarbonImmutable
-    {
-        if ($date instanceof DateTimeInterface) {
-            return CarbonImmutable::instance($date);
-        }
-
-        return \is_string($date) && $date !== '' ? CarbonImmutable::parse($date) : null;
     }
 
     private static function typeLabel(Role $role): string

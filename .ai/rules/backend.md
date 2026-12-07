@@ -42,6 +42,12 @@ For finite domain values represented by a backed enum, type Laravel Data propert
 ## Preserve Filament resource directory conventions
 For code under app/Modules/Admin/Filament, keep Filament's generated resource layout beneath the module root: place each resource in a directory named for its plural model (for example, Resources/Users/UserResource.php) and keep resource pages under that directory's Pages folder. When using Filament generators with custom namespaces, preserve this per-resource hierarchy.
 
+## Place a Filament concern by who uses it
+A trait that only one Filament resource's classes use (its table, form, infolist, pages, actions or widgets) lives in that resource's `Resources/<PluralModel>/Concerns/`, namespaced with it. A trait used by several resources lives in `app/Modules/Admin/Filament/Concerns/`. When a second resource starts using a resource's trait, move it to the shared folder in the same change.
+
+Correct: `Resources/Announcements/Concerns/DescribesAnnouncementPresentation.php`, `Filament/Concerns/ReadsDateState.php` (announcements, roles and users).
+Wrong: `Filament/Concerns/DescribesAnnouncementPresentation.php` for a trait only the announcement resource uses, or a copy of the same private method in the table and the form.
+
 ## Keep Filament component declarations in native methods
 Across all Filament classes, keep concise component declarations in the framework-provided method so Filament's native structure stays visible. For example, declare StatsOverviewWidget Stat::make() entries directly in getStats(). Extract substantial or reusable queries and calculations into private methods; avoid one wrapper method per individual component.
 

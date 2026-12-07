@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Announcements\Actions;
 
-use App\Modules\Admin\Filament\Concerns\SupportsAnnouncementReviewActions;
+use App\Modules\Admin\Filament\Resources\Announcements\Concerns\SupportsAnnouncementReviewActions;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Services\AnnouncementService;
 use App\Support\Translation\TranslatedText;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
-use LogicException;
 
 class SubmitAnnouncementForReviewAction
 {
@@ -34,17 +33,7 @@ class SubmitAnnouncementForReviewAction
                 $user = self::reviewAdministrator();
                 Gate::forUser($user)->authorize('submit', $record);
 
-                try {
-                    $announcementService->submitForReview($record, $user);
-                } catch (LogicException) {
-                    $record->refresh();
-                    $action->failure();
-
-                    return;
-                }
-
-                $record->refresh();
-                $action->success();
+                self::runReviewTransition($action, $record, fn (): Announcement => $announcementService->submitForReview($record, $user));
             });
     }
 }
