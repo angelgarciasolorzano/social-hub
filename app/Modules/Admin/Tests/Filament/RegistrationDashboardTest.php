@@ -17,9 +17,10 @@ beforeEach(function (): void {
     AdminFilamentTestContext::configure($testCase);
 });
 
-it('discovers the registration widgets through the existing admin panel discovery', function (): void {
+it('discovers the registrations chart but leaves the registration summary to the users pages', function (): void {
     expect(AdminFilamentTestContext::adminPanel()->getWidgets())
-        ->toContain(RegistrationsChart::class, RegistrationSummaryWidget::class);
+        ->toContain(RegistrationsChart::class)
+        ->not->toContain(RegistrationSummaryWidget::class);
 });
 
 it('renders both registration widgets for dashboard readers', function (): void {

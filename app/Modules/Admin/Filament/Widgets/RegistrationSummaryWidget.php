@@ -16,9 +16,16 @@ use Illuminate\Support\Number;
 use Override;
 use UnexpectedValueException;
 
+/**
+ * The accounts and pending verifications of the users section. The dashboard shows the accounts card among its key
+ * indicators, so the panel does not discover this widget: the users pages register it.
+ */
 class RegistrationSummaryWidget extends StatsOverviewWidget
 {
     use ReadsAggregateCounts;
+
+    #[Override]
+    protected static bool $isDiscovered = false;
 
     public bool $showPendingVerification = false;
 
