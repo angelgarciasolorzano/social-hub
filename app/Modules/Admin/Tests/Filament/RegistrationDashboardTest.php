@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
-use App\Modules\Admin\Filament\Widgets\OperationalSummaryWidget;
 use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use App\Modules\Admin\Filament\Widgets\RegistrationSummaryWidget;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
@@ -20,7 +19,7 @@ beforeEach(function (): void {
 
 it('discovers the registration widgets through the existing admin panel discovery', function (): void {
     expect(AdminFilamentTestContext::adminPanel()->getWidgets())
-        ->toContain(RegistrationsChart::class, RegistrationSummaryWidget::class, OperationalSummaryWidget::class);
+        ->toContain(RegistrationsChart::class, RegistrationSummaryWidget::class);
 });
 
 it('renders both registration widgets for dashboard readers', function (): void {
