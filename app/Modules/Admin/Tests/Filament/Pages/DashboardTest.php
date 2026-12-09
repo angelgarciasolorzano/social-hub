@@ -30,6 +30,8 @@ use App\User\Enums\AccountStatus;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Dashboard as BaseDashboard;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Livewire as LivewireComponent;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
 use Filament\Widgets\Widget;
@@ -61,7 +63,8 @@ function actingAsFullDashboardAdministrator(TestCase $testCase): User
 }
 
 /**
- * The dashboard widgets the signed-in administrator sees, in the order of the page, with their column span.
+ * The dashboard widgets the signed-in administrator sees, in the order of the page, each mounted, with its column
+ * span.
  *
  * @return array<class-string<Widget>, int|string|array<string, int|string|null>>
  */
@@ -84,6 +87,43 @@ function visibleDashboardWidgets(): array
     }
 
     return $widgets;
+}
+
+/**
+ * The layout of the dashboard for the signed-in administrator, read from the page's schema: the widgets of the
+ * full-width rows, then each column with its span and its widgets.
+ *
+ * @return list<string|array{span: array<string, int|string|null>|int|string|null, widgets: list<string>}>
+ */
+function dashboardLayout(): array
+{
+    $dashboard = Livewire::test(Dashboard::class)->instance();
+
+    throw_unless($dashboard instanceof Dashboard, LogicException::class, 'The dashboard must mount.');
+
+    $pageGrid = collect($dashboard->getSchema('content')?->getComponents() ?? [])
+        ->first(static fn (mixed $component): bool => $component instanceof Grid);
+
+    throw_unless($pageGrid instanceof Grid, LogicException::class, 'The dashboard must lay its widgets out on a grid.');
+
+    $widgetClass = static function (mixed $component): string {
+        throw_unless($component instanceof LivewireComponent, LogicException::class, 'A dashboard cell must be a widget or a column.');
+
+        return $component->getComponent();
+    };
+
+    $layout = [];
+
+    foreach ($pageGrid->getChildSchema()?->getComponents() ?? [] as $component) {
+        $layout[] = $component instanceof Grid
+            ? [
+                'span' => $component->getColumnSpan(),
+                'widgets' => array_values(array_map($widgetClass, $component->getChildSchema()?->getComponents() ?? [])),
+            ]
+            : $widgetClass($component);
+    }
+
+    return $layout;
 }
 
 /**
@@ -163,31 +203,52 @@ it('keeps denying the dashboard to users without panel access', function (): voi
         ->assertForbidden();
 });
 
-it('shows every widget in its row to an administrator who may see everything', function (): void {
+it('lays the full-width rows out first and the main and side columns under them for a full administrator', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
     actingAsFullDashboardAdministrator($testCase);
 
-    expect(visibleDashboardWidgets())->toBe([
-        KeyIndicatorsWidget::class => 'full',
-        ContentActivityChart::class => 'full',
-        RegistrationsChart::class => ['md' => 2, 'xl' => 2],
-        AccountStatusChart::class => ['md' => 2, 'xl' => 1],
-        RecentActivityTable::class => ['md' => 2, 'xl' => 2],
-        NeedsAttentionWidget::class => ['md' => 2, 'xl' => 1],
-        RunningAnnouncementsTable::class => ['md' => 2, 'xl' => 2],
-        FriendshipsOverviewWidget::class => ['md' => 2, 'xl' => 1],
-    ]);
+    expect(dashboardLayout())->toBe([
+        KeyIndicatorsWidget::class,
+        ContentActivityChart::class,
+        [
+            'span' => ['default' => 'full', 'xl' => 2],
+            'widgets' => [RegistrationsChart::class, RecentActivityTable::class, RunningAnnouncementsTable::class],
+        ],
+        [
+            'span' => ['default' => 'full', 'xl' => 1],
+            'widgets' => [AccountStatusChart::class, NeedsAttentionWidget::class, FriendshipsOverviewWidget::class],
+        ],
+    ])
+        ->and(array_values(array_unique(visibleDashboardWidgets(), SORT_REGULAR)))->toBe(['full']);
 });
 
-it('gives a dashboard reader the key indicators and the registrations chart, each on its whole row', function (): void {
+it('gives the main column the whole width to a dashboard reader, who sees no side widget', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
     $testCase->actingAs(RegistrationDashboardTestData::createDashboardReader(), 'admin');
 
-    expect(visibleDashboardWidgets())->toBe([
-        KeyIndicatorsWidget::class => 'full',
-        RegistrationsChart::class => 'full',
+    expect(dashboardLayout())->toBe([
+        KeyIndicatorsWidget::class,
+        [
+            'span' => ['default' => 'full', 'xl' => 'full'],
+            'widgets' => [RegistrationsChart::class],
+        ],
+    ]);
+});
+
+it('gives the side column the whole width to an administrator who sees no main widget', function (): void {
+    $authenticatedUser = createUser();
+    $authenticatedUser->assignRole(AdminRole::Admin->value);
+    $authenticatedUser->givePermissionTo(AdminPermission::AdminUsersFriendships->value);
+
+    $this->actingAs($authenticatedUser, 'admin');
+
+    expect(dashboardLayout())->toBe([
+        [
+            'span' => ['default' => 'full', 'xl' => 'full'],
+            'widgets' => [FriendshipsOverviewWidget::class],
+        ],
     ]);
 });
 

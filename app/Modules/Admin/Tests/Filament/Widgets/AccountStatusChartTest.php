@@ -97,21 +97,14 @@ it('reads every slice in a single query', function (): void {
     expect(DB::getQueryLog())->toHaveCount(1);
 });
 
-it('shares the third row with the registrations chart when the administrator may see both', function (): void {
-    /** @var TestCase $testCase */
-    $testCase = $this;
-    actingAsAccountStatusAdministrator($testCase, AdminPermission::AdminUsersViewAny, AdminPermission::AdminDashboardView);
-
-    expect(AccountStatusChart::getSort())->toBe(4)
-        ->and(mountedAccountStatusChart()->getColumnSpan())->toBe(['md' => 2, 'xl' => 1]);
-});
-
-it('takes the whole row when the administrator may not see the registrations chart', function (): void {
+it('sits fourth on the dashboard, in the side column, filling it', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
     actingAsAccountStatusAdministrator($testCase, AdminPermission::AdminUsersViewAny);
 
-    expect(mountedAccountStatusChart()->getColumnSpan())->toBe('full');
+    expect(AccountStatusChart::getSort())->toBe(4)
+        ->and(AccountStatusChart::getDashboardColumn())->toBe('side')
+        ->and(mountedAccountStatusChart()->getColumnSpan())->toBe('full');
 });
 
 it('forbids the chart to an administrator who may not list users', function (): void {
