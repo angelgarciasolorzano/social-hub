@@ -6,11 +6,11 @@ namespace App\Modules\Announcement\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Models\AnnouncementClick;
 use App\User\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
-use Illuminate\Support\Facades\DB;
 
 class AnnouncementClickController extends Controller
 {
@@ -32,7 +32,7 @@ class AnnouncementClickController extends Controller
     {
         $user = $this->authenticatedUser($request);
 
-        DB::table('announcement_clicks')->insertOrIgnore([
+        AnnouncementClick::query()->insertOrIgnore([
             'announcement_id' => $announcement->id,
             'user_id' => $user->id,
             'created_at' => now(),
