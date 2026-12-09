@@ -616,6 +616,161 @@
       "filesToDelete": [],
       "filesToMove": [],
       "group": "Navegador, documentación y gates"
+    },
+    {
+      "id": "TASK-016",
+      "title": "Modelos pivot `AnnouncementClick` y `AnnouncementDismissal`",
+      "description": "Crear en `Models/` dos modelos que extienden `Pivot`: `AnnouncementClick` (tabla `announcement_clicks`) y `AnnouncementDismissal` (tabla `announcement_dismissals`), sin `updated_at` (un pivot toma la columna de su modelo padre, así que `setUpdatedAt()` no hace nada), con `created_at` como `immutable_datetime`, relaciones `announcement()` y `user()` y el docblock de propiedades. Rector pone la tabla en `#[Table]` y exige `HasFactory`, así que cada modelo tiene su factory (`AnnouncementClickFactory`, `AnnouncementDismissalFactory`). `clickedBy()` y `dismissedBy()` de `Announcement` reciben la clase del pivot (`belongsToMany(User::class, AnnouncementClick::class)`), que aplica `using()` y lee la tabla del modelo. Regenerar `composer ide-helper` y pasar Pint. Nota: por Rector y las factories, esta tarea acabó tocando más de 3 archivos (modelos, factories, `Announcement`, `AnnouncementFactory` y `AnnouncementModelTest`).",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-015"
+      ],
+      "filesToCreate": [
+        "app/Modules/Announcement/Models/AnnouncementClick.php",
+        "app/Modules/Announcement/Models/AnnouncementDismissal.php"
+      ],
+      "filesToModify": [
+        "app/Modules/Announcement/Models/Announcement.php"
+      ],
+      "acceptanceCriteria": [
+        "`$announcement->clickedBy` y `dismissedBy` devuelven los mismos usuarios que antes, y su `pivot` es una instancia del modelo nuevo con `created_at` como `CarbonImmutable`.",
+        "Borde: las pruebas actuales del modelo, de la migración y del cascade siguen pasando sin cambios."
+      ],
+      "validateCommand": "vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Announcement/Models && php artisan test --compact app/Modules/Announcement/Tests/Models app/Modules/Announcement/Tests/Database",
+      "writeScope": [
+        "app/Modules/Announcement/Models/AnnouncementClick.php",
+        "app/Modules/Announcement/Models/AnnouncementDismissal.php",
+        "app/Modules/Announcement/Models/Announcement.php"
+      ],
+      "review": "claude",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "group": "Modelos pivot"
+    },
+    {
+      "id": "TASK-017",
+      "title": "Los controladores guardan con los modelos",
+      "description": "`AnnouncementClickController` y `AnnouncementDismissalController` cambian `DB::table(...)->insertOrIgnore` por `AnnouncementClick::query()->insertOrIgnore` y `AnnouncementDismissal::query()->insertOrIgnore`. La regla de una sola fila por usuario sigue en la clave única.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-016"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Announcement/Controllers/AnnouncementClickController.php",
+        "app/Modules/Announcement/Controllers/AnnouncementDismissalController.php"
+      ],
+      "acceptanceCriteria": [
+        "Las pruebas de `Crud/` (clic y cierre) pasan sin cambios: 200, un solo registro al repetir, 401, 403, 404 y 429.",
+        "Falla: ningún controlador usa ya `DB::table` sobre estas tablas."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Announcement/Tests/Crud",
+      "writeScope": [
+        "app/Modules/Announcement/Controllers/AnnouncementClickController.php",
+        "app/Modules/Announcement/Controllers/AnnouncementDismissalController.php"
+      ],
+      "review": "claude",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "group": "Modelos pivot"
+    },
+    {
+      "id": "TASK-018",
+      "title": "Los widgets consultan con los modelos",
+      "description": "`AnnouncementPerformanceOverview` (`clickQuery()` y `dismissalQuery()`) y `AnnouncementsOverview` (estadísticas y gráficas semanales) usan `AnnouncementClick::query()` y `AnnouncementDismissal::query()`, con `whereBelongsTo($announcement)` donde filtran por anuncio. `BuildsDailyActivityCharts` ya acepta un builder de Eloquent.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-016"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementPerformanceOverview.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementsOverview.php"
+      ],
+      "acceptanceCriteria": [
+        "Las pruebas de los dos widgets pasan sin cambios: valores, descripciones y gráficas iguales.",
+        "Falla: ningún widget usa ya `DB::table` sobre estas tablas."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Widgets",
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementPerformanceOverview.php",
+        "app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementsOverview.php"
+      ],
+      "review": "claude",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "group": "Modelos pivot"
+    },
+    {
+      "id": "TASK-019",
+      "title": "Las pruebas y sus ayudas usan los modelos",
+      "description": "`AnnouncementSeederTest`, `AnnouncementTestData::recordDismissal()` y `AnnouncementBrowserTest` consultan o escriben con los modelos en vez de `DB::table`. Las pruebas de migraciones siguen con `DB::table`, porque prueban el esquema.",
+      "type": "refactor",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-016"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Announcement/Tests/Seeders/AnnouncementSeederTest.php",
+        "app/Modules/Announcement/Tests/Support/AnnouncementTestData.php",
+        "app/Modules/Announcement/Tests/Browser/AnnouncementBrowserTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Las pruebas del seeder, del navegador y las que usan `recordDismissal()` pasan con los mismos casos.",
+        "Borde: las pruebas de migraciones siguen usando `DB::table` y no cambian."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Announcement/Tests/Seeders && composer test:browser",
+      "writeScope": [
+        "app/Modules/Announcement/Tests/Seeders/AnnouncementSeederTest.php",
+        "app/Modules/Announcement/Tests/Support/AnnouncementTestData.php",
+        "app/Modules/Announcement/Tests/Browser/AnnouncementBrowserTest.php"
+      ],
+      "review": "claude",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "group": "Modelos pivot"
+    },
+    {
+      "id": "TASK-020",
+      "title": "Documentación y gates de los modelos pivot",
+      "description": "Nombrar `AnnouncementClick` y `AnnouncementDismissal` en Persistence de `announcement.md`, y volver a correr los gates de TASK-015, con `composer doctor` al final.",
+      "type": "docs",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "general-purpose",
+      "dependsOn": [
+        "TASK-017",
+        "TASK-018",
+        "TASK-019"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "docs/architecture/modules/announcement.md"
+      ],
+      "acceptanceCriteria": [
+        "La documentación nombra los dos modelos y dice que las relaciones los usan.",
+        "Falla: todos los gates pasan y `composer doctor` es lo último que se corre."
+      ],
+      "validateCommand": "composer rector-clear-cache && composer rector-dry && composer phpstan && composer test && composer doctor",
+      "writeScope": [
+        "docs/architecture/modules/announcement.md"
+      ],
+      "review": "claude",
+      "filesToDelete": [],
+      "filesToMove": [],
+      "group": "Modelos pivot"
     }
   ],
   "dependencies": {
@@ -669,10 +824,27 @@
     "TASK-015": [
       "TASK-013",
       "TASK-014"
+    ],
+    "TASK-016": [
+      "TASK-015"
+    ],
+    "TASK-017": [
+      "TASK-016"
+    ],
+    "TASK-018": [
+      "TASK-016"
+    ],
+    "TASK-019": [
+      "TASK-016"
+    ],
+    "TASK-020": [
+      "TASK-017",
+      "TASK-018",
+      "TASK-019"
     ]
   },
   "executionSummary": {
-    "taskCount": 15,
+    "taskCount": 20,
     "layers": {
       "L0": [
         "TASK-001",
@@ -700,6 +872,17 @@
       ],
       "L5": [
         "TASK-015"
+      ],
+      "L6": [
+        "TASK-016"
+      ],
+      "L7": [
+        "TASK-017",
+        "TASK-018",
+        "TASK-019"
+      ],
+      "L8": [
+        "TASK-020"
       ]
     },
     "criticalPath": [
@@ -708,7 +891,10 @@
       "TASK-005",
       "TASK-006",
       "TASK-013",
-      "TASK-015"
+      "TASK-015",
+      "TASK-016",
+      "TASK-017",
+      "TASK-020"
     ]
   }
 }

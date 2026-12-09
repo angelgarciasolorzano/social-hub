@@ -10,6 +10,8 @@ use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Models\AnnouncementClick;
+use App\Modules\Announcement\Models\AnnouncementDismissal;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
@@ -265,7 +267,9 @@ class AnnouncementFactory extends Factory
      * Attach each user once to a relation of the announcement, with a date between its start and now, or its end
      * when it already ended.
      *
-     * @param  BelongsToMany<User, Announcement>  $belongsToMany
+     * @template TPivot of AnnouncementClick|AnnouncementDismissal
+     *
+     * @param  BelongsToMany<User, Announcement, TPivot>  $belongsToMany
      * @param  list<User>  $users
      */
     private function recordUsersOn(Announcement $announcement, BelongsToMany $belongsToMany, array $users): void

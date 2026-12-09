@@ -318,22 +318,22 @@ class Announcement extends Model implements HasMedia
     /**
      * Get the users who clicked the announcement's button; only the first click of each user is kept.
      *
-     * @return BelongsToMany<User, $this>
+     * @return BelongsToMany<User, $this, AnnouncementClick>
      */
     public function clickedBy(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'announcement_clicks')
+        return $this->belongsToMany(User::class, AnnouncementClick::class)
             ->withPivot('created_at');
     }
 
     /**
      * Get the users who dismissed the announcement.
      *
-     * @return BelongsToMany<User, $this>
+     * @return BelongsToMany<User, $this, AnnouncementDismissal>
      */
     public function dismissedBy(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'announcement_dismissals')
+        return $this->belongsToMany(User::class, AnnouncementDismissal::class)
             ->withPivot('created_at');
     }
 

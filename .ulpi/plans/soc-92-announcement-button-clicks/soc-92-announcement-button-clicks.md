@@ -383,6 +383,109 @@ Solo escribe si Rector o Pint corrigen algo.
 
 **validateCommand:** `composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build && npm run build:ssr && php artisan test --compact app/Modules/Announcement/Tests app/Modules/Admin/Tests/Filament/Resources/Announcements app/Modules/Admin/Tests/Translations && composer test:browser && composer doctor`
 
+### Modelos pivot
+
+### TASK-016: Modelos pivot `AnnouncementClick` y `AnnouncementDismissal`
+
+Crear en `Models/` dos modelos que extienden `Pivot`: `AnnouncementClick` (tabla `announcement_clicks`) y `AnnouncementDismissal` (tabla `announcement_dismissals`), sin `updated_at` (un pivot toma la columna de su modelo padre, así que `setUpdatedAt()` no hace nada), con `created_at` como `immutable_datetime`, relaciones `announcement()` y `user()` y el docblock de propiedades. Rector pone la tabla en `#[Table]` y exige `HasFactory`, así que cada modelo tiene su factory (`AnnouncementClickFactory`, `AnnouncementDismissalFactory`). `clickedBy()` y `dismissedBy()` de `Announcement` reciben la clase del pivot (`belongsToMany(User::class, AnnouncementClick::class)`), que aplica `using()` y lee la tabla del modelo. Regenerar `composer ide-helper` y pasar Pint. Nota: por Rector y las factories, esta tarea acabó tocando más de 3 archivos (modelos, factories, `Announcement`, `AnnouncementFactory` y `AnnouncementModelTest`).
+
+**Type:** refactor · **Effort:** S · **Agent:** `laravel-senior-engineer` · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-015
+
+**Acceptance Criteria:**
+
+1. `$announcement->clickedBy` y `dismissedBy` devuelven los mismos usuarios que antes, y su `pivot` es una instancia del modelo nuevo con `created_at` como `CarbonImmutable`.
+2. Borde: las pruebas actuales del modelo, de la migración y del cascade siguen pasando sin cambios.
+
+**writeScope:**
+
+- `app/Modules/Announcement/Models/AnnouncementClick.php`
+- `app/Modules/Announcement/Models/AnnouncementDismissal.php`
+- `app/Modules/Announcement/Models/Announcement.php`
+
+**validateCommand:** `vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Announcement/Models && php artisan test --compact app/Modules/Announcement/Tests/Models app/Modules/Announcement/Tests/Database`
+
+### TASK-017: Los controladores guardan con los modelos
+
+`AnnouncementClickController` y `AnnouncementDismissalController` cambian `DB::table(...)->insertOrIgnore` por `AnnouncementClick::query()->insertOrIgnore` y `AnnouncementDismissal::query()->insertOrIgnore`. La regla de una sola fila por usuario sigue en la clave única.
+
+**Type:** refactor · **Effort:** S · **Agent:** `laravel-senior-engineer` · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-016
+
+**Acceptance Criteria:**
+
+1. Las pruebas de `Crud/` (clic y cierre) pasan sin cambios: 200, un solo registro al repetir, 401, 403, 404 y 429.
+2. Falla: ningún controlador usa ya `DB::table` sobre estas tablas.
+
+**writeScope:**
+
+- `app/Modules/Announcement/Controllers/AnnouncementClickController.php`
+- `app/Modules/Announcement/Controllers/AnnouncementDismissalController.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Announcement/Tests/Crud`
+
+### TASK-018: Los widgets consultan con los modelos
+
+`AnnouncementPerformanceOverview` (`clickQuery()` y `dismissalQuery()`) y `AnnouncementsOverview` (estadísticas y gráficas semanales) usan `AnnouncementClick::query()` y `AnnouncementDismissal::query()`, con `whereBelongsTo($announcement)` donde filtran por anuncio. `BuildsDailyActivityCharts` ya acepta un builder de Eloquent.
+
+**Type:** refactor · **Effort:** S · **Agent:** `laravel-senior-engineer` · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-016
+
+**Acceptance Criteria:**
+
+1. Las pruebas de los dos widgets pasan sin cambios: valores, descripciones y gráficas iguales.
+2. Falla: ningún widget usa ya `DB::table` sobre estas tablas.
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementPerformanceOverview.php`
+- `app/Modules/Admin/Filament/Resources/Announcements/Widgets/AnnouncementsOverview.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Announcements/Widgets`
+
+### TASK-019: Las pruebas y sus ayudas usan los modelos
+
+`AnnouncementSeederTest`, `AnnouncementTestData::recordDismissal()` y `AnnouncementBrowserTest` consultan o escriben con los modelos en vez de `DB::table`. Las pruebas de migraciones siguen con `DB::table`, porque prueban el esquema.
+
+**Type:** refactor · **Effort:** S · **Agent:** `laravel-senior-engineer` · **Priority:** P3 · **Review:** claude
+
+**Depends on:** TASK-016
+
+**Acceptance Criteria:**
+
+1. Las pruebas del seeder, del navegador y las que usan `recordDismissal()` pasan con los mismos casos.
+2. Borde: las pruebas de migraciones siguen usando `DB::table` y no cambian.
+
+**writeScope:**
+
+- `app/Modules/Announcement/Tests/Seeders/AnnouncementSeederTest.php`
+- `app/Modules/Announcement/Tests/Support/AnnouncementTestData.php`
+- `app/Modules/Announcement/Tests/Browser/AnnouncementBrowserTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Announcement/Tests/Seeders && composer test:browser`
+
+### TASK-020: Documentación y gates de los modelos pivot
+
+Nombrar `AnnouncementClick` y `AnnouncementDismissal` en Persistence de `announcement.md`, y volver a correr los gates de TASK-015, con `composer doctor` al final.
+
+**Type:** docs · **Effort:** S · **Agent:** `general-purpose` · **Priority:** P3 · **Review:** claude
+
+**Depends on:** TASK-017, TASK-018, TASK-019
+
+**Acceptance Criteria:**
+
+1. La documentación nombra los dos modelos y dice que las relaciones los usan.
+2. Falla: todos los gates pasan y `composer doctor` es lo último que se corre.
+
+**writeScope:**
+
+- `docs/architecture/modules/announcement.md`
+
+**validateCommand:** `composer rector-clear-cache && composer rector-dry && composer phpstan && composer test && composer doctor`
+
 ## Failure Modes
 
 - **La visita de Inertia cancela la petición del clic** — Las visitas de Inertia no descargan la página, así que la petición de `http.getClient()` termina. TASK-013 lo comprueba en el navegador.
@@ -409,8 +512,8 @@ Si la ejecución para a mitad: con TASK-001 a TASK-006 los clics ya se registran
 
 ## Execution Summary
 
-- **Tareas:** 15
-- **Ruta crítica:** TASK-001 → TASK-004 → TASK-005 → TASK-006 → TASK-013 → TASK-015
+- **Tareas:** 20
+- **Ruta crítica:** TASK-001 → TASK-004 → TASK-005 → TASK-006 → TASK-013 → TASK-015 → TASK-016 → TASK-017 → TASK-020
 - **Capas:**
   - L0: TASK-001, TASK-003, TASK-009
   - L1: TASK-002, TASK-004
@@ -418,6 +521,9 @@ Si la ejecución para a mitad: con TASK-001 a TASK-006 los clics ya se registran
   - L3: TASK-006, TASK-008, TASK-010, TASK-011, TASK-012
   - L4: TASK-013, TASK-014
   - L5: TASK-015
+  - L6: TASK-016
+  - L7: TASK-017, TASK-018, TASK-019
+  - L8: TASK-020
 
 ## Task Dependencies
 
@@ -438,3 +544,8 @@ Si la ejecución para a mitad: con TASK-001 a TASK-006 los clics ya se registran
 | TASK-013 | TASK-004, TASK-006 |
 | TASK-014 | TASK-006, TASK-008, TASK-010, TASK-011, TASK-012 |
 | TASK-015 | TASK-013, TASK-014 |
+| TASK-016 | TASK-015 |
+| TASK-017 | TASK-016 |
+| TASK-018 | TASK-016 |
+| TASK-019 | TASK-016 |
+| TASK-020 | TASK-017, TASK-018, TASK-019 |
