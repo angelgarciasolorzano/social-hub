@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Widgets;
 
 use App\Modules\Admin\Filament\Concerns\BuildsChartDateRanges;
+use App\Modules\Admin\Filament\Concerns\HasDashboardHeadingIcon;
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Like\Models\Like;
 use App\Modules\Post\Models\Post;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
+use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\HtmlString;
 use Override;
 
 /**
@@ -24,6 +27,7 @@ use Override;
 class ContentActivityChart extends ChartWidget
 {
     use BuildsChartDateRanges;
+    use HasDashboardHeadingIcon;
 
     /**
      * The line color of each dataset.
@@ -50,9 +54,12 @@ class ContentActivityChart extends ChartWidget
     protected ?string $pollingInterval = null;
 
     #[Override]
-    public function getHeading(): string
+    public function getHeading(): HtmlString
     {
-        return TranslatedText::of('admin/dashboard.content_activity_chart.heading');
+        return self::dashboardHeading(
+            TranslatedText::of('admin/dashboard.content_activity_chart.heading'),
+            Heroicon::OutlinedPresentationChartLine,
+        );
     }
 
     #[Override]
