@@ -9,6 +9,7 @@ use App\Modules\Admin\Filament\Widgets\FriendshipsOverviewWidget;
 use App\Modules\Admin\Filament\Widgets\NeedsAttentionWidget;
 use App\Modules\Admin\Filament\Widgets\RecentActivityTable;
 use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
+use App\Modules\Admin\Filament\Widgets\RunningAnnouncementsTable;
 use Filament\Widgets\Widget;
 use LogicException;
 
@@ -34,8 +35,8 @@ trait FillsDashboardRows
         AccountStatusChart::class => ['sort' => 4, 'columns' => 1, 'partner' => RegistrationsChart::class],
         RecentActivityTable::class => ['sort' => 5, 'columns' => 2, 'partner' => NeedsAttentionWidget::class],
         NeedsAttentionWidget::class => ['sort' => 6, 'columns' => 1, 'partner' => RecentActivityTable::class],
-        'App\\Modules\\Admin\\Filament\\Widgets\\RunningAnnouncementsTable' => ['sort' => 7, 'columns' => 2, 'partner' => FriendshipsOverviewWidget::class],
-        FriendshipsOverviewWidget::class => ['sort' => 8, 'columns' => 1, 'partner' => 'App\\Modules\\Admin\\Filament\\Widgets\\RunningAnnouncementsTable'],
+        RunningAnnouncementsTable::class => ['sort' => 7, 'columns' => 2, 'partner' => FriendshipsOverviewWidget::class],
+        FriendshipsOverviewWidget::class => ['sort' => 8, 'columns' => 1, 'partner' => RunningAnnouncementsTable::class],
     ];
 
     public static function getSort(): int

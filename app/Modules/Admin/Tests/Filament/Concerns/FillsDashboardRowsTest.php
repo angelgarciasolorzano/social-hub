@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-use App\Modules\Admin\Filament\Widgets\AccountStatusChart;
-use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
-use App\Modules\Admin\Filament\Widgets\FriendshipsOverviewWidget;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
+use App\Modules\Admin\Filament\Widgets\AccountStatusChart;
+use App\Modules\Admin\Filament\Widgets\FriendshipsOverviewWidget;
+use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
+use App\Modules\Admin\Filament\Widgets\RunningAnnouncementsTable;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\User\Models\User;
 use Filament\Widgets\Widget;
@@ -97,7 +98,7 @@ it('gives the wide widget two columns next to a narrow widget the administrator 
     $testCase = $this;
     actingAsDashboardAdministrator($testCase, AdminPermission::AdminUsersFriendships);
 
-    expect(dashboardColumnSpanOf('App\\Modules\\Admin\\Filament\\Widgets\\RunningAnnouncementsTable'))->toBe(['md' => 2, 'xl' => 2]);
+    expect(dashboardColumnSpanOf(RunningAnnouncementsTable::class))->toBe(['md' => 2, 'xl' => 2]);
 });
 
 it('gives the whole row to a widget whose partner the administrator cannot see', function (): void {
@@ -106,7 +107,7 @@ it('gives the whole row to a widget whose partner the administrator cannot see',
     actingAsDashboardAdministrator($testCase);
 
     expect(dashboardColumnSpanOf(AccountStatusChart::class))->toBe('full')
-        ->and(dashboardColumnSpanOf('App\\Modules\\Admin\\Filament\\Widgets\\RunningAnnouncementsTable'))->toBe('full');
+        ->and(dashboardColumnSpanOf(RunningAnnouncementsTable::class))->toBe('full');
 });
 
 it('gives the whole row to a widget whose partner does not exist', function (): void {
