@@ -14,6 +14,7 @@ use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Post\Database\Factories\PostFactory;
 use App\User\Models\User;
 use Filament\Actions\Action;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -148,4 +149,11 @@ it('forbids the table to an administrator who may not read the activity log', fu
     actingAsRecentActivityAdministrator($testCase, AdminPermission::AdminDashboardView);
 
     Livewire::test(RecentActivityTable::class)->assertForbidden();
+});
+
+it('marks each event with the icon of its log, and an unknown log with a generic one', function (): void {
+    expect(RecentActivityTable::logIcon('friendships'))->toBe(Heroicon::OutlinedUserGroup)
+        ->and(RecentActivityTable::logIcon('admin'))->toBe(Heroicon::OutlinedShieldCheck)
+        ->and(RecentActivityTable::logIcon('retired_log'))->toBe(Heroicon::OutlinedBolt)
+        ->and(RecentActivityTable::logIcon(null))->toBe(Heroicon::OutlinedBolt);
 });

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Widgets;
 
+use App\Modules\ActivityLog\Enums\ActivityLogName;
 use App\Modules\ActivityLog\Models\ActivityLog;
 use App\Modules\ActivityLog\Support\ActivityLogEventCatalog;
 use App\Modules\Admin\Filament\Concerns\DescribesActivityLogParties;
 use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
+use App\Modules\Admin\Filament\Concerns\HasDashboardHeadingIcon;
 use App\Modules\Admin\Filament\Resources\ActivityLogs\ActivityLogResource;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
@@ -27,6 +29,7 @@ class RecentActivityTable extends TableWidget
 {
     use DescribesActivityLogParties;
     use FillsDashboardRows;
+    use HasDashboardHeadingIcon;
 
     private const int EVENT_LIMIT = 10;
 
@@ -43,7 +46,10 @@ class RecentActivityTable extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading(TranslatedText::of('admin/dashboard.recent_activity.heading'))
+            ->heading(self::dashboardHeading(
+                TranslatedText::of('admin/dashboard.recent_activity.heading'),
+                Heroicon::OutlinedClipboardDocumentList,
+            ))
             ->description(TranslatedText::of('admin/dashboard.recent_activity.description'))
             ->query(fn () => ActivityLog::query()
                 ->with(['causer', 'subject'])
@@ -56,7 +62,9 @@ class RecentActivityTable extends TableWidget
                     ->dateTimeTooltip(),
                 TextColumn::make('event')
                     ->label(TranslatedText::of('admin/activity-log.table.event'))
-                    ->formatStateUsing(fn (string $state): string => ActivityLogEventCatalog::label($state)),
+                    ->formatStateUsing(fn (string $state): string => ActivityLogEventCatalog::label($state))
+                    ->icon(fn (ActivityLog $record): Heroicon => self::logIcon($record->log_name))
+                    ->iconColor('gray'),
                 TextColumn::make('causer_label')
                     ->label(TranslatedText::of('admin/activity-log.table.performed_by'))
                     ->state(fn (ActivityLog $activityLog): string => self::causerLabel($activityLog)),
@@ -75,5 +83,22 @@ class RecentActivityTable extends TableWidget
             ->emptyStateHeading(TranslatedText::of('admin/dashboard.recent_activity.empty_heading'))
             ->emptyStateDescription(TranslatedText::of('admin/dashboard.recent_activity.empty_description'))
             ->paginated(false);
+    }
+
+    /**
+     * The icon of the log an event belongs to, so the area of each event shows at a glance.
+     */
+    public static function logIcon(?string $logName): Heroicon
+    {
+        return match (ActivityLogName::tryFrom((string) $logName)) {
+            ActivityLogName::Auth => Heroicon::OutlinedKey,
+            ActivityLogName::Content => Heroicon::OutlinedDocumentText,
+            ActivityLogName::Likes => Heroicon::OutlinedHeart,
+            ActivityLogName::Friendships => Heroicon::OutlinedUserGroup,
+            ActivityLogName::TrustedDevices => Heroicon::OutlinedDevicePhoneMobile,
+            ActivityLogName::Account => Heroicon::OutlinedUserCircle,
+            ActivityLogName::Admin => Heroicon::OutlinedShieldCheck,
+            null => Heroicon::OutlinedBolt,
+        };
     }
 }

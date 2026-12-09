@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Widgets;
 
 use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
+use App\Modules\Admin\Filament\Concerns\HasDashboardHeadingIcon;
 use App\Modules\Admin\Filament\Concerns\ReadsAggregateCounts;
 use App\Support\Translation\TranslatedText;
 use App\User\Enums\AccountStatus;
 use App\User\Models\User;
+use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\HtmlString;
 use Override;
 
 /**
@@ -20,6 +23,7 @@ use Override;
 class AccountStatusChart extends ChartWidget
 {
     use FillsDashboardRows;
+    use HasDashboardHeadingIcon;
     use ReadsAggregateCounts;
 
     /**
@@ -34,9 +38,12 @@ class AccountStatusChart extends ChartWidget
     protected ?string $pollingInterval = null;
 
     #[Override]
-    public function getHeading(): string
+    public function getHeading(): HtmlString
     {
-        return TranslatedText::of('admin/dashboard.account_status_chart.heading');
+        return self::dashboardHeading(
+            TranslatedText::of('admin/dashboard.account_status_chart.heading'),
+            Heroicon::OutlinedChartPie,
+        );
     }
 
     #[Override]
