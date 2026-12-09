@@ -53,6 +53,7 @@ use Spatie\Translatable\HasTranslations;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read User|null $creator
+ * @property-read Collection<int, User> $clickedBy
  * @property-read Collection<int, User> $dismissedBy
  * @property-read Collection<int, AnnouncementReview> $reviews
  *
@@ -254,6 +255,14 @@ class Announcement extends Model implements HasMedia
     }
 
     /**
+     * Whether the announcement shows a button: a link and a label in at least one language.
+     */
+    public function hasButton(): bool
+    {
+        return $this->button_url !== null && $this->getTranslations('button_label') !== [];
+    }
+
+    /**
      * The announcements that compete with this one for its presentation, the earliest first; none once this one ended,
      * since it no longer competes with anything. See `overlappingInSlot()`.
      *
@@ -307,13 +316,24 @@ class Announcement extends Model implements HasMedia
     }
 
     /**
+     * Get the users who clicked the announcement's button; only the first click of each user is kept.
+     *
+     * @return BelongsToMany<User, $this, AnnouncementClick>
+     */
+    public function clickedBy(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, AnnouncementClick::class)
+            ->withPivot('created_at');
+    }
+
+    /**
      * Get the users who dismissed the announcement.
      *
-     * @return BelongsToMany<User, $this>
+     * @return BelongsToMany<User, $this, AnnouncementDismissal>
      */
     public function dismissedBy(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'announcement_dismissals')
+        return $this->belongsToMany(User::class, AnnouncementDismissal::class)
             ->withPivot('created_at');
     }
 

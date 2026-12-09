@@ -112,6 +112,62 @@ describe('with the announcements manager role', function (): void {
         expect($reach->getValue())->toBe('—')
             ->and($reach->getDescription())->toBe('Its audience has no users yet');
     });
+
+    it('shows the clicks on the button per day and the share of its audience that clicked it', function (): void {
+        $announcement = AnnouncementTestData::factory()->withButton()->createOne([
+            'audience' => AnnouncementAudience::Authenticated,
+            'starts_at' => '2026-06-13 09:00:00',
+            'ends_at' => '2026-06-18 12:00:00',
+        ]);
+        $otherAnnouncement = AnnouncementTestData::factory()->withButton()->createOne();
+
+        while (User::query()->count() < 4) {
+            createUser();
+        }
+
+        [$firstUser, $secondUser] = User::query()->orderBy('id')->limit(2)->get()->all();
+        $announcement->clickedBy()->attach($firstUser, ['created_at' => CarbonImmutable::parse('2026-06-13 10:00:00')]);
+        $announcement->clickedBy()->attach($secondUser, ['created_at' => CarbonImmutable::parse('2026-06-15 08:00:00')]);
+        $otherAnnouncement->clickedBy()->attach($firstUser, ['created_at' => CarbonImmutable::parse('2026-06-14 08:00:00')]);
+
+        $stats = WidgetStats::byLabel(AnnouncementPerformanceOverview::class, ['record' => $announcement]);
+
+        expect($stats['Button clicks']->getValue())->toBe(2)
+            ->and($stats['Button clicks']->getDescription())->toBe('50% of its audience clicked the button (2 of 4 users)')
+            ->and($stats['Button clicks']->getChart())->toBe([1.0, 0.0, 1.0])
+            ->and($stats['Closes']->getValue())->toBe(0)
+            ->and($stats['Reach']->getValue())->toBe('0%');
+    });
+
+    it('says when nobody clicked the button yet, also when its audience has no users', function (string $audience): void {
+        $announcement = AnnouncementTestData::factory()->withButton()->createOne(['audience' => AnnouncementAudience::from($audience)]);
+        User::query()->update(['two_factor_confirmed_at' => now()]);
+
+        $clicks = WidgetStats::byLabel(AnnouncementPerformanceOverview::class, ['record' => $announcement])['Button clicks'];
+
+        expect($clicks->getValue())->toBe(0)
+            ->and($clicks->getDescription())->toBe('Nobody has clicked the button yet');
+    })->with([
+        'an audience with users' => [AnnouncementAudience::All->value],
+        'an audience without users' => [AnnouncementAudience::WithoutTwoFactor->value],
+    ]);
+
+    it('shows no clicks for an announcement without a button or for the guest banner', function (string $presentation, string $description): void {
+        $announcement = match ($presentation) {
+            'without button' => AnnouncementTestData::factory()->createOne(),
+            'guest banner' => AnnouncementTestData::factory()->asBanner()->withButton()->createOne(),
+            default => throw new LogicException('Unknown presentation.'),
+        };
+
+        $clicks = WidgetStats::byLabel(AnnouncementPerformanceOverview::class, ['record' => $announcement])['Button clicks'];
+
+        expect($clicks->getValue())->toBe('—')
+            ->and($clicks->getDescription())->toBe($description)
+            ->and($clicks->getChart())->toBeNull();
+    })->with([
+        'an announcement without a button' => ['without button', 'It has no button'],
+        'the guest banner' => ['guest banner', 'Guest clicks are not counted'],
+    ]);
 });
 
 it('is hidden from an administrator who cannot view announcements', function (): void {

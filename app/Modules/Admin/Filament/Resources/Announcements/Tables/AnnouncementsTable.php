@@ -62,6 +62,7 @@ class AnnouncementsTable
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
                 ->with(['creator:id,name,email', 'creator.media'])
+                ->withCount('clickedBy')
                 ->with([
                     'reviews' => static function (Relation $reviewQuery): void {
                         self::constrainLatestSubmissionReview($reviewQuery);
@@ -122,6 +123,14 @@ class AnnouncementsTable
                     ->formatStateUsing(fn (AnnouncementDisplay $state): string => $state->label())
                     ->icon(fn (AnnouncementDisplay $state): Heroicon => self::displayIcon($state))
                     ->description(fn (Announcement $record): string => $record->audience->label()),
+                TextColumn::make('clicked_by_count')
+                    ->label(TranslatedText::of('admin/announcements.table.clicks'))
+                    ->state(fn (Announcement $record): ?int => $record->hasButton() ? $record->clicked_by_count : null)
+                    ->placeholder('—')
+                    ->numeric()
+                    ->alignEnd()
+                    ->sortable()
+                    ->toggleable(),
                 TextColumn::make('starts_at')
                     ->label(TranslatedText::of('admin/announcements.table.starts'))
                     ->dateTime()

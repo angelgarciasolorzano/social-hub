@@ -115,6 +115,7 @@ return [
         'ends' => 'Ends',
         'no_end_date' => 'No end date',
         'deleted_user' => 'Deleted user',
+        'clicks' => 'Clicks',
     ],
 
     'filters' => [
@@ -262,6 +263,9 @@ return [
             'dismissals' => 'Closes in 7 days',
             'dismissals_most_closed' => 'Most closed: :title',
             'dismissals_empty' => 'No user closed an announcement this week',
+            'clicks' => 'Clicks in 7 days',
+            'clicks_most_clicked' => 'Most clicked: :title',
+            'clicks_empty' => 'No user clicked an announcement button this week',
         ],
         'performance' => [
             'heading' => 'Announcement performance',
@@ -282,6 +286,11 @@ return [
             'reach_description' => ':users of :audience users in its audience closed it',
             'reach_guests' => 'Guests close it in their browser, so it is not counted',
             'reach_unavailable' => 'Its audience has no users yet',
+            'clicks' => 'Button clicks',
+            'clicks_rate' => ':rate of its audience clicked the button (:users of :audience users)',
+            'clicks_empty' => 'Nobody has clicked the button yet',
+            'clicks_no_button' => 'It has no button',
+            'clicks_guests' => 'Guest clicks are not counted',
         ],
     ],
 ];

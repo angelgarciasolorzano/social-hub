@@ -9,6 +9,8 @@ use App\Modules\Admin\Filament\Resources\Announcements\Concerns\ResolvesAnnounce
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Models\AnnouncementClick;
+use App\Modules\Announcement\Models\AnnouncementDismissal;
 use App\Modules\Announcement\Models\AnnouncementReview;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
@@ -16,7 +18,7 @@ use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Gate;
 use Override;
 
@@ -36,6 +38,8 @@ class AnnouncementsOverview extends StatsOverviewWidget
     public const int STARTING_SOON_DAYS = 7;
 
     private const int DISMISSAL_CHART_DAYS = 7;
+
+    private const int CLICK_CHART_DAYS = 7;
 
     #[Override]
     protected ?string $pollingInterval = null;
@@ -66,6 +70,7 @@ class AnnouncementsOverview extends StatsOverviewWidget
             self::canReviewAnnouncements() ? $this->pendingReviewStat() : null,
             $this->startingSoonStat(),
             $this->dismissalsStat(),
+            $this->clicksStat(),
         ]));
     }
 
@@ -161,25 +166,54 @@ class AnnouncementsOverview extends StatsOverviewWidget
         $startDate = CarbonImmutable::today()->subDays(self::DISMISSAL_CHART_DAYS - 1);
         $endDate = $startDate->addDays(self::DISMISSAL_CHART_DAYS);
 
-        $builder = DB::table('announcement_dismissals')
+        $builder = AnnouncementDismissal::query()
             ->where('created_at', '>=', $startDate)
             ->where('created_at', '<', $endDate);
 
-        $mostClosedAnnouncementId = (clone $builder)
-            ->groupBy('announcement_id')
-            ->orderByRaw('COUNT(*) DESC')
-            ->orderByDesc('announcement_id')
-            ->value('announcement_id');
-
-        $mostClosedAnnouncement = is_numeric($mostClosedAnnouncementId)
-            ? Announcement::query()->find((int) $mostClosedAnnouncementId)
-            : null;
+        $mostClosedAnnouncement = $this->mostFrequentAnnouncementIn($builder->clone()->toBase());
 
         return Stat::make(TranslatedText::of('admin/announcements.widgets.overview.dismissals'), $builder->count())
             ->description($mostClosedAnnouncement instanceof Announcement
                 ? TranslatedText::of('admin/announcements.widgets.overview.dismissals_most_closed', ['title' => $mostClosedAnnouncement->title])
                 : TranslatedText::of('admin/announcements.widgets.overview.dismissals_empty'))
-            ->chart($this->getDailyActivityChartData(DB::table('announcement_dismissals'), $startDate, $endDate, self::DISMISSAL_CHART_DAYS))
+            ->chart($this->getDailyActivityChartData(AnnouncementDismissal::query(), $startDate, $endDate, self::DISMISSAL_CHART_DAYS))
             ->color('gray');
+    }
+
+    /**
+     * How many times signed-in users clicked an announcement's button in the last days, per day, naming the most
+     * clicked one. Only the first click of each user on each announcement is kept, and guest clicks are not counted.
+     */
+    private function clicksStat(): Stat
+    {
+        $startDate = CarbonImmutable::today()->subDays(self::CLICK_CHART_DAYS - 1);
+        $endDate = $startDate->addDays(self::CLICK_CHART_DAYS);
+
+        $builder = AnnouncementClick::query()
+            ->where('created_at', '>=', $startDate)
+            ->where('created_at', '<', $endDate);
+
+        $mostClickedAnnouncement = $this->mostFrequentAnnouncementIn($builder->clone()->toBase());
+
+        return Stat::make(TranslatedText::of('admin/announcements.widgets.overview.clicks'), $builder->count())
+            ->description($mostClickedAnnouncement instanceof Announcement
+                ? TranslatedText::of('admin/announcements.widgets.overview.clicks_most_clicked', ['title' => $mostClickedAnnouncement->title])
+                : TranslatedText::of('admin/announcements.widgets.overview.clicks_empty'))
+            ->chart($this->getDailyActivityChartData(AnnouncementClick::query(), $startDate, $endDate, self::CLICK_CHART_DAYS))
+            ->color('success');
+    }
+
+    /**
+     * The announcement with the most rows in the given query of closes or clicks; on a tie, the newest one.
+     */
+    private function mostFrequentAnnouncementIn(QueryBuilder $queryBuilder): ?Announcement
+    {
+        $announcementId = $queryBuilder
+            ->groupBy('announcement_id')
+            ->orderByRaw('COUNT(*) DESC')
+            ->orderByDesc('announcement_id')
+            ->value('announcement_id');
+
+        return is_numeric($announcementId) ? Announcement::query()->find((int) $announcementId) : null;
     }
 }

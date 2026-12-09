@@ -6,15 +6,16 @@ namespace App\Modules\Announcement\Tests\Support;
 
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAdminEvent;
 use App\Modules\ActivityLog\Models\ActivityLog;
+use App\Modules\Announcement\Database\Factories\AnnouncementDismissalFactory;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Database\Factories\AnnouncementReviewFactory;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Models\AnnouncementDismissal;
 use App\Modules\Announcement\Models\AnnouncementReview;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 
 final class AnnouncementTestData
 {
@@ -76,11 +77,10 @@ final class AnnouncementTestData
      */
     public static function recordDismissal(Announcement $announcement, User $user, CarbonImmutable $closedAt): void
     {
-        DB::table('announcement_dismissals')->insert([
-            'announcement_id' => $announcement->id,
-            'user_id' => $user->id,
-            'created_at' => $closedAt,
-        ]);
+        /** @var AnnouncementDismissalFactory $announcementDismissalFactory */
+        $announcementDismissalFactory = AnnouncementDismissal::factory();
+
+        $announcementDismissalFactory->for($announcement)->for($user)->createOne(['created_at' => $closedAt]);
     }
 
     /**

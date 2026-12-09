@@ -222,3 +222,46 @@ it('denies dismissing an announcement that is not shown to the user', function (
     'scheduled' => [fn (): Announcement => AnnouncementTestData::factory()->scheduled()->createOne()],
     'for another audience' => [fn (): Announcement => AnnouncementTestData::factory()->forAudience(AnnouncementAudience::WithoutTwoFactor)->createOne()],
 ]);
+
+it('lets a user click the button of any announcement shown to them, even after closing it', function (Closure $makeAnnouncement): void {
+    $user = createUser();
+    /** @var Announcement $announcement */
+    $announcement = $makeAnnouncement();
+
+    expect(Gate::forUser($user)->allows('click', $announcement))->toBeTrue();
+
+    $announcement->dismissedBy()->attach($user, ['created_at' => now()]);
+    $announcement->clickedBy()->attach($user, ['created_at' => now()]);
+
+    expect(Gate::forUser($user)->allows('click', $announcement))->toBeTrue();
+})->with([
+    'toast' => [fn (): Announcement => AnnouncementTestData::factory()->withButton()->createOne()],
+    'card' => [fn (): Announcement => AnnouncementTestData::factory()->withButton()->asCard()->createOne()],
+    'feed card' => [fn (): Announcement => AnnouncementTestData::factory()->withButton()->asFeedCard()->createOne()],
+    'dialog' => [fn (): Announcement => AnnouncementTestData::factory()->withButton()->asDialog()->createOne()],
+]);
+
+it('denies clicking an announcement without a button', function (Closure $makeAnnouncement): void {
+    $user = createUser();
+    /** @var Announcement $announcement */
+    $announcement = $makeAnnouncement();
+
+    expect(Gate::forUser($user)->allows('click', $announcement))->toBeFalse();
+})->with([
+    'no button' => [fn (): Announcement => AnnouncementTestData::factory()->createOne()],
+    'a link without a label' => [fn (): Announcement => AnnouncementTestData::factory()->createOne(['button_url' => '/home'])],
+]);
+
+it('denies clicking an announcement that is not shown to the user', function (Closure $makeAnnouncement): void {
+    $user = createUserWithTwoFactor();
+    /** @var Announcement $announcement */
+    $announcement = $makeAnnouncement();
+
+    expect(Gate::forUser($user)->allows('click', $announcement))->toBeFalse();
+})->with([
+    'guest banner' => [fn (): Announcement => AnnouncementTestData::factory()->withButton()->asBanner()->createOne()],
+    'expired' => [fn (): Announcement => AnnouncementTestData::factory()->withButton()->expired()->createOne()],
+    'scheduled' => [fn (): Announcement => AnnouncementTestData::factory()->withButton()->scheduled()->createOne()],
+    'in review' => [fn (): Announcement => AnnouncementTestData::factory()->withButton()->withStatus(AnnouncementStatus::InReview)->createOne()],
+    'for another audience' => [fn (): Announcement => AnnouncementTestData::factory()->withButton()->forAudience(AnnouncementAudience::WithoutTwoFactor)->createOne()],
+]);

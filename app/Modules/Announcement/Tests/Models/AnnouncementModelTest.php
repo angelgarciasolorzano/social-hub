@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Announcement\Database\Factories\AnnouncementClickFactory;
+use App\Modules\Announcement\Database\Factories\AnnouncementDismissalFactory;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
@@ -10,6 +12,8 @@ use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Models\AnnouncementClick;
+use App\Modules\Announcement\Models\AnnouncementDismissal;
 use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\User\Enums\PreferredLocale;
 use Carbon\CarbonImmutable;
@@ -171,6 +175,83 @@ it('lists only the users who dismissed the announcement', function (): void {
     $otherAnnouncement->dismissedBy()->attach($otherUser, ['created_at' => now()]);
 
     expect($announcement->dismissedBy()->pluck('users.id')->all())->toBe([$dismissingUser->id]);
+});
+
+it('lists only the users who clicked the announcement button, with when they clicked', function (): void {
+    $announcement = AnnouncementTestData::factory()->withButton()->createOne();
+    $otherAnnouncement = AnnouncementTestData::factory()->withButton()->createOne();
+    $clickingUser = createUser();
+    $otherUser = createUser();
+    $clickedAt = CarbonImmutable::parse('2026-12-01 10:00:00');
+    $announcement->clickedBy()->attach($clickingUser, ['created_at' => $clickedAt]);
+    $otherAnnouncement->clickedBy()->attach($otherUser, ['created_at' => now()]);
+
+    expect($announcement->clickedBy()->pluck('users.id')->all())->toBe([$clickingUser->id])
+        ->and($announcement->clickedBy()->wherePivot('created_at', $clickedAt)->pluck('users.id')->all())->toBe([$clickingUser->id]);
+});
+
+it('reads each click and dismissal through its own pivot model, with its date', function (): void {
+    $user = createUser();
+    $clickedAt = CarbonImmutable::parse('2026-12-01 10:00:00');
+    $announcement = AnnouncementTestData::factory()->withButton()->createOne();
+    $announcement->clickedBy()->attach($user, ['created_at' => $clickedAt]);
+    $announcement->dismissedBy()->attach($user, ['created_at' => $clickedAt]);
+
+    $announcementClick = AnnouncementClick::query()->sole();
+    $announcementDismissal = AnnouncementDismissal::query()->sole();
+
+    expect($announcement->clickedBy()->sole()->getRelation('pivot'))->toBeInstanceOf(AnnouncementClick::class)
+        ->and($announcement->dismissedBy()->sole()->getRelation('pivot'))->toBeInstanceOf(AnnouncementDismissal::class)
+        ->and($announcementClick->created_at?->equalTo($clickedAt))->toBeTrue()
+        ->and($announcementClick->announcement->is($announcement))->toBeTrue()
+        ->and($announcementClick->user->is($user))->toBeTrue()
+        ->and($announcementDismissal->created_at)->toBeInstanceOf(CarbonImmutable::class)
+        ->and($announcementDismissal->user->is($user))->toBeTrue();
+});
+
+it('creates a click on an announcement with a button and a dismissal with their factories', function (): void {
+    /** @var AnnouncementClickFactory $announcementClickFactory */
+    $announcementClickFactory = AnnouncementClick::factory();
+    /** @var AnnouncementDismissalFactory $announcementDismissalFactory */
+    $announcementDismissalFactory = AnnouncementDismissal::factory();
+
+    $announcementClick = $announcementClickFactory->createOne();
+    $announcementDismissal = $announcementDismissalFactory->createOne();
+
+    expect($announcementClick->announcement->hasButton())->toBeTrue()
+        ->and($announcementClick->announcement->clickedBy()->pluck('users.id')->all())->toBe([$announcementClick->user_id])
+        ->and($announcementDismissal->announcement->dismissedBy()->pluck('users.id')->all())->toBe([$announcementDismissal->user_id]);
+});
+
+it('lists nobody for an announcement without clicks', function (): void {
+    $announcement = AnnouncementTestData::factory()->withButton()->createOne();
+
+    expect($announcement->clickedBy)->toBeEmpty();
+});
+
+it('records each user once as a click or a dismissal within the life of the announcement', function (): void {
+    $firstUser = createUser();
+    $secondUser = createUser();
+
+    $announcement = AnnouncementTestData::factory()->withButton()->expired()
+        ->clickedBy([$firstUser, $secondUser, $firstUser])
+        ->dismissedBy([$firstUser])
+        ->createOne();
+    $lifetime = [$announcement->starts_at, $announcement->ends_at];
+
+    expect($announcement->clickedBy()->count())->toBe(2)
+        ->and($announcement->clickedBy()->wherePivotBetween('created_at', $lifetime)->pluck('users.id')->sort()->values()->all())
+        ->toBe([$firstUser->id, $secondUser->id])
+        ->and($announcement->dismissedBy()->count())->toBe(1)
+        ->and($announcement->dismissedBy()->wherePivotBetween('created_at', $lifetime)->pluck('users.id')->all())
+        ->toBe([$firstUser->id]);
+});
+
+it('records no click or dismissal when no user is given', function (): void {
+    $announcement = AnnouncementTestData::factory()->withButton()->clickedBy([])->dismissedBy([])->createOne();
+
+    expect($announcement->clickedBy)->toBeEmpty()
+        ->and($announcement->dismissedBy)->toBeEmpty();
 });
 
 it('returns no creator once the author is deleted', function (): void {

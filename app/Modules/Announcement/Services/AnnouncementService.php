@@ -260,12 +260,13 @@ final readonly class AnnouncementService
 
     /**
      * Copy an announcement and its image as a new one scheduled for tomorrow and without end date,
-     * so the copy is never shown before someone reviews it.
+     * so the copy is never shown before someone reviews it. The copy starts without clicks, and the click count the
+     * admin listing loads is not a column, so it is left out.
      */
     public function duplicate(Announcement $announcement, User $user): Announcement
     {
         return DB::transaction(function () use ($announcement, $user): Announcement {
-            $copy = $announcement->replicate(['created_at', 'updated_at']);
+            $copy = $announcement->replicate(['created_at', 'updated_at', 'clicked_by_count']);
 
             $copy->forceFill([
                 'starts_at' => now()->addDay(),
@@ -289,7 +290,7 @@ final readonly class AnnouncementService
     }
 
     /**
-     * Delete an announcement with its image and dismissals; the audit keeps its id.
+     * Delete an announcement with its image, dismissals and clicks; the audit keeps its id.
      */
     public function delete(Announcement $announcement, User $user): void
     {
