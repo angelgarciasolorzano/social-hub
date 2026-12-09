@@ -9,7 +9,7 @@
 @endphp
 
 <x-filament-widgets::widget>
-    <x-filament::section>
+    <x-filament::section icon="heroicon-o-bell-alert" icon-color="primary">
         <x-slot name="heading">{{ __('admin/dashboard.needs_attention.heading') }}</x-slot>
 
         <x-slot name="description">{{ __('admin/dashboard.needs_attention.description') }}</x-slot>
@@ -29,86 +29,104 @@
         @else
             <div class="divide-y divide-gray-200 dark:divide-white/10">
                 @if ($announcements !== null)
-                    <section class="space-y-1 py-3 first:pt-0 last:pb-0">
-                        <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
-                            {{ __('admin/dashboard.needs_attention.announcements.heading') }}
-                        </h3>
+                    <section class="flex gap-3 py-3 first:pt-0 last:pb-0">
+                        <div class="bg-warning-50 text-warning-600 dark:bg-warning-400/10 dark:text-warning-400 flex size-9 shrink-0 items-center justify-center rounded-full">
+                            <x-filament::icon icon="heroicon-o-megaphone" class="size-5" aria-hidden="true" />
+                        </div>
 
-                        <p class="text-sm text-gray-600 dark:text-gray-300">
-                            {{ trans_choice('admin/dashboard.needs_attention.announcements.pending', $announcements['pending']) }}
-                        </p>
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
+                                {{ __('admin/dashboard.needs_attention.announcements.heading') }}
+                            </h3>
 
-                        @if ($announcements['overdue'] > 0)
-                            <p class="text-warning-600 dark:text-warning-400 text-sm">
-                                {{ trans_choice('admin/dashboard.needs_attention.announcements.overdue', $announcements['overdue'], ['days' => $this->getReviewWaitWarningDays()]) }}
+                            <p class="text-sm text-gray-600 dark:text-gray-300">
+                                {{ trans_choice('admin/dashboard.needs_attention.announcements.pending', $announcements['pending']) }}
                             </p>
-                        @endif
 
-                        @if ($announcements['url'] !== null)
-                            <x-filament::link
-                                :href="$announcements['url']"
-                                size="sm"
-                                icon="heroicon-m-arrow-right"
-                                icon-position="after"
-                            >
-                                {{ __('admin/dashboard.needs_attention.announcements.action') }}
-                            </x-filament::link>
-                        @endif
+                            @if ($announcements['overdue'] > 0)
+                                <p class="text-warning-600 dark:text-warning-400 text-sm">
+                                    {{ trans_choice('admin/dashboard.needs_attention.announcements.overdue', $announcements['overdue'], ['days' => $this->getReviewWaitWarningDays()]) }}
+                                </p>
+                            @endif
+
+                            @if ($announcements['url'] !== null)
+                                <x-filament::link
+                                    :href="$announcements['url']"
+                                    size="sm"
+                                    icon="heroicon-m-arrow-right"
+                                    icon-position="after"
+                                >
+                                    {{ __('admin/dashboard.needs_attention.announcements.action') }}
+                                </x-filament::link>
+                            @endif
+                        </div>
                     </section>
                 @endif
 
                 @if ($suspensions !== null)
-                    <section class="space-y-2 py-3 first:pt-0 last:pb-0">
-                        <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
-                            {{ __('admin/dashboard.needs_attention.suspended_accounts.heading') }}
-                        </h3>
+                    <section class="flex gap-3 py-3 first:pt-0 last:pb-0">
+                        <div class="bg-danger-50 text-danger-600 dark:bg-danger-400/10 dark:text-danger-400 flex size-9 shrink-0 items-center justify-center rounded-full">
+                            <x-filament::icon icon="heroicon-o-user-minus" class="size-5" aria-hidden="true" />
+                        </div>
 
-                        <ul class="space-y-1">
-                            @foreach ($suspensions as $suspension)
-                                <li class="flex items-baseline justify-between gap-3 text-sm">
-                                    @if ($suspension['url'] !== null)
-                                        <x-filament::link :href="$suspension['url']" size="sm" class="truncate">
-                                            {{ $suspension['name'] }}
-                                        </x-filament::link>
-                                    @else
-                                        <span class="truncate text-gray-950 dark:text-white">{{ $suspension['name'] }}</span>
-                                    @endif
+                        <div class="min-w-0 flex-1 space-y-2">
+                            <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
+                                {{ __('admin/dashboard.needs_attention.suspended_accounts.heading') }}
+                            </h3>
 
-                                    @if ($suspension['suspendedAt'] !== null)
-                                        <span class="shrink-0 text-gray-500 dark:text-gray-400">
-                                            {{ __('admin/dashboard.needs_attention.suspended_accounts.suspended_at', ['time' => $suspension['suspendedAt']->diffForHumans()]) }}
-                                        </span>
-                                    @endif
-                                </li>
-                            @endforeach
-                        </ul>
+                            <ul class="space-y-1">
+                                @foreach ($suspensions as $suspension)
+                                    <li class="flex items-baseline justify-between gap-3 text-sm">
+                                        @if ($suspension['url'] !== null)
+                                            <x-filament::link :href="$suspension['url']" size="sm" class="truncate">
+                                                {{ $suspension['name'] }}
+                                            </x-filament::link>
+                                        @else
+                                            <span class="truncate text-gray-950 dark:text-white">{{ $suspension['name'] }}</span>
+                                        @endif
+
+                                        @if ($suspension['suspendedAt'] !== null)
+                                            <span class="shrink-0 text-gray-500 dark:text-gray-400">
+                                                {{ __('admin/dashboard.needs_attention.suspended_accounts.suspended_at', ['time' => $suspension['suspendedAt']->diffForHumans()]) }}
+                                            </span>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
                     </section>
                 @endif
 
                 @if ($backups !== null)
-                    <section class="space-y-1 py-3 first:pt-0 last:pb-0">
-                        <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
-                            {{ __('admin/dashboard.needs_attention.backups.heading') }}
-                        </h3>
+                    <section class="flex gap-3 py-3 first:pt-0 last:pb-0">
+                        <div class="bg-danger-50 text-danger-600 dark:bg-danger-400/10 dark:text-danger-400 flex size-9 shrink-0 items-center justify-center rounded-full">
+                            <x-filament::icon icon="heroicon-o-circle-stack" class="size-5" aria-hidden="true" />
+                        </div>
 
-                        <ul class="text-danger-600 dark:text-danger-400 list-inside list-disc text-sm">
-                            @if ($backups['unavailable'])
-                                <li>{{ __('admin/dashboard.needs_attention.backups.unavailable') }}</li>
-                            @endif
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
+                                {{ __('admin/dashboard.needs_attention.backups.heading') }}
+                            </h3>
 
-                            @foreach ($backups['problems'] as $problem)
-                                <li>{{ $problem }}</li>
-                            @endforeach
-                        </ul>
+                            <ul class="text-danger-600 dark:text-danger-400 list-inside list-disc text-sm">
+                                @if ($backups['unavailable'])
+                                    <li>{{ __('admin/dashboard.needs_attention.backups.unavailable') }}</li>
+                                @endif
 
-                        <x-filament::link
-                            :href="$backups['url']"
-                            size="sm"
-                            icon="heroicon-m-arrow-right"
-                            icon-position="after"
-                        >
-                            {{ __('admin/dashboard.needs_attention.backups.action') }}
-                        </x-filament::link>
+                                @foreach ($backups['problems'] as $problem)
+                                    <li>{{ $problem }}</li>
+                                @endforeach
+                            </ul>
+
+                            <x-filament::link
+                                :href="$backups['url']"
+                                size="sm"
+                                icon="heroicon-m-arrow-right"
+                                icon-position="after"
+                            >
+                                {{ __('admin/dashboard.needs_attention.backups.action') }}
+                            </x-filament::link>
+                        </div>
                     </section>
                 @endif
             </div>

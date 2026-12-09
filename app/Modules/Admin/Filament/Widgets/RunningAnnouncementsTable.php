@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Widgets;
 
 use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
+use App\Modules\Admin\Filament\Concerns\HasDashboardHeadingIcon;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Models\Announcement;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
@@ -24,6 +26,7 @@ use Override;
 class RunningAnnouncementsTable extends TableWidget
 {
     use FillsDashboardRows;
+    use HasDashboardHeadingIcon;
 
     private const int ANNOUNCEMENT_LIMIT = 10;
 
@@ -40,7 +43,10 @@ class RunningAnnouncementsTable extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading(TranslatedText::of('admin/dashboard.running_announcements.heading'))
+            ->heading(self::dashboardHeading(
+                TranslatedText::of('admin/dashboard.running_announcements.heading'),
+                Heroicon::OutlinedMegaphone,
+            ))
             ->description(TranslatedText::of('admin/dashboard.running_announcements.description'))
             ->query(fn () => Announcement::query()
                 ->approved()
@@ -53,11 +59,13 @@ class RunningAnnouncementsTable extends TableWidget
             ->columns([
                 TextColumn::make('title')
                     ->label(TranslatedText::of('admin/dashboard.running_announcements.columns.title'))
-                    ->limit(50),
+                    ->limit(80)
+                    ->wrap(),
                 TextColumn::make('display')
                     ->label(TranslatedText::of('admin/dashboard.running_announcements.columns.display'))
                     ->badge()
                     ->color('gray')
+                    ->icon(fn (AnnouncementDisplay $state): Heroicon => self::displayIcon($state))
                     ->formatStateUsing(fn (AnnouncementDisplay $state): string => $state->label()),
                 TextColumn::make('ends_at')
                     ->label(TranslatedText::of('admin/dashboard.running_announcements.columns.ends_at'))
@@ -83,5 +91,19 @@ class RunningAnnouncementsTable extends TableWidget
             ->emptyStateHeading(TranslatedText::of('admin/dashboard.running_announcements.empty_heading'))
             ->emptyStateDescription(TranslatedText::of('admin/dashboard.running_announcements.empty_description'))
             ->paginated(false);
+    }
+
+    /**
+     * The icon of a presentation, so its badge reads at a glance.
+     */
+    public static function displayIcon(AnnouncementDisplay $announcementDisplay): Heroicon
+    {
+        return match ($announcementDisplay) {
+            AnnouncementDisplay::Toast => Heroicon::OutlinedBellAlert,
+            AnnouncementDisplay::Card => Heroicon::OutlinedRectangleStack,
+            AnnouncementDisplay::Feed => Heroicon::OutlinedNewspaper,
+            AnnouncementDisplay::Dialog => Heroicon::OutlinedWindow,
+            AnnouncementDisplay::Banner => Heroicon::OutlinedFlag,
+        };
     }
 }

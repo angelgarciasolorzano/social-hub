@@ -93,10 +93,10 @@ class KeyIndicatorsWidget extends StatsOverviewWidget
             self::canSeeAccounts($authenticatedUser) ? $this->accountsStat($startDate, $endDate) : null,
             self::canSeeAny($authenticatedUser, User::class) ? $this->activeUsersStat($startDate, $endDate) : null,
             self::canSeeAny($authenticatedUser, Post::class)
-                ? $this->weeklyContentStat(Post::query(), 'posts', $startDate, $endDate)->color('primary')
+                ? $this->weeklyContentStat(Post::query(), 'posts', $startDate, $endDate)->icon(Heroicon::OutlinedDocumentText)->color('primary')
                 : null,
             self::canSeeAny($authenticatedUser, Comment::class)
-                ? $this->weeklyContentStat(Comment::query(), 'comments', $startDate, $endDate)->color('info')
+                ? $this->weeklyContentStat(Comment::query(), 'comments', $startDate, $endDate)->icon(Heroicon::OutlinedChatBubbleLeftRight)->color('info')
                 : null,
             self::canSeeAny($authenticatedUser, Announcement::class) ? $this->visibleAnnouncementsStat() : null,
             $authenticatedUser->can(AdminPermission::AdminBackupsView->value) ? $this->latestBackupStat($authenticatedUser) : null,
@@ -136,6 +136,7 @@ class KeyIndicatorsWidget extends StatsOverviewWidget
                 'percent' => $this->percentage($accountCounts['verified'], $accountCounts['total']),
             ]),
         )
+            ->icon(Heroicon::OutlinedUsers)
             ->chart($this->getDailyActivityChartData(User::query(), $startDate, $endDate, self::CHART_DAYS))
             ->color('primary')
             ->url(UserResource::canViewAny() ? UserResource::getUrl('index', panel: 'admin') : null);
@@ -156,6 +157,7 @@ class KeyIndicatorsWidget extends StatsOverviewWidget
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as suspended', [AccountStatus::Suspended->value]), ['active', 'suspended']);
 
         return Stat::make(TranslatedText::of('admin/dashboard.key_indicators.active_users.label'), $userCounts['active'])
+            ->icon(Heroicon::OutlinedSignal)
             ->description(trans_choice('admin/dashboard.key_indicators.active_users.description', $userCounts['suspended']))
             ->chart($this->getDailyActivityChartData(
                 User::query()->where('status', AccountStatus::Active->value),
@@ -219,6 +221,7 @@ class KeyIndicatorsWidget extends StatsOverviewWidget
             TranslatedText::of('admin/dashboard.key_indicators.announcements.label'),
             Announcement::query()->approved()->running()->count(),
         )
+            ->icon(Heroicon::OutlinedMegaphone)
             ->description(TranslatedText::of('admin/dashboard.key_indicators.announcements.description'))
             ->descriptionIcon(Heroicon::OutlinedEye)
             ->color('warning')
@@ -239,12 +242,14 @@ class KeyIndicatorsWidget extends StatsOverviewWidget
             report($throwable);
 
             return Stat::make($label, TranslatedText::of('admin/common.unavailable'))
+                ->icon(Heroicon::OutlinedCircleStack)
                 ->description(TranslatedText::of('admin/dashboard.key_indicators.backup.unavailable'))
                 ->color('warning')
                 ->url($backupsUrl);
         }
 
         return Stat::make($label, $this->formatLatestBackupAge($dashboardBackupSummaryData))
+            ->icon(Heroicon::OutlinedCircleStack)
             ->description($this->formatBackupDescription($dashboardBackupSummaryData))
             ->color($this->backupSummaryColor($dashboardBackupSummaryData))
             ->url($backupsUrl);
