@@ -6,8 +6,6 @@ use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
 use App\Modules\Admin\Filament\Widgets\AccountStatusChart;
-use App\Modules\Admin\Filament\Widgets\FriendshipsOverviewWidget;
-use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use App\Modules\Admin\Filament\Widgets\RunningAnnouncementsTable;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\User\Models\User;
@@ -109,19 +107,6 @@ it('gives the whole row to a widget whose partner the administrator cannot see',
     expect(dashboardColumnSpanOf(AccountStatusChart::class))->toBe('full')
         ->and(dashboardColumnSpanOf(RunningAnnouncementsTable::class))->toBe('full');
 });
-
-it('gives the whole row to a widget whose partner does not exist', function (): void {
-    /** @var TestCase $testCase */
-    $testCase = $this;
-    actingAsDashboardAdministrator($testCase, AdminPermission::AdminDashboardView, AdminPermission::AdminUsersFriendships);
-
-    expect(class_exists(AccountStatusChart::class))->toBeFalse()
-        ->and(dashboardColumnSpanOf(RegistrationsChart::class))->toBe('full')
-        ->and(dashboardColumnSpanOf(FriendshipsOverviewWidget::class))->toBe('full');
-})->skip(
-    fn (): bool => class_exists(AccountStatusChart::class),
-    'AccountStatusChart exists: the dashboard composition test covers the rows now.',
-);
 
 it('rejects a widget that uses the concern without a row', function (): void {
     $widgetWithoutRow = widgetWithoutDashboardRow();

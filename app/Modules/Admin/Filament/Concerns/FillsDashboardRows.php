@@ -19,8 +19,7 @@ use LogicException;
  * the whole row, so the dashboard has no gaps. On medium screens, where the grid has two columns, each widget takes
  * the whole row.
  *
- * Every widget that uses the trait must have a row in `DASHBOARD_ROWS`. The rows name the widgets by their class
- * name as text, so a row may name a widget that does not exist yet: it counts as one that cannot be seen.
+ * Every widget that uses the trait must have a row in `DASHBOARD_ROWS`.
  */
 trait FillsDashboardRows
 {
@@ -28,7 +27,7 @@ trait FillsDashboardRows
      * The position, the columns and the other widget of the row of each widget, in dashboard order. The widgets
      * that do not share a row (the key indicators, sort 1, and the content activity chart, sort 2) are not here.
      *
-     * @var array<string, array{sort: int, columns: int, partner: string}>
+     * @var array<class-string<Widget>, array{sort: int, columns: int, partner: class-string<Widget>}>
      */
     private const array DASHBOARD_ROWS = [
         RegistrationsChart::class => ['sort' => 3, 'columns' => 2, 'partner' => AccountStatusChart::class],
@@ -64,7 +63,7 @@ trait FillsDashboardRows
         $dashboardRow = self::dashboardRow($widget);
         $partner = $dashboardRow['partner'];
 
-        if (! is_subclass_of($partner, Widget::class) || ! $partner::canView()) {
+        if (! $partner::canView()) {
             return 'full';
         }
 
@@ -76,7 +75,7 @@ trait FillsDashboardRows
 
     /**
      * @param  string  $widget  The widget's class name.
-     * @return array{sort: int, columns: int, partner: string}
+     * @return array{sort: int, columns: int, partner: class-string<Widget>}
      */
     private static function dashboardRow(string $widget): array
     {

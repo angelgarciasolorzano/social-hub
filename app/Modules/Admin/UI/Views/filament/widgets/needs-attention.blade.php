@@ -45,7 +45,12 @@
                         @endif
 
                         @if ($announcements['url'] !== null)
-                            <x-filament::link :href="$announcements['url']" size="sm" icon="heroicon-m-arrow-right" icon-position="after">
+                            <x-filament::link
+                                :href="$announcements['url']"
+                                size="sm"
+                                icon="heroicon-m-arrow-right"
+                                icon-position="after"
+                            >
                                 {{ __('admin/dashboard.needs_attention.announcements.action') }}
                             </x-filament::link>
                         @endif
@@ -96,7 +101,12 @@
                             @endforeach
                         </ul>
 
-                        <x-filament::link :href="$backups['url']" size="sm" icon="heroicon-m-arrow-right" icon-position="after">
+                        <x-filament::link
+                            :href="$backups['url']"
+                            size="sm"
+                            icon="heroicon-m-arrow-right"
+                            icon-position="after"
+                        >
                             {{ __('admin/dashboard.needs_attention.backups.action') }}
                         </x-filament::link>
                     </section>
