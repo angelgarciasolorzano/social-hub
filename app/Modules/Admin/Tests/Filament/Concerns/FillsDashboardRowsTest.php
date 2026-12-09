@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Filament\Widgets\AccountStatusChart;
 use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use App\Modules\Admin\Filament\Widgets\FriendshipsOverviewWidget;
 use App\Modules\Admin\Enums\AdminPermission;
@@ -88,7 +89,7 @@ it('gives the narrow widget the third column next to a wide widget the administr
     $testCase = $this;
     actingAsDashboardAdministrator($testCase, AdminPermission::AdminDashboardView);
 
-    expect(dashboardColumnSpanOf('App\\Modules\\Admin\\Filament\\Widgets\\AccountStatusChart'))->toBe(['md' => 2, 'xl' => 1]);
+    expect(dashboardColumnSpanOf(AccountStatusChart::class))->toBe(['md' => 2, 'xl' => 1]);
 });
 
 it('gives the wide widget two columns next to a narrow widget the administrator can see', function (): void {
@@ -104,7 +105,7 @@ it('gives the whole row to a widget whose partner the administrator cannot see',
     $testCase = $this;
     actingAsDashboardAdministrator($testCase);
 
-    expect(dashboardColumnSpanOf('App\\Modules\\Admin\\Filament\\Widgets\\AccountStatusChart'))->toBe('full')
+    expect(dashboardColumnSpanOf(AccountStatusChart::class))->toBe('full')
         ->and(dashboardColumnSpanOf('App\\Modules\\Admin\\Filament\\Widgets\\RunningAnnouncementsTable'))->toBe('full');
 });
 
@@ -113,11 +114,11 @@ it('gives the whole row to a widget whose partner does not exist', function (): 
     $testCase = $this;
     actingAsDashboardAdministrator($testCase, AdminPermission::AdminDashboardView, AdminPermission::AdminUsersFriendships);
 
-    expect(class_exists('App\\Modules\\Admin\\Filament\\Widgets\\AccountStatusChart'))->toBeFalse()
+    expect(class_exists(AccountStatusChart::class))->toBeFalse()
         ->and(dashboardColumnSpanOf(RegistrationsChart::class))->toBe('full')
         ->and(dashboardColumnSpanOf(FriendshipsOverviewWidget::class))->toBe('full');
 })->skip(
-    fn (): bool => class_exists('App\\Modules\\Admin\\Filament\\Widgets\\AccountStatusChart'),
+    fn (): bool => class_exists(AccountStatusChart::class),
     'AccountStatusChart exists: the dashboard composition test covers the rows now.',
 );
 

@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Concerns;
 
-use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
+use App\Modules\Admin\Filament\Widgets\AccountStatusChart;
 use App\Modules\Admin\Filament\Widgets\FriendshipsOverviewWidget;
+use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use Filament\Widgets\Widget;
 use LogicException;
 
@@ -27,8 +28,8 @@ trait FillsDashboardRows
      * @var array<string, array{sort: int, columns: int, partner: string}>
      */
     private const array DASHBOARD_ROWS = [
-        RegistrationsChart::class => ['sort' => 3, 'columns' => 2, 'partner' => 'App\\Modules\\Admin\\Filament\\Widgets\\AccountStatusChart'],
-        'App\\Modules\\Admin\\Filament\\Widgets\\AccountStatusChart' => ['sort' => 4, 'columns' => 1, 'partner' => RegistrationsChart::class],
+        RegistrationsChart::class => ['sort' => 3, 'columns' => 2, 'partner' => AccountStatusChart::class],
+        AccountStatusChart::class => ['sort' => 4, 'columns' => 1, 'partner' => RegistrationsChart::class],
         'App\\Modules\\Admin\\Filament\\Widgets\\RecentActivityTable' => ['sort' => 5, 'columns' => 2, 'partner' => 'App\\Modules\\Admin\\Filament\\Widgets\\NeedsAttentionWidget'],
         'App\\Modules\\Admin\\Filament\\Widgets\\NeedsAttentionWidget' => ['sort' => 6, 'columns' => 1, 'partner' => 'App\\Modules\\Admin\\Filament\\Widgets\\RecentActivityTable'],
         'App\\Modules\\Admin\\Filament\\Widgets\\RunningAnnouncementsTable' => ['sort' => 7, 'columns' => 2, 'partner' => FriendshipsOverviewWidget::class],
