@@ -9,6 +9,7 @@ import {
   type AnnouncementTypeValues,
 } from "@/modules/announcement/enums/announcementType";
 import type { Announcement } from "@/modules/announcement/types/announcement";
+import { recordAnnouncementClick } from "@/modules/announcement/utils/announcementClick";
 
 import { Button } from "@/shared/components/shadcn/ui/button";
 
@@ -113,17 +114,22 @@ export function AnnouncementButton(props: AnnouncementButtonProps): JSX.Element 
     return null;
   }
 
+  const handleClick = (): void => {
+    recordAnnouncementClick(announcement.id);
+    onAction?.();
+  };
+
   return (
     <Button asChild size="sm" variant={variant}>
       {buttonUrl.startsWith("/") ? (
-        <Link href={buttonUrl} lang={announcement.locale} onClick={onAction}>
+        <Link href={buttonUrl} lang={announcement.locale} onClick={handleClick}>
           {buttonLabel}
         </Link>
       ) : (
         <a
           href={buttonUrl}
           lang={announcement.locale}
-          onClick={onAction}
+          onClick={handleClick}
           rel="noopener noreferrer"
           target="_blank"
         >
