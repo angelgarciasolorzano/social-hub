@@ -29,17 +29,22 @@ return [
 
     'friendships_overview' => [
         'heading' => 'Amistades',
+        'description' => 'Cómo se están conectando las personas.',
+        'trend' => 'Tendencia de los últimos 30 días',
         'accepted' => [
             'label' => 'Amistades',
             'description' => 'Amistades aceptadas, por día de aceptación en los últimos 30 días',
+            'hint' => 'Aceptadas en total',
         ],
         'pending' => [
             'label' => 'Solicitudes pendientes',
             'description' => 'Solicitudes que esperan respuesta, por día de envío en los últimos 30 días',
+            'hint' => 'Esperan respuesta',
         ],
         'new' => [
             'label' => 'Amistades nuevas (30 días)',
             'description' => 'Solicitudes de amistad aceptadas en los últimos 30 días',
+            'hint' => 'Aceptadas en los últimos 30 días',
         ],
     ],
 
