@@ -5,9 +5,9 @@ declare(strict_types=1);
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Models\AnnouncementClick;
 use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\User\Enums\PreferredLocale;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -178,7 +178,7 @@ it('records no click when a guest follows the button of the banner', function ()
         ->assertPathIs(route('register', absolute: false))
         ->assertNoJavaScriptErrors();
 
-    expect(DB::table('announcement_clicks')->count())->toBe(0);
+    expect(AnnouncementClick::query()->count())->toBe(0);
 });
 
 it("does not carry one account's closes over to the next one signed in on the same tab", function (): void {

@@ -11,12 +11,12 @@ use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Models\AnnouncementClick;
+use App\Modules\Announcement\Models\AnnouncementDismissal;
 use App\Modules\Announcement\Models\AnnouncementReview;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 const ANNOUNCEMENT_SEEDER_SEED = 2026;
@@ -266,20 +266,21 @@ it('seeds clicks on every started announcement with a button and a dismissal wit
         ->get()
         ->filter(fn (Announcement $announcement): bool => canBeReactedTo($announcement) && $announcement->hasButton());
 
-    $clicksWithoutDismissal = DB::table('announcement_clicks')
-        ->join('announcements', 'announcements.id', '=', 'announcement_clicks.announcement_id')
-        ->whereIn('announcements.display', [AnnouncementDisplay::Card->value, AnnouncementDisplay::Feed->value, AnnouncementDisplay::Dialog->value])
-        ->whereNotExists(fn (QueryBuilder $queryBuilder): QueryBuilder => $queryBuilder
-            ->from('announcement_dismissals')
-            ->whereColumn('announcement_dismissals.announcement_id', 'announcement_clicks.announcement_id')
-            ->whereColumn('announcement_dismissals.user_id', 'announcement_clicks.user_id')
-            ->whereColumn('announcement_dismissals.created_at', 'announcement_clicks.created_at'))
-        ->count();
+    $dismissedAt = AnnouncementDismissal::query()->get()->mapWithKeys(
+        fn (AnnouncementDismissal $announcementDismissal): array => [
+            $announcementDismissal->announcement_id.'-'.$announcementDismissal->user_id => $announcementDismissal->created_at?->toDateTimeString(),
+        ],
+    );
+    $clicksWithoutDismissal = AnnouncementClick::query()
+        ->with('announcement')
+        ->get()
+        ->filter(fn (AnnouncementClick $announcementClick): bool => \in_array($announcementClick->announcement->display, [AnnouncementDisplay::Card, AnnouncementDisplay::Feed, AnnouncementDisplay::Dialog], true)
+            && $dismissedAt->get($announcementClick->announcement_id.'-'.$announcementClick->user_id) !== $announcementClick->created_at?->toDateTimeString());
 
-    expect(DB::table('announcement_clicks')->count())->toBeGreaterThan(0)
-        ->and(DB::table('announcement_dismissals')->count())->toBeGreaterThan(DB::table('announcement_clicks')->count())
+    expect(AnnouncementClick::query()->count())->toBeGreaterThan(0)
+        ->and(AnnouncementDismissal::query()->count())->toBeGreaterThan(AnnouncementClick::query()->count())
         ->and($announcementsWithoutClicks)->toBeEmpty()
-        ->and($clicksWithoutDismissal)->toBe(0);
+        ->and($clicksWithoutDismissal)->toBeEmpty();
 });
 
 it('seeds no click or dismissal on announcements users cannot react to or outside their life', function (): void {
@@ -293,17 +294,20 @@ it('seeds no click or dismissal on announcements users cannot react to or outsid
     expect($clickedAnnouncements)->toBeEmpty()
         ->and($dismissedAnnouncements)->toBeEmpty();
 
-    foreach (['announcement_clicks', 'announcement_dismissals'] as $table) {
-        $rowsOutsideLife = DB::table($table)
-            ->join('announcements', 'announcements.id', '=', $table.'.announcement_id')
-            ->where(fn (QueryBuilder $queryBuilder): QueryBuilder => $queryBuilder
-                ->whereColumn($table.'.created_at', '<', 'announcements.starts_at')
-                ->orWhereColumn($table.'.created_at', '>', 'announcements.ends_at')
-                ->orWhere($table.'.created_at', '>', now()))
-            ->count();
+    $reactions = [
+        ...AnnouncementClick::query()->with('announcement')->get()->all(),
+        ...AnnouncementDismissal::query()->with('announcement')->get()->all(),
+    ];
+    $reactionsOutsideLife = array_filter(
+        $reactions,
+        fn (AnnouncementClick|AnnouncementDismissal $reaction): bool => $reaction->created_at?->between(
+            $reaction->announcement->starts_at,
+            $reaction->announcement->ends_at?->min(now()) ?? now(),
+        ) !== true,
+    );
 
-        expect($rowsOutsideLife)->toBe(0);
-    }
+    expect($reactions)->not->toBeEmpty()
+        ->and($reactionsOutsideLife)->toBeEmpty();
 });
 
 it('seeds no click or dismissal for administrators or for users outside the audience', function (): void {
@@ -311,17 +315,17 @@ it('seeds no click or dismissal for administrators or for users outside the audi
     $withoutTwoFactorIds = Announcement::query()->where('audience', AnnouncementAudience::WithoutTwoFactor->value)->pluck('id')->all();
     $twoFactorUserIds = array_map(fn (User $user): int => $user->id, $usersWithTwoFactor);
 
-    foreach (['announcement_clicks', 'announcement_dismissals'] as $table) {
-        expect(DB::table($table)->where('user_id', $administrator->id)->exists())->toBeFalse()
-            ->and(DB::table($table)->whereIn('user_id', $twoFactorUserIds)->whereIn('announcement_id', $withoutTwoFactorIds)->exists())->toBeFalse();
+    foreach ([AnnouncementClick::query(), AnnouncementDismissal::query()] as $builder) {
+        expect($builder->clone()->where('user_id', $administrator->id)->exists())->toBeFalse()
+            ->and($builder->clone()->whereIn('user_id', $twoFactorUserIds)->whereIn('announcement_id', $withoutTwoFactorIds)->exists())->toBeFalse();
     }
 
-    expect(DB::table('announcement_dismissals')->whereIn('user_id', $twoFactorUserIds)->exists())->toBeTrue();
+    expect(AnnouncementDismissal::query()->whereIn('user_id', $twoFactorUserIds)->exists())->toBeTrue();
 });
 
 it('seeds no click or dismissal when there are no users', function (): void {
     $this->seed(AnnouncementSeeder::class);
 
-    expect(DB::table('announcement_clicks')->count())->toBe(0)
-        ->and(DB::table('announcement_dismissals')->count())->toBe(0);
+    expect(AnnouncementClick::query()->count())->toBe(0)
+        ->and(AnnouncementDismissal::query()->count())->toBe(0);
 });
