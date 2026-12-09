@@ -79,8 +79,35 @@ describe('with the announcements manager role', function (): void {
             ->and($dismissals->getChart())->toBe([1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0]);
     });
 
+    it('counts the button clicks of the last seven days per day and names the newest of the most clicked announcements', function (): void {
+        $announcement = AnnouncementTestData::factory()->withButton()->createOne(['title' => 'Survey']);
+        $maintenance = AnnouncementTestData::factory()->withButton()->createOne(['title' => 'Maintenance']);
+
+        $announcement->clickedBy()->attach(createUser(), ['created_at' => CarbonImmutable::parse('2026-06-09 00:00:00')]);
+        $announcement->clickedBy()->attach(createUser(), ['created_at' => CarbonImmutable::parse('2026-06-08 23:59:59')]);
+        $maintenance->clickedBy()->attach(createUser(), ['created_at' => CarbonImmutable::parse('2026-06-15 23:59:59')]);
+        AnnouncementTestData::recordDismissal($announcement, createUser(), CarbonImmutable::parse('2026-06-15 08:00:00'));
+
+        $clicks = WidgetStats::byLabel(AnnouncementsOverview::class)['Clicks in 7 days'];
+
+        expect($clicks->getValue())->toBe(2)
+            ->and($clicks->getDescription())->toBe('Most clicked: Maintenance')
+            ->and($clicks->getChart())->toBe([1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+    });
+
+    it('says when nobody clicked an announcement button this week', function (): void {
+        $announcement = AnnouncementTestData::factory()->withButton()->createOne();
+        $announcement->clickedBy()->attach(createUser(), ['created_at' => CarbonImmutable::parse('2026-06-01 12:00:00')]);
+
+        $clicks = WidgetStats::byLabel(AnnouncementsOverview::class)['Clicks in 7 days'];
+
+        expect($clicks->getValue())->toBe(0)
+            ->and($clicks->getDescription())->toBe('No user clicked an announcement button this week')
+            ->and($clicks->getChart())->toBe(array_fill(0, 7, 0.0));
+    });
+
     it('hides the review stat from a manager who cannot review', function (): void {
-        expect(WidgetStats::byLabel(AnnouncementsOverview::class))->toHaveKeys(['Visible now', 'Starting soon', 'Closes in 7 days'])
+        expect(WidgetStats::byLabel(AnnouncementsOverview::class))->toHaveKeys(['Visible now', 'Starting soon', 'Closes in 7 days', 'Clicks in 7 days'])
             ->not->toHaveKey('Waiting for review');
     });
 });
