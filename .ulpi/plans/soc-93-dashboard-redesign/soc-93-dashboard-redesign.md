@@ -18,6 +18,7 @@ Se trabaja en el workspace de GitButler existente. Se ejecuta una tarea atómica
 - **`OperationalSummaryWidget`:** `OperationalSummaryWidget` se borra: su contenido pasa a los indicadores, la dona, la actividad reciente y "Necesita atención". La lógica de copias pasa al trait `ReadsDashboardBackupSummary`.
 - **Permisos:** Los widgets con modelo piden la policy con `Gate::forUser()` (`viewAny`). Las piezas sin modelo (tarjeta de cuentas del dashboard, copias y revisión de anuncios) usan `AdminPermission`, como ya dice `admin.md`.
 - **Aprobación:** Falta que el usuario apruebe el plan antes de implementar.
+- **Mejoras de UI:** Tras ver el dashboard terminado (TASK-001 a TASK-021), el usuario pidió tres mejoras: que las tablas sigan a la izquierda y las tarjetas a la derecha sin el espacio vacío entre tarjetas, iconos para que no se vea tan simple, y un diseño para amistades parecido a "Necesita atención" pero no igual. Se suman como TASK-022 a TASK-030 en este mismo plan. El trait `FillsDashboardRows` conserva su nombre para no tocar los seis widgets que lo usan; cambia a columnas.
 
 ## Prerequisites
 
@@ -560,6 +561,197 @@ Solo escribe archivos si Rector o Pint corrigen algo.
 
 **validateCommand:** `composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run build && php artisan test --compact app/Modules/Admin && composer doctor`
 
+### Mejoras de UI del dashboard
+
+### TASK-022: Dos columnas apiladas debajo de las filas 1 y 2
+
+Con el reparto por filas, el widget angosto de una fila queda con un gran espacio debajo cuando su pareja ancha es más alta ("Necesita atención" junto a la actividad reciente). Se cambia a dos columnas que se apilan solas: una principal (2 de 3 columnas) con `RegistrationsChart`, `RecentActivityTable` y `RunningAnnouncementsTable`, y una lateral (1 de 3) con `AccountStatusChart`, `NeedsAttentionWidget` y `FriendshipsOverviewWidget`. `FillsDashboardRows` deja de guardar parejas: su mapa da a cada widget su `sort` y su columna (`main` o `side`), `getColumnSpan()` devuelve `'full'` (llena su columna) y suma `dashboardColumn()`. `Dashboard::getWidgetsContentComponent()` arma la grilla: primero los widgets sin columna (indicadores y actividad de contenido), después un `Grid` de 1 columna por cada columna con sus widgets visibles. Si una columna queda vacía, la otra ocupa todo el ancho. En pantallas medianas las dos columnas ocupan el ancho y se apilan (principal arriba).
+
+**Type:** refactor · **Effort:** M · **Agent:** `laravel-senior-engineer` · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-021
+
+**Acceptance Criteria:**
+
+1. Un administrador con todos los permisos ve los indicadores y la actividad de contenido arriba, y debajo la columna principal (registros, actividad reciente, anuncios en curso) junto a la lateral (dona, "Necesita atención", amistades); cada widget de columna devuelve `'full'`.
+2. Borde: si el administrador no ve ningún widget lateral, la columna principal ocupa las 3 columnas; si no ve ninguno principal, la lateral ocupa todo el ancho. Una columna sin widgets no se renderiza.
+3. Falla: un widget que usa el trait sin estar en el mapa sigue lanzando `LogicException`.
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Concerns/FillsDashboardRows.php` (modificar)
+- `app/Modules/Admin/Tests/Filament/Concerns/FillsDashboardRowsTest.php` (modificar)
+- `app/Modules/Admin/Filament/Pages/Dashboard.php` (modificar)
+
+**validateCommand:** `vendor/bin/pint --format agent app/Modules/Admin/Filament/Concerns/FillsDashboardRows.php app/Modules/Admin/Tests/Filament/Concerns/FillsDashboardRowsTest.php app/Modules/Admin/Filament/Pages/Dashboard.php && php artisan test --compact app/Modules/Admin/Tests/Filament/Concerns/FillsDashboardRowsTest.php`
+
+### TASK-023: Pruebas de composición con dos columnas
+
+`DashboardTest` pasa de comprobar anchos por fila a comprobar qué widgets caen en cada columna y cuánto ocupa cada columna, para el administrador completo y para el lector solo del dashboard. `RegistrationsChartTest` y `AccountStatusChartTest` dejan sus casos de ancho por pareja, que ya no existen, y comprueban su `sort` y su columna. La prueba de consultas de `DashboardTest` no cambia.
+
+**Type:** test · **Effort:** S · **Agent:** `laravel-senior-engineer` · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-022
+
+**Acceptance Criteria:**
+
+1. `DashboardTest` comprueba el orden de las dos filas de arriba y el contenido de cada columna, y que la columna principal ocupa todo el ancho para el lector solo del dashboard.
+2. Ninguna prueba espera ya `['md' => 2, 'xl' => 1]` ni `['md' => 2, 'xl' => 2]` en un widget de columna.
+3. Borde: la prueba de consultas con 5 y 20 filas sigue pasando con la grilla nueva.
+
+**writeScope:**
+
+- `app/Modules/Admin/Tests/Filament/Pages/DashboardTest.php` (modificar)
+- `app/Modules/Admin/Tests/Filament/Widgets/RegistrationsChartTest.php` (modificar)
+- `app/Modules/Admin/Tests/Filament/Widgets/AccountStatusChartTest.php` (modificar)
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/DashboardTest.php app/Modules/Admin/Tests/Filament/Widgets/RegistrationsChartTest.php app/Modules/Admin/Tests/Filament/Widgets/AccountStatusChartTest.php`
+
+### TASK-024: Textos del nuevo resumen de amistades
+
+Agregar a `friendships_overview` una `description` de la sección y descripciones cortas para las tres métricas, pensadas para un bloque angosto (las actuales son frases largas de tarjeta). Se agregan en `en` y `es` a la vez; las claves viejas que deje de usar el widget se borran en TASK-029.
+
+**Type:** feature · **Effort:** XS · **Agent:** `laravel-senior-engineer` · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-021
+
+**Acceptance Criteria:**
+
+1. `AdminTranslationKeysTest` pasa: los dos idiomas tienen las mismas claves y los mismos marcadores.
+2. Borde: los textos en español siguen el vocabulario del panel ("Amistades", "Solicitudes pendientes").
+
+**writeScope:**
+
+- `lang/en/admin/dashboard.php` (modificar)
+- `lang/es/admin/dashboard.php` (modificar)
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php`
+
+### TASK-025: Encabezados con icono para gráficos y tablas
+
+Los gráficos y las tablas no tienen un lugar para un icono en el encabezado (el `section` del gráfico de Filament no pasa `icon`). Crear el trait `Concerns/HasDashboardHeadingIcon` con `dashboardHeading(string $heading, Heroicon $icon): HtmlString`, que arma el icono y el texto escapado en una fila (`flex items-center gap-2`, el icono en color primario). El tema de Filament ya escanea `app/Modules/Admin/Filament/**`, así que las clases se compilan. Usarlo primero en `ContentActivityChart` (`Heroicon::OutlinedPresentationChartLine`).
+
+**Type:** feature · **Effort:** S · **Agent:** `laravel-senior-engineer` · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-021
+
+**Acceptance Criteria:**
+
+1. `ContentActivityChart` muestra el icono y su título, y el título sigue siendo el texto traducido.
+2. Falla: un título con HTML se escapa (`<b>` se ve como texto).
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Concerns/HasDashboardHeadingIcon.php` (crear)
+- `app/Modules/Admin/Tests/Filament/Concerns/HasDashboardHeadingIconTest.php` (crear)
+- `app/Modules/Admin/Filament/Widgets/ContentActivityChart.php` (modificar)
+
+**validateCommand:** `vendor/bin/pint --format agent app/Modules/Admin/Filament/Concerns/HasDashboardHeadingIcon.php app/Modules/Admin/Tests/Filament/Concerns/HasDashboardHeadingIconTest.php app/Modules/Admin/Filament/Widgets/ContentActivityChart.php && php artisan test --compact app/Modules/Admin/Tests/Filament/Concerns/HasDashboardHeadingIconTest.php app/Modules/Admin/Tests/Filament/Widgets/ContentActivityChartTest.php`
+
+### TASK-026: Iconos en registros, dona y actividad reciente
+
+Usar `HasDashboardHeadingIcon` en `RegistrationsChart` (`OutlinedUserPlus`), `AccountStatusChart` (`OutlinedChartPie`) y `RecentActivityTable` (`OutlinedClipboardDocumentList`). En la tabla de actividad, la columna de evento lleva el icono del registro al que pertenece el evento (cuentas, contenido, amistades, anuncios, administración), con un `match` sobre `log_name`, para que la tabla no sea solo texto.
+
+**Type:** feature · **Effort:** S · **Agent:** `laravel-senior-engineer` · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-025
+
+**Acceptance Criteria:**
+
+1. Los tres widgets muestran su icono en el encabezado y sus pruebas siguen pasando.
+2. Borde: un `log_name` sin icono asignado usa un icono genérico, sin error.
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Widgets/RegistrationsChart.php` (modificar)
+- `app/Modules/Admin/Filament/Widgets/AccountStatusChart.php` (modificar)
+- `app/Modules/Admin/Filament/Widgets/RecentActivityTable.php` (modificar)
+
+**validateCommand:** `vendor/bin/pint --format agent app/Modules/Admin/Filament/Widgets/RegistrationsChart.php app/Modules/Admin/Filament/Widgets/AccountStatusChart.php app/Modules/Admin/Filament/Widgets/RecentActivityTable.php && php artisan test --compact app/Modules/Admin/Tests/Filament/Widgets/RegistrationsChartTest.php app/Modules/Admin/Tests/Filament/Widgets/AccountStatusChartTest.php app/Modules/Admin/Tests/Filament/Widgets/RecentActivityTableTest.php`
+
+### TASK-027: Iconos en indicadores, anuncios en curso y "Necesita atención"
+
+`KeyIndicatorsWidget`: cada tarjeta lleva un icono (`->icon()`): cuentas, usuarios activos, publicaciones, comentarios, anuncios y respaldo. `RunningAnnouncementsTable`: icono en el encabezado (`OutlinedMegaphone`) y en la presentación, y la tabla cabe sin barra horizontal: el título se ajusta en varias líneas y los conteos usan columnas angostas. `needs-attention.blade.php`: icono en la sección (`OutlinedBellAlert`) y en cada bloque (anuncios, cuentas suspendidas, respaldos) dentro de un círculo de color.
+
+**Type:** feature · **Effort:** M · **Agent:** `laravel-senior-engineer` · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-025
+
+**Acceptance Criteria:**
+
+1. Las seis tarjetas de indicadores tienen icono, y las pruebas de los tres widgets siguen pasando.
+2. La tabla de anuncios en curso no necesita desplazamiento horizontal en la columna principal de una pantalla ancha.
+3. Borde: `AdminHardcodedTextTest` sigue pasando con la vista cambiada (los iconos no son texto).
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Widgets/KeyIndicatorsWidget.php` (modificar)
+- `app/Modules/Admin/Filament/Widgets/RunningAnnouncementsTable.php` (modificar)
+- `app/Modules/Admin/UI/Views/filament/widgets/needs-attention.blade.php` (modificar)
+
+**validateCommand:** `vendor/bin/pint --format agent app/Modules/Admin/Filament/Widgets/KeyIndicatorsWidget.php app/Modules/Admin/Filament/Widgets/RunningAnnouncementsTable.php && php artisan test --compact app/Modules/Admin/Tests/Filament/Widgets/KeyIndicatorsWidgetTest.php app/Modules/Admin/Tests/Filament/Widgets/RunningAnnouncementsTableTest.php app/Modules/Admin/Tests/Filament/Widgets/NeedsAttentionWidgetTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-028: Rediseñar el resumen de amistades como bloque
+
+`FriendshipsOverviewWidget` deja de ser `StatsOverviewWidget` y pasa a `Widget` con la vista `friendships-overview.blade.php`: una sección con icono (`OutlinedUserGroup`) y descripción, y tres métricas en filas (amistades, solicitudes pendientes, nuevas en 30 días). Cada fila tiene un icono en un cuadro de color, la etiqueta con su descripción corta y el número grande a la derecha; las dos primeras llevan una línea de tendencia de 30 días dibujada en SVG con los mismos datos de hoy. Se parece a "Necesita atención" (sección con bloques) pero no es igual: son métricas con número y tendencia, no listas. Mismas consultas (3), mismo permiso. Las claves de `friendships_overview` que dejan de usarse se borran en TASK-029.
+
+**Type:** feature · **Effort:** M · **Agent:** `laravel-senior-engineer` · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-022, TASK-024, TASK-025
+
+**Acceptance Criteria:**
+
+1. El widget muestra las tres métricas con sus totales y las dos tendencias de 30 días, con los mismos números que hoy (los casos de `FriendshipsOverviewWidgetTest` se adaptan sin cambiar sus datos).
+2. Sigue haciendo 3 consultas con 3 o con 30 amistades, y sigue en la columna lateral (`sort` 8).
+3. Falla: sin `admin.users.friendships` el widget sigue prohibido; una tendencia sin datos dibuja una línea plana, sin error.
+
+**writeScope:**
+
+- `app/Modules/Admin/UI/Views/filament/widgets/friendships-overview.blade.php` (crear)
+- `app/Modules/Admin/Filament/Widgets/FriendshipsOverviewWidget.php` (modificar)
+- `app/Modules/Admin/Tests/Filament/Widgets/FriendshipsOverviewWidgetTest.php` (modificar)
+
+**validateCommand:** `vendor/bin/pint --format agent app/Modules/Admin/Filament/Widgets/FriendshipsOverviewWidget.php app/Modules/Admin/Tests/Filament/Widgets/FriendshipsOverviewWidgetTest.php && php artisan test --compact app/Modules/Admin/Tests/Filament/Widgets/FriendshipsOverviewWidgetTest.php app/Modules/Admin/Tests/Translations`
+
+### TASK-029: Documentar las dos columnas y borrar los textos viejos de amistades
+
+En `admin.md`, la tabla de filas del dashboard pasa a: dos filas a todo el ancho y debajo una columna principal y una lateral; `FillsDashboardRows` ya no habla de parejas; se nombran `HasDashboardHeadingIcon` y el nuevo bloque de amistades. En `lang/{en,es}/admin/dashboard.php`, borrar las claves de `friendships_overview` que el bloque nuevo ya no usa, comprobando antes con `rg` que nada las usa.
+
+**Type:** docs · **Effort:** XS · **Agent:** `technical-writer` · **Priority:** P3 · **Review:** claude
+
+**Depends on:** TASK-023, TASK-026, TASK-027, TASK-028
+
+**Acceptance Criteria:**
+
+1. `admin.md` describe las dos columnas, qué widgets van en cada una y qué pasa cuando una queda vacía.
+2. Borde: `rg "shares the (third|fifth) row" docs` no encuentra descripciones viejas del reparto por parejas, y `AdminTranslationKeysTest` pasa tras borrar las claves.
+
+**writeScope:**
+
+- `docs/architecture/modules/admin.md` (modificar)
+- `lang/en/admin/dashboard.php` (modificar)
+- `lang/es/admin/dashboard.php` (modificar)
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations app/Modules/Admin/Tests/Filament/Widgets/FriendshipsOverviewWidgetTest.php`
+
+### TASK-030: Gates finales de las mejoras de UI
+
+Correr los mismos gates que TASK-021: Rector (caché limpia, dry y aplicar), Pint, `composer phpstan`, `npm run build`, la suite de Admin, pedir al usuario la suite completa y `composer doctor` al final.
+
+**Type:** chore · **Effort:** S · **Agent:** `laravel-senior-engineer` · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-029
+
+**Acceptance Criteria:**
+
+1. Todos los gates pasan; lo que proponga Rector se revisa y se aplica.
+2. Falla: si un gate falla, se arregla en la tarea dueña del archivo antes de `composer doctor`.
+
+**writeScope:**
+
+
+**validateCommand:** `composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run build && php artisan test --compact app/Modules/Admin && composer doctor`
+
 ## Failure Modes
 
 | Riesgo | Mitigación |
@@ -588,8 +780,8 @@ Si la ejecución para a mitad: con TASK-001, TASK-003, TASK-004, TASK-005 y TASK
 
 ## Execution Summary
 
-- **Tareas:** 21
-- **Ruta crítica:** TASK-003 → TASK-007 → TASK-017 → TASK-018 → TASK-020 → TASK-021
+- **Tareas:** 30
+- **Ruta crítica:** TASK-003 → TASK-007 → TASK-017 → TASK-018 → TASK-020 → TASK-021 → TASK-022 → TASK-023 → TASK-029 → TASK-030
 - **Capas:**
   - L0: TASK-001, TASK-003, TASK-005, TASK-011
   - L1: TASK-002, TASK-004, TASK-006, TASK-007, TASK-008, TASK-010, TASK-013, TASK-014, TASK-015, TASK-016
@@ -597,6 +789,10 @@ Si la ejecución para a mitad: con TASK-001, TASK-003, TASK-004, TASK-005 y TASK
   - L3: TASK-018, TASK-019
   - L4: TASK-020
   - L5: TASK-021
+  - L6: TASK-022, TASK-024, TASK-025
+  - L7: TASK-023, TASK-026, TASK-027, TASK-028
+  - L8: TASK-029
+  - L9: TASK-030
 
 ## Task Dependencies
 
@@ -623,3 +819,12 @@ Si la ejecución para a mitad: con TASK-001, TASK-003, TASK-004, TASK-005 y TASK
 | TASK-019 | TASK-004, TASK-006, TASK-007, TASK-009, TASK-010, TASK-012, TASK-013, TASK-014, TASK-015, TASK-016, TASK-017 |
 | TASK-020 | TASK-018, TASK-019 |
 | TASK-021 | TASK-002, TASK-020 |
+| TASK-022 | TASK-021 |
+| TASK-023 | TASK-022 |
+| TASK-024 | TASK-021 |
+| TASK-025 | TASK-021 |
+| TASK-026 | TASK-025 |
+| TASK-027 | TASK-025 |
+| TASK-028 | TASK-022, TASK-024, TASK-025 |
+| TASK-029 | TASK-023, TASK-026, TASK-027, TASK-028 |
+| TASK-030 | TASK-029 |
