@@ -242,6 +242,30 @@ describe('with the announcements manager role', function (): void {
         expect(countAnnouncementsListQueries())->toBe($queriesWithFewAnnouncements);
     });
 
+    it('shows and sorts by the button clicks, with a dash for an announcement without a button', function (): void {
+        $mostClicked = AnnouncementTestData::factory()->withButton()->createOne(['starts_at' => now()->subDays(3)]);
+        $lessClicked = AnnouncementTestData::factory()->withButton()->createOne(['starts_at' => now()->subDay()]);
+        $withoutButton = AnnouncementTestData::factory()->createOne(['starts_at' => now()->subDays(2)]);
+        $mostClicked->clickedBy()->attach([createUser()->id, createUser()->id], ['created_at' => now()]);
+        $lessClicked->clickedBy()->attach(createUser(), ['created_at' => now()]);
+
+        $listAnnouncements = FilamentTableRecords::table(AnnouncementPanelPages::list('active'));
+        $clicksColumn = $listAnnouncements->getTable()->getColumn('clicked_by_count');
+
+        throw_unless($clicksColumn instanceof TextColumn, LogicException::class, 'The list has no clicks column.');
+
+        $clicksByAnnouncement = collect(FilamentTableRecords::visibleRecords($listAnnouncements, Announcement::class))
+            ->mapWithKeys(fn (Announcement $announcement): array => [$announcement->id => $clicksColumn->record($announcement)->getState()])
+            ->all();
+
+        expect($clicksByAnnouncement)->toBe([$lessClicked->id => 1, $withoutButton->id => null, $mostClicked->id => 2]);
+
+        $testable = AnnouncementPanelPages::list('active')->call('sortTable', 'clicked_by_count', 'desc');
+
+        expect(FilamentTableRecords::visibleRecordKeys(FilamentTableRecords::table($testable), Announcement::class))
+            ->toBe(array_map(FilamentTableRecords::recordKey(...), [$mostClicked, $lessClicked, $withoutButton]));
+    });
+
     it('lists only the running dialogs on the active dialogs tab and counts them on its badge', function (): void {
         $announcement = AnnouncementTestData::factory()->asDialog()->active()->createOne();
         $withoutEnd = AnnouncementTestData::factory()->asDialog()->createOne(['starts_at' => now()->subDay(), 'ends_at' => null]);

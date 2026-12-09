@@ -785,6 +785,16 @@ it('keeps the presentation when duplicating a dialog', function (): void {
     expect($copy->refresh()->display)->toBe(AnnouncementDisplay::Dialog);
 });
 
+it('duplicates an announcement loaded with its click count as a copy without clicks', function (): void {
+    $announcement = AnnouncementTestData::factory()->withButton()->clickedBy([createUser()])->createOne();
+    $listedAnnouncement = Announcement::query()->withCount('clickedBy')->findOrFail($announcement->id);
+
+    $copy = announcementService()->duplicate($listedAnnouncement, createUser());
+
+    expect($copy->refresh()->clickedBy)->toBeEmpty()
+        ->and($announcement->clickedBy()->count())->toBe(1);
+});
+
 it('records nothing when an update changes nothing', function (): void {
     $this->freezeSecond();
     $user = createUser();
