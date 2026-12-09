@@ -373,7 +373,7 @@
     {
       "id": "TASK-008",
       "title": "El seeder siembra cierres y clics coherentes",
-      "description": "Hoy `AnnouncementSeeder` no siembra ningún cierre. Agregar un paso al final de `run()`: para cada anuncio aprobado que ya empezó y que no es la barra de invitados, tomar usuarios no administradores de su audiencia y sembrar cierres y clics con los estados de TASK-007. Reglas de coherencia: (1) solo hay clics si el anuncio tiene botón; (2) en tarjeta de esquina, tarjeta del feed y diálogo, el botón también cierra, así que cada usuario que hizo clic también cerró, con la misma fecha; (3) en la pila de avisos el clic no cierra, así que los clics son independientes; (4) las fechas caen entre el inicio y hoy, o el fin. Si no hay usuarios, el paso no hace nada. Agregar casos a `AnnouncementSeederTest`.",
+      "description": "Hoy `AnnouncementSeeder` no siembra ningún cierre. Agregar un paso al final de `run()`: para cada anuncio aprobado que ya empezó y que no es la barra de invitados, tomar usuarios no administradores de su audiencia y sembrar cierres y clics con `attach()` sobre `dismissedBy()` y `clickedBy()`: el anuncio ya existe, así que los estados `afterCreating` de TASK-007 no sirven aquí. Reglas de coherencia: (1) solo hay clics si el anuncio tiene botón; (2) en tarjeta de esquina, tarjeta del feed y diálogo, el botón también cierra, así que cada usuario que hizo clic también cerró, con la misma fecha; (3) en la pila de avisos el clic no cierra, así que los clics son independientes; (4) las fechas caen entre el inicio y hoy, o el fin. Si no hay usuarios, el paso no hace nada. Agregar casos a `AnnouncementSeederTest`.",
       "type": "feature",
       "priority": "P2",
       "effort": "M",

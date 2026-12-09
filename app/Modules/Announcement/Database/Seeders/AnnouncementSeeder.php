@@ -31,8 +31,9 @@ use Illuminate\Database\Seeder;
  * announcement. The fixed running ones are also translated into English; the approved workflow toast is not, so an
  * English-speaking user sees it in its original language. Every other
  * sample already ended or was unpublished, the workflow examples cover each review status, and the duplicates are
- * drafts, as AnnouncementService::duplicate() leaves them. It writes through factories, never through the service, so
- * it records no activity; ActivityLogSeeder derives the audit.
+ * drafts, as AnnouncementService::duplicate() leaves them. The users who are not administrators dismissed some of the
+ * approved announcements that already started and clicked the button of some of them. It writes through factories and
+ * relations, never through the service, so it records no activity; ActivityLogSeeder derives the audit.
  */
 class AnnouncementSeeder extends Seeder
 {
@@ -67,6 +68,25 @@ class AnnouncementSeeder extends Seeder
      * How often a sample was unpublished early instead of ending on its own.
      */
     private const int UNPUBLISHED_SHARE_PERCENT = 30;
+
+    /**
+     * How often a user of the audience dismissed an announcement on its own, without following its button.
+     */
+    private const int DISMISSED_SHARE_PERCENT = 35;
+
+    /**
+     * How often a user of the audience followed the button of an announcement that has one.
+     */
+    private const int CLICKED_SHARE_PERCENT = 20;
+
+    /**
+     * The presentations whose button also closes the announcement, so every click there comes with a dismissal.
+     */
+    private const array DISPLAYS_CLOSED_BY_BUTTON = [
+        AnnouncementDisplay::Card,
+        AnnouncementDisplay::Feed,
+        AnnouncementDisplay::Dialog,
+    ];
 
     private const array SAMPLE_ANNOUNCEMENTS = [
         ['title' => 'Revisa tus dispositivos de confianza', 'body' => '<p>Te recomendamos revisar los dispositivos que recuerdan tu sesión y revocar los que ya no uses.</p>', 'type' => 'info', 'category' => 'security', 'audience' => 'authenticated', 'button' => ['label' => 'Ver dispositivos', 'url' => '/setting/trusted-devices']],
@@ -107,6 +127,7 @@ class AnnouncementSeeder extends Seeder
 
         $this->seedDuplicates($sampleAnnouncements, $administrators);
         $this->seedReviewWorkflowExamples($administrators);
+        $this->seedDismissalsAndClicks($administrators);
     }
 
     /**
@@ -408,6 +429,83 @@ class AnnouncementSeeder extends Seeder
                 'created_at' => $createdAt,
                 'updated_at' => $updatedAt ?? $createdAt,
             ]);
+    }
+
+    /**
+     * The dismissals and button clicks of the users who are not administrators, on the approved announcements that
+     * already started and are not the guest banner. Nothing is seeded when there are no such users.
+     *
+     * @param  Collection<int, User>  $administrators
+     */
+    private function seedDismissalsAndClicks(Collection $administrators): void
+    {
+        $users = User::query()->whereKeyNot($administrators->modelKeys())->get();
+
+        if ($users->isEmpty()) {
+            return;
+        }
+
+        $now = CarbonImmutable::now();
+
+        Announcement::query()
+            ->approved()
+            ->where('starts_at', '<=', $now)
+            ->where('display', '!=', AnnouncementDisplay::Banner->value)
+            ->get()
+            ->each(function (Announcement $announcement) use ($users, $now): void {
+                $this->seedDismissalsAndClicksOf($announcement, $this->audienceOf($announcement, $users), $now);
+            });
+    }
+
+    /**
+     * Dismiss the announcement and follow its button for some users of its audience, between its start and now, or its
+     * end when it already ended. A click on a presentation whose button closes it is also its dismissal, at the same
+     * moment; in the toast stack the button does not close the announcement, so clicks and dismissals are independent.
+     *
+     * @param  Collection<int, User>  $audience
+     */
+    private function seedDismissalsAndClicksOf(Announcement $announcement, Collection $audience, CarbonImmutable $now): void
+    {
+        $latestMoment = $announcement->ends_at?->isBefore($now) === true ? $announcement->ends_at : $now;
+        $hasButton = $announcement->hasButton();
+        $buttonCloses = \in_array($announcement->display, self::DISPLAYS_CLOSED_BY_BUTTON, true);
+        $dismissals = [];
+        $clicks = [];
+
+        foreach ($audience as $user) {
+            if ($hasButton && WeightedRandom::chance(self::CLICKED_SHARE_PERCENT)) {
+                $clickedAt = $this->momentBetween($announcement->starts_at, $latestMoment);
+                $clicks[$user->id] = ['created_at' => $clickedAt];
+
+                if ($buttonCloses) {
+                    $dismissals[$user->id] = ['created_at' => $clickedAt];
+
+                    continue;
+                }
+            }
+
+            if (WeightedRandom::chance(self::DISMISSED_SHARE_PERCENT)) {
+                $dismissals[$user->id] = ['created_at' => $this->momentBetween($announcement->starts_at, $latestMoment)];
+            }
+        }
+
+        $announcement->dismissedBy()->attach($dismissals);
+        $announcement->clickedBy()->attach($clicks);
+    }
+
+    /**
+     * The users the announcement is meant for: everyone, or only those without two-factor authentication.
+     *
+     * @param  Collection<int, User>  $users
+     * @return Collection<int, User>
+     */
+    private function audienceOf(Announcement $announcement, Collection $users): Collection
+    {
+        if ($announcement->audience !== AnnouncementAudience::WithoutTwoFactor) {
+            return $users;
+        }
+
+        return $users->reject(fn (User $user): bool => $user->hasEnabledTwoFactorAuthentication());
     }
 
     /**

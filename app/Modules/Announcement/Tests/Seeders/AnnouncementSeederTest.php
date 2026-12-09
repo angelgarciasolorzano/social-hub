@@ -13,7 +13,13 @@ use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
 use App\User\Enums\PreferredLocale;
+use App\User\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+const ANNOUNCEMENT_SEEDER_SEED = 2026;
 
 /**
  * The title of an announcement in Spanish, the language every seeded announcement is written in.
@@ -23,6 +29,37 @@ function spanishTitleOf(Announcement $announcement): string
     $title = $announcement->getTranslation('title', PreferredLocale::SPANISH->value);
 
     return is_string($title) ? $title : '';
+}
+
+/**
+ * Seed the announcements after an administrator, regular users and users with two-factor authentication, with a fixed
+ * random sequence so the dismissals and clicks are always the same.
+ *
+ * @return array{administrator: User, usersWithTwoFactor: list<User>}
+ */
+function seedAnnouncementsWithReaders(TestCase $testCase): array
+{
+    $testCase->seed(AdminAuthorizationSeeder::class);
+    $user = createUser();
+    $user->assignRole(AdminRole::Admin->value);
+
+    array_map(fn (int $index): User => createUser(), range(1, 30));
+    $usersWithTwoFactor = array_map(fn (int $index): User => createUserWithTwoFactor(), range(1, 5));
+
+    mt_srand(ANNOUNCEMENT_SEEDER_SEED);
+    $testCase->seed(AnnouncementSeeder::class);
+
+    return ['administrator' => $user, 'usersWithTwoFactor' => $usersWithTwoFactor];
+}
+
+/**
+ * Whether an approved announcement already started and is not the guest banner, the only ones users can react to.
+ */
+function canBeReactedTo(Announcement $announcement): bool
+{
+    return $announcement->status === AnnouncementStatus::Approved
+        && ! $announcement->starts_at->isFuture()
+        && $announcement->display !== AnnouncementDisplay::Banner;
 }
 
 it('seeds scheduled, running and expired examples as approved announcements', function (): void {
@@ -219,4 +256,72 @@ it('writes every seeded announcement in Spanish', function (): void {
     $this->seed(AnnouncementSeeder::class);
 
     expect(Announcement::query()->where('source_locale', '!=', PreferredLocale::SPANISH->value)->exists())->toBeFalse();
+});
+
+it('seeds clicks on every started announcement with a button and a dismissal with each click where the button closes it', function (): void {
+    seedAnnouncementsWithReaders($this);
+
+    $announcementsWithoutClicks = Announcement::query()
+        ->whereDoesntHave('clickedBy')
+        ->get()
+        ->filter(fn (Announcement $announcement): bool => canBeReactedTo($announcement) && $announcement->hasButton());
+
+    $clicksWithoutDismissal = DB::table('announcement_clicks')
+        ->join('announcements', 'announcements.id', '=', 'announcement_clicks.announcement_id')
+        ->whereIn('announcements.display', [AnnouncementDisplay::Card->value, AnnouncementDisplay::Feed->value, AnnouncementDisplay::Dialog->value])
+        ->whereNotExists(fn (QueryBuilder $queryBuilder): QueryBuilder => $queryBuilder
+            ->from('announcement_dismissals')
+            ->whereColumn('announcement_dismissals.announcement_id', 'announcement_clicks.announcement_id')
+            ->whereColumn('announcement_dismissals.user_id', 'announcement_clicks.user_id')
+            ->whereColumn('announcement_dismissals.created_at', 'announcement_clicks.created_at'))
+        ->count();
+
+    expect(DB::table('announcement_clicks')->count())->toBeGreaterThan(0)
+        ->and(DB::table('announcement_dismissals')->count())->toBeGreaterThan(DB::table('announcement_clicks')->count())
+        ->and($announcementsWithoutClicks)->toBeEmpty()
+        ->and($clicksWithoutDismissal)->toBe(0);
+});
+
+it('seeds no click or dismissal on announcements users cannot react to or outside their life', function (): void {
+    seedAnnouncementsWithReaders($this);
+
+    $clickedAnnouncements = Announcement::query()->whereHas('clickedBy')->get()
+        ->reject(fn (Announcement $announcement): bool => canBeReactedTo($announcement) && $announcement->hasButton());
+    $dismissedAnnouncements = Announcement::query()->whereHas('dismissedBy')->get()
+        ->reject(canBeReactedTo(...));
+
+    expect($clickedAnnouncements)->toBeEmpty()
+        ->and($dismissedAnnouncements)->toBeEmpty();
+
+    foreach (['announcement_clicks', 'announcement_dismissals'] as $table) {
+        $rowsOutsideLife = DB::table($table)
+            ->join('announcements', 'announcements.id', '=', $table.'.announcement_id')
+            ->where(fn (QueryBuilder $queryBuilder): QueryBuilder => $queryBuilder
+                ->whereColumn($table.'.created_at', '<', 'announcements.starts_at')
+                ->orWhereColumn($table.'.created_at', '>', 'announcements.ends_at')
+                ->orWhere($table.'.created_at', '>', now()))
+            ->count();
+
+        expect($rowsOutsideLife)->toBe(0);
+    }
+});
+
+it('seeds no click or dismissal for administrators or for users outside the audience', function (): void {
+    ['administrator' => $administrator, 'usersWithTwoFactor' => $usersWithTwoFactor] = seedAnnouncementsWithReaders($this);
+    $withoutTwoFactorIds = Announcement::query()->where('audience', AnnouncementAudience::WithoutTwoFactor->value)->pluck('id')->all();
+    $twoFactorUserIds = array_map(fn (User $user): int => $user->id, $usersWithTwoFactor);
+
+    foreach (['announcement_clicks', 'announcement_dismissals'] as $table) {
+        expect(DB::table($table)->where('user_id', $administrator->id)->exists())->toBeFalse()
+            ->and(DB::table($table)->whereIn('user_id', $twoFactorUserIds)->whereIn('announcement_id', $withoutTwoFactorIds)->exists())->toBeFalse();
+    }
+
+    expect(DB::table('announcement_dismissals')->whereIn('user_id', $twoFactorUserIds)->exists())->toBeTrue();
+});
+
+it('seeds no click or dismissal when there are no users', function (): void {
+    $this->seed(AnnouncementSeeder::class);
+
+    expect(DB::table('announcement_clicks')->count())->toBe(0)
+        ->and(DB::table('announcement_dismissals')->count())->toBe(0);
 });
