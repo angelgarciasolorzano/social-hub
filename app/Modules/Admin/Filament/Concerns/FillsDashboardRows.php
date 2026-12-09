@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Filament\Concerns;
 
 use App\Modules\Admin\Filament\Widgets\AccountStatusChart;
 use App\Modules\Admin\Filament\Widgets\FriendshipsOverviewWidget;
+use App\Modules\Admin\Filament\Widgets\NeedsAttentionWidget;
 use App\Modules\Admin\Filament\Widgets\RecentActivityTable;
 use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use Filament\Widgets\Widget;
@@ -31,8 +32,8 @@ trait FillsDashboardRows
     private const array DASHBOARD_ROWS = [
         RegistrationsChart::class => ['sort' => 3, 'columns' => 2, 'partner' => AccountStatusChart::class],
         AccountStatusChart::class => ['sort' => 4, 'columns' => 1, 'partner' => RegistrationsChart::class],
-        RecentActivityTable::class => ['sort' => 5, 'columns' => 2, 'partner' => 'App\\Modules\\Admin\\Filament\\Widgets\\NeedsAttentionWidget'],
-        'App\\Modules\\Admin\\Filament\\Widgets\\NeedsAttentionWidget' => ['sort' => 6, 'columns' => 1, 'partner' => RecentActivityTable::class],
+        RecentActivityTable::class => ['sort' => 5, 'columns' => 2, 'partner' => NeedsAttentionWidget::class],
+        NeedsAttentionWidget::class => ['sort' => 6, 'columns' => 1, 'partner' => RecentActivityTable::class],
         'App\\Modules\\Admin\\Filament\\Widgets\\RunningAnnouncementsTable' => ['sort' => 7, 'columns' => 2, 'partner' => FriendshipsOverviewWidget::class],
         FriendshipsOverviewWidget::class => ['sort' => 8, 'columns' => 1, 'partner' => 'App\\Modules\\Admin\\Filament\\Widgets\\RunningAnnouncementsTable'],
     ];
