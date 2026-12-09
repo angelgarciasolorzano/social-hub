@@ -287,7 +287,7 @@ return [
             'reach_guests' => 'Los invitados lo cierran en su navegador, así que no se cuenta',
             'reach_unavailable' => 'Su audiencia no tiene usuarios todavía',
             'clicks' => 'Clics en el botón',
-            'clicks_rate' => ':users de :audience usuarios de su audiencia pulsaron el botón',
+            'clicks_rate' => 'El :rate de su audiencia pulsó el botón (:users de :audience usuarios)',
             'clicks_empty' => 'Nadie ha pulsado el botón todavía',
             'clicks_no_button' => 'No tiene botón',
             'clicks_guests' => 'Los clics de los invitados no se cuentan',

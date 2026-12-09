@@ -287,7 +287,7 @@ return [
             'reach_guests' => 'Guests close it in their browser, so it is not counted',
             'reach_unavailable' => 'Its audience has no users yet',
             'clicks' => 'Button clicks',
-            'clicks_rate' => ':users of :audience users in its audience clicked the button',
+            'clicks_rate' => ':rate of its audience clicked the button (:users of :audience users)',
             'clicks_empty' => 'Nobody has clicked the button yet',
             'clicks_no_button' => 'It has no button',
             'clicks_guests' => 'Guest clicks are not counted',
