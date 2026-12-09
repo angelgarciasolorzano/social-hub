@@ -115,6 +115,7 @@ return [
         'ends' => 'Finaliza',
         'no_end_date' => 'Sin fecha de finalización',
         'deleted_user' => 'Usuario eliminado',
+        'clicks' => 'Clics',
     ],
 
     'filters' => [
@@ -262,6 +263,9 @@ return [
             'dismissals' => 'Cierres en 7 días',
             'dismissals_most_closed' => 'Más cerrado: :title',
             'dismissals_empty' => 'Ningún usuario cerró anuncios esta semana',
+            'clicks' => 'Clics en 7 días',
+            'clicks_most_clicked' => 'Más clicado: :title',
+            'clicks_empty' => 'Ningún usuario pulsó el botón de un anuncio esta semana',
         ],
         'performance' => [
             'heading' => 'Rendimiento del anuncio',
@@ -282,6 +286,11 @@ return [
             'reach_description' => ':users de :audience usuarios de su audiencia lo cerraron',
             'reach_guests' => 'Los invitados lo cierran en su navegador, así que no se cuenta',
             'reach_unavailable' => 'Su audiencia no tiene usuarios todavía',
+            'clicks' => 'Clics en el botón',
+            'clicks_rate' => ':users de :audience usuarios de su audiencia pulsaron el botón',
+            'clicks_empty' => 'Nadie ha pulsado el botón todavía',
+            'clicks_no_button' => 'No tiene botón',
+            'clicks_guests' => 'Los clics de los invitados no se cuentan',
         ],
     ],
 ];
