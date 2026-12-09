@@ -7,6 +7,7 @@ use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\User\Enums\PreferredLocale;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -140,6 +141,44 @@ it('shows the corner card on every page, the home page included', function (): v
         ->assertSee('A corner card')
         ->assertDontSee(announcementText('feed_title'))
         ->assertNoJavaScriptErrors();
+});
+
+it('records the click of a signed-in user who follows the button of the corner card, which also closes it', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    $user = createUser();
+    $announcement = AnnouncementTestData::factory()->asCard()->createOne([
+        'title' => 'A corner card',
+        'button_label' => 'See your friends',
+        'button_url' => route('friendships.index', absolute: false),
+    ]);
+
+    $testCase->actingAs($user);
+
+    visit(route('home', absolute: false))
+        ->assertSee('A corner card')
+        ->click('a:has-text("See your friends")')
+        ->assertPathIs(route('friendships.index', absolute: false))
+        ->assertDontSee('A corner card')
+        ->assertNoJavaScriptErrors();
+
+    expect($announcement->clickedBy()->pluck('users.id')->all())->toBe([$user->id])
+        ->and($announcement->dismissedBy()->pluck('users.id')->all())->toBe([$user->id]);
+});
+
+it('records no click when a guest follows the button of the banner', function (): void {
+    AnnouncementTestData::factory()->asBanner()->createOne([
+        'title' => 'A banner for guests',
+        'button_label' => 'Create your account',
+        'button_url' => route('register', absolute: false),
+    ]);
+
+    visit('/')
+        ->click('a:has-text("Create your account")')
+        ->assertPathIs(route('register', absolute: false))
+        ->assertNoJavaScriptErrors();
+
+    expect(DB::table('announcement_clicks')->count())->toBe(0);
 });
 
 it("does not carry one account's closes over to the next one signed in on the same tab", function (): void {
