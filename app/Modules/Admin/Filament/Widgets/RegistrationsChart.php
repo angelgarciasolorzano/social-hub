@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Filament\Widgets;
 
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Concerns\BuildsChartDateRanges;
+use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
 use Filament\Widgets\ChartWidget;
@@ -14,6 +15,7 @@ use Override;
 class RegistrationsChart extends ChartWidget
 {
     use BuildsChartDateRanges;
+    use FillsDashboardRows;
 
     #[Override]
     public ?string $filter = self::FILTER_30_DAYS;

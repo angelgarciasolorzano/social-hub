@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\RegistrationDashboardTestData;
@@ -247,4 +248,28 @@ it('shows the chart texts, filters and empty state in Spanish', function (): voi
         ->assertSeeText('Aún no hay registros')
         ->assertSeeText('No hay registros de cuentas en este periodo.')
         ->assertDontSeeText('New user registrations');
+});
+
+it('shares the third row with the account status chart when the administrator may see both', function (): void {
+    $authenticatedUser = RegistrationDashboardTestData::createDashboardReader();
+    $authenticatedUser->givePermissionTo(AdminPermission::AdminUsersViewAny->value);
+
+    $this->actingAs($authenticatedUser, 'admin');
+
+    $component = Livewire::test(RegistrationsChart::class)->instance();
+
+    throw_unless($component instanceof RegistrationsChart, LogicException::class, 'The registration chart must be mounted.');
+
+    expect(RegistrationsChart::getSort())->toBe(3)
+        ->and($component->getColumnSpan())->toBe(['md' => 2, 'xl' => 2]);
+});
+
+it('takes the whole row when the administrator may not see the account status chart', function (): void {
+    $this->actingAs(RegistrationDashboardTestData::createDashboardReader(), 'admin');
+
+    $component = Livewire::test(RegistrationsChart::class)->instance();
+
+    throw_unless($component instanceof RegistrationsChart, LogicException::class, 'The registration chart must be mounted.');
+
+    expect($component->getColumnSpan())->toBe('full');
 });
