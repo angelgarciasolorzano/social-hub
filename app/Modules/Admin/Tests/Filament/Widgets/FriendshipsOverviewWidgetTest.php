@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Widgets\FriendshipsOverviewWidget;
+use App\Modules\Admin\Filament\Widgets\RunningAnnouncementsTable;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\QueryLog;
 use App\Modules\Friendship\Models\Friendship;
@@ -134,4 +135,49 @@ it('reads 3 or 30 friendships with the same number of queries', function (): voi
     }
 
     expect(QueryLog::count($render))->toBe($fewQueries);
+});
+
+it('shares the fifth row with the running announcements when the administrator may list announcements', function (): void {
+    $authenticatedUser = createUser();
+    $authenticatedUser->assignRole(AdminRole::Admin->value);
+    grantAdminPermissionThroughTestRole($authenticatedUser, AdminPermission::AdminUsersFriendships);
+    grantAdminPermissionThroughTestRole($authenticatedUser, AdminPermission::AdminAnnouncementsViewAny);
+
+    $this->actingAs($authenticatedUser, 'admin');
+
+    $component = Livewire::test(FriendshipsOverviewWidget::class)->instance();
+
+    throw_unless($component instanceof FriendshipsOverviewWidget, LogicException::class, 'The friendships widget must be mounted.');
+
+    expect(FriendshipsOverviewWidget::getSort())->toBe(8)
+        ->and($component->getColumnSpan())->toBe(['md' => 2, 'xl' => 1]);
+});
+
+it('takes the whole row when the administrator may not list announcements', function (): void {
+    $authenticatedUser = createUser();
+    $authenticatedUser->assignRole(AdminRole::Admin->value);
+    grantAdminPermissionThroughTestRole($authenticatedUser, AdminPermission::AdminUsersFriendships);
+
+    $this->actingAs($authenticatedUser, 'admin');
+
+    $component = Livewire::test(FriendshipsOverviewWidget::class)->instance();
+
+    throw_unless($component instanceof FriendshipsOverviewWidget, LogicException::class, 'The friendships widget must be mounted.');
+
+    expect($component->getColumnSpan())->toBe('full');
+});
+
+it('leaves the whole fifth row to the running announcements when the administrator may not see friendships', function (): void {
+    $authenticatedUser = createUser();
+    $authenticatedUser->assignRole(AdminRole::Admin->value);
+    grantAdminPermissionThroughTestRole($authenticatedUser, AdminPermission::AdminAnnouncementsViewAny);
+
+    $this->actingAs($authenticatedUser, 'admin');
+
+    $component = Livewire::test(RunningAnnouncementsTable::class)->instance();
+
+    throw_unless($component instanceof RunningAnnouncementsTable, LogicException::class, 'The announcements table must be mounted.');
+
+    expect(FriendshipsOverviewWidget::canView())->toBeFalse()
+        ->and($component->getColumnSpan())->toBe('full');
 });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Widgets;
 
 use App\Modules\Admin\Filament\Concerns\BuildsDailyActivityCharts;
+use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
 use App\Modules\Admin\Filament\Concerns\ReadsAggregateCounts;
 use App\Modules\Friendship\Enums\FriendshipStatus;
 use App\Modules\Friendship\Models\Friendship;
@@ -19,6 +20,7 @@ use Override;
 class FriendshipsOverviewWidget extends StatsOverviewWidget
 {
     use BuildsDailyActivityCharts;
+    use FillsDashboardRows;
     use ReadsAggregateCounts;
 
     private const int CHART_DAYS = 30;
