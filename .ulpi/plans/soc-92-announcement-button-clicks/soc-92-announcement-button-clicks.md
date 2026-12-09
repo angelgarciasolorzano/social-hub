@@ -190,7 +190,7 @@ Crear `utils/announcementClick.ts` con `recordAnnouncementClick(announcementId: 
 
 ### TASK-007: Estados `dismissedBy()` y `clickedBy()` en la factory
 
-Agregar a `AnnouncementFactory` dos estados: `dismissedBy(User ...$users)` y `clickedBy(User ...$users)`. Con `afterCreating`, insertan una fila por usuario en `announcement_dismissals` o en `announcement_clicks`, con `created_at` entre `starts_at` y ahora (o `ends_at` si ya terminó). Ninguno de los dos sale de los permisos: son datos de prueba. Agregar a `AnnouncementModelTest` un caso que cubra los dos.
+Agregar a `AnnouncementFactory` dos estados: `dismissedBy(array $users)` y `clickedBy(array $users)`. Con `afterCreating`, insertan una fila por usuario en `announcement_dismissals` o en `announcement_clicks`, con `created_at` entre `starts_at` y ahora (o `ends_at` si ya terminó). Ninguno de los dos sale de los permisos: son datos de prueba. Agregar a `AnnouncementModelTest` un caso que cubra los dos.
 
 **Type:** feature · **Effort:** S · **Agent:** `laravel-senior-engineer` · **Priority:** P2 · **Review:** claude
 
@@ -198,7 +198,7 @@ Agregar a `AnnouncementFactory` dos estados: `dismissedBy(User ...$users)` y `cl
 
 **Acceptance Criteria:**
 
-1. `->clickedBy($a, $b)->createOne()` deja dos clics y `->dismissedBy($a)` un cierre, con fechas dentro de la vida del anuncio.
+1. `->clickedBy([$a, $b])->createOne()` deja dos clics y `->dismissedBy([$a])` un cierre, con fechas dentro de la vida del anuncio.
 2. Borde: repetir un usuario no rompe nada (se guarda una sola vez), y sin usuarios no se crea ninguna fila.
 
 **writeScope:**

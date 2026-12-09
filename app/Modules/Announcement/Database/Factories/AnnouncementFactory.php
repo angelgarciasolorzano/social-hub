@@ -12,7 +12,9 @@ use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Override;
 
 /**
@@ -233,5 +235,52 @@ class AnnouncementFactory extends Factory
         return $this->afterMaking(function (Announcement $announcement) use ($announcementStatus): void {
             $announcement->forceFill(['status' => $announcementStatus]);
         });
+    }
+
+    /**
+     * An announcement dismissed by the given users, each one once, at some moment of its life so far.
+     *
+     * @param  list<User>  $users
+     */
+    public function dismissedBy(array $users): static
+    {
+        return $this->afterCreating(function (Announcement $announcement) use ($users): void {
+            $this->recordUsersOn($announcement, $announcement->dismissedBy(), $users);
+        });
+    }
+
+    /**
+     * An announcement whose button was clicked by the given users, each one once, at some moment of its life so far.
+     *
+     * @param  list<User>  $users
+     */
+    public function clickedBy(array $users): static
+    {
+        return $this->afterCreating(function (Announcement $announcement) use ($users): void {
+            $this->recordUsersOn($announcement, $announcement->clickedBy(), $users);
+        });
+    }
+
+    /**
+     * Attach each user once to a relation of the announcement, with a date between its start and now, or its end
+     * when it already ended.
+     *
+     * @param  BelongsToMany<User, Announcement>  $belongsToMany
+     * @param  list<User>  $users
+     */
+    private function recordUsersOn(Announcement $announcement, BelongsToMany $belongsToMany, array $users): void
+    {
+        $latestMoment = $announcement->ends_at?->isPast() === true ? $announcement->ends_at : CarbonImmutable::now();
+        $latestMoment = $latestMoment->max($announcement->starts_at);
+
+        $pivotRows = [];
+
+        foreach ($users as $user) {
+            $pivotRows[$user->id] = [
+                'created_at' => CarbonImmutable::instance(fake()->dateTimeBetween($announcement->starts_at, $latestMoment)),
+            ];
+        }
+
+        $belongsToMany->syncWithoutDetaching($pivotRows);
     }
 }

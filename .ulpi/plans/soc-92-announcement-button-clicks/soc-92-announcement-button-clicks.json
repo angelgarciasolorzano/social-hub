@@ -343,7 +343,7 @@
     {
       "id": "TASK-007",
       "title": "Estados `dismissedBy()` y `clickedBy()` en la factory",
-      "description": "Agregar a `AnnouncementFactory` dos estados: `dismissedBy(User ...$users)` y `clickedBy(User ...$users)`. Con `afterCreating`, insertan una fila por usuario en `announcement_dismissals` o en `announcement_clicks`, con `created_at` entre `starts_at` y ahora (o `ends_at` si ya terminó). Ninguno de los dos sale de los permisos: son datos de prueba. Agregar a `AnnouncementModelTest` un caso que cubra los dos.",
+      "description": "Agregar a `AnnouncementFactory` dos estados: `dismissedBy(array $users)` y `clickedBy(array $users)`. Con `afterCreating`, insertan una fila por usuario en `announcement_dismissals` o en `announcement_clicks`, con `created_at` entre `starts_at` y ahora (o `ends_at` si ya terminó). Ninguno de los dos sale de los permisos: son datos de prueba. Agregar a `AnnouncementModelTest` un caso que cubra los dos.",
       "type": "feature",
       "priority": "P2",
       "effort": "S",
@@ -357,7 +357,7 @@
         "app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php"
       ],
       "acceptanceCriteria": [
-        "`->clickedBy($a, $b)->createOne()` deja dos clics y `->dismissedBy($a)` un cierre, con fechas dentro de la vida del anuncio.",
+        "`->clickedBy([$a, $b])->createOne()` deja dos clics y `->dismissedBy([$a])` un cierre, con fechas dentro de la vida del anuncio.",
         "Borde: repetir un usuario no rompe nada (se guarda una sola vez), y sin usuarios no se crea ninguna fila."
       ],
       "validateCommand": "vendor/bin/pint --format agent app/Modules/Announcement/Database/Factories/AnnouncementFactory.php app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php && vendor/bin/phpstan analyse --memory-limit=2G app/Modules/Announcement/Database/Factories/AnnouncementFactory.php && php artisan test --compact app/Modules/Announcement/Tests/Models/AnnouncementModelTest.php",

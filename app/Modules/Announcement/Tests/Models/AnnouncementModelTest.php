@@ -192,6 +192,31 @@ it('lists nobody for an announcement without clicks', function (): void {
     expect($announcement->clickedBy)->toBeEmpty();
 });
 
+it('records each user once as a click or a dismissal within the life of the announcement', function (): void {
+    $firstUser = createUser();
+    $secondUser = createUser();
+
+    $announcement = AnnouncementTestData::factory()->withButton()->expired()
+        ->clickedBy([$firstUser, $secondUser, $firstUser])
+        ->dismissedBy([$firstUser])
+        ->createOne();
+    $lifetime = [$announcement->starts_at, $announcement->ends_at];
+
+    expect($announcement->clickedBy()->count())->toBe(2)
+        ->and($announcement->clickedBy()->wherePivotBetween('created_at', $lifetime)->pluck('users.id')->sort()->values()->all())
+        ->toBe([$firstUser->id, $secondUser->id])
+        ->and($announcement->dismissedBy()->count())->toBe(1)
+        ->and($announcement->dismissedBy()->wherePivotBetween('created_at', $lifetime)->pluck('users.id')->all())
+        ->toBe([$firstUser->id]);
+});
+
+it('records no click or dismissal when no user is given', function (): void {
+    $announcement = AnnouncementTestData::factory()->withButton()->clickedBy([])->dismissedBy([])->createOne();
+
+    expect($announcement->clickedBy)->toBeEmpty()
+        ->and($announcement->dismissedBy)->toBeEmpty();
+});
+
 it('returns no creator once the author is deleted', function (): void {
     $user = createUser();
     $announcement = AnnouncementTestData::factory()->createdBy($user)->createOne();
