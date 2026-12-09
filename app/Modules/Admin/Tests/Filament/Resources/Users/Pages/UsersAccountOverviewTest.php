@@ -32,10 +32,8 @@ it('shows pending email verification accounts in the users overview', function (
 
     Livewire::test(RegistrationSummaryWidget::class, ['showPendingVerification' => true])
         ->assertSeeTextInOrder([
-            'Total accounts',
-            '4',
-            'Verified accounts',
-            '2',
+            'Accounts',
+            '4 accounts · 50% verified',
             'Pending verification',
             '2',
         ]);
@@ -52,8 +50,8 @@ it('shows zero pending email verification accounts when all accounts are verifie
 
     Livewire::test(RegistrationSummaryWidget::class, ['showPendingVerification' => true])
         ->assertSeeTextInOrder([
-            'Verified accounts',
-            '1',
+            'Accounts',
+            '1 account · 100% verified',
             'Pending verification',
             '0',
         ]);

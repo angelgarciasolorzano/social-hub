@@ -29,7 +29,7 @@ it('renders both registration widgets for dashboard readers', function (): void 
     $this->actingAs($authenticatedUser, 'admin');
 
     Livewire::test(RegistrationSummaryWidget::class)
-        ->assertSeeText('Total accounts');
+        ->assertSeeText('Accounts');
 
     Livewire::test(RegistrationsChart::class)
         ->assertSeeText('New user registrations');
