@@ -14,28 +14,28 @@ use Filament\Widgets\Widget;
 use LogicException;
 
 /**
- * Places a dashboard widget that shares its row with another one: a wide widget takes two of the three columns
- * and a narrow one takes the third. When the administrator cannot see the other widget of the row, the widget takes
- * the whole row, so the dashboard has no gaps. On medium screens, where the grid has two columns, each widget takes
- * the whole row.
+ * Places a dashboard widget in one of the two columns under the full-width rows: the main column (two of the three
+ * columns on wide screens) or the side column (the third). Each column stacks its widgets on its own, so a short
+ * widget leaves no gap next to a tall one. The widget fills its column; `Dashboard` lays the columns out and gives a
+ * column the whole width when the other one has no widget the administrator can see.
  *
- * Every widget that uses the trait must have a row in `DASHBOARD_ROWS`.
+ * Every widget that uses the trait must have a place in `DASHBOARD_ROWS`.
  */
 trait FillsDashboardRows
 {
     /**
-     * The position, the columns and the other widget of the row of each widget, in dashboard order. The widgets
-     * that do not share a row (the key indicators, sort 1, and the content activity chart, sort 2) are not here.
+     * The position and the column of each widget, in dashboard order. The widgets of the full-width rows (the key
+     * indicators, sort 1, and the content activity chart, sort 2) are not here.
      *
-     * @var array<class-string<Widget>, array{sort: int, columns: int, partner: class-string<Widget>}>
+     * @var array<class-string<Widget>, array{sort: int, column: 'main'|'side'}>
      */
     private const array DASHBOARD_ROWS = [
-        RegistrationsChart::class => ['sort' => 3, 'columns' => 2, 'partner' => AccountStatusChart::class],
-        AccountStatusChart::class => ['sort' => 4, 'columns' => 1, 'partner' => RegistrationsChart::class],
-        RecentActivityTable::class => ['sort' => 5, 'columns' => 2, 'partner' => NeedsAttentionWidget::class],
-        NeedsAttentionWidget::class => ['sort' => 6, 'columns' => 1, 'partner' => RecentActivityTable::class],
-        RunningAnnouncementsTable::class => ['sort' => 7, 'columns' => 2, 'partner' => FriendshipsOverviewWidget::class],
-        FriendshipsOverviewWidget::class => ['sort' => 8, 'columns' => 1, 'partner' => RunningAnnouncementsTable::class],
+        RegistrationsChart::class => ['sort' => 3, 'column' => 'main'],
+        AccountStatusChart::class => ['sort' => 4, 'column' => 'side'],
+        RecentActivityTable::class => ['sort' => 5, 'column' => 'main'],
+        NeedsAttentionWidget::class => ['sort' => 6, 'column' => 'side'],
+        RunningAnnouncementsTable::class => ['sort' => 7, 'column' => 'main'],
+        FriendshipsOverviewWidget::class => ['sort' => 8, 'column' => 'side'],
     ];
 
     public static function getSort(): int
@@ -44,42 +44,32 @@ trait FillsDashboardRows
     }
 
     /**
-     * @return string|array<string, int>
-     */
-    public function getColumnSpan(): string|array
-    {
-        return self::dashboardColumnSpan(static::class);
-    }
-
-    /**
-     * The columns of the given widget next to the other widget of its row, or the whole row when the administrator
-     * cannot see that widget.
+     * The dashboard column of the widget.
      *
-     * @param  string  $widget  The widget's class name.
-     * @return string|array<string, int>
+     * @return 'main'|'side'
      */
-    protected static function dashboardColumnSpan(string $widget): string|array
+    public static function getDashboardColumn(): string
     {
-        $dashboardRow = self::dashboardRow($widget);
-        $partner = $dashboardRow['partner'];
+        return self::dashboardRow(static::class)['column'];
+    }
 
-        if (! $partner::canView()) {
-            return 'full';
-        }
+    /**
+     * The widget fills the column it is placed in.
+     */
+    public function getColumnSpan(): string
+    {
+        self::dashboardRow(static::class);
 
-        return [
-            'md' => 2,
-            'xl' => $dashboardRow['columns'],
-        ];
+        return 'full';
     }
 
     /**
      * @param  string  $widget  The widget's class name.
-     * @return array{sort: int, columns: int, partner: class-string<Widget>}
+     * @return array{sort: int, column: 'main'|'side'}
      */
     private static function dashboardRow(string $widget): array
     {
         return self::DASHBOARD_ROWS[$widget]
-            ?? throw new LogicException($widget.' uses FillsDashboardRows but has no row in DASHBOARD_ROWS.');
+            ?? throw new LogicException($widget.' uses FillsDashboardRows but has no place in DASHBOARD_ROWS.');
     }
 }

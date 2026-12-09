@@ -2,117 +2,69 @@
 
 declare(strict_types=1);
 
-use App\Modules\Admin\Enums\AdminPermission;
-use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
 use App\Modules\Admin\Filament\Widgets\AccountStatusChart;
+use App\Modules\Admin\Filament\Widgets\FriendshipsOverviewWidget;
+use App\Modules\Admin\Filament\Widgets\NeedsAttentionWidget;
+use App\Modules\Admin\Filament\Widgets\RecentActivityTable;
+use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use App\Modules\Admin\Filament\Widgets\RunningAnnouncementsTable;
-use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
-use App\User\Models\User;
 use Filament\Widgets\Widget;
-use Tests\TestCase;
 
 /**
- * The concern's methods, through a widget that uses it without a row of its own. The widget is an anonymous class:
- * a named class in a test file would break Composer's PSR-4 autoload map. The widgets of the rows are named by their
- * class name as text, like the concern's rows do: some do not exist yet.
+ * The concern's methods, through a widget that uses it without a place of its own. The widget is an anonymous class:
+ * a named class in a test file would break Composer's PSR-4 autoload map.
  *
  * @return array{
  *     sort: Closure(): int,
- *     columnSpan: Closure(): (string|array<string, int>),
- *     columnSpanOf: Closure(string): (string|array<string, int>),
+ *     column: Closure(): string,
+ *     columnSpan: Closure(): string,
  * }
  */
-function widgetWithoutDashboardRow(): array
+function widgetWithoutDashboardPlace(): array
 {
     $widget = new class extends Widget
     {
         use FillsDashboardRows;
-
-        /**
-         * The columns of a widget of the dashboard rows, read through the concern.
-         *
-         * @param  string  $widget  The widget's class name.
-         * @return string|array<string, int>
-         */
-        public function columnSpanOf(string $widget): string|array
-        {
-            return self::dashboardColumnSpan($widget);
-        }
     };
 
     return [
         'sort' => $widget::getSort(...),
+        'column' => $widget::getDashboardColumn(...),
         'columnSpan' => $widget->getColumnSpan(...),
-        'columnSpanOf' => $widget->columnSpanOf(...),
     ];
 }
 
-/**
- * The columns of the given widget of the dashboard rows.
- *
- * @param  string  $widget  The widget's class name.
- * @return string|array<string, int>
- */
-function dashboardColumnSpanOf(string $widget): string|array
-{
-    return widgetWithoutDashboardRow()['columnSpanOf']($widget);
-}
-
-function actingAsDashboardAdministrator(TestCase $testCase, AdminPermission ...$adminPermissions): User
-{
-    $user = createUser();
-    $user->assignRole(AdminRole::Admin->value);
-
-    if ($adminPermissions !== []) {
-        $user->givePermissionTo(array_map(
-            static fn (AdminPermission $adminPermission): string => $adminPermission->value,
-            $adminPermissions,
-        ));
-    }
-
-    $testCase->actingAs($user, 'admin');
-
-    return $user;
-}
-
-beforeEach(function (): void {
-    /** @var TestCase $testCase */
-    $testCase = $this;
-
-    AdminFilamentTestContext::configure($testCase);
+it('places each widget in its column, in dashboard order', function (): void {
+    expect([
+        RegistrationsChart::class => [RegistrationsChart::getSort(), RegistrationsChart::getDashboardColumn()],
+        AccountStatusChart::class => [AccountStatusChart::getSort(), AccountStatusChart::getDashboardColumn()],
+        RecentActivityTable::class => [RecentActivityTable::getSort(), RecentActivityTable::getDashboardColumn()],
+        NeedsAttentionWidget::class => [NeedsAttentionWidget::getSort(), NeedsAttentionWidget::getDashboardColumn()],
+        RunningAnnouncementsTable::class => [RunningAnnouncementsTable::getSort(), RunningAnnouncementsTable::getDashboardColumn()],
+        FriendshipsOverviewWidget::class => [FriendshipsOverviewWidget::getSort(), FriendshipsOverviewWidget::getDashboardColumn()],
+    ])->toBe([
+        RegistrationsChart::class => [3, 'main'],
+        AccountStatusChart::class => [4, 'side'],
+        RecentActivityTable::class => [5, 'main'],
+        NeedsAttentionWidget::class => [6, 'side'],
+        RunningAnnouncementsTable::class => [7, 'main'],
+        FriendshipsOverviewWidget::class => [8, 'side'],
+    ]);
 });
 
-it('gives the narrow widget the third column next to a wide widget the administrator can see', function (): void {
-    /** @var TestCase $testCase */
-    $testCase = $this;
-    actingAsDashboardAdministrator($testCase, AdminPermission::AdminDashboardView);
-
-    expect(dashboardColumnSpanOf(AccountStatusChart::class))->toBe(['md' => 2, 'xl' => 1]);
+it('makes each widget fill its column', function (): void {
+    expect((new RegistrationsChart)->getColumnSpan())->toBe('full')
+        ->and((new NeedsAttentionWidget)->getColumnSpan())->toBe('full');
 });
 
-it('gives the wide widget two columns next to a narrow widget the administrator can see', function (): void {
-    /** @var TestCase $testCase */
-    $testCase = $this;
-    actingAsDashboardAdministrator($testCase, AdminPermission::AdminUsersFriendships);
+it('rejects a widget that uses the concern without a place', function (): void {
+    $widgetWithoutPlace = widgetWithoutDashboardPlace();
 
-    expect(dashboardColumnSpanOf(RunningAnnouncementsTable::class))->toBe(['md' => 2, 'xl' => 2]);
-});
-
-it('gives the whole row to a widget whose partner the administrator cannot see', function (): void {
-    /** @var TestCase $testCase */
-    $testCase = $this;
-    actingAsDashboardAdministrator($testCase);
-
-    expect(dashboardColumnSpanOf(AccountStatusChart::class))->toBe('full')
-        ->and(dashboardColumnSpanOf(RunningAnnouncementsTable::class))->toBe('full');
-});
-
-it('rejects a widget that uses the concern without a row', function (): void {
-    $widgetWithoutRow = widgetWithoutDashboardRow();
-
-    expect($widgetWithoutRow['sort'])
-        ->toThrow(LogicException::class, 'uses FillsDashboardRows but has no row in DASHBOARD_ROWS.')
-        ->and($widgetWithoutRow['columnSpan'])
-        ->toThrow(LogicException::class, 'uses FillsDashboardRows but has no row in DASHBOARD_ROWS.');
+    expect($widgetWithoutPlace['sort'])
+        ->toThrow(LogicException::class, 'uses FillsDashboardRows but has no place in DASHBOARD_ROWS.')
+        ->and($widgetWithoutPlace['column'])
+        ->toThrow(LogicException::class, 'uses FillsDashboardRows but has no place in DASHBOARD_ROWS.')
+        ->and($widgetWithoutPlace['columnSpan'])
+        ->toThrow(LogicException::class, 'uses FillsDashboardRows but has no place in DASHBOARD_ROWS.');
 });
