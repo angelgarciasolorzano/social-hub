@@ -9,6 +9,8 @@ use App\Modules\Admin\Filament\Resources\Announcements\Concerns\ResolvesAnnounce
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Models\AnnouncementClick;
+use App\Modules\Announcement\Models\AnnouncementDismissal;
 use App\Modules\Announcement\Models\AnnouncementReview;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
@@ -17,7 +19,6 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Override;
 
@@ -165,17 +166,17 @@ class AnnouncementsOverview extends StatsOverviewWidget
         $startDate = CarbonImmutable::today()->subDays(self::DISMISSAL_CHART_DAYS - 1);
         $endDate = $startDate->addDays(self::DISMISSAL_CHART_DAYS);
 
-        $builder = DB::table('announcement_dismissals')
+        $builder = AnnouncementDismissal::query()
             ->where('created_at', '>=', $startDate)
             ->where('created_at', '<', $endDate);
 
-        $mostClosedAnnouncement = $this->mostFrequentAnnouncementIn(clone $builder);
+        $mostClosedAnnouncement = $this->mostFrequentAnnouncementIn($builder->clone()->toBase());
 
         return Stat::make(TranslatedText::of('admin/announcements.widgets.overview.dismissals'), $builder->count())
             ->description($mostClosedAnnouncement instanceof Announcement
                 ? TranslatedText::of('admin/announcements.widgets.overview.dismissals_most_closed', ['title' => $mostClosedAnnouncement->title])
                 : TranslatedText::of('admin/announcements.widgets.overview.dismissals_empty'))
-            ->chart($this->getDailyActivityChartData(DB::table('announcement_dismissals'), $startDate, $endDate, self::DISMISSAL_CHART_DAYS))
+            ->chart($this->getDailyActivityChartData(AnnouncementDismissal::query(), $startDate, $endDate, self::DISMISSAL_CHART_DAYS))
             ->color('gray');
     }
 
@@ -188,17 +189,17 @@ class AnnouncementsOverview extends StatsOverviewWidget
         $startDate = CarbonImmutable::today()->subDays(self::CLICK_CHART_DAYS - 1);
         $endDate = $startDate->addDays(self::CLICK_CHART_DAYS);
 
-        $builder = DB::table('announcement_clicks')
+        $builder = AnnouncementClick::query()
             ->where('created_at', '>=', $startDate)
             ->where('created_at', '<', $endDate);
 
-        $mostClickedAnnouncement = $this->mostFrequentAnnouncementIn(clone $builder);
+        $mostClickedAnnouncement = $this->mostFrequentAnnouncementIn($builder->clone()->toBase());
 
         return Stat::make(TranslatedText::of('admin/announcements.widgets.overview.clicks'), $builder->count())
             ->description($mostClickedAnnouncement instanceof Announcement
                 ? TranslatedText::of('admin/announcements.widgets.overview.clicks_most_clicked', ['title' => $mostClickedAnnouncement->title])
                 : TranslatedText::of('admin/announcements.widgets.overview.clicks_empty'))
-            ->chart($this->getDailyActivityChartData(DB::table('announcement_clicks'), $startDate, $endDate, self::CLICK_CHART_DAYS))
+            ->chart($this->getDailyActivityChartData(AnnouncementClick::query(), $startDate, $endDate, self::CLICK_CHART_DAYS))
             ->color('success');
     }
 

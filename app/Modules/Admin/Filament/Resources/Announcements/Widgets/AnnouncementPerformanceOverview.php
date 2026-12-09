@@ -9,6 +9,8 @@ use App\Modules\Admin\Filament\Resources\Announcements\Concerns\DescribesAnnounc
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Announcement\Models\AnnouncementClick;
+use App\Modules\Announcement\Models\AnnouncementDismissal;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
@@ -17,9 +19,7 @@ use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\App;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Number;
 use Override;
@@ -262,17 +262,21 @@ class AnnouncementPerformanceOverview extends StatsOverviewWidget
 
     /**
      * The closes of the announcement; each user closes it at most once.
+     *
+     * @return Builder<AnnouncementDismissal>
      */
-    private function dismissalQuery(Announcement $announcement): QueryBuilder
+    private function dismissalQuery(Announcement $announcement): Builder
     {
-        return DB::table('announcement_dismissals')->where('announcement_id', $announcement->id);
+        return AnnouncementDismissal::query()->whereBelongsTo($announcement);
     }
 
     /**
      * The button clicks of the announcement; only the first click of each user is kept.
+     *
+     * @return Builder<AnnouncementClick>
      */
-    private function clickQuery(Announcement $announcement): QueryBuilder
+    private function clickQuery(Announcement $announcement): Builder
     {
-        return DB::table('announcement_clicks')->where('announcement_id', $announcement->id);
+        return AnnouncementClick::query()->whereBelongsTo($announcement);
     }
 }
