@@ -354,7 +354,7 @@ Horizon 5.52 registra su propio dev command (`DevCommands::artisan('horizon', 'h
 
 ### TASK-015: Usuario autenticado en el contexto
 
-Listener global `AddAuthenticatedUserToContext` de `Illuminate\Auth\Events\Authenticated`: `Context::add('user_id', ...)` y `Context::add('guard', $event->guard)`. Registrarlo en `AppServiceProvider::boot()`. Cubre los guards `web` y `admin`.
+Listener global `AddAuthenticatedUserToContext` de `Illuminate\Auth\Events\Authenticated`: `Context::add('user_id', ...)` y `Context::add('guard', $event->guard)`. Laravel lo descubre solo en `app/Listeners` (`event:list` lo muestra); no se registra a mano en `AppServiceProvider` porque se ejecutaría dos veces. Cubre los guards `web` y `admin`.
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
 
@@ -364,7 +364,6 @@ Listener global `AddAuthenticatedUserToContext` de `Illuminate\Auth\Events\Authe
 
 - `app/Listeners/AddAuthenticatedUserToContext.php` (nuevo)
 - `tests/Feature/Context/AuthenticatedUserContextTest.php` (nuevo)
-- `app/Providers/AppServiceProvider.php` (modifica)
 
 **Acceptance Criteria:**
 

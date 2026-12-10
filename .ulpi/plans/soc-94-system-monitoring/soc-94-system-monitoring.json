@@ -510,7 +510,7 @@
     {
       "id": "TASK-015",
       "title": "Usuario autenticado en el contexto",
-      "description": "Listener global `AddAuthenticatedUserToContext` de `Illuminate\\Auth\\Events\\Authenticated`: `Context::add('user_id', ...)` y `Context::add('guard', $event->guard)`. Registrarlo en `AppServiceProvider::boot()`. Cubre los guards `web` y `admin`.",
+      "description": "Listener global `AddAuthenticatedUserToContext` de `Illuminate\\Auth\\Events\\Authenticated`: `Context::add('user_id', ...)` y `Context::add('guard', $event->guard)`. Laravel lo descubre solo en `app/Listeners` (`event:list` lo muestra); no se registra a mano en `AppServiceProvider` porque se ejecutaría dos veces. Cubre los guards `web` y `admin`.",
       "type": "feature",
       "priority": "P2",
       "effort": "S",
@@ -520,13 +520,10 @@
         "app/Listeners/AddAuthenticatedUserToContext.php",
         "tests/Feature/Context/AuthenticatedUserContextTest.php"
       ],
-      "filesToModify": [
-        "app/Providers/AppServiceProvider.php"
-      ],
+      "filesToModify": [],
       "writeScope": [
         "app/Listeners/AddAuthenticatedUserToContext.php",
-        "tests/Feature/Context/AuthenticatedUserContextTest.php",
-        "app/Providers/AppServiceProvider.php"
+        "tests/Feature/Context/AuthenticatedUserContextTest.php"
       ],
       "acceptanceCriteria": [
         "Una petición autenticada en la app deja `user_id` y `guard` = `web`.",
