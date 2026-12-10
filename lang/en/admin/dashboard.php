@@ -33,17 +33,14 @@ return [
         'trend' => 'Trend over the last 30 days',
         'accepted' => [
             'label' => 'Friendships',
-            'description' => 'Accepted friendships, by day accepted over the last 30 days',
             'hint' => 'Accepted in total',
         ],
         'pending' => [
             'label' => 'Pending requests',
-            'description' => 'Requests waiting for an answer, by day sent over the last 30 days',
             'hint' => 'Waiting for an answer',
         ],
         'new' => [
             'label' => 'New friendships (30 days)',
-            'description' => 'Friend requests accepted in the last 30 days',
             'hint' => 'Accepted in the last 30 days',
         ],
     ],
