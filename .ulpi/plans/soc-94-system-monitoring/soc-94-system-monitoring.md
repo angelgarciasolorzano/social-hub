@@ -37,7 +37,7 @@ Una tarea atómica a la vez; al terminar cada una se resumen cambios y validacio
 - Registro: los paquetes se autodescubren (TASK-001); `HorizonServiceProvider` lo registra `horizon:install` (TASK-004); checks, heartbeats, snapshot y podas los registra `AdminServiceProvider` (TASK-008); el plugin lo registra `AdminPanelProvider` (TASK-010); la página de tareas se descubre por `discoverPages`.
 - `/up` no corre checks: lee el último resultado guardado (TASK-009).
 - Superficies estables: valores de permisos y roles (fijados en TASK-006), `X-Request-Id`, `/up`, `/horizon`.
-- Variables de entorno nuevas (TASK-017): `HEALTH_NOTIFICATIONS_ENABLED`, `HEALTH_NOTIFICATION_EMAIL`, `HORIZON_ALLOWED_EMAILS`, `HORIZON_NOTIFICATION_EMAIL`, `NIGHTWATCH_*`.
+- Variables de entorno nuevas (TASK-017): `HEALTH_NOTIFICATIONS_ENABLED`, `HEALTH_TO_ADDRESS`, `HORIZON_ALLOWED_EMAILS`, `HORIZON_NOTIFICATION_EMAIL`, `NIGHTWATCH_*`.
 - `schedule-monitor:sync` debe correr en cada deploy y después de cambiar el schedule (documentado en TASK-017 y TASK-019).
 - Textos solo en `lang/{en,es}/admin/*.php` con paridad.
 
@@ -76,7 +76,7 @@ Una tarea atómica a la vez; al terminar cada una se resumen cambios y validacio
 
 ### TASK-002: Publicar configuración y migración de laravel-health
 
-Publicar `config/health.php` y la migración de `health_check_result_history_items` (los migrations de paquetes van en `database/migrations/`, regla de CLAUDE.md). Configurar: `result_stores` con solo `EloquentHealthResultStore` (`keep_history_for_days` 7); `notifications.enabled` desde `HEALTH_NOTIFICATIONS_ENABLED` (por defecto `false`), mail a `HEALTH_NOTIFICATION_EMAIL`, `throttle_notifications_for_minutes` 60.
+Publicar `config/health.php` y la migración de `health_check_result_history_items` (los migrations de paquetes van en `database/migrations/`, regla de CLAUDE.md). Configurar: `result_stores` con solo `EloquentHealthResultStore` (`keep_history_for_days` 7); `notifications.enabled` desde `HEALTH_NOTIFICATIONS_ENABLED` (por defecto `false`), mail a `HEALTH_TO_ADDRESS` (nombre que trae el paquete); se agregó `down()` a la migración publicada, `throttle_notifications_for_minutes` 60.
 
 **Type:** chore · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 
@@ -85,7 +85,7 @@ Publicar `config/health.php` y la migración de `health_check_result_history_ite
 **writeScope:**
 
 - `config/health.php` (nuevo)
-- `database/migrations/2026_12_10_000001_create_health_tables.php` (nuevo)
+- `database/migrations/2026_12_10_175653_create_health_tables.php` (nuevo)
 
 **Acceptance Criteria:**
 
@@ -397,7 +397,7 @@ En `withExceptions()`: `$exceptions->dontReportDuplicates()` y `$exceptions->thr
 
 ### TASK-017: Variables de entorno: Redis, salud, Horizon y Nightwatch
 
-`.env.example`: `SESSION_DRIVER`, `QUEUE_CONNECTION` y `CACHE_STORE` en `redis`; `HEALTH_NOTIFICATIONS_ENABLED=false`, `HEALTH_NOTIFICATION_EMAIL=`, `HORIZON_ALLOWED_EMAILS=`, `HORIZON_NOTIFICATION_EMAIL=`, `NIGHTWATCH_ENABLED=false`, `NIGHTWATCH_TOKEN=` y las tasas de muestreo de Nightwatch (confirmar nombres con `search-docs` o el config del paquete). `.env.testing`: `NIGHTWATCH_ENABLED=false`. `docs/development/environment.md`: Redis requerido, Horizon en desarrollo, `schedule-monitor:sync` en cada deploy y cómo activar Nightwatch.
+`.env.example`: `SESSION_DRIVER`, `QUEUE_CONNECTION` y `CACHE_STORE` en `redis`; `HEALTH_NOTIFICATIONS_ENABLED=false`, `HEALTH_TO_ADDRESS=`, `HORIZON_ALLOWED_EMAILS=`, `HORIZON_NOTIFICATION_EMAIL=`, `NIGHTWATCH_ENABLED=false`, `NIGHTWATCH_TOKEN=` y las tasas de muestreo de Nightwatch (confirmar nombres con `search-docs` o el config del paquete). `.env.testing`: `NIGHTWATCH_ENABLED=false`. `docs/development/environment.md`: Redis requerido, Horizon en desarrollo, `schedule-monitor:sync` en cada deploy y cómo activar Nightwatch.
 
 **Type:** chore · **Effort:** S · **Agent:** general-purpose · **Priority:** P2 · **Review:** claude
 
