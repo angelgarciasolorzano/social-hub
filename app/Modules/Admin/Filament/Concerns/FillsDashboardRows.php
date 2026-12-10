@@ -10,7 +10,6 @@ use App\Modules\Admin\Filament\Widgets\NeedsAttentionWidget;
 use App\Modules\Admin\Filament\Widgets\RecentActivityTable;
 use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use App\Modules\Admin\Filament\Widgets\RunningAnnouncementsTable;
-use Filament\Widgets\Widget;
 use LogicException;
 
 /**
@@ -27,7 +26,7 @@ trait FillsDashboardRows
      * The position and the column of each widget, in dashboard order. The widgets of the full-width rows (the key
      * indicators, sort 1, and the content activity chart, sort 2) are not here.
      *
-     * @var array<class-string<Widget>, array{sort: int, column: 'main'|'side'}>
+     * @var array<class-string, array{sort: int, column: 'main'|'side'}>
      */
     private const array DASHBOARD_ROWS = [
         RegistrationsChart::class => ['sort' => 3, 'column' => 'main'],
