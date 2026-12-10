@@ -8,6 +8,7 @@ use App\Modules\Admin\Console\Commands\AdminBootstrapCommand;
 use App\Modules\Admin\Console\Commands\AdminRolePermissionsCommand;
 use App\Modules\Admin\Console\Commands\AdminUserRoleCommand;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
+use App\Modules\Admin\Listeners\FailHealthRouteOnFailingChecks;
 use App\Modules\Admin\Listeners\StoreAdminPreferredLocale;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
@@ -17,6 +18,7 @@ use BezhanSalleh\LanguageSwitch\Events\LocaleChanged;
 use BezhanSalleh\LanguageSwitch\Http\Middleware\SwitchLanguageLocale;
 use BezhanSalleh\LanguageSwitch\LanguageSwitch;
 use Filament\Facades\Filament;
+use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\ServiceProvider;
@@ -76,6 +78,8 @@ class AdminServiceProvider extends ServiceProvider
         Livewire::addPersistentMiddleware([SwitchLanguageLocale::class]);
 
         Event::listen(LocaleChanged::class, StoreAdminPreferredLocale::class);
+
+        Event::listen(DiagnosingHealth::class, FailHealthRouteOnFailingChecks::class);
     }
 
     /**
