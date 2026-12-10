@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Admin\Filament\Pages\Monitoring;
+namespace App\Modules\Admin\Filament\Pages\Health;
 
 use App\Support\Translation\TranslatedText;
 use Illuminate\Support\Facades\Lang;

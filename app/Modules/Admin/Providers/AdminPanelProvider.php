@@ -6,7 +6,7 @@ namespace App\Modules\Admin\Providers;
 
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Modules\Admin\Enums\AdminPermission;
-use App\Modules\Admin\Filament\Pages\Monitoring\HealthCheckResults;
+use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
 use Filament\Auth\MultiFactor\App\AppAuthentication;

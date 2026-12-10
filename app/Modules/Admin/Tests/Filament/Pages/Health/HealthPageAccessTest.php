@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
-use App\Modules\Admin\Filament\Pages\Monitoring\HealthCheckResults;
+use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use Livewire\Livewire;
 use Spatie\Health\Checks\Check;
