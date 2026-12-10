@@ -47,6 +47,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Horizon Access And Notifications
+    |--------------------------------------------------------------------------
+    |
+    | Outside the local environment, only users signed in to the application
+    | whose email is in this comma-separated list can open the dashboard; it
+    | does not use the admin panel's roles. Long-wait notifications are mailed
+    | to the notification address when one is set.
+    |
+    */
+
+    'allowed_emails' => array_values(array_filter(array_map(
+        trim(...),
+        explode(',', (string) env('HORIZON_ALLOWED_EMAILS', '')),
+    ))),
+
+    'notification_email' => env('HORIZON_NOTIFICATION_EMAIL'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Horizon Redis Connection
     |--------------------------------------------------------------------------
     |
