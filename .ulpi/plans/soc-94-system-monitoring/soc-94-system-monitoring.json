@@ -1,0 +1,767 @@
+{
+  "planName": "soc-94-system-monitoring",
+  "title": "SOC-94: Monitoreo del sistema con laravel-health, Horizon y schedule-monitor",
+  "issue": {
+    "key": "SOC-94",
+    "url": "https://linear.app/social-hub-ang/issue/SOC-94/feature-add-system-monitoring-with-a-filament-page-incidents-and"
+  },
+  "planningMode": "EXPANSION",
+  "reviewDefault": "claude",
+  "revision": "v2: reemplaza el módulo Monitoring propio (30 tareas) por paquetes mantenidos, a pedido del usuario.",
+  "executionStyle": "Una tarea atómica a la vez; al terminar cada una se resumen cambios y validaciones y se pausa para revisión (.ai/rules/linear.md). Gates por tarea PHP: Pint, Rector (clear-cache, dry, apply) y la prueba de la tarea; `composer doctor` solo al final.",
+  "overview": "Se arma el monitoreo con paquetes existentes en lugar de código propio. `spatie/laravel-health` corre cada minuto checks de base de datos, caché, Redis, cola, scheduler, Horizon, Reverb, disco y configuración, guarda el historial y avisa por correo (apagado por defecto); su plugin de Filament muestra la página de salud dentro del panel. `spatie/laravel-schedule-monitor` registra cada ejecución de las tareas programadas y una página propia del panel la muestra. Laravel Horizon administra las colas en Redis con su propio panel en `/horizon`, protegido por su gate `viewHorizon` con una lista de emails, sin pasar por los permisos de Filament. Los permisos nuevos `admin.monitoring.view` y `admin.monitoring.runChecks` aplican solo al panel de Filament. Además: `/up` responde 500 si el último health check falló, contexto por petición en logs y jobs, reporte de excepciones con throttle, `.env.example` y documentación alineados con Redis, y `laravel/nightwatch` instalado y apagado.",
+  "scopeChallenge": [
+    "Modo EXPANSION, revisión claude (confirmados).",
+    "Revisión v2: el usuario pidió no reinventar la rueda; se descartan el módulo `app/Modules/Monitoring/`, la tabla `system_incidents`, el recorder, los listeners de colas y los widgets propios.",
+    "Permisos: solo para el panel de Filament (decisión del usuario). Horizon se controla con su gate `viewHorizon` y una lista de emails.",
+    "Consultas lentas: fuera; las cubre Nightwatch al desplegar. N+1 ya cubierto por `nunomaduro/essentials` (`Model::shouldBeStrict()`).",
+    "Paquetes nuevos aprobados por el usuario al elegir este enfoque: spatie/laravel-health, shuvroroy/filament-spatie-laravel-health, laravel/horizon, spatie/laravel-schedule-monitor, laravel/nightwatch."
+  ],
+  "prerequisites": [
+    "Redis local con `phpredis` (ya es la configuración de `.env`).",
+    "Catálogo de autorización sembrado para las pruebas del panel.",
+    "Compatibilidad verificada en Packagist: laravel-health 1.42 y schedule-monitor 4.3 (Laravel 13), plugin 3.5 (Filament ^5), Horizon 5.52 (Laravel ^13)."
+  ],
+  "nonGoals": [
+    "Módulo de monitoreo propio, tabla de incidentes o widgets de colas en Filament.",
+    "Telescope y Pulse.",
+    "Usar los permisos de Filament para Horizon, o un enlace a Horizon desde el panel.",
+    "Desplegar a Laravel Cloud o activar Nightwatch.",
+    "Oh Dear y notificaciones por Slack.",
+    "Otorgar los roles nuevos a administradores existentes (`admin:user-role grant`)."
+  ],
+  "contracts": [
+    "Persistencia la dan los paquetes: `health_check_result_history_items` (TASK-002) y `monitored_scheduled_tasks` / `monitored_scheduled_task_log_items` (TASK-003); sus migraciones van en `database/migrations/`.",
+    "Registro: los paquetes se autodescubren (TASK-001); `HorizonServiceProvider` lo registra `horizon:install` (TASK-004); checks, heartbeats, snapshot y podas los registra `AdminServiceProvider` (TASK-008); el plugin lo registra `AdminPanelProvider` (TASK-010); la página de tareas se descubre por `discoverPages`.",
+    "`/up` no corre checks: lee el último resultado guardado (TASK-009).",
+    "Superficies estables: valores de permisos y roles (fijados en TASK-006), `X-Request-Id`, `/up`, `/horizon`.",
+    "Variables de entorno nuevas (TASK-017): `HEALTH_NOTIFICATIONS_ENABLED`, `HEALTH_NOTIFICATION_EMAIL`, `HORIZON_ALLOWED_EMAILS`, `HORIZON_NOTIFICATION_EMAIL`, `NIGHTWATCH_*`.",
+    "`schedule-monitor:sync` debe correr en cada deploy y después de cambiar el schedule (documentado en TASK-017 y TASK-019).",
+    "Textos solo en `lang/{en,es}/admin/*.php` con paridad."
+  ],
+  "existingCodeLeverage": [
+    "`AdminServiceProvider::registerBackupSchedule()`: patrón de tareas programadas del módulo.",
+    "`BackupManagement`: patrón de página con `canAccess()` por permiso.",
+    "`AdminPermission` (`requires()`, `area()`), `AdminRole` y `AdminAuthorizationSeeder`.",
+    "`AdminPanelProvider` con `discoverPages` y notificaciones de base de datos.",
+    "`bootstrap/app.php` ya declara `health: '/up'`.",
+    "`tests/Feature/Console/DevProcessConfigurationTest.php` fija los procesos de `composer run dev`."
+  ],
+  "failureModes": [
+    "BD caída: `/up` no puede leer el último resultado; el listener lanza y responde 500 (correcto).",
+    "Scheduler detenido: `ScheduleCheck` falla en el siguiente `health:check`… que también depende del scheduler; por eso `/up` y Nightwatch son la red de seguridad externa.",
+    "Horizon detenido: `HorizonCheck` falla y la página de salud lo muestra.",
+    "Un nombre de clase de check inferido de la documentación no existe: TASK-008 lo verifica en `vendor/` antes de escribir.",
+    "Olvidar `schedule-monitor:sync` en un deploy: tareas nuevas no aparecen en la página; documentado."
+  ],
+  "shipCut": [
+    "Corte 1 (TASK-001…010): salud con historial, página en el panel y `/up` real.",
+    "Corte 2 (+ TASK-011…013): Horizon protegido y en desarrollo, página de tareas programadas.",
+    "Corte 3 (TASK-014…016): contexto y excepciones; independientes, se pueden adelantar.",
+    "Corte 4 (TASK-017…019): entorno y documentación."
+  ],
+  "testCoverageMap": [
+    {
+      "area": "Health checks y /up",
+      "tasks": [
+        "TASK-008",
+        "TASK-009"
+      ]
+    },
+    {
+      "area": "Página de salud y permisos",
+      "tasks": [
+        "TASK-005",
+        "TASK-006",
+        "TASK-010"
+      ]
+    },
+    {
+      "area": "Tareas programadas",
+      "tasks": [
+        "TASK-003",
+        "TASK-013"
+      ]
+    },
+    {
+      "area": "Horizon",
+      "tasks": [
+        "TASK-011",
+        "TASK-012"
+      ]
+    },
+    {
+      "area": "Contexto y excepciones",
+      "tasks": [
+        "TASK-014",
+        "TASK-015",
+        "TASK-016"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "title": "Instalar los paquetes de monitoreo",
+      "description": "`composer require spatie/laravel-health shuvroroy/filament-spatie-laravel-health laravel/horizon spatie/laravel-schedule-monitor laravel/nightwatch` (aprobados en SOC-94). Versiones verificadas en Packagist: laravel-health 1.42 (Laravel 13), plugin de Filament 3.5 (Filament 5), Horizon 5.52 (Laravel 13), schedule-monitor 4.3 (Laravel 13). Revisar al empezar si las dos excepciones de avisos de seguridad de `composer.json` ya se pueden quitar (CLAUDE.md). No se publica nada todavía.",
+      "type": "chore",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToCreate": [],
+      "filesToModify": [
+        "composer.json",
+        "composer.lock"
+      ],
+      "writeScope": [
+        "composer.json",
+        "composer.lock"
+      ],
+      "acceptanceCriteria": [
+        "`composer show --direct` lista los cinco paquetes.",
+        "`composer audit` no reporta avisos nuevos.",
+        "Borde: `php artisan test --compact tests/Feature/Console` sigue pasando con los paquetes autodescubiertos y sin configuración publicada."
+      ],
+      "validateCommand": "composer show --direct | grep -cE 'laravel-health|filament-spatie-laravel-health|laravel/horizon|schedule-monitor|nightwatch' | grep -q 5 && composer audit && php artisan test --compact tests/Feature/Console",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-002",
+      "title": "Publicar configuración y migración de laravel-health",
+      "description": "Publicar `config/health.php` y la migración de `health_check_result_history_items` (los migrations de paquetes van en `database/migrations/`, regla de CLAUDE.md). Configurar: `result_stores` con solo `EloquentHealthResultStore` (`keep_history_for_days` 7); `notifications.enabled` desde `HEALTH_NOTIFICATIONS_ENABLED` (por defecto `false`), mail a `HEALTH_NOTIFICATION_EMAIL`, `throttle_notifications_for_minutes` 60.",
+      "type": "chore",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-001"
+      ],
+      "filesToCreate": [
+        "config/health.php",
+        "database/migrations/2026_12_10_000001_create_health_tables.php"
+      ],
+      "filesToModify": [],
+      "writeScope": [
+        "config/health.php",
+        "database/migrations/2026_12_10_000001_create_health_tables.php"
+      ],
+      "acceptanceCriteria": [
+        "`php artisan migrate` crea `health_check_result_history_items` y `migrate:rollback` la borra.",
+        "`config('health.result_stores')` contiene solo el store de Eloquent.",
+        "Borde: sin `HEALTH_NOTIFICATIONS_ENABLED`, las notificaciones quedan apagadas."
+      ],
+      "validateCommand": "php artisan migrate --pretend && php artisan config:show health.notifications.enabled",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-003",
+      "title": "Publicar configuración y migración de schedule-monitor",
+      "description": "Publicar `config/schedule-monitor.php` y la migración de `monitored_scheduled_tasks` y `monitored_scheduled_task_log_items`. `delete_log_items_older_than_days` en 30. Sin Oh Dear (sin token configurado).",
+      "type": "chore",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-001"
+      ],
+      "filesToCreate": [
+        "config/schedule-monitor.php",
+        "database/migrations/2026_12_10_000002_create_schedule_monitor_tables.php"
+      ],
+      "filesToModify": [],
+      "writeScope": [
+        "config/schedule-monitor.php",
+        "database/migrations/2026_12_10_000002_create_schedule_monitor_tables.php"
+      ],
+      "acceptanceCriteria": [
+        "Tras `migrate` y `php artisan schedule-monitor:sync`, `schedule-monitor:list` muestra `backup:monitor`, `trusted-devices:purge` y `activity-log:purge`.",
+        "`migrate:rollback` borra las dos tablas.",
+        "Borde: sin `OH_DEAR_API_TOKEN`, `schedule-monitor:sync` no intenta conectarse a Oh Dear."
+      ],
+      "validateCommand": "php artisan migrate --pretend && php artisan config:show schedule-monitor.delete_log_items_older_than_days",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-004",
+      "title": "Instalar Horizon (`horizon:install`)",
+      "description": "`php artisan horizon:install`: crea `config/horizon.php` y `app/Providers/HorizonServiceProvider.php` (proveedor global, permitido por SOC-42) y lo registra en `bootstrap/providers.php`. Un supervisor para la cola `default` en la conexión `redis`.",
+      "type": "chore",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-001"
+      ],
+      "filesToCreate": [
+        "config/horizon.php",
+        "app/Providers/HorizonServiceProvider.php"
+      ],
+      "filesToModify": [
+        "bootstrap/providers.php"
+      ],
+      "writeScope": [
+        "config/horizon.php",
+        "app/Providers/HorizonServiceProvider.php",
+        "bootstrap/providers.php"
+      ],
+      "acceptanceCriteria": [
+        "`php artisan horizon:status` responde (inactive si no corre) y `php artisan route:list --path=horizon` muestra las rutas.",
+        "`config('horizon.environments.local')` define un supervisor sobre `default`.",
+        "Borde: `.env.testing` (`QUEUE_CONNECTION=sync`) no cambia y `composer test` no necesita Redis para Horizon."
+      ],
+      "validateCommand": "php artisan route:list --path=horizon && php artisan config:show horizon.defaults",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-005",
+      "title": "Permisos y roles de monitoreo (solo para el panel)",
+      "description": "`AdminPermission`: `AdminMonitoringView = 'admin.monitoring.view'` (ver salud y tareas programadas) y `AdminMonitoringRunChecks = 'admin.monitoring.runChecks'` (correr checks desde el panel; requiere View; no sensible). `AdminRole`: `AdminMonitoringReader = 'admin-monitoring-reader'` (View) y `AdminMonitoringOperator = 'admin-monitoring-operator'` (View + RunChecks). Agregarlos a `requires()` y al seeder. Horizon no usa estos permisos.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Enums/AdminPermission.php",
+        "app/Modules/Admin/Enums/AdminRole.php",
+        "app/Modules/Admin/Database/Seeders/AdminAuthorizationSeeder.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Enums/AdminPermission.php",
+        "app/Modules/Admin/Enums/AdminRole.php",
+        "app/Modules/Admin/Database/Seeders/AdminAuthorizationSeeder.php"
+      ],
+      "acceptanceCriteria": [
+        "`AdminPermission::AdminMonitoringRunChecks->requires()` es `[AdminMonitoringView]` y `area()` es `monitoring`.",
+        "`AdminAuthorizationSeederTest` pasa con los dos permisos y los dos roles de sistema.",
+        "Borde: el seeder sobre un catálogo existente no cambia roles ya creados."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Database/AdminAuthorizationSeederTest.php app/Modules/Admin/Tests/Enums",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-006",
+      "title": "Textos de permisos y roles, y prueba de identificadores",
+      "description": "En `lang/{en,es}/admin/roles.php`: `catalog.permissions.admin_monitoring_view|admin_monitoring_run_checks`, `catalog.roles.admin_monitoring_reader|admin_monitoring_operator` y `catalog.areas.monitoring`. Crear `AdminMonitoringAuthorizationEnumsTest` siguiendo `AdminBackupAuthorizationEnumsTest`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-005"
+      ],
+      "filesToCreate": [
+        "app/Modules/Admin/Tests/Enums/AdminMonitoringAuthorizationEnumsTest.php"
+      ],
+      "filesToModify": [
+        "lang/en/admin/roles.php",
+        "lang/es/admin/roles.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Tests/Enums/AdminMonitoringAuthorizationEnumsTest.php",
+        "lang/en/admin/roles.php",
+        "lang/es/admin/roles.php"
+      ],
+      "acceptanceCriteria": [
+        "La prueba fija `admin.monitoring.view`, `admin.monitoring.runChecks`, `admin-monitoring-reader` y `admin-monitoring-operator`.",
+        "Borde: `AdminPermission::tryFrom('admin.monitoring.manage')` es `null`.",
+        "`RolePermissionMatrixTest` y `AdminTranslationKeysTest` siguen pasando con el área nueva."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Enums/AdminMonitoringAuthorizationEnumsTest.php app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Filament/Resources/Roles/Pages/RolePermissionMatrixTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-007",
+      "title": "Textos de las páginas de monitoreo",
+      "description": "Crear `lang/{en,es}/admin/monitoring.php`: grupo de navegación (`navigation_group`), etiqueta de la página de salud, título y columnas de la página de tareas programadas (nombre, cron, último inicio, último fin, último fallo, estado) y su estado vacío.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToCreate": [
+        "lang/en/admin/monitoring.php",
+        "lang/es/admin/monitoring.php"
+      ],
+      "filesToModify": [],
+      "writeScope": [
+        "lang/en/admin/monitoring.php",
+        "lang/es/admin/monitoring.php"
+      ],
+      "acceptanceCriteria": [
+        "`AdminTranslationKeysTest` pasa con las mismas claves en ambos idiomas.",
+        "Ningún texto en español queda en inglés salvo nombres propios.",
+        "Borde: nada nuevo en `resources/lang` ni en `resources/js`."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-008",
+      "title": "Registrar los health checks y sus tareas programadas",
+      "description": "En `AdminServiceProvider`, método `registerHealthChecks()` con `Health::checks([...])`: `DbConnectionCheck`, `CacheCheck`, `RedisCheck`, `QueueCheck` (cola `default`), `ScheduleCheck`, `HorizonCheck`, `ReverbCheck`, `UsedDiskSpaceCheck`, `DebugModeCheck`, `EnvironmentCheck` (espera `production` solo en producción). Antes de escribir, confirmar los nombres de clase en `vendor/spatie/laravel-health/src/Checks/Checks/` (el informe de la documentación infirió algunos). En `registerBackupSchedule()` o un método nuevo: `health:check` cada minuto, `ScheduleCheckHeartbeatCommand` y `DispatchQueueCheckJobsCommand` cada minuto, `horizon:snapshot` cada cinco minutos y `model:prune` diario para `HealthCheckResultHistoryItem` y `MonitoredScheduledTaskLogItem`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-002",
+        "TASK-003",
+        "TASK-004"
+      ],
+      "filesToCreate": [
+        "app/Modules/Admin/Tests/Monitoring/HealthCheckRegistrationTest.php"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Providers/AdminServiceProvider.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Tests/Monitoring/HealthCheckRegistrationTest.php",
+        "app/Modules/Admin/Providers/AdminServiceProvider.php"
+      ],
+      "acceptanceCriteria": [
+        "`Health::registeredChecks()` contiene los diez checks.",
+        "`Schedule::events()` contiene `health:check`, los dos heartbeats, `horizon:snapshot` y las podas; `AdminBackupScheduleTest` sigue pasando.",
+        "Falla: `php artisan health:check --no-notification` con un `CacheCheck` falso fallido guarda un resultado `failed` en `health_check_result_history_items`."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Monitoring/HealthCheckRegistrationTest.php app/Modules/Admin/Tests/Backups/AdminBackupScheduleTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-009",
+      "title": "`/up` responde 500 si el último health check falló",
+      "description": "Listener `FailHealthRouteOnFailingChecks` de `DiagnosingHealth` (en Admin): lee los últimos resultados del `ResultStore` (sin correr checks, para que `/up` siga siendo barato) y lanza si alguno está en `failed`. Sin resultados guardados, no lanza. Registrarlo en `AdminServiceProvider`. Confirmar en el código del paquete el método para leer los últimos resultados (`latestResults()` / `containsFailingCheck()`).",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-008"
+      ],
+      "filesToCreate": [
+        "app/Modules/Admin/Listeners/FailHealthRouteOnFailingChecks.php",
+        "app/Modules/Admin/Tests/Monitoring/HealthRouteTest.php"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Providers/AdminServiceProvider.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Listeners/FailHealthRouteOnFailingChecks.php",
+        "app/Modules/Admin/Tests/Monitoring/HealthRouteTest.php",
+        "app/Modules/Admin/Providers/AdminServiceProvider.php"
+      ],
+      "acceptanceCriteria": [
+        "Con el último lote de resultados en `ok`, `GET /up` responde 200.",
+        "Con un resultado `failed` en el último lote, `GET /up` responde 500.",
+        "Borde: sin historial (instalación nueva) `GET /up` responde 200."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Monitoring/HealthRouteTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-010",
+      "title": "Página de salud en el panel con permisos",
+      "description": "Registrar `FilamentSpatieLaravelHealthPlugin::make()` en `AdminPanelProvider` con `->authorize(...)` (`admin.monitoring.view`), `->authorizeRunChecks(...)` (`admin.monitoring.runChecks`), `->navigationGroup()` y `->navigationLabel()` desde `TranslatedText::of('admin/monitoring...')`. Correr `php artisan filament:assets` si el plugin publica assets.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-001",
+        "TASK-005",
+        "TASK-007"
+      ],
+      "filesToCreate": [
+        "app/Modules/Admin/Tests/Monitoring/HealthPageAccessTest.php"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Providers/AdminPanelProvider.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Tests/Monitoring/HealthPageAccessTest.php",
+        "app/Modules/Admin/Providers/AdminPanelProvider.php"
+      ],
+      "acceptanceCriteria": [
+        "Un administrador con `admin-monitoring-reader` abre la página de salud y no ve la acción de correr checks.",
+        "Uno con `admin-monitoring-operator` ve y ejecuta la acción.",
+        "Falla: uno sin permisos recibe 403 y la página no aparece en la navegación; `AdminPanelConfigurationTest` sigue pasando."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Monitoring/HealthPageAccessTest.php app/Modules/Admin/Tests/Filament",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-011",
+      "title": "Acceso a Horizon y avisos de espera larga",
+      "description": "En `HorizonServiceProvider::gate()`: `viewHorizon` permite a los usuarios (guard `web`) cuyo email está en `config('horizon.allowed_emails')`, que viene de `HORIZON_ALLOWED_EMAILS` (lista separada por comas, vacía por defecto). En local sigue abierto (comportamiento de Horizon). `Horizon::routeMailNotificationsTo()` solo si `HORIZON_NOTIFICATION_EMAIL` está definido; `waits` de `redis:default` en 60 s.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-004"
+      ],
+      "filesToCreate": [
+        "tests/Feature/Horizon/HorizonAccessTest.php"
+      ],
+      "filesToModify": [
+        "app/Providers/HorizonServiceProvider.php",
+        "config/horizon.php"
+      ],
+      "writeScope": [
+        "tests/Feature/Horizon/HorizonAccessTest.php",
+        "app/Providers/HorizonServiceProvider.php",
+        "config/horizon.php"
+      ],
+      "acceptanceCriteria": [
+        "En entorno `production`, un usuario cuyo email está en la lista abre `/horizon` con 200.",
+        "Falla: un usuario fuera de la lista, o un invitado, recibe 403.",
+        "Borde: con la lista vacía nadie entra fuera de local."
+      ],
+      "validateCommand": "php artisan test --compact tests/Feature/Horizon/HorizonAccessTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-012",
+      "title": "Usar Horizon en `composer run dev` en lugar de `queue:listen`",
+      "description": "Quitar el proceso `queue` de los dev commands y agregar `php artisan horizon` (verificar si Horizon 5.52 ya registra su propio dev command; si lo hace, solo quitar `queue`). Hacerlo desde `HorizonServiceProvider` con la API de `Illuminate\\Foundation\\DevCommands`. Actualizar `DevProcessConfigurationTest`.",
+      "type": "chore",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-011"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Providers/HorizonServiceProvider.php",
+        "tests/Feature/Console/DevProcessConfigurationTest.php"
+      ],
+      "writeScope": [
+        "app/Providers/HorizonServiceProvider.php",
+        "tests/Feature/Console/DevProcessConfigurationTest.php"
+      ],
+      "acceptanceCriteria": [
+        "`php artisan dev list` muestra `horizon` y no `queue`.",
+        "La prueba exige `reverb`, `horizon` y `vite`.",
+        "Borde: la prueba de `BROADCAST_CONNECTION=reverb` en `.env.example` sigue pasando."
+      ],
+      "validateCommand": "php artisan test --compact tests/Feature/Console/DevProcessConfigurationTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-013",
+      "title": "Página de tareas programadas en el panel",
+      "description": "`ScheduledTasks` (Page en `Filament/Pages/Monitoring/`, descubierta por el panel) con una tabla de solo lectura sobre `Spatie\\ScheduleMonitor\\Models\\MonitoredScheduledTask`: nombre, cron, último inicio, último fin, último fallo y un badge de estado (falló si el último fallo es posterior al último fin). `canAccess()` con `admin.monitoring.view`. Usar `content()` con una tabla embebida para no crear vista Blade; si Filament 5 no lo permite, la vista entra en esta tarea en lugar del archivo de tabla.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-003",
+        "TASK-005",
+        "TASK-007"
+      ],
+      "filesToCreate": [
+        "app/Modules/Admin/Filament/Pages/Monitoring/ScheduledTasks.php",
+        "app/Modules/Admin/Filament/Pages/Monitoring/Tables/ScheduledTasksTable.php",
+        "app/Modules/Admin/Tests/Monitoring/ScheduledTasksPageTest.php"
+      ],
+      "filesToModify": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Pages/Monitoring/ScheduledTasks.php",
+        "app/Modules/Admin/Filament/Pages/Monitoring/Tables/ScheduledTasksTable.php",
+        "app/Modules/Admin/Tests/Monitoring/ScheduledTasksPageTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Tras `schedule-monitor:sync`, un lector ve las tareas del proyecto en la tabla.",
+        "Una tarea cuyo último fallo es posterior a su último fin muestra el badge de fallo en color de peligro.",
+        "Falla: sin `admin.monitoring.view`, 403 y sin entrada en la navegación."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Monitoring/ScheduledTasksPageTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-014",
+      "title": "Middleware global de contexto de petición",
+      "description": "`AddRequestContext` (global con `$middleware->append()` en `bootstrap/app.php`): `Context::add('request_id', (string) Str::uuid())` siempre generado, `Context::add('surface', 'admin' | 'app')` según la ruta, y header de respuesta `X-Request-Id`. El contexto viaja solo a los jobs encolados.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToCreate": [
+        "app/Http/Middleware/AddRequestContext.php",
+        "tests/Feature/Http/AddRequestContextTest.php"
+      ],
+      "filesToModify": [
+        "bootstrap/app.php"
+      ],
+      "writeScope": [
+        "app/Http/Middleware/AddRequestContext.php",
+        "tests/Feature/Http/AddRequestContextTest.php",
+        "bootstrap/app.php"
+      ],
+      "acceptanceCriteria": [
+        "Una petición a `/` responde con `X-Request-Id` y `surface` = `app`; una a `/admin/login` da `admin`.",
+        "Un job despachado en la petición recibe el mismo `request_id`.",
+        "Falla/borde: un `X-Request-Id` enviado por el cliente se ignora."
+      ],
+      "validateCommand": "php artisan test --compact tests/Feature/Http/AddRequestContextTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-015",
+      "title": "Usuario autenticado en el contexto",
+      "description": "Listener global `AddAuthenticatedUserToContext` de `Illuminate\\Auth\\Events\\Authenticated`: `Context::add('user_id', ...)` y `Context::add('guard', $event->guard)`. Registrarlo en `AppServiceProvider::boot()`. Cubre los guards `web` y `admin`.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToCreate": [
+        "app/Listeners/AddAuthenticatedUserToContext.php",
+        "tests/Feature/Context/AuthenticatedUserContextTest.php"
+      ],
+      "filesToModify": [
+        "app/Providers/AppServiceProvider.php"
+      ],
+      "writeScope": [
+        "app/Listeners/AddAuthenticatedUserToContext.php",
+        "tests/Feature/Context/AuthenticatedUserContextTest.php",
+        "app/Providers/AppServiceProvider.php"
+      ],
+      "acceptanceCriteria": [
+        "Una petición autenticada en la app deja `user_id` y `guard` = `web`.",
+        "Una petición del panel deja `guard` = `admin`.",
+        "Borde: un invitado no deja `user_id`."
+      ],
+      "validateCommand": "php artisan test --compact tests/Feature/Context/AuthenticatedUserContextTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-016",
+      "title": "Reporte de excepciones con throttle y sin duplicados",
+      "description": "En `withExceptions()`: `$exceptions->dontReportDuplicates()` y `$exceptions->throttle(fn (Throwable $e) => Limit::perMinute(30)->by($e::class))`. Confirmar la firma con `search-docs` antes.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-014"
+      ],
+      "filesToCreate": [
+        "tests/Feature/Exceptions/ExceptionReportingTest.php"
+      ],
+      "filesToModify": [
+        "bootstrap/app.php"
+      ],
+      "writeScope": [
+        "tests/Feature/Exceptions/ExceptionReportingTest.php",
+        "bootstrap/app.php"
+      ],
+      "acceptanceCriteria": [
+        "Reportar la misma instancia dos veces escribe un solo log.",
+        "Más de 30 excepciones de una clase en un minuto se recortan a 30.",
+        "Borde: clases distintas no comparten el límite."
+      ],
+      "validateCommand": "php artisan test --compact tests/Feature/Exceptions/ExceptionReportingTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-017",
+      "title": "Variables de entorno: Redis, salud, Horizon y Nightwatch",
+      "description": "`.env.example`: `SESSION_DRIVER`, `QUEUE_CONNECTION` y `CACHE_STORE` en `redis`; `HEALTH_NOTIFICATIONS_ENABLED=false`, `HEALTH_NOTIFICATION_EMAIL=`, `HORIZON_ALLOWED_EMAILS=`, `HORIZON_NOTIFICATION_EMAIL=`, `NIGHTWATCH_ENABLED=false`, `NIGHTWATCH_TOKEN=` y las tasas de muestreo de Nightwatch (confirmar nombres con `search-docs` o el config del paquete). `.env.testing`: `NIGHTWATCH_ENABLED=false`. `docs/development/environment.md`: Redis requerido, Horizon en desarrollo, `schedule-monitor:sync` en cada deploy y cómo activar Nightwatch.",
+      "type": "chore",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "general-purpose",
+      "dependsOn": [
+        "TASK-001",
+        "TASK-002",
+        "TASK-011"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        ".env.example",
+        ".env.testing",
+        "docs/development/environment.md"
+      ],
+      "writeScope": [
+        ".env.example",
+        ".env.testing",
+        "docs/development/environment.md"
+      ],
+      "acceptanceCriteria": [
+        "`.env.example` tiene `redis` en las tres variables y todas las variables nuevas que leen `config/health.php` y `config/horizon.php`.",
+        "`DevProcessConfigurationTest` sigue pasando (lee `.env.example`).",
+        "Borde: `composer test` pasa sin conexión a Nightwatch."
+      ],
+      "validateCommand": "grep -cE '^(SESSION_DRIVER|QUEUE_CONNECTION|CACHE_STORE)=redis' .env.example | grep -q 3 && php artisan test --compact tests/Feature/Console/DevProcessConfigurationTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-018",
+      "title": "Documentar el monitoreo en Admin y en las guías",
+      "description": "`docs/architecture/modules/admin.md`: sección de monitoreo (página de salud, tareas programadas, permisos y roles nuevos, `/up`, Horizon fuera del panel con su gate). `.ai/guidelines/foundation.blade.php`: agregar los paquetes aprobados en SOC-94 a la lista de paquetes instalados y regenerar CLAUDE.md/AGENTS.md con `php artisan boost:update`. Fila de Admin en el mapa de módulos de `CLAUDE.md`: mencionar el monitoreo.",
+      "type": "docs",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "general-purpose",
+      "dependsOn": [
+        "TASK-009",
+        "TASK-010",
+        "TASK-012",
+        "TASK-013"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "docs/architecture/modules/admin.md",
+        ".ai/guidelines/foundation.blade.php",
+        "CLAUDE.md"
+      ],
+      "writeScope": [
+        "docs/architecture/modules/admin.md",
+        ".ai/guidelines/foundation.blade.php",
+        "CLAUDE.md"
+      ],
+      "acceptanceCriteria": [
+        "`admin.md` lista `admin.monitoring.view`, `admin.monitoring.runChecks` y los dos roles con su comando para otorgarlos.",
+        "CLAUDE.md y AGENTS.md nombran los paquetes nuevos y siguen sincronizados con la guía.",
+        "Borde: la documentación no nombra clases ni comandos que no existan."
+      ],
+      "validateCommand": "grep -q 'admin.monitoring.view' docs/architecture/modules/admin.md && grep -q 'laravel/horizon' CLAUDE.md",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-019",
+      "title": "README: requisitos y arranque",
+      "description": "Agregar Redis (con `phpredis`) a los requisitos, Horizon en el arranque local y `schedule-monitor:sync` después de migrar.",
+      "type": "docs",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "general-purpose",
+      "dependsOn": [
+        "TASK-012",
+        "TASK-017"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "README.md"
+      ],
+      "writeScope": [
+        "README.md"
+      ],
+      "acceptanceCriteria": [
+        "El README pide Redis y explica que `composer run dev` arranca Horizon.",
+        "Incluye `php artisan schedule-monitor:sync` en el setup.",
+        "Borde: no menciona `queue:listen` como proceso de desarrollo."
+      ],
+      "validateCommand": "grep -q 'schedule-monitor:sync' README.md && ! grep -q 'queue:listen' README.md",
+      "review": "claude"
+    }
+  ],
+  "dependencies": {
+    "TASK-001": [],
+    "TASK-002": [
+      "TASK-001"
+    ],
+    "TASK-003": [
+      "TASK-001"
+    ],
+    "TASK-004": [
+      "TASK-001"
+    ],
+    "TASK-005": [],
+    "TASK-006": [
+      "TASK-005"
+    ],
+    "TASK-007": [],
+    "TASK-008": [
+      "TASK-002",
+      "TASK-003",
+      "TASK-004"
+    ],
+    "TASK-009": [
+      "TASK-008"
+    ],
+    "TASK-010": [
+      "TASK-001",
+      "TASK-005",
+      "TASK-007"
+    ],
+    "TASK-011": [
+      "TASK-004"
+    ],
+    "TASK-012": [
+      "TASK-011"
+    ],
+    "TASK-013": [
+      "TASK-003",
+      "TASK-005",
+      "TASK-007"
+    ],
+    "TASK-014": [],
+    "TASK-015": [],
+    "TASK-016": [
+      "TASK-014"
+    ],
+    "TASK-017": [
+      "TASK-001",
+      "TASK-002",
+      "TASK-011"
+    ],
+    "TASK-018": [
+      "TASK-009",
+      "TASK-010",
+      "TASK-012",
+      "TASK-013"
+    ],
+    "TASK-019": [
+      "TASK-012",
+      "TASK-017"
+    ]
+  },
+  "executionSummary": {
+    "taskCount": 19,
+    "layers": [
+      [
+        "TASK-001",
+        "TASK-005",
+        "TASK-007",
+        "TASK-014",
+        "TASK-015"
+      ],
+      [
+        "TASK-002",
+        "TASK-003",
+        "TASK-004",
+        "TASK-006",
+        "TASK-010",
+        "TASK-016"
+      ],
+      [
+        "TASK-008",
+        "TASK-011",
+        "TASK-013"
+      ],
+      [
+        "TASK-009",
+        "TASK-012",
+        "TASK-017"
+      ],
+      [
+        "TASK-018",
+        "TASK-019"
+      ]
+    ],
+    "criticalPath": [
+      "TASK-001",
+      "TASK-002",
+      "TASK-008",
+      "TASK-009",
+      "TASK-018"
+    ]
+  }
+}
