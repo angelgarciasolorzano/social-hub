@@ -5,16 +5,28 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Widgets;
 
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Filament\Concerns\ReadsAggregateCounts;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Number;
 use Override;
 use UnexpectedValueException;
 
+/**
+ * The accounts and pending verifications of the users section. The dashboard shows the accounts card among its key
+ * indicators, so the panel does not discover this widget: the users pages register it.
+ */
 class RegistrationSummaryWidget extends StatsOverviewWidget
 {
+    use ReadsAggregateCounts;
+
+    #[Override]
+    protected static bool $isDiscovered = false;
+
     public bool $showPendingVerification = false;
 
     #[Override]
@@ -43,23 +55,25 @@ class RegistrationSummaryWidget extends StatsOverviewWidget
      */
     protected function getStats(): array
     {
-        $dailyRegistrationTrends = $this->getDailyRegistrationTrends();
-        $totalAccounts = User::query()->toBase()->count('*');
-        $verifiedAccounts = User::query()->toBase()->whereNotNull('email_verified_at')->count('*');
+        $accountCounts = self::aggregateCounts(User::query()
+            ->toBase()
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw('SUM(CASE WHEN email_verified_at IS NOT NULL THEN 1 ELSE 0 END) as verified'), ['total', 'verified']);
 
         $stats = [
-            Stat::make(TranslatedText::of('admin/dashboard.registration_summary.total.label'), $totalAccounts)
-                ->description(TranslatedText::of('admin/dashboard.registration_summary.total.description'))
+            Stat::make(
+                TranslatedText::of('admin/dashboard.registration_summary.accounts.label'),
+                trans_choice('admin/dashboard.registration_summary.accounts.value', $accountCounts['total'], [
+                    'percent' => $this->verifiedPercentage($accountCounts['verified'], $accountCounts['total']),
+                ]),
+            )
+                ->description(TranslatedText::of('admin/dashboard.registration_summary.accounts.description'))
                 ->color('primary')
-                ->chart($dailyRegistrationTrends['registrations']),
-            Stat::make(TranslatedText::of('admin/dashboard.registration_summary.verified.label'), $verifiedAccounts)
-                ->description(TranslatedText::of('admin/dashboard.registration_summary.verified.description'))
-                ->color('success')
-                ->chart($dailyRegistrationTrends['verifiedRegistrations']),
+                ->chart($this->getDailyRegistrations()),
         ];
 
         if ($this->showPendingVerification) {
-            $stats[] = Stat::make(TranslatedText::of('admin/dashboard.registration_summary.pending.label'), $totalAccounts - $verifiedAccounts)
+            $stats[] = Stat::make(TranslatedText::of('admin/dashboard.registration_summary.pending.label'), $accountCounts['total'] - $accountCounts['verified'])
                 ->description(TranslatedText::of('admin/dashboard.registration_summary.pending.description'))
                 ->color('warning');
         }
@@ -68,15 +82,31 @@ class RegistrationSummaryWidget extends StatsOverviewWidget
     }
 
     /**
-     * @return array{registrations: list<float>, verifiedRegistrations: list<float>}
+     * The share of verified accounts in the current language, or an empty text without accounts.
      */
-    private function getDailyRegistrationTrends(): array
+    private function verifiedPercentage(int $verifiedAccounts, int $totalAccounts): string
+    {
+        if ($totalAccounts === 0) {
+            return '';
+        }
+
+        $percentage = Number::percentage($verifiedAccounts / $totalAccounts * 100, locale: App::getLocale());
+
+        return \is_string($percentage) ? $percentage : '';
+    }
+
+    /**
+     * The registrations of each of the last seven days, oldest first.
+     *
+     * @return list<float>
+     */
+    private function getDailyRegistrations(): array
     {
         $end = CarbonImmutable::now()->endOfDay();
         $start = $end->subDays(6)->startOfDay();
         $registrationCountsByDate = User::query()
             ->toBase()
-            ->selectRaw('DATE(created_at) as registration_date, COUNT(*) as registration_count, SUM(CASE WHEN email_verified_at IS NOT NULL THEN 1 ELSE 0 END) as verified_registration_count')
+            ->selectRaw('DATE(created_at) as registration_date, COUNT(*) as registration_count')
             ->whereBetween('created_at', [$start, $end], 'and')
             ->groupBy('registration_date')
             ->get();
@@ -87,24 +117,16 @@ class RegistrationSummaryWidget extends StatsOverviewWidget
             $registrationCounts[$start->addDays($dayOffset)->toDateString()] = 0;
         }
 
-        $verifiedRegistrationCounts = $registrationCounts;
-
         foreach ($registrationCountsByDate as $registrationCountByDate) {
             $registrationDateValue = $registrationCountByDate->registration_date;
             $registrationCountValue = $registrationCountByDate->registration_count;
-            $verifiedRegistrationCountValue = $registrationCountByDate->verified_registration_count;
 
             throw_if(! \is_string($registrationDateValue)
-                || (! \is_int($registrationCountValue) && (! \is_string($registrationCountValue) || ! ctype_digit($registrationCountValue)))
-                || (! \is_int($verifiedRegistrationCountValue) && (! \is_string($verifiedRegistrationCountValue) || ! ctype_digit($verifiedRegistrationCountValue))), UnexpectedValueException::class, 'The registration aggregate returned an invalid value.');
+                || (! \is_int($registrationCountValue) && (! \is_string($registrationCountValue) || ! ctype_digit($registrationCountValue))), UnexpectedValueException::class, 'The registration aggregate returned an invalid value.');
 
             $registrationCounts[$registrationDateValue] = (int) $registrationCountValue;
-            $verifiedRegistrationCounts[$registrationDateValue] = (int) $verifiedRegistrationCountValue;
         }
 
-        return [
-            'registrations' => array_map(static fn (int $count): float => (float) $count, array_values($registrationCounts)),
-            'verifiedRegistrations' => array_map(static fn (int $count): float => (float) $count, array_values($verifiedRegistrationCounts)),
-        ];
+        return array_map(static fn (int $count): float => (float) $count, array_values($registrationCounts));
     }
 }

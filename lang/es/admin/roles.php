@@ -560,11 +560,4 @@ return [
             'permissions' => 'Permisos',
         ],
     ],
-
-    'quick_links' => [
-        'roles' => [
-            'label' => 'Roles',
-            'description' => 'Revisa los roles, sus permisos y la matriz de permisos.',
-        ],
-    ],
 ];

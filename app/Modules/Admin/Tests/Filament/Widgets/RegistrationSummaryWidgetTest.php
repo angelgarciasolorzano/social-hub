@@ -20,7 +20,7 @@ beforeEach(function (): void {
     AdminFilamentTestContext::configure($testCase);
 });
 
-it('shows accurate total and verified account summaries', function (): void {
+it('shows the accounts and the share of them that are verified on one card', function (): void {
     $authenticatedUser = RegistrationDashboardTestData::createDashboardReader();
 
     $this->actingAs($authenticatedUser, 'admin');
@@ -29,12 +29,19 @@ it('shows accurate total and verified account summaries', function (): void {
     RegistrationDashboardTestData::createDashboardRegistration('2026-06-11 10:00:00', verified: false);
 
     Livewire::test(RegistrationSummaryWidget::class)
-        ->assertSeeText('Total accounts')
-        ->assertSeeText('All registered user accounts')
-        ->assertSeeText('Verified accounts')
-        ->assertSeeText('Accounts with a verified email address')
-        ->assertSeeText('3')
-        ->assertSeeText('2');
+        ->assertSeeText('Accounts')
+        ->assertSeeText('3 accounts · 67% verified')
+        ->assertSeeText('All registered accounts and the share with a verified email address')
+        ->assertDontSeeText('Total accounts')
+        ->assertDontSeeText('Verified accounts')
+        ->assertDontSeeText('Pending verification');
+});
+
+it('uses the singular for a single account', function (): void {
+    $this->actingAs(RegistrationDashboardTestData::createDashboardReader(), 'admin');
+
+    Livewire::test(RegistrationSummaryWidget::class)
+        ->assertSeeText('1 account · 100% verified');
 });
 
 it('shows the account summary in Spanish, including pending verification', function (): void {
@@ -48,16 +55,17 @@ it('shows the account summary in Spanish, including pending verification', funct
 
     Livewire::test(RegistrationSummaryWidget::class, ['showPendingVerification' => true])
         ->assertSeeText('Resumen de cuentas')
-        ->assertSeeText('Cuentas totales')
-        ->assertSeeText('Todas las cuentas de usuario registradas')
-        ->assertSeeText('Cuentas verificadas')
-        ->assertSeeText('Cuentas con el correo electrónico verificado')
+        ->assertSeeText('Cuentas')
+        ->assertSeeText('2 cuentas · 50')
+        ->assertSeeText('verificadas')
+        ->assertSeeText('Todas las cuentas registradas y la parte con el correo electrónico verificado')
         ->assertSeeText('Verificación pendiente')
         ->assertSeeText('Cuentas que aún no verifican su correo electrónico')
+        ->assertDontSeeText('Cuentas totales')
         ->assertDontSeeText('Account overview');
 });
 
-it('shows seven day registration trends on the account summary cards', function (): void {
+it('shows the seven day registration trend on the accounts card', function (): void {
     $authenticatedUser = RegistrationDashboardTestData::createDashboardReader();
 
     $this->actingAs($authenticatedUser, 'admin');
@@ -78,16 +86,13 @@ it('shows seven day registration trends on the account summary cards', function 
 
     throw_unless(
         is_array($stats)
-            && count($stats) === 2
-            && $stats[0] instanceof Stat
-            && $stats[1] instanceof Stat,
+            && count($stats) === 1
+            && $stats[0] instanceof Stat,
         LogicException::class,
-        'The account summary must return two stat cards.',
+        'The account summary must return one stat card.',
     );
 
-    /** @var array{0: Stat, 1: Stat} $stats */
+    /** @var array{0: Stat} $stats */
     expect($stats[0]->getChart())
-        ->toBe([1.0, 2.0, 0.0, 0.0, 0.0, 0.0, 1.0])
-        ->and($stats[1]->getChart())
-        ->toBe([1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+        ->toBe([1.0, 2.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
 });

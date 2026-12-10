@@ -248,3 +248,15 @@ it('shows the chart texts, filters and empty state in Spanish', function (): voi
         ->assertSeeText('No hay registros de cuentas en este periodo.')
         ->assertDontSeeText('New user registrations');
 });
+
+it('sits third on the dashboard, in the main column, filling it', function (): void {
+    $this->actingAs(RegistrationDashboardTestData::createDashboardReader(), 'admin');
+
+    $component = Livewire::test(RegistrationsChart::class)->instance();
+
+    throw_unless($component instanceof RegistrationsChart, LogicException::class, 'The registration chart must be mounted.');
+
+    expect(RegistrationsChart::getSort())->toBe(3)
+        ->and(RegistrationsChart::getDashboardColumn())->toBe('main')
+        ->and($component->getColumnSpan())->toBe('full');
+});

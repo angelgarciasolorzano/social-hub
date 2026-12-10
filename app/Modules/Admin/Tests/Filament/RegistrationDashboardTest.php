@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
-use App\Modules\Admin\Filament\Widgets\OperationalSummaryWidget;
 use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use App\Modules\Admin\Filament\Widgets\RegistrationSummaryWidget;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
@@ -18,9 +17,10 @@ beforeEach(function (): void {
     AdminFilamentTestContext::configure($testCase);
 });
 
-it('discovers the registration widgets through the existing admin panel discovery', function (): void {
+it('discovers the registrations chart but leaves the registration summary to the users pages', function (): void {
     expect(AdminFilamentTestContext::adminPanel()->getWidgets())
-        ->toContain(RegistrationsChart::class, RegistrationSummaryWidget::class, OperationalSummaryWidget::class);
+        ->toContain(RegistrationsChart::class)
+        ->not->toContain(RegistrationSummaryWidget::class);
 });
 
 it('renders both registration widgets for dashboard readers', function (): void {
@@ -29,7 +29,7 @@ it('renders both registration widgets for dashboard readers', function (): void 
     $this->actingAs($authenticatedUser, 'admin');
 
     Livewire::test(RegistrationSummaryWidget::class)
-        ->assertSeeText('Total accounts');
+        ->assertSeeText('Accounts');
 
     Livewire::test(RegistrationsChart::class)
         ->assertSeeText('New user registrations');
