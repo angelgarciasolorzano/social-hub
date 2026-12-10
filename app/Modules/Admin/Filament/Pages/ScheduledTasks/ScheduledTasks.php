@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Filament\Pages\ScheduledTasks;
 
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksOverview;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
 use BackedEnum;
@@ -15,11 +16,12 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Filament\Widgets\Widget;
 use Override;
 
 /**
- * Read-only list of the scheduled tasks that spatie/laravel-schedule-monitor registered, with the
- * last start, finish and failure of each one.
+ * Read-only list of the scheduled tasks that spatie/laravel-schedule-monitor registered, under the overview
+ * cards: the status, next run and last duration of each task, filterable by status.
  */
 class ScheduledTasks extends Page implements HasTable
 {
@@ -55,6 +57,25 @@ class ScheduledTasks extends Page implements HasTable
 
         return $authenticatedUser instanceof User
             && $authenticatedUser->can(AdminPermission::AdminMonitoringView->value);
+    }
+
+    /**
+     * The overview cards, full width above the table.
+     *
+     * @return array<class-string<Widget>>
+     */
+    #[Override]
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            ScheduledTasksOverview::class,
+        ];
+    }
+
+    #[Override]
+    public function getHeaderWidgetsColumns(): int|array
+    {
+        return 1;
     }
 
     public function table(Table $table): Table

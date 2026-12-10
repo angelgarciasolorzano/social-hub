@@ -34,6 +34,12 @@ class ScheduledTasksOverview extends Widget
 {
     use DrawsTrendLines;
 
+    /**
+     * The summary takes a few queries, so the cards render with the page instead of popping in after it.
+     */
+    #[Override]
+    protected static bool $isLazy = false;
+
     #[Override]
     protected int|string|array $columnSpan = 'full';
 
