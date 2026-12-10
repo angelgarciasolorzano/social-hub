@@ -1,0 +1,361 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Admin\Services;
+
+use App\Modules\Admin\Data\ScheduledTasksSummaryData;
+use Carbon\CarbonImmutable;
+use Cron\CronExpression;
+use DateTimeInterface;
+use Illuminate\Database\Eloquent\Collection;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
+
+/**
+ * The single source of the state of the scheduled tasks that spatie/laravel-schedule-monitor records: the status of
+ * each task (including late ones), its next and last due run, the duration of its last run, its recent runs and the
+ * totals of the page's overview. The table, the overview, the run history, the health check and the dashboard read
+ * it instead of working the state out on their own.
+ */
+final class ScheduledTaskMonitor
+{
+    public const string STATUS_NEVER_RAN = 'never_ran';
+
+    public const string STATUS_RUNNING = 'running';
+
+    public const string STATUS_FAILED = 'failed';
+
+    public const string STATUS_LATE = 'late';
+
+    public const string STATUS_SKIPPED = 'skipped';
+
+    public const string STATUS_FINISHED = 'finished';
+
+    /**
+     * The statuses in the order the page offers them in its filter.
+     *
+     * @var list<string>
+     */
+    public const array STATUSES = [
+        self::STATUS_FAILED,
+        self::STATUS_LATE,
+        self::STATUS_RUNNING,
+        self::STATUS_SKIPPED,
+        self::STATUS_FINISHED,
+        self::STATUS_NEVER_RAN,
+    ];
+
+    /**
+     * The tasks the panel may run outside their schedule: they only read state and write metrics, so running them
+     * again changes no data. Clean-ups and the backup are left out on purpose.
+     *
+     * @var list<string>
+     */
+    public const array SAFE_TO_RUN = ['horizon:snapshot', 'backup:monitor'];
+
+    public const int RECENT_RUNS_LIMIT = 20;
+
+    private const int TREND_DAYS = 7;
+
+    /**
+     * The log item types that close a run.
+     *
+     * @var list<string>
+     */
+    private const array RUN_RESULT_TYPES = [
+        MonitoredScheduledTaskLogItem::TYPE_FINISHED,
+        MonitoredScheduledTaskLogItem::TYPE_FAILED,
+    ];
+
+    /**
+     * The status of the task: running while its last start has no end, late when it missed its last due run, and
+     * otherwise the result of its last run (failed, skipped or finished), or never ran.
+     */
+    public function status(MonitoredScheduledTask $monitoredScheduledTask): string
+    {
+        $lastStartedAt = $monitoredScheduledTask->last_started_at;
+        $lastEndedAt = $this->latestOf($monitoredScheduledTask->last_finished_at, $monitoredScheduledTask->last_failed_at);
+
+        if ($lastStartedAt !== null && (! $lastEndedAt instanceof CarbonImmutable || $lastStartedAt->greaterThan($lastEndedAt))) {
+            return self::STATUS_RUNNING;
+        }
+
+        if ($this->isLate($monitoredScheduledTask)) {
+            return self::STATUS_LATE;
+        }
+
+        $lastSkippedAt = $monitoredScheduledTask->last_skipped_at;
+
+        if ($lastSkippedAt !== null && (! $lastEndedAt instanceof CarbonImmutable || $lastSkippedAt->greaterThan($lastEndedAt))) {
+            return self::STATUS_SKIPPED;
+        }
+
+        if (! $lastEndedAt instanceof CarbonImmutable) {
+            return self::STATUS_NEVER_RAN;
+        }
+
+        $lastFailedAt = $monitoredScheduledTask->last_failed_at;
+
+        return $lastFailedAt !== null && $lastFailedAt->greaterThanOrEqualTo($lastEndedAt)
+            ? self::STATUS_FAILED
+            : self::STATUS_FINISHED;
+    }
+
+    /**
+     * Whether the task missed its last due run: the run and its grace time are over, the scheduler neither started
+     * nor skipped it since, and the task was already registered when the run was due, so a recent
+     * `schedule-monitor:sync` does not count as a missed run.
+     */
+    public function isLate(MonitoredScheduledTask $monitoredScheduledTask): bool
+    {
+        $previousDueAt = $this->previousDueAt($monitoredScheduledTask);
+
+        if (! $previousDueAt instanceof CarbonImmutable) {
+            return false;
+        }
+
+        if ($previousDueAt->addMinutes($monitoredScheduledTask->grace_time_in_minutes)->isFuture()) {
+            return false;
+        }
+
+        $registeredAt = $monitoredScheduledTask->created_at;
+
+        if ($registeredAt !== null && $registeredAt->greaterThan($previousDueAt)) {
+            return false;
+        }
+
+        $lastActivityAt = $this->latestOf($monitoredScheduledTask->last_started_at, $monitoredScheduledTask->last_skipped_at);
+
+        return ! $lastActivityAt instanceof CarbonImmutable || $lastActivityAt->lessThan($previousDueAt);
+    }
+
+    /**
+     * The next time the task is due, or null when its cron expression is not valid.
+     */
+    public function nextRunAt(MonitoredScheduledTask $monitoredScheduledTask): ?CarbonImmutable
+    {
+        $cronExpression = $this->cronExpression($monitoredScheduledTask);
+
+        return $cronExpression instanceof CronExpression
+            ? $this->toApplicationTime($cronExpression->getNextRunDate(CarbonImmutable::now(), 0, false, $this->timezone($monitoredScheduledTask)))
+            : null;
+    }
+
+    /**
+     * The last time the task was due, now included, or null when its cron expression is not valid.
+     */
+    public function previousDueAt(MonitoredScheduledTask $monitoredScheduledTask): ?CarbonImmutable
+    {
+        $cronExpression = $this->cronExpression($monitoredScheduledTask);
+
+        return $cronExpression instanceof CronExpression
+            ? $this->toApplicationTime($cronExpression->getPreviousRunDate(CarbonImmutable::now(), 0, true, $this->timezone($monitoredScheduledTask)))
+            : null;
+    }
+
+    /**
+     * The duration of the last finished run of the task, in seconds, or null when it never finished a run.
+     */
+    public function lastRuntimeInSeconds(MonitoredScheduledTask $monitoredScheduledTask): ?float
+    {
+        return $this->lastRuntimesInSeconds([$monitoredScheduledTask])[$monitoredScheduledTask->id] ?? null;
+    }
+
+    /**
+     * The duration of the last finished run of each task, in seconds and keyed by the task's id, read with one query
+     * whatever the number of tasks. A task that never finished a run is left out.
+     *
+     * @param  list<MonitoredScheduledTask>  $monitoredScheduledTasks
+     * @return array<int, float>
+     */
+    public function lastRuntimesInSeconds(array $monitoredScheduledTasks): array
+    {
+        $taskIds = array_map(
+            static fn (MonitoredScheduledTask $monitoredScheduledTask): int => $monitoredScheduledTask->id,
+            $monitoredScheduledTasks,
+        );
+
+        if ($taskIds === []) {
+            return [];
+        }
+
+        $builder = MonitoredScheduledTaskLogItem::query()
+            ->selectRaw('MAX(id)')
+            ->whereIn('monitored_scheduled_task_id', $taskIds)
+            ->where('type', MonitoredScheduledTaskLogItem::TYPE_FINISHED)
+            ->groupBy('monitored_scheduled_task_id');
+
+        $runtimes = [];
+
+        foreach (MonitoredScheduledTaskLogItem::query()->whereIn('id', $builder)->get() as $logItem) {
+            $runtime = $logItem->meta['runtime'] ?? null;
+
+            if (is_numeric($runtime)) {
+                $runtimes[$logItem->monitored_scheduled_task_id] = (float) $runtime;
+            }
+        }
+
+        return $runtimes;
+    }
+
+    /**
+     * The latest runs of the task, newest first: one log item per run that ended (finished, failed or skipped), and
+     * the start of the run in progress, if any, at the top. The start of a run that already ended is left out.
+     *
+     * @return Collection<int, MonitoredScheduledTaskLogItem>
+     */
+    public function recentRuns(MonitoredScheduledTask $monitoredScheduledTask, int $limit = self::RECENT_RUNS_LIMIT): Collection
+    {
+        $logItems = MonitoredScheduledTaskLogItem::query()
+            ->where('monitored_scheduled_task_id', $monitoredScheduledTask->id)
+            ->latest('id')
+            ->limit($limit * 2 + 1)
+            ->get();
+
+        return $logItems
+            ->reject(static fn (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem, int $position): bool => $monitoredScheduledTaskLogItem->type === MonitoredScheduledTaskLogItem::TYPE_STARTING && $position > 0)
+            ->take($limit)
+            ->values();
+    }
+
+    /**
+     * Whether the panel may run the task outside its schedule.
+     */
+    public function isSafeToRun(MonitoredScheduledTask $monitoredScheduledTask): bool
+    {
+        return \in_array($monitoredScheduledTask->name, self::SAFE_TO_RUN, true);
+    }
+
+    /**
+     * The totals of the page's overview, read with the same number of queries whatever the number of tasks or runs.
+     */
+    public function summary(): ScheduledTasksSummaryData
+    {
+        /** @var Collection<int, MonitoredScheduledTask> $monitoredScheduledTasks */
+        $monitoredScheduledTasks = MonitoredScheduledTask::query()->get();
+
+        $now = CarbonImmutable::now();
+        $trendStartsAt = $now->startOfDay()->subDays(self::TREND_DAYS - 1);
+        $dailyCounts = $this->dailyRunCounts($trendStartsAt);
+
+        $builder = MonitoredScheduledTaskLogItem::query()
+            ->where('type', MonitoredScheduledTaskLogItem::TYPE_FAILED)
+            ->where('created_at', '>=', $now->subDays(self::TREND_DAYS));
+
+        $nextTask = null;
+        $nextRunAt = null;
+
+        foreach ($monitoredScheduledTasks as $monitoredScheduledTask) {
+            $taskNextRunAt = $this->nextRunAt($monitoredScheduledTask);
+
+            if ($taskNextRunAt instanceof CarbonImmutable && (! $nextRunAt instanceof CarbonImmutable || $taskNextRunAt->lessThan($nextRunAt))) {
+                $nextTask = $monitoredScheduledTask;
+                $nextRunAt = $taskNextRunAt;
+            }
+        }
+
+        return new ScheduledTasksSummaryData(
+            monitoredCount: $monitoredScheduledTasks->count(),
+            neverRanCount: $monitoredScheduledTasks->whereNull('last_started_at')->count(),
+            runsInLastDay: MonitoredScheduledTaskLogItem::query()
+                ->whereIn('type', self::RUN_RESULT_TYPES)
+                ->where('created_at', '>=', $now->subDay())
+                ->count(),
+            runsTrend: $this->trend($dailyCounts, $trendStartsAt, self::RUN_RESULT_TYPES),
+            failuresInLastWeek: (clone $builder)->count(),
+            failedTaskCount: $builder->distinct()->count('monitored_scheduled_task_id'),
+            failuresTrend: $this->trend($dailyCounts, $trendStartsAt, [MonitoredScheduledTaskLogItem::TYPE_FAILED]),
+            lateCount: $monitoredScheduledTasks->filter(fn (MonitoredScheduledTask $monitoredScheduledTask): bool => $this->isLate($monitoredScheduledTask))->count(),
+            nextTaskName: $nextTask?->name,
+            nextRunAt: $nextRunAt?->toIso8601String(),
+        );
+    }
+
+    /**
+     * The number of finished and failed runs of each day since the given start, keyed by day and then by type.
+     *
+     * @return array<string, array<string, int>>
+     */
+    private function dailyRunCounts(CarbonImmutable $startsAt): array
+    {
+        $dailyCounts = [];
+
+        $rows = MonitoredScheduledTaskLogItem::query()
+            ->selectRaw('DATE(created_at) as run_day, type, COUNT(*) as run_count')
+            ->whereIn('type', self::RUN_RESULT_TYPES)
+            ->where('created_at', '>=', $startsAt)
+            ->groupByRaw('DATE(created_at), type')
+            ->toBase()
+            ->get();
+
+        foreach ($rows as $row) {
+            $runDay = $row->run_day ?? null;
+            $type = $row->type ?? null;
+            $runCount = $row->run_count ?? null;
+
+            if (\is_string($runDay) && \is_string($type) && is_numeric($runCount)) {
+                $dailyCounts[$runDay][$type] = (int) $runCount;
+            }
+        }
+
+        return $dailyCounts;
+    }
+
+    /**
+     * One count per day since the start, oldest first, adding up the given types.
+     *
+     * @param  array<string, array<string, int>>  $dailyCounts
+     * @param  list<string>  $types
+     * @return list<float>
+     */
+    private function trend(array $dailyCounts, CarbonImmutable $startsAt, array $types): array
+    {
+        $trend = [];
+
+        for ($dayOffset = 0; $dayOffset < self::TREND_DAYS; $dayOffset++) {
+            $countsOfDay = $dailyCounts[$startsAt->addDays($dayOffset)->toDateString()] ?? [];
+            $trend[] = (float) array_sum(array_intersect_key($countsOfDay, array_flip($types)));
+        }
+
+        return $trend;
+    }
+
+    private function cronExpression(MonitoredScheduledTask $monitoredScheduledTask): ?CronExpression
+    {
+        $expression = $monitoredScheduledTask->cron_expression;
+
+        return CronExpression::isValidExpression($expression)
+            ? new CronExpression($expression)
+            : null;
+    }
+
+    /**
+     * The timezone the task is scheduled in: its own when `schedule-monitor:sync` stored one, the application's
+     * otherwise.
+     */
+    private function timezone(MonitoredScheduledTask $monitoredScheduledTask): string
+    {
+        $timezone = $monitoredScheduledTask->timezone;
+
+        return \is_string($timezone) && $timezone !== '' ? $timezone : config('app.timezone');
+    }
+
+    private function toApplicationTime(DateTimeInterface $dateTime): CarbonImmutable
+    {
+        return CarbonImmutable::instance($dateTime)->setTimezone(config('app.timezone'));
+    }
+
+    private function latestOf(?CarbonImmutable $first, ?CarbonImmutable $second): ?CarbonImmutable
+    {
+        if (! $first instanceof CarbonImmutable) {
+            return $second;
+        }
+
+        if (! $second instanceof CarbonImmutable) {
+            return $first;
+        }
+
+        return $first->greaterThan($second) ? $first : $second;
+    }
+}
