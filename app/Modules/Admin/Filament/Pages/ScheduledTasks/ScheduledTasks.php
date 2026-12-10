@@ -29,7 +29,7 @@ class ScheduledTasks extends Page implements HasTable
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClock;
 
     #[Override]
-    protected string $view = 'admin::filament.monitoring.scheduled-tasks';
+    protected string $view = 'admin::filament.scheduled-tasks.scheduled-tasks';
 
     #[Override]
     public function getTitle(): string
