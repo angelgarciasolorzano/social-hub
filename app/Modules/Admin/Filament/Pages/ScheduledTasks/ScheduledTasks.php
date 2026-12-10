@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Admin\Filament\Pages\Monitoring;
+namespace App\Modules\Admin\Filament\Pages\ScheduledTasks;
 
 use App\Modules\Admin\Enums\AdminPermission;
-use App\Modules\Admin\Filament\Pages\Monitoring\Tables\ScheduledTasksTable;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
 use BackedEnum;

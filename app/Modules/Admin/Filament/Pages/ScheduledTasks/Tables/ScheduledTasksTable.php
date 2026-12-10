@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Admin\Filament\Pages\Monitoring\Tables;
+namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables;
 
 use App\Support\Translation\TranslatedText;
 use Filament\Tables\Columns\TextColumn;

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
-use App\Modules\Admin\Filament\Pages\Monitoring\ScheduledTasks;
-use App\Modules\Admin\Filament\Pages\Monitoring\Tables\ScheduledTasksTable;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
