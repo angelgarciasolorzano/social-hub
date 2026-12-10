@@ -53,6 +53,14 @@ return [
                 'label' => 'Operador de respaldos',
                 'description' => 'Ver, poner en cola y descargar respaldos de la base de datos.',
             ],
+            'admin_monitoring_reader' => [
+                'label' => 'Lector de monitoreo',
+                'description' => 'Ver los chequeos de salud y las tareas programadas.',
+            ],
+            'admin_monitoring_operator' => [
+                'label' => 'Operador de monitoreo',
+                'description' => 'Ver los chequeos de salud y las tareas programadas, y ejecutar los chequeos a demanda.',
+            ],
             'admin_announcements_manager' => [
                 'label' => 'Gestor de anuncios',
                 'description' => 'Crear, editar, duplicar, despublicar y eliminar anuncios del sistema.',
@@ -136,6 +144,14 @@ return [
                 'label' => 'Descargar respaldos',
                 'description' => 'Descargar un respaldo después de confirmar la contraseña.',
             ],
+            'admin_monitoring_view' => [
+                'label' => 'Ver monitoreo',
+                'description' => 'Abrir las páginas de salud y de tareas programadas.',
+            ],
+            'admin_monitoring_run_checks' => [
+                'label' => 'Ejecutar chequeos de salud',
+                'description' => 'Ejecutar todos los chequeos de salud desde el panel sin esperar la siguiente ejecución programada.',
+            ],
             'admin_announcements_view_any' => [
                 'label' => 'Listar anuncios',
                 'description' => 'Abrir la lista de anuncios del sistema.',
@@ -189,6 +205,7 @@ return [
             'posts' => 'Publicaciones',
             'activity' => 'Registro de actividad',
             'backups' => 'Respaldos',
+            'monitoring' => 'Monitoreo',
             'announcements' => 'Anuncios',
             'roles' => 'Roles',
         ],

@@ -53,6 +53,14 @@ return [
                 'label' => 'Backups operator',
                 'description' => 'View, queue and download database backups.',
             ],
+            'admin_monitoring_reader' => [
+                'label' => 'Monitoring reader',
+                'description' => 'View the health checks and the scheduled tasks.',
+            ],
+            'admin_monitoring_operator' => [
+                'label' => 'Monitoring operator',
+                'description' => 'View the health checks and the scheduled tasks, and run the checks on demand.',
+            ],
             'admin_announcements_manager' => [
                 'label' => 'Announcements manager',
                 'description' => 'Create, edit, duplicate, unpublish and delete system announcements.',
@@ -136,6 +144,14 @@ return [
                 'label' => 'Download backups',
                 'description' => 'Download a backup after confirming the password.',
             ],
+            'admin_monitoring_view' => [
+                'label' => 'View monitoring',
+                'description' => 'Open the health and scheduled tasks pages.',
+            ],
+            'admin_monitoring_run_checks' => [
+                'label' => 'Run health checks',
+                'description' => 'Run every health check from the panel instead of waiting for the next scheduled run.',
+            ],
             'admin_announcements_view_any' => [
                 'label' => 'List announcements',
                 'description' => 'Open the list of system announcements.',
@@ -189,6 +205,7 @@ return [
             'posts' => 'Posts',
             'activity' => 'Activity log',
             'backups' => 'Backups',
+            'monitoring' => 'Monitoring',
             'announcements' => 'Announcements',
             'roles' => 'Roles',
         ],
