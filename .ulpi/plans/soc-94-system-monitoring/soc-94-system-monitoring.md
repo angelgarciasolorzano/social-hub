@@ -140,7 +140,7 @@ Publicar `config/schedule-monitor.php` y la migración de `monitored_scheduled_t
 
 ### TASK-005: Permisos y roles de monitoreo (solo para el panel)
 
-`AdminPermission`: `AdminMonitoringView = 'admin.monitoring.view'` (ver salud y tareas programadas) y `AdminMonitoringRunChecks = 'admin.monitoring.runChecks'` (correr checks desde el panel; requiere View; no sensible). `AdminRole`: `AdminMonitoringReader = 'admin-monitoring-reader'` (View) y `AdminMonitoringOperator = 'admin-monitoring-operator'` (View + RunChecks). Agregarlos a `requires()` y al seeder. Horizon no usa estos permisos.
+`AdminPermission`: `AdminMonitoringView = 'admin.monitoring.view'` (ver salud y tareas programadas) y `AdminMonitoringRunChecks = 'admin.monitoring.runChecks'` (correr checks desde el panel; requiere View; no sensible). `AdminRole`: `AdminMonitoringReader = 'admin-monitoring-reader'` (View) y `AdminMonitoringOperator = 'admin-monitoring-operator'` (View + RunChecks). Agregarlos a `requires()` y al seeder. Horizon no usa estos permisos. Al implementarla hubo que actualizar cuatro pruebas que fijan el catálogo completo o la lista de áreas (`AdminAnnouncementAuthorizationEnumsTest`, `AdminRoleManagementAuthorizationEnumsTest`, `EditsRolePermissionsTest`, `ViewUserTest`). `AdminTranslationKeysTest` falla hasta TASK-006.
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 

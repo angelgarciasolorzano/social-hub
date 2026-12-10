@@ -65,6 +65,11 @@ class AdminAuthorizationSeeder extends Seeder
                     AdminPermission::AdminBackupsCreate,
                     AdminPermission::AdminBackupsDownload,
                 ],
+                AdminRole::AdminMonitoringReader->value => [AdminPermission::AdminMonitoringView],
+                AdminRole::AdminMonitoringOperator->value => [
+                    AdminPermission::AdminMonitoringView,
+                    AdminPermission::AdminMonitoringRunChecks,
+                ],
                 AdminRole::AdminAnnouncementsManager->value => [
                     AdminPermission::AdminAnnouncementsViewAny,
                     AdminPermission::AdminAnnouncementsView,

@@ -67,7 +67,7 @@ test('each permission belongs to the panel area named after admin', function ():
         ->and(array_values(array_unique(array_map(
             static fn (AdminPermission $adminPermission): string => $adminPermission->area(),
             AdminPermission::cases(),
-        ))))->toBe(['access', 'dashboard', 'users', 'posts', 'activity', 'backups', 'announcements', 'roles']);
+        ))))->toBe(['access', 'dashboard', 'users', 'posts', 'activity', 'backups', 'monitoring', 'announcements', 'roles']);
 });
 
 test('the friendships of a user belong to the users area and need its list and detail', function (): void {

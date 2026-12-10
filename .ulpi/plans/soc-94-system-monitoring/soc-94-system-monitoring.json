@@ -218,7 +218,7 @@
     {
       "id": "TASK-005",
       "title": "Permisos y roles de monitoreo (solo para el panel)",
-      "description": "`AdminPermission`: `AdminMonitoringView = 'admin.monitoring.view'` (ver salud y tareas programadas) y `AdminMonitoringRunChecks = 'admin.monitoring.runChecks'` (correr checks desde el panel; requiere View; no sensible). `AdminRole`: `AdminMonitoringReader = 'admin-monitoring-reader'` (View) y `AdminMonitoringOperator = 'admin-monitoring-operator'` (View + RunChecks). Agregarlos a `requires()` y al seeder. Horizon no usa estos permisos.",
+      "description": "`AdminPermission`: `AdminMonitoringView = 'admin.monitoring.view'` (ver salud y tareas programadas) y `AdminMonitoringRunChecks = 'admin.monitoring.runChecks'` (correr checks desde el panel; requiere View; no sensible). `AdminRole`: `AdminMonitoringReader = 'admin-monitoring-reader'` (View) y `AdminMonitoringOperator = 'admin-monitoring-operator'` (View + RunChecks). Agregarlos a `requires()` y al seeder. Horizon no usa estos permisos. Al implementarla hubo que actualizar cuatro pruebas que fijan el catálogo completo o la lista de áreas (`AdminAnnouncementAuthorizationEnumsTest`, `AdminRoleManagementAuthorizationEnumsTest`, `EditsRolePermissionsTest`, `ViewUserTest`). `AdminTranslationKeysTest` falla hasta TASK-006.",
       "type": "feature",
       "priority": "P0",
       "effort": "S",

@@ -41,6 +41,10 @@ enum AdminPermission: string
 
     case AdminBackupsDownload = 'admin.backups.download';
 
+    case AdminMonitoringView = 'admin.monitoring.view';
+
+    case AdminMonitoringRunChecks = 'admin.monitoring.runChecks';
+
     case AdminAnnouncementsViewAny = 'admin.announcements.viewAny';
 
     case AdminAnnouncementsView = 'admin.announcements.view';
@@ -134,6 +138,7 @@ enum AdminPermission: string
             self::AdminPostsViewAny,
             self::AdminActivityViewAny,
             self::AdminBackupsView,
+            self::AdminMonitoringView,
             self::AdminAnnouncementsViewAny,
             self::AdminRolesViewAny => [],
             self::AdminUsersView,
@@ -146,6 +151,7 @@ enum AdminPermission: string
             self::AdminActivityView => [self::AdminActivityViewAny],
             self::AdminBackupsCreate,
             self::AdminBackupsDownload => [self::AdminBackupsView],
+            self::AdminMonitoringRunChecks => [self::AdminMonitoringView],
             self::AdminAnnouncementsView => [self::AdminAnnouncementsViewAny],
             self::AdminAnnouncementsReview,
             self::AdminAnnouncementsCreate,
