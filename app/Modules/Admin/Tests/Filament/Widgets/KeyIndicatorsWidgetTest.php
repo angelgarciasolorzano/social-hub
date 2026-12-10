@@ -19,9 +19,6 @@ use App\Modules\Post\Models\Post;
 use App\User\Enums\AccountStatus;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
-use Filament\Widgets\StatsOverviewWidget;
-use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -69,7 +66,7 @@ function keyIndicatorsPermissions(): array
 /**
  * The cards of the widget, as the administrator signed in sees them.
  *
- * @return list<array{label: string, value: string, description: string, url: string|null, chart: array<float>|null}>
+ * @return list<array{label: string, value: string, caption: string, footer: string, tone: string, url: string|null, trend: list<float>|null}>
  */
 function keyIndicatorCards(): array
 {
@@ -77,37 +74,21 @@ function keyIndicatorCards(): array
 
     throw_unless($component instanceof KeyIndicatorsWidget, LogicException::class, 'The key indicators widget must be mounted.');
 
-    $stats = new ReflectionMethod(StatsOverviewWidget::class, 'getCachedStats')->invoke($component);
-
-    throw_unless(is_array($stats), LogicException::class, 'The key indicators widget must return its cards.');
-
-    $cards = [];
-
-    foreach ($stats as $stat) {
-        throw_unless($stat instanceof Stat, LogicException::class, 'Every card must be a stat.');
-
-        $label = $stat->getLabel();
-        $description = $stat->getDescription();
-        $value = $stat->getValue();
-        /** @var array<float>|null $chart */
-        $chart = $stat->getChart();
-
-        $cards[] = [
-            'label' => $label instanceof Htmlable ? $label->toHtml() : (string) $label,
-            'value' => is_scalar($value) ? (string) $value : '',
-            'description' => $description instanceof Htmlable ? $description->toHtml() : (string) $description,
-            'url' => $stat->getUrl(),
-            'chart' => $chart,
-        ];
-    }
-
-    return $cards;
+    return array_map(static fn (array $indicator): array => [
+        'label' => $indicator['label'],
+        'value' => $indicator['value'],
+        'caption' => $indicator['caption'],
+        'footer' => $indicator['footer']['text'],
+        'tone' => $indicator['footer']['tone'],
+        'url' => $indicator['url'],
+        'trend' => $indicator['trend'],
+    ], $component->getIndicators());
 }
 
 /**
  * The card with the given label.
  *
- * @return array{label: string, value: string, description: string, url: string|null, chart: array<float>|null}
+ * @return array{label: string, value: string, caption: string, footer: string, tone: string, url: string|null, trend: list<float>|null}
  */
 function keyIndicatorCard(string $label): array
 {
@@ -167,10 +148,10 @@ it('shows every card in order, each with its link, to an administrator who may s
 
     expect(array_column($cards, 'label'))->toBe([
         'Accounts',
-        'Active users (7 days)',
-        'Posts (7 days)',
-        'Comments (7 days)',
-        'Visible announcements',
+        'Active users',
+        'Posts',
+        'Comments',
+        'Announcements',
         'Latest backup',
     ])
         ->and(array_column($cards, 'url'))->toBe([
@@ -182,7 +163,11 @@ it('shows every card in order, each with its link, to an administrator who may s
             BackupManagement::getUrl(panel: 'admin'),
         ])
         ->and($cards[4]['value'])->toBe('1')
-        ->and($cards[5]['value'])->toBe('30 minutes ago');
+        ->and($cards[4]['footer'])->toBe('Showing to users')
+        ->and($cards[5]['value'])->toBe('30 minutes ago')
+        ->and($cards[5]['caption'])->toBe('1 backup available')
+        ->and($cards[5]['footer'])->toBe('Up to date')
+        ->and($cards[5]['tone'])->toBe('success');
 });
 
 it('shows only the cards the administrator may see', function (): void {
@@ -190,7 +175,7 @@ it('shows only the cards the administrator may see', function (): void {
     $testCase = $this;
     actingAsKeyIndicatorsAdministrator($testCase, AdminPermission::AdminPostsViewAny);
 
-    expect(array_column(keyIndicatorCards(), 'label'))->toBe(['Posts (7 days)']);
+    expect(array_column(keyIndicatorCards(), 'label'))->toBe(['Posts']);
 });
 
 it('shows the accounts card without a link to a dashboard reader who may not list users', function (): void {
@@ -200,7 +185,9 @@ it('shows the accounts card without a link to a dashboard reader who may not lis
     createKeyIndicatorUser(['email_verified_at' => null]);
 
     expect(keyIndicatorCards())->toHaveCount(1)
-        ->and(keyIndicatorCard('Accounts')['value'])->toBe('2 accounts · 50% verified')
+        ->and(keyIndicatorCard('Accounts')['value'])->toBe('2')
+        ->and(keyIndicatorCard('Accounts')['caption'])->toBe('50% verified')
+        ->and(keyIndicatorCard('Accounts')['footer'])->toBe('2 new in 7 days')
         ->and(keyIndicatorCard('Accounts')['url'])->toBeNull();
 });
 
@@ -213,11 +200,12 @@ it('counts the active accounts that signed in during the last seven days and the
     createKeyIndicatorUser(['last_login_at' => '2026-06-08 23:59:59']);
     createKeyIndicatorUser(['last_login_at' => '2026-06-14 08:00:00', 'status' => AccountStatus::Suspended]);
 
-    $card = keyIndicatorCard('Active users (7 days)');
+    $card = keyIndicatorCard('Active users');
 
     expect($card['value'])->toBe('2')
-        ->and($card['description'])->toBe('1 suspended account')
-        ->and($card['chart'])->toBe([1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+        ->and($card['footer'])->toBe('1 suspended account')
+        ->and($card['tone'])->toBe('warning')
+        ->and($card['trend'])->toBe([1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
 });
 
 it('compares the posts and comments of the last seven days with the seven before', function (): void {
@@ -240,14 +228,16 @@ it('compares the posts and comments of the last seven days with the seven before
         createKeyIndicatorComment($createdAt);
     }
 
-    $postsCard = keyIndicatorCard('Posts (7 days)');
-    $commentsCard = keyIndicatorCard('Comments (7 days)');
+    $postsCard = keyIndicatorCard('Posts');
+    $commentsCard = keyIndicatorCard('Comments');
 
     expect($postsCard['value'])->toBe('2')
-        ->and($postsCard['description'])->toBe('-50% compared with the previous 7 days')
-        ->and($postsCard['chart'])->toBe([1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+        ->and($postsCard['footer'])->toBe('-50% vs. previous 7 days')
+        ->and($postsCard['tone'])->toBe('danger')
+        ->and($postsCard['trend'])->toBe([1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
         ->and($commentsCard['value'])->toBe('3')
-        ->and($commentsCard['description'])->toBe('+50% compared with the previous 7 days');
+        ->and($commentsCard['footer'])->toBe('+50% vs. previous 7 days')
+        ->and($commentsCard['tone'])->toBe('success');
 });
 
 it('says when there was nothing to compare with', function (): void {
@@ -256,7 +246,8 @@ it('says when there was nothing to compare with', function (): void {
     actingAsKeyIndicatorsAdministrator($testCase, AdminPermission::AdminPostsViewAny);
     createKeyIndicatorPost('2026-06-12 10:00:00');
 
-    expect(keyIndicatorCard('Posts (7 days)')['description'])->toBe('Nothing in the previous 7 days');
+    expect(keyIndicatorCard('Posts')['footer'])->toBe('No data for the previous 7 days')
+        ->and(keyIndicatorCard('Posts')['tone'])->toBe('gray');
 });
 
 it('keeps the other cards when the backup storage fails', function (): void {
@@ -268,11 +259,43 @@ it('keeps the other cards when the backup storage fails', function (): void {
 
     $cards = keyIndicatorCards();
 
-    expect(array_column($cards, 'label'))->toBe(['Posts (7 days)', 'Latest backup'])
-        ->and($cards[1]['value'])->toBe('Unavailable')
-        ->and($cards[1]['description'])->toBe('The backup summary could not be loaded');
+    expect(array_column($cards, 'label'))->toBe(['Posts', 'Latest backup'])
+        ->and($cards[1]['value'])->toBe('—')
+        ->and($cards[1]['caption'])->toBe('The backup summary could not be loaded')
+        ->and($cards[1]['footer'])->toBe('Unavailable')
+        ->and($cards[1]['tone'])->toBe('danger');
 
     Exceptions::assertReported(RuntimeException::class);
+});
+
+it('says when no backup was ever made', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    actingAsKeyIndicatorsAdministrator($testCase, AdminPermission::AdminBackupsView);
+
+    $card = keyIndicatorCard('Latest backup');
+
+    expect($card['value'])->toBe('Never')
+        ->and($card['caption'])->toBe('No backups stored')
+        ->and($card['footer'])->toBe('No backups')
+        ->and($card['tone'])->toBe('danger');
+});
+
+it('shows the cards in Spanish, with the numbers in its format', function (): void {
+    app()->setLocale('es');
+
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    actingAsKeyIndicatorsAdministrator($testCase, AdminPermission::AdminPostsViewAny);
+    createKeyIndicatorPost('2026-06-12 10:00:00');
+
+    Livewire::test(KeyIndicatorsWidget::class)
+        ->assertSeeText('Indicadores clave')
+        ->assertSeeText('Los últimos 7 días comparados con los 7 anteriores.')
+        ->assertSeeText('Publicaciones')
+        ->assertSeeText('Sin datos de los 7 días anteriores')
+        ->assertSeeHtml('aria-label="Tendencia de los últimos 7 días"')
+        ->assertSeeHtml('href="'.PostResource::getUrl('index', panel: 'admin').'"');
 });
 
 it('runs the same number of queries whatever the number of rows', function (): void {
