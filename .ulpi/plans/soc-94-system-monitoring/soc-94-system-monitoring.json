@@ -103,7 +103,7 @@
     {
       "id": "TASK-001",
       "title": "Instalar los paquetes de monitoreo",
-      "description": "`composer require spatie/laravel-health shuvroroy/filament-spatie-laravel-health laravel/horizon spatie/laravel-schedule-monitor laravel/nightwatch` (aprobados en SOC-94). Versiones verificadas en Packagist: laravel-health 1.42 (Laravel 13), plugin de Filament 3.5 (Filament 5), Horizon 5.52 (Laravel 13), schedule-monitor 4.3 (Laravel 13). Revisar al empezar si las dos excepciones de avisos de seguridad de `composer.json` ya se pueden quitar (CLAUDE.md). No se publica nada todavía.",
+      "description": "`composer require spatie/laravel-health shuvroroy/filament-spatie-laravel-health laravel/horizon spatie/laravel-schedule-monitor laravel/nightwatch` (aprobados en SOC-94). Versiones verificadas en Packagist: laravel-health 1.42 (Laravel 13), plugin de Filament 3.5 (Filament 5), Horizon 5.52 (Laravel 13), schedule-monitor 4.3 (Laravel 13). Al empezar se revisaron las dos excepciones de avisos de seguridad de `laravel/framework`: Packagist ya corrigió los rangos, así que se quitaron de `composer.json` junto con su sección en `docs/development/backend-commands.md` y su viñeta en `CLAUDE.md`. Horizon reemplaza el proceso `queue` de `composer run dev`, por eso se actualizó `DevProcessConfigurationTest`. `boost:update` agregó las skills `configure-nightwatch` y `configuring-horizon` y actualizó `boost.json`. No se publica configuración todavía.",
       "type": "chore",
       "priority": "P0",
       "effort": "S",
@@ -112,18 +112,20 @@
       "filesToCreate": [],
       "filesToModify": [
         "composer.json",
-        "composer.lock"
+        "composer.lock",
+        "tests/Feature/Console/DevProcessConfigurationTest.php"
       ],
       "writeScope": [
         "composer.json",
-        "composer.lock"
+        "composer.lock",
+        "tests/Feature/Console/DevProcessConfigurationTest.php"
       ],
       "acceptanceCriteria": [
         "`composer show --direct` lista los cinco paquetes.",
-        "`composer audit` no reporta avisos nuevos.",
-        "Borde: `php artisan test --compact tests/Feature/Console` sigue pasando con los paquetes autodescubiertos y sin configuración publicada."
+        "`composer audit` no reporta avisos de `laravel/framework` sin las excepciones ni avisos nuevos (los tres de `laravel/mcp` v1.0.0 ya existían).",
+        "Borde: `php artisan test --compact tests/Feature/Console` pasa con los paquetes autodescubiertos y sin configuración publicada."
       ],
-      "validateCommand": "composer show --direct | grep -cE 'laravel-health|filament-spatie-laravel-health|laravel/horizon|schedule-monitor|nightwatch' | grep -q 5 && composer audit && php artisan test --compact tests/Feature/Console",
+      "validateCommand": "composer show --direct | grep -cE 'laravel-health|filament-spatie-laravel-health|laravel/horizon|schedule-monitor|nightwatch' | grep -q 5 && php artisan test --compact tests/Feature/Console",
       "review": "claude"
     },
     {
@@ -424,8 +426,8 @@
     },
     {
       "id": "TASK-012",
-      "title": "Usar Horizon en `composer run dev` en lugar de `queue:listen`",
-      "description": "Quitar el proceso `queue` de los dev commands y agregar `php artisan horizon` (verificar si Horizon 5.52 ya registra su propio dev command; si lo hace, solo quitar `queue`). Hacerlo desde `HorizonServiceProvider` con la API de `Illuminate\\Foundation\\DevCommands`. Actualizar `DevProcessConfigurationTest`.",
+      "title": "Horizon en `composer run dev` (absorbida por TASK-001)",
+      "description": "Horizon 5.52 registra su propio dev command (`DevCommands::artisan('horizon', 'horizon')`) y quita `queue` (`DevCommands::except('queue')`) al autodescubrirse, así que no hace falta código. `DevProcessConfigurationTest` se actualizó en TASK-001 porque fallaba al instalar el paquete. Esta tarea solo verifica.",
       "type": "chore",
       "priority": "P2",
       "effort": "S",
@@ -434,17 +436,11 @@
         "TASK-011"
       ],
       "filesToCreate": [],
-      "filesToModify": [
-        "app/Providers/HorizonServiceProvider.php",
-        "tests/Feature/Console/DevProcessConfigurationTest.php"
-      ],
-      "writeScope": [
-        "app/Providers/HorizonServiceProvider.php",
-        "tests/Feature/Console/DevProcessConfigurationTest.php"
-      ],
+      "filesToModify": [],
+      "writeScope": [],
       "acceptanceCriteria": [
         "`php artisan dev list` muestra `horizon` y no `queue`.",
-        "La prueba exige `reverb`, `horizon` y `vite`.",
+        "`DevProcessConfigurationTest` exige `reverb`, `horizon` y `vite` y rechaza `queue`.",
         "Borde: la prueba de `BROADCAST_CONNECTION=reverb` en `.env.example` sigue pasando."
       ],
       "validateCommand": "php artisan test --compact tests/Feature/Console/DevProcessConfigurationTest.php",

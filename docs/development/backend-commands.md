@@ -182,26 +182,6 @@ Runs Laravel Doctor with GitHub annotation output for the CI workflow.
 
 **When:** the `Backend Code Quality Laravel Doctor` workflow runs it with GitHub Actions annotations. It runs in CI at that step; it does not replace the final local gate and is not an intermediate check during implementation.
 
-### Temporary security advisory exceptions
-
-`composer audit` (run by `composer doctor` and `composer doctor-ci`) and Composer's install blocking skip the advisories listed in `composer.json` under `config.policy.advisories.ignore-id`. Each entry is **temporary** and carries its reason next to its ID.
-
-| Advisory | Package | Why it is ignored | Added |
-| --- | --- | --- | --- |
-| `PKSA-4hy6-m98j-dz9f` (Unauthorized Data Destruction, CVE-2026-114508) | `laravel/framework` | Packagist publishes the range as `>=12.45.0\|<13.27.0`, an "or" that matches every version; the fix shipped in 13.27.0 and the project runs 13.46.0 or later | 2026-12-10 |
-| `PKSA-8qx3-n5y5-vvnd` (File Validation Bypass, CVE-2025-27515) | `laravel/framework` | Packagist publishes the range as `<11.44.1\|>=12\|<12.1.1`, where `>=12` matches every version; the fix shipped in 12.1.1 | 2026-12-10 |
-
-Without these entries Composer refuses to install any `laravel/framework` version and `composer doctor` fails on "Composer audit passes".
-
-**Check at the start of every dependency or security task, and remove an entry once it is no longer needed:**
-
-1. Remove one ID from `config.policy.advisories.ignore-id` in `composer.json` (drop the whole `policy` key when it is the last one).
-2. Run `composer update --lock` (it only refreshes the lock's content hash) and `composer audit`.
-3. If `composer audit` no longer reports that advisory, Packagist has fixed its range: keep it removed, delete its row above (and this section when the table is empty), and run `composer doctor`.
-4. If it is still reported for the installed version, restore the entry and leave the row.
-
-Never ignore a whole package or turn off `policy.advisories.block`: only these IDs, while their ranges are wrong.
-
 ### `composer phpcpd`
 
 ```bash

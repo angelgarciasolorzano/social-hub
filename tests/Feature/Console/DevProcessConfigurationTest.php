@@ -5,15 +5,16 @@ declare(strict_types=1);
 use Illuminate\Foundation\DevCommands;
 use Illuminate\Support\Facades\File;
 
-it('includes Reverb, the queue listener, and Vite in development processes', function (): void {
+it('includes Reverb, Horizon, and Vite in development processes', function (): void {
     $developmentCommands = DevCommands::commands();
     $commandsByName = array_column($developmentCommands, 'command', 'name');
 
-    expect(array_keys($commandsByName))->toContain('reverb', 'queue', 'vite')
+    expect(array_keys($commandsByName))->toContain('reverb', 'horizon', 'vite')
+        ->not->toContain('queue')
         ->and($commandsByName['reverb'] ?? null)
         ->toBe('php artisan reverb:start')
-        ->and($commandsByName['queue'] ?? null)
-        ->toContain('queue:listen');
+        ->and($commandsByName['horizon'] ?? null)
+        ->toBe('php artisan horizon');
 });
 
 it('selects Reverb as the broadcast connection in the environment example', function (): void {
