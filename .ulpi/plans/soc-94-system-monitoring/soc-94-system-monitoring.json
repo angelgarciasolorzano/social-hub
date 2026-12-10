@@ -653,6 +653,37 @@
       ],
       "validateCommand": "grep -q 'schedule-monitor:sync' README.md && ! grep -q 'queue:listen' README.md",
       "review": "claude"
+    },
+    {
+      "id": "TASK-020",
+      "title": "Rol de operador de monitoreo para Angel en local",
+      "description": "`AdminUserSeeder` asigna `admin-monitoring-operator` a la cuenta local de Angel, como ya hace con `admin-backups-operator`, para probar las páginas de Salud y Tareas programadas sin otorgar el rol a mano. Actualizar la prueba del seeder y la lista de roles de Angel en `admin.md`.",
+      "type": "feature",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-005",
+        "TASK-018"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Database/Seeders/AdminUserSeeder.php",
+        "app/Modules/Admin/Tests/Database/AdminUserSeederTest.php",
+        "docs/architecture/modules/admin.md"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Database/Seeders/AdminUserSeeder.php",
+        "app/Modules/Admin/Tests/Database/AdminUserSeederTest.php",
+        "docs/architecture/modules/admin.md"
+      ],
+      "acceptanceCriteria": [
+        "En `local` y `testing`, Angel tiene `admin-monitoring-operator` y los permisos `admin.monitoring.view` y `admin.monitoring.runChecks`.",
+        "Correr el seeder dos veces no duplica la asignación.",
+        "Borde: los administradores aleatorios no reciben el rol."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Database/AdminUserSeederTest.php",
+      "review": "claude"
     }
   ],
   "dependencies": {
@@ -714,10 +745,14 @@
     "TASK-019": [
       "TASK-012",
       "TASK-017"
+    ],
+    "TASK-020": [
+      "TASK-005",
+      "TASK-018"
     ]
   },
   "executionSummary": {
-    "taskCount": 19,
+    "taskCount": 20,
     "layers": [
       [
         "TASK-001",
@@ -747,6 +782,9 @@
       [
         "TASK-018",
         "TASK-019"
+      ],
+      [
+        "TASK-020"
       ]
     ],
     "criticalPath": [
@@ -754,7 +792,8 @@
       "TASK-002",
       "TASK-008",
       "TASK-009",
-      "TASK-018"
+      "TASK-018",
+      "TASK-020"
     ]
   }
 }

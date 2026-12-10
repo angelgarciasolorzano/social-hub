@@ -458,6 +458,28 @@ Agregar Redis (con `phpredis`) a los requisitos, Horizon en el arranque local y 
 
 **validateCommand:** `grep -q 'schedule-monitor:sync' README.md && ! grep -q 'queue:listen' README.md`
 
+### TASK-020: Rol de operador de monitoreo para Angel en local
+
+`AdminUserSeeder` asigna `admin-monitoring-operator` a la cuenta local de Angel, como ya hace con `admin-backups-operator`, para probar las páginas de Salud y Tareas programadas sin otorgar el rol a mano. Actualizar la prueba del seeder y la lista de roles de Angel en `admin.md`.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P3 · **Review:** claude
+
+**Depends on:** TASK-005, TASK-018
+
+**writeScope:**
+
+- `app/Modules/Admin/Database/Seeders/AdminUserSeeder.php` (modifica)
+- `app/Modules/Admin/Tests/Database/AdminUserSeederTest.php` (modifica)
+- `docs/architecture/modules/admin.md` (modifica)
+
+**Acceptance Criteria:**
+
+- En `local` y `testing`, Angel tiene `admin-monitoring-operator` y los permisos `admin.monitoring.view` y `admin.monitoring.runChecks`.
+- Correr el seeder dos veces no duplica la asignación.
+- Borde: los administradores aleatorios no reciben el rol.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Database/AdminUserSeederTest.php`
+
 ## Failure Modes
 
 - BD caída: `/up` no puede leer el último resultado; el listener lanza y responde 500 (correcto).
@@ -485,13 +507,14 @@ Agregar Redis (con `phpredis`) a los requisitos, Horizon en el arranque local y 
 
 ## Execution Summary
 
-- Tareas: 19
+- Tareas: 20
 - Capa 0: TASK-001, TASK-005, TASK-007, TASK-014, TASK-015
 - Capa 1: TASK-002, TASK-003, TASK-004, TASK-006, TASK-010, TASK-016
 - Capa 2: TASK-008, TASK-011, TASK-013
 - Capa 3: TASK-009, TASK-012, TASK-017
 - Capa 4: TASK-018, TASK-019
-- Ruta crítica: TASK-001 → TASK-002 → TASK-008 → TASK-009 → TASK-018
+- Capa 5: TASK-020
+- Ruta crítica: TASK-001 → TASK-002 → TASK-008 → TASK-009 → TASK-018 → TASK-020
 
 ## Task Dependencies
 
@@ -516,3 +539,4 @@ Agregar Redis (con `phpredis`) a los requisitos, Horizon en el arranque local y 
 | TASK-017 | TASK-001, TASK-002, TASK-011 |
 | TASK-018 | TASK-009, TASK-010, TASK-012, TASK-013 |
 | TASK-019 | TASK-012, TASK-017 |
+| TASK-020 | TASK-005, TASK-018 |
