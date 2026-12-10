@@ -33,7 +33,8 @@ const ADMIN_TEXT_METHODS = [
  */
 const ADMIN_TRANSLATED_PATHS = [
     'app/Modules/Admin/Filament/Widgets',
-    'app/Modules/Admin/Filament/Pages/Monitoring',
+    'app/Modules/Admin/Filament/Pages/ScheduledTasks',
+    'app/Modules/Admin/Filament/Pages/Health',
     'app/Modules/Admin/Filament/Resources/Users',
     'app/Modules/Admin/Filament/Resources/ActivityLogs',
     'app/Modules/Admin/Filament/Resources/Announcements',
