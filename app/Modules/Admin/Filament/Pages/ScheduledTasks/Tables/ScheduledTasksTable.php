@@ -4,19 +4,61 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables;
 
+use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Support\Translation\TranslatedText;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
 
 class ScheduledTasksTable
 {
+    private const int FAILURE_MESSAGE_LIMIT = 300;
+
+    /**
+     * The badge color of each status: late runs stand out in amber, a skipped or never-run task stays neutral.
+     *
+     * @var array<string, string>
+     */
+    private const array STATUS_COLORS = [
+        ScheduledTaskMonitor::STATUS_FINISHED => 'success',
+        ScheduledTaskMonitor::STATUS_FAILED => 'danger',
+        ScheduledTaskMonitor::STATUS_RUNNING => 'info',
+        ScheduledTaskMonitor::STATUS_LATE => 'warning',
+        ScheduledTaskMonitor::STATUS_SKIPPED => 'gray',
+        ScheduledTaskMonitor::STATUS_NEVER_RAN => 'gray',
+    ];
+
+    /**
+     * The icon of each known task, keyed like its translation (see `taskKey()`).
+     *
+     * @var array<string, Heroicon>
+     */
+    private const array TASK_ICONS = [
+        'database_backup' => Heroicon::OutlinedCircleStack,
+        'backup_monitor' => Heroicon::OutlinedArchiveBox,
+        'horizon_snapshot' => Heroicon::OutlinedChartBar,
+        'activity_log_purge' => Heroicon::OutlinedTrash,
+        'monitoring_history_prune' => Heroicon::OutlinedTrash,
+        'trusted_devices_purge' => Heroicon::OutlinedTrash,
+    ];
+
     public static function configure(Table $table): Table
     {
+        $scheduledTaskMonitor = resolve(ScheduledTaskMonitor::class);
         $dateFormat = TranslatedText::of('admin/monitoring.scheduled_tasks.date_format');
         $never = TranslatedText::of('admin/monitoring.scheduled_tasks.never');
+
+        /** @var array<int, float>|null $runtimesOfShownTasks */
+        $runtimesOfShownTasks = null;
 
         return $table
             ->query(MonitoredScheduledTask::query())
@@ -24,6 +66,9 @@ class ScheduledTasksTable
             ->columns([
                 TextColumn::make('name')
                     ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.name'))
+                    ->icon(static fn (MonitoredScheduledTask $monitoredScheduledTask): Heroicon => self::taskIcon($monitoredScheduledTask))
+                    ->iconColor('gray')
+                    ->weight('medium')
                     ->formatStateUsing(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => self::taskLabel($monitoredScheduledTask))
                     ->description(static fn (MonitoredScheduledTask $monitoredScheduledTask): ?string => self::taskLabel($monitoredScheduledTask) === $monitoredScheduledTask->name
                         ? null
@@ -31,39 +76,69 @@ class ScheduledTasksTable
                     ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => $monitoredScheduledTask->name)
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('type')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.type'))
-                    ->formatStateUsing(static fn (string $state): string => self::translationOrFallback("admin/monitoring.scheduled_tasks.types.{$state}", $state)),
+                TextColumn::make('status')
+                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.status'))
+                    ->badge()
+                    ->state(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => $scheduledTaskMonitor->status($monitoredScheduledTask))
+                    ->formatStateUsing(static fn (string $state): string => TranslatedText::of("admin/monitoring.scheduled_tasks.statuses.{$state}"))
+                    ->color(static fn (string $state): string => self::STATUS_COLORS[$state] ?? 'gray')
+                    ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask, string $state): ?string => $state === ScheduledTaskMonitor::STATUS_FAILED
+                        ? self::lastFailureMessage($monitoredScheduledTask)
+                        : null),
                 TextColumn::make('cron_expression')
                     ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.cron_expression'))
                     ->formatStateUsing(static fn (string $state): string => self::schedule($state))
                     ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => $monitoredScheduledTask->cron_expression),
+                TextColumn::make('next_run_at')
+                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.next_run_at'))
+                    ->state(static fn (MonitoredScheduledTask $monitoredScheduledTask): ?string => $scheduledTaskMonitor->nextRunAt($monitoredScheduledTask)?->toIso8601String())
+                    ->since()
+                    ->dateTimeTooltip($dateFormat)
+                    ->placeholder(TranslatedText::of('admin/monitoring.scheduled_tasks.never_scheduled')),
                 TextColumn::make('last_started_at')
                     ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.last_started_at'))
                     ->dateTime($dateFormat)
                     ->placeholder($never)
                     ->sortable(),
+                TextColumn::make('duration')
+                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.duration'))
+                    ->state(static function (MonitoredScheduledTask $monitoredScheduledTask, HasTable $livewire) use ($scheduledTaskMonitor, &$runtimesOfShownTasks): ?float {
+                        $runtimesOfShownTasks ??= $scheduledTaskMonitor->lastRuntimesInSeconds(self::shownTasks($livewire));
+
+                        return $runtimesOfShownTasks[$monitoredScheduledTask->id] ?? null;
+                    })
+                    ->formatStateUsing(static fn (float $state): string => self::duration($state))
+                    ->placeholder($never),
+                TextColumn::make('type')
+                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.type'))
+                    ->formatStateUsing(static fn (string $state): string => self::translationOrFallback("admin/monitoring.scheduled_tasks.types.{$state}", $state))
+                    ->toggleable(),
                 TextColumn::make('last_finished_at')
                     ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.last_finished_at'))
                     ->dateTime($dateFormat)
                     ->placeholder($never)
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('last_failed_at')
                     ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.last_failed_at'))
                     ->dateTime($dateFormat)
                     ->placeholder($never)
-                    ->sortable(),
-                TextColumn::make('status')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.status'))
-                    ->badge()
-                    ->state(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => self::status($monitoredScheduledTask))
-                    ->formatStateUsing(static fn (string $state): string => TranslatedText::of("admin/monitoring.scheduled_tasks.statuses.{$state}"))
-                    ->color(static fn (string $state): string => match ($state) {
-                        'finished' => 'success',
-                        'failed' => 'danger',
-                        'running' => 'info',
-                        default => 'gray',
-                    }),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.filters.status'))
+                    ->options(array_combine(
+                        ScheduledTaskMonitor::STATUSES,
+                        array_map(
+                            static fn (string $status): string => TranslatedText::of("admin/monitoring.scheduled_tasks.statuses.{$status}"),
+                            ScheduledTaskMonitor::STATUSES,
+                        ),
+                    ))
+                    ->query(static fn (Builder $query, array $data): Builder => \is_string($data['value'] ?? null) && $data['value'] !== ''
+                        ? $query->whereKey(self::taskIdsWithStatus($scheduledTaskMonitor, $data['value']))
+                        : $query),
             ])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25)
@@ -72,40 +147,23 @@ class ScheduledTasksTable
     }
 
     /**
-     * The state of the task's last run, from the most recent of its start, finish and failure times:
-     * `never_ran`, `running` (started after the last finish or failure), `failed` or `finished`.
-     */
-    public static function status(MonitoredScheduledTask $monitoredScheduledTask): string
-    {
-        $lastStartedAt = $monitoredScheduledTask->last_started_at;
-        $lastFinishedAt = $monitoredScheduledTask->last_finished_at;
-        $lastFailedAt = $monitoredScheduledTask->last_failed_at;
-
-        if ($lastStartedAt === null) {
-            return 'never_ran';
-        }
-
-        $lastEndedAt = max($lastFinishedAt, $lastFailedAt);
-
-        if ($lastEndedAt === null || $lastStartedAt->greaterThan($lastEndedAt)) {
-            return 'running';
-        }
-
-        return $lastFailedAt !== null && $lastFailedAt->greaterThanOrEqualTo($lastEndedAt) ? 'failed' : 'finished';
-    }
-
-    /**
      * The task's name in the panel's language, from `admin/monitoring.scheduled_tasks.tasks.*`, or its
-     * stored name when it has none. The key is the stored name without arguments, in snake case: a task
-     * scheduled with `monitorName('database-backup')` is `database_backup` and `activity-log:purge` is
-     * `activity_log_purge`.
+     * stored name when it has none.
      */
     public static function taskLabel(MonitoredScheduledTask $monitoredScheduledTask): string
     {
-        $taskName = $monitoredScheduledTask->name;
-        $translationKey = Str::of($taskName)->before(' ')->replace([':', '-'], '_')->lower()->toString();
+        return self::translationOrFallback(
+            'admin/monitoring.scheduled_tasks.tasks.'.self::taskKey($monitoredScheduledTask),
+            $monitoredScheduledTask->name,
+        );
+    }
 
-        return self::translationOrFallback("admin/monitoring.scheduled_tasks.tasks.{$translationKey}", $taskName);
+    /**
+     * The task's icon: a database, an archive, a chart or a bin for the known tasks, a clock for any other.
+     */
+    public static function taskIcon(MonitoredScheduledTask $monitoredScheduledTask): Heroicon
+    {
+        return self::TASK_ICONS[self::taskKey($monitoredScheduledTask)] ?? Heroicon::OutlinedClock;
     }
 
     /**
@@ -138,6 +196,88 @@ class ScheduledTasksTable
             ),
             default => $cronExpression,
         };
+    }
+
+    /**
+     * A run's duration in the panel's language: seconds with one decimal under a minute, whole minutes and
+     * seconds above.
+     */
+    public static function duration(float $seconds): string
+    {
+        if ($seconds < 60) {
+            $formattedSeconds = Number::format($seconds, maxPrecision: 1, locale: app()->getLocale());
+
+            return TranslatedText::of('admin/monitoring.scheduled_tasks.duration_seconds', [
+                'seconds' => $formattedSeconds === false ? (string) round($seconds, 1) : $formattedSeconds,
+            ]);
+        }
+
+        $wholeSeconds = (int) round($seconds);
+
+        return TranslatedText::of('admin/monitoring.scheduled_tasks.duration_minutes', [
+            'minutes' => intdiv($wholeSeconds, 60),
+            'seconds' => $wholeSeconds % 60,
+        ]);
+    }
+
+    /**
+     * The translation key of the task: its stored name without arguments, in snake case. A task scheduled
+     * with `monitorName('database-backup')` is `database_backup` and `activity-log:purge` is `activity_log_purge`.
+     */
+    private static function taskKey(MonitoredScheduledTask $monitoredScheduledTask): string
+    {
+        return Str::of($monitoredScheduledTask->name)->before(' ')->replace([':', '-'], '_')->lower()->toString();
+    }
+
+    /**
+     * The tasks on the table's current page, to read their durations with one query.
+     *
+     * @return list<MonitoredScheduledTask>
+     */
+    private static function shownTasks(HasTable $livewire): array
+    {
+        $records = $livewire->getTableRecords();
+        $items = $records instanceof Collection ? $records->all() : $records->items();
+
+        return array_values(array_filter(
+            $items,
+            static fn (mixed $record): bool => $record instanceof MonitoredScheduledTask,
+        ));
+    }
+
+    /**
+     * The message of the task's last failed run, cut to a tooltip's length, or null when the log has none.
+     */
+    private static function lastFailureMessage(MonitoredScheduledTask $monitoredScheduledTask): ?string
+    {
+        $lastFailure = MonitoredScheduledTaskLogItem::query()
+            ->where('monitored_scheduled_task_id', $monitoredScheduledTask->id)
+            ->where('type', MonitoredScheduledTaskLogItem::TYPE_FAILED)
+            ->latest('id')
+            ->first();
+
+        $failureMessage = $lastFailure?->meta['failure_message'] ?? null;
+
+        return \is_string($failureMessage) && $failureMessage !== ''
+            ? Str::limit($failureMessage, self::FAILURE_MESSAGE_LIMIT)
+            : null;
+    }
+
+    /**
+     * The ids of the tasks in the given status. The status depends on the schedule and the clock, so it is
+     * worked out for each task instead of in SQL; the tasks are few.
+     *
+     * @return list<int>
+     */
+    private static function taskIdsWithStatus(ScheduledTaskMonitor $scheduledTaskMonitor, string $status): array
+    {
+        $taskIds = MonitoredScheduledTask::query()
+            ->get()
+            ->filter(static fn (MonitoredScheduledTask $monitoredScheduledTask): bool => $scheduledTaskMonitor->status($monitoredScheduledTask) === $status)
+            ->map(static fn (MonitoredScheduledTask $monitoredScheduledTask): int => $monitoredScheduledTask->id)
+            ->all();
+
+        return array_values($taskIds);
     }
 
     private static function translationOrFallback(string $translationKey, string $fallback): string
