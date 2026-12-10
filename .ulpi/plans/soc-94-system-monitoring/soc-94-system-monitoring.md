@@ -205,7 +205,7 @@ Crear `lang/{en,es}/admin/monitoring.php`: `navigation_group` (mismo valor que B
 
 ### TASK-008: Registrar los health checks y sus tareas programadas
 
-En `AdminServiceProvider`, método `registerHealthChecks()` con `Health::checks([...])`: `DbConnectionCheck`, `CacheCheck`, `RedisCheck`, `QueueCheck` (cola `default`), `ScheduleCheck`, `HorizonCheck`, `ReverbCheck`, `UsedDiskSpaceCheck`, `DebugModeCheck`, `EnvironmentCheck` (espera `production` solo en producción). Antes de escribir, confirmar los nombres de clase en `vendor/spatie/laravel-health/src/Checks/Checks/` (el informe de la documentación infirió algunos). En `registerBackupSchedule()` o un método nuevo: `health:check` cada minuto, `ScheduleCheckHeartbeatCommand` y `DispatchQueueCheckJobsCommand` cada minuto, `horizon:snapshot` cada cinco minutos y `model:prune` diario para `HealthCheckResultHistoryItem` y `MonitoredScheduledTaskLogItem`.
+En `AdminServiceProvider`, `registerHealthChecks()` con `Health::checks([...])`: `DatabaseCheck`, `CacheCheck`, `RedisCheck`, `QueueCheck`, `ScheduleCheck`, `HorizonCheck`, `ReverbCheck` y `UsedDiskSpaceCheck`; `DebugModeCheck` y `EnvironmentCheck` solo en producción (en local siempre fallarían). Nombres verificados en `vendor/spatie/laravel-health/src/Checks/Checks/` (la documentación decía `DbConnectionCheck`; la clase real es `DatabaseCheck`). `registerMonitoringSchedule()`: `health:check` (sin solaparse), `health:schedule-check-heartbeat` y `health:queue-check-heartbeat` cada minuto con `doNotMonitor()` para no llenar el log de schedule-monitor, `horizon:snapshot` cada cinco minutos y `model:prune` a las 03:45 para `HealthCheckResultHistoryItem` y `MonitoredScheduledTaskLogItem`.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
@@ -218,9 +218,9 @@ En `AdminServiceProvider`, método `registerHealthChecks()` con `Health::checks(
 
 **Acceptance Criteria:**
 
-- `Health::registeredChecks()` contiene los diez checks.
-- `Schedule::events()` contiene `health:check`, los dos heartbeats, `horizon:snapshot` y las podas; `AdminBackupScheduleTest` sigue pasando.
-- Falla: `php artisan health:check --no-notification` con un `CacheCheck` falso fallido guarda un resultado `failed` en `health_check_result_history_items`.
+- Fuera de producción, `Health::registeredChecks()` contiene los ocho checks en ese orden.
+- `Schedule::events()` contiene los tres comandos cada minuto, `horizon:snapshot` cada cinco minutos y la poda diaria; `AdminBackupScheduleTest` sigue pasando.
+- Falla: con un check que devuelve `failed`, `health:check --no-notification` guarda un resultado `failed` en `health_check_result_history_items`.
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Monitoring/HealthCheckRegistrationTest.php app/Modules/Admin/Tests/Backups/AdminBackupScheduleTest.php`
 
