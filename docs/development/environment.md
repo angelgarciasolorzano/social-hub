@@ -6,14 +6,14 @@ Environment variables and the services behind them. Everything is defined in `.e
 
 ## Database, session, queue and cache
 
-- Development uses MySQL (`DB_CONNECTION=mysql`) and the `database` driver for `SESSION_DRIVER`, `QUEUE_CONNECTION` and `CACHE_STORE`. MySQL must be running locally to use the app.
+- Development uses MySQL (`DB_CONNECTION=mysql`) for the data and Redis (`REDIS_CLIENT=phpredis`) for `SESSION_DRIVER`, `QUEUE_CONNECTION` and `CACHE_STORE`. MySQL and Redis must be running locally to use the app, and PHP needs the `redis` extension.
 - `composer run setup` creates the application database configured by `.env` and the testing database configured by `.env.testing`; each connection uses `DB_URL` when set, otherwise its individual `DB_*` values (`DB_DATABASE` defaults to `laravel` for the application). The MySQL account needs permission to create databases.
 - Tests use MySQL (see `.env.testing`: `root` without password on `127.0.0.1:3306`, database `social-hub-testing`). `composer test` runs in parallel and creates one database per worker (`social-hub-testing_test_N`), so the MySQL user must be able to create databases.
 - Sample data: `php artisan migrate:fresh --seed`. The local test account is `angel@gmail.com` with the password `password` (no 2FA, so the login asks for no OTP).
 
 ## Broadcasting (Laravel Reverb)
 
-`.env.example` sets `BROADCAST_CONNECTION=reverb` and `QUEUE_CONNECTION=database`, and `composer run dev` starts Reverb and the queue listener.
+`.env.example` sets `BROADCAST_CONNECTION=reverb` and `QUEUE_CONNECTION=redis`, and `composer run dev` starts Reverb, Horizon, which processes the queue, and the scheduler (`schedule:work`, registered in `AppServiceProvider`).
 
 - **Server:** `REVERB_APP_ID`, `REVERB_APP_KEY` and `REVERB_APP_SECRET` are the Reverb application's credentials; `REVERB_HOST`, `REVERB_PORT` (`8080`) and `REVERB_SCHEME` tell Laravel where to publish. The example values are for local development: change them if the server is reachable from outside your machine, and never expose `REVERB_APP_SECRET` to the frontend.
 - **Client:** `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT` and `VITE_REVERB_SCHEME` are derived from the `REVERB_*` values; Vite bakes them into the bundle, so restart Vite or rebuild after changing them.
@@ -60,7 +60,7 @@ The application creates encrypted backups of the MySQL database on the private `
 ### Runtime requirements
 
 - The host that processes the jobs needs a `mysqldump` client compatible with the configured MySQL version.
-- Backups are queued and need a worker on an asynchronous queue connection, for example `php artisan queue:work`; never use `QUEUE_CONNECTION=sync` in production.
+- Backups are queued and need Horizon (`php artisan horizon`) running on the Redis queue; never use `QUEUE_CONNECTION=sync` in production.
 - The Laravel scheduler must run every minute through cron (`php artisan schedule:run`) or a persistent process (`php artisan schedule:work`). The backup runs daily at 01:00 and the monitor at 04:30, in the configured timezone; the cleanup is queued after each successful backup.
 - The built-in monitor checks the age and storage of the backups at the destination. It runs inside the same application, so it cannot detect a full outage of the deployment by itself: that needs external monitoring.
 
@@ -68,3 +68,27 @@ The application creates encrypted backups of the MySQL database on the private `
 
 - The bucket must be private and versioned. Limit the IAM policy to a dedicated bucket and the backups prefix: `s3:ListBucket` on the bucket ARN with an `s3:prefix` condition; `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` on the objects under that prefix. `GetObject` allows downloads; `DeleteObject` lets the cleanup remove expired backups.
 - In a versioned bucket `DeleteObject` adds a delete marker and does not remove the previous version right away. Configure S3 Lifecycle to delete noncurrent versions after 30 days and to remove expired delete markers once they have no versions left. Lifecycle owns version deletion, so the application's identity does not need `s3:DeleteObjectVersion`. See [the Lifecycle guide for versioned buckets](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-configuration-examples.html) and [the example IAM policy limited by prefix](https://docs.aws.amazon.com/AmazonS3/latest/userguide/walkthrough1.html).
+
+## Monitoring
+
+The panel side (Health and Scheduled tasks pages, roles and permissions) is described in [admin.md](../architecture/modules/admin.md).
+
+### Horizon
+
+- Horizon processes the Redis queue. `composer run dev` starts it in development; in production run `php artisan horizon` as a persistent process and `php artisan horizon:terminate` on every deploy so it reloads the new code.
+- Outside the `local` environment only users signed in to the application whose email is in `HORIZON_ALLOWED_EMAILS` (comma-separated, case-insensitive) can open `/horizon`. This list does not use the panel's roles. In `local` anyone can open it.
+- Set `HORIZON_NOTIFICATION_EMAIL` to receive Horizon's alerts when a queue waits too long. Empty, no alert is sent.
+
+### Health checks
+
+- `health:check` runs every minute from the scheduler (in development, the `scheduler` process of `composer run dev`; in production, cron or `schedule:work`), with the schedule and queue heartbeats, and stores its results in `health_check_result_history_items` (7 days). `/up` answers 500 when a check of the last run failed or crashed.
+- `HEALTH_NOTIFICATIONS_ENABLED=true` mails failing checks to `HEALTH_TO_ADDRESS`, at most once an hour. It is off by default.
+
+### Scheduled tasks
+
+- `spatie/laravel-schedule-monitor` records every run of the scheduled tasks. Run `php artisan schedule-monitor:sync` on every deploy, after the migrations, so new or changed tasks are registered; the panel's Scheduled tasks page explains it when the list is empty.
+
+### Laravel Nightwatch
+
+- The package is installed but off: `NIGHTWATCH_ENABLED=false` in `.env.example`, and `phpunit.xml` and `.env.testing.example` keep it off in the tests.
+- To turn it on, create an application in Nightwatch, set `NIGHTWATCH_TOKEN` and `NIGHTWATCH_ENABLED=true`, and run its agent (`php artisan nightwatch:agent`), which Laravel Cloud runs for you. The `NIGHTWATCH_*_SAMPLE_RATE` variables (`0.0` to `1.0`) reduce how much of each event type is sent.

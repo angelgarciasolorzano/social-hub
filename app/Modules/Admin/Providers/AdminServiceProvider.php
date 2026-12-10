@@ -8,6 +8,7 @@ use App\Modules\Admin\Console\Commands\AdminBootstrapCommand;
 use App\Modules\Admin\Console\Commands\AdminRolePermissionsCommand;
 use App\Modules\Admin\Console\Commands\AdminUserRoleCommand;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
+use App\Modules\Admin\Listeners\FailHealthRouteOnFailingChecks;
 use App\Modules\Admin\Listeners\StoreAdminPreferredLocale;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
@@ -17,10 +18,28 @@ use BezhanSalleh\LanguageSwitch\Events\LocaleChanged;
 use BezhanSalleh\LanguageSwitch\Http\Middleware\SwitchLanguageLocale;
 use BezhanSalleh\LanguageSwitch\LanguageSwitch;
 use Filament\Facades\Filament;
+use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Horizon\Console\SnapshotCommand;
 use Livewire\Livewire;
+use Spatie\Health\Checks\Checks\CacheCheck;
+use Spatie\Health\Checks\Checks\DatabaseCheck;
+use Spatie\Health\Checks\Checks\DebugModeCheck;
+use Spatie\Health\Checks\Checks\EnvironmentCheck;
+use Spatie\Health\Checks\Checks\HorizonCheck;
+use Spatie\Health\Checks\Checks\QueueCheck;
+use Spatie\Health\Checks\Checks\RedisCheck;
+use Spatie\Health\Checks\Checks\ReverbCheck;
+use Spatie\Health\Checks\Checks\ScheduleCheck;
+use Spatie\Health\Checks\Checks\UsedDiskSpaceCheck;
+use Spatie\Health\Commands\DispatchQueueCheckJobsCommand;
+use Spatie\Health\Commands\RunHealthChecksCommand;
+use Spatie\Health\Commands\ScheduleCheckHeartbeatCommand;
+use Spatie\Health\Facades\Health;
+use Spatie\Health\Models\HealthCheckResultHistoryItem;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
 
 class AdminServiceProvider extends ServiceProvider
 {
@@ -31,6 +50,12 @@ class AdminServiceProvider extends ServiceProvider
      * @var list<PreferredLocale>
      */
     public const array SWITCH_LOCALES = [PreferredLocale::ENGLISH, PreferredLocale::SPANISH];
+
+    /**
+     * Minutes the scheduler's heartbeat stays fresh for the schedule check. The heartbeat is written once
+     * a minute, so a one-minute limit fails whenever a run starts a few seconds late.
+     */
+    public const int SCHEDULE_HEARTBEAT_MAX_AGE_IN_MINUTES = 2;
 
     public function boot(): void
     {
@@ -50,11 +75,17 @@ class AdminServiceProvider extends ServiceProvider
 
         $this->registerBackupSchedule();
 
+        $this->registerHealthChecks();
+
+        $this->registerMonitoringSchedule();
+
         $this->configureLanguageSwitch();
 
         Livewire::addPersistentMiddleware([SwitchLanguageLocale::class]);
 
         Event::listen(LocaleChanged::class, StoreAdminPreferredLocale::class);
+
+        Event::listen(DiagnosingHealth::class, FailHealthRouteOnFailingChecks::class);
     }
 
     /**
@@ -98,10 +129,64 @@ class AdminServiceProvider extends ServiceProvider
     {
         Schedule::job(new RunDatabaseBackup)
             ->dailyAt('01:00')
-            ->withoutOverlapping();
+            ->withoutOverlapping()
+            ->monitorName('database-backup');
 
         Schedule::command('backup:monitor')
             ->dailyAt('04:30')
             ->withoutOverlapping();
+    }
+
+    /**
+     * Register the checks that `health:check` runs and the panel's health page shows. The debug mode and
+     * environment checks only make sense in production, where both must be off and `production`.
+     */
+    private function registerHealthChecks(): void
+    {
+        $productionChecks = $this->app->isProduction()
+            ? [DebugModeCheck::new(), EnvironmentCheck::new()]
+            : [];
+
+        Health::checks([
+            DatabaseCheck::new(),
+            CacheCheck::new(),
+            RedisCheck::new(),
+            QueueCheck::new(),
+            ScheduleCheck::new()->heartbeatMaxAgeInMinutes(self::SCHEDULE_HEARTBEAT_MAX_AGE_IN_MINUTES),
+            HorizonCheck::new(),
+            ReverbCheck::new(),
+            UsedDiskSpaceCheck::new(),
+            ...$productionChecks,
+        ]);
+    }
+
+    /**
+     * Run the health checks every minute, after their heartbeats so the schedule check reads this
+     * minute's heartbeat, snapshot Horizon's metrics and prune the monitoring history. The every-minute
+     * commands are left out of the schedule monitor's log.
+     */
+    private function registerMonitoringSchedule(): void
+    {
+        Schedule::command(ScheduleCheckHeartbeatCommand::class)
+            ->everyMinute()
+            ->doNotMonitor();
+
+        Schedule::command(DispatchQueueCheckJobsCommand::class)
+            ->everyMinute()
+            ->doNotMonitor();
+
+        Schedule::command(RunHealthChecksCommand::class)
+            ->everyMinute()
+            ->withoutOverlapping()
+            ->doNotMonitor();
+
+        Schedule::command(SnapshotCommand::class)
+            ->everyFiveMinutes();
+
+        Schedule::command('model:prune', [
+            '--model' => [HealthCheckResultHistoryItem::class, MonitoredScheduledTaskLogItem::class],
+        ])
+            ->dailyAt('03:45')
+            ->monitorName('monitoring-history-prune');
     }
 }

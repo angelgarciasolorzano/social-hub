@@ -32,6 +32,7 @@ class AdminUserSeeder extends Seeder
         $user->assignRole(
             $this->roleFor(AdminRole::Admin),
             $this->roleFor(AdminRole::AdminBackupsOperator),
+            $this->roleFor(AdminRole::AdminMonitoringOperator),
             $this->roleFor(AdminRole::AdminUsersModerator),
             $this->roleFor(AdminRole::AdminAnnouncementsManager),
             $this->roleFor(AdminRole::AdminAnnouncementsReviewer),

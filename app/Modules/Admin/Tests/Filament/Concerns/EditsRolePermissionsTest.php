@@ -57,7 +57,7 @@ it('builds one live checkbox list per area with every permission and its descrip
     }
 
     expect(array_map(static fn (CheckboxList $checkboxList): string => $checkboxList->getName(), $checkboxLists))
-        ->toBe(['permissions.access', 'permissions.dashboard', 'permissions.users', 'permissions.posts', 'permissions.activity', 'permissions.backups', 'permissions.announcements', 'permissions.roles'])
+        ->toBe(['permissions.access', 'permissions.dashboard', 'permissions.users', 'permissions.posts', 'permissions.activity', 'permissions.backups', 'permissions.monitoring', 'permissions.announcements', 'permissions.roles'])
         ->and($optionValues)->toBe(array_map(static fn (AdminPermission $adminPermission): string => $adminPermission->value, AdminPermission::cases()));
 });
 

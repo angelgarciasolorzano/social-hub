@@ -86,6 +86,7 @@ it('limits the user detail to allowlisted fields', function (): void {
         'effective_permissions_posts',
         'effective_permissions_activity',
         'effective_permissions_backups',
+        'effective_permissions_monitoring',
         'effective_permissions_announcements',
         'effective_permissions_roles',
     ]);
