@@ -35,6 +35,8 @@ enum ActivityLogAdminEvent: string implements ActivityLogEvent
 
     case BackupDownloaded = 'admin.backup_downloaded';
 
+    case ScheduledTaskRunManually = 'admin.scheduled_task_run_manually';
+
     case AccountSuspended = 'admin.account_suspended';
 
     case AccountReactivated = 'admin.account_reactivated';

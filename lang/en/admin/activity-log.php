@@ -147,6 +147,7 @@ return [
             'invitation_accepted' => 'Invitation Accepted',
             'backup_created' => 'Backup Created',
             'backup_downloaded' => 'Backup Downloaded',
+            'scheduled_task_run_manually' => 'Scheduled Task Run Manually',
             'account_suspended' => 'Account Suspended',
             'account_reactivated' => 'Account Reactivated',
             'announcement_created' => 'Announcement Created',

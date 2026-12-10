@@ -147,6 +147,7 @@ return [
             'invitation_accepted' => 'Invitación aceptada',
             'backup_created' => 'Respaldo creado',
             'backup_downloaded' => 'Respaldo descargado',
+            'scheduled_task_run_manually' => 'Tarea programada ejecutada manualmente',
             'account_suspended' => 'Cuenta suspendida',
             'account_reactivated' => 'Cuenta reactivada',
             'announcement_created' => 'Anuncio creado',
