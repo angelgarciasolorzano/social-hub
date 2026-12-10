@@ -27,7 +27,8 @@
     "operationalSummaryDecision": "`OperationalSummaryWidget` se borra: su contenido pasa a los indicadores, la dona, la actividad reciente y \"Necesita atención\". La lógica de copias pasa al trait `ReadsDashboardBackupSummary`.",
     "authorizationDecision": "Los widgets con modelo piden la policy con `Gate::forUser()` (`viewAny`). Las piezas sin modelo (tarjeta de cuentas del dashboard, copias y revisión de anuncios) usan `AdminPermission`, como ya dice `admin.md`.",
     "approval": "Falta que el usuario apruebe el plan antes de implementar.",
-    "uiFollowUp": "Tras ver el dashboard terminado (TASK-001 a TASK-021), el usuario pidió tres mejoras: que las tablas sigan a la izquierda y las tarjetas a la derecha sin el espacio vacío entre tarjetas, iconos para que no se vea tan simple, y un diseño para amistades parecido a \"Necesita atención\" pero no igual. Se suman como TASK-022 a TASK-030 en este mismo plan. El trait `FillsDashboardRows` conserva su nombre para no tocar los seis widgets que lo usan; cambia a columnas."
+    "uiFollowUp": "Tras ver el dashboard terminado (TASK-001 a TASK-021), el usuario pidió tres mejoras: que las tablas sigan a la izquierda y las tarjetas a la derecha sin el espacio vacío entre tarjetas, iconos para que no se vea tan simple, y un diseño para amistades parecido a \"Necesita atención\" pero no igual. Se suman como TASK-022 a TASK-030 en este mismo plan. El trait `FillsDashboardRows` conserva su nombre para no tocar los seis widgets que lo usan; cambia a columnas.",
+    "keyIndicatorsFollowUp": "Tras ver el dashboard con las mejoras de UI, el usuario pidió que los 6 indicadores clave se vean profesionales y a tono con el resto. Se reemplazan las tarjetas de Filament por una vista propia en el mismo lugar (fila 1), con el estilo del bloque de amistades. Se suman como TASK-031 a TASK-035."
   },
   "executionStyle": "Se trabaja en el workspace de GitButler existente. Se ejecuta una tarea atómica a la vez; al terminar, se resumen los cambios y las validaciones y se pausa para revisión, como pide .ai/rules/linear.md. La revisión por defecto la hace Claude.",
   "overview": "Hoy, lo primero que se ve en `/admin` es el saludo de Filament y \"Quick access\", que repiten la barra lateral. Este plan cambia el dashboard por una página propia de 3 columnas con cinco filas. (1) Indicadores clave con su gráfica y su enlace. (2) Actividad de contenido a todo el ancho. (3) Registros con una dona del estado de las cuentas. (4) Actividad reciente con un bloque \"Necesita atención\". (5) Anuncios en curso con amistades. Cada widget define su `$sort`, y el trait `FillsDashboardRows` hace que un widget ocupe toda la fila cuando el administrador no puede ver su pareja, así no quedan huecos. Se quitan `AccountWidget`, `AdminQuickLinksWidget` y `OperationalSummaryWidget`, con sus pruebas y textos. `RegistrationSummaryWidget` queda solo en la página de Usuarios.",
@@ -1138,6 +1139,160 @@
       "writeScope": [],
       "review": "claude",
       "group": "Mejoras de UI del dashboard"
+    },
+    {
+      "id": "TASK-031",
+      "title": "Textos de los indicadores rediseñados",
+      "description": "Agregar a `key_indicators`: una `description` de la sección (\"Últimos 7 días comparados con los 7 anteriores\"), una línea corta por tarjeta (`caption`, por ejemplo \"100 % verificadas\", \":count suspendidas\"), las etiquetas de cambio (`change_up`, `change_down`, `no_change`, `no_previous`) y los estados del respaldo (`backup.status.*`: al día, desactualizado, sin respaldos, no disponible) con el enlace \"Ver respaldos\". En `en` y `es` a la vez; las claves que deje de usar la vista se borran en TASK-034.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "XS",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-030"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "lang/en/admin/dashboard.php",
+        "lang/es/admin/dashboard.php"
+      ],
+      "filesToDelete": [],
+      "filesToMove": [],
+      "acceptanceCriteria": [
+        "`AdminTranslationKeysTest` pasa: los dos idiomas tienen las mismas claves y los mismos marcadores.",
+        "Borde: las líneas con número usan `trans_choice` (\"1 suspendida\" / \"4 suspendidas\")."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php",
+      "writeScope": [
+        "lang/en/admin/dashboard.php",
+        "lang/es/admin/dashboard.php"
+      ],
+      "review": "claude",
+      "group": "Indicadores clave con vista propia"
+    },
+    {
+      "id": "TASK-032",
+      "title": "Líneas de tendencia compartidas",
+      "description": "Mover `trendPoints()` de `FriendshipsOverviewWidget` al trait nuevo `Concerns/DrawsTrendLines` (con `getTrendViewBox()`), para que los indicadores dibujen sus tendencias igual que el bloque de amistades. `FriendshipsOverviewWidget` usa el trait y su comportamiento no cambia.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-030"
+      ],
+      "filesToCreate": [
+        "app/Modules/Admin/Filament/Concerns/DrawsTrendLines.php",
+        "app/Modules/Admin/Tests/Filament/Concerns/DrawsTrendLinesTest.php"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Widgets/FriendshipsOverviewWidget.php"
+      ],
+      "filesToDelete": [],
+      "filesToMove": [],
+      "acceptanceCriteria": [
+        "`DrawsTrendLines::trendPoints()` escala el día más alto arriba y dibuja una línea plana abajo cuando no hay datos.",
+        "Borde: `FriendshipsOverviewWidgetTest` sigue pasando sin cambios, incluido su caso de tendencias."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Admin/Filament/Concerns/DrawsTrendLines.php app/Modules/Admin/Tests/Filament/Concerns/DrawsTrendLinesTest.php app/Modules/Admin/Filament/Widgets/FriendshipsOverviewWidget.php && php artisan test --compact app/Modules/Admin/Tests/Filament/Concerns/DrawsTrendLinesTest.php app/Modules/Admin/Tests/Filament/Widgets/FriendshipsOverviewWidgetTest.php",
+      "writeScope": [
+        "app/Modules/Admin/Filament/Concerns/DrawsTrendLines.php",
+        "app/Modules/Admin/Tests/Filament/Concerns/DrawsTrendLinesTest.php",
+        "app/Modules/Admin/Filament/Widgets/FriendshipsOverviewWidget.php"
+      ],
+      "review": "claude",
+      "group": "Indicadores clave con vista propia"
+    },
+    {
+      "id": "TASK-033",
+      "title": "Rediseñar los indicadores clave con una vista propia",
+      "description": "`KeyIndicatorsWidget` deja de ser `StatsOverviewWidget` y pasa a `Widget` con la vista `key-indicators.blade.php`, en el mismo lugar del dashboard (fila 1, todo el ancho). La vista es una sección con icono y descripción y una grilla de tarjetas iguales (3 columnas en pantallas anchas, 2 en medianas, 1 en pequeñas). Cada tarjeta lleva: icono en un cuadro de color, etiqueta, el número grande con separador de miles según el idioma, una línea corta y abajo una etiqueta de cambio (verde si sube, roja si baja, gris sin datos previos) o un estado. Cuentas, usuarios activos, publicaciones y comentarios llevan una línea de tendencia de 7 días (`DrawsTrendLines`); anuncios y respaldo llevan en su lugar una fila de estado con un punto de color, para que todas midan lo mismo. Los colores tienen significado: neutro por defecto, ámbar o rojo solo para lo que pide atención (cuentas suspendidas, respaldo con problemas). El respaldo muestra su estado en texto corto (\"Sin respaldos\", \"Al día\") con el enlace \"Ver respaldos\". Mismas consultas, mismos permisos por tarjeta y mismos enlaces que hoy.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-031",
+        "TASK-032"
+      ],
+      "filesToCreate": [
+        "app/Modules/Admin/UI/Views/filament/widgets/key-indicators.blade.php"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Widgets/KeyIndicatorsWidget.php",
+        "app/Modules/Admin/Tests/Filament/Widgets/KeyIndicatorsWidgetTest.php"
+      ],
+      "filesToDelete": [],
+      "filesToMove": [],
+      "acceptanceCriteria": [
+        "Cada tarjeta muestra el mismo número que hoy, con su enlace y su permiso; `KeyIndicatorsWidgetTest` se adapta a `getIndicators()` sin cambiar sus datos y la prueba de consultas sigue pasando.",
+        "El cambio de publicaciones y comentarios se calcula igual que hoy (`+50 %` / `-50 %`), y sin actividad previa muestra \"Sin datos previos\" en gris.",
+        "Falla: si el almacenamiento de respaldos falla, solo la tarjeta de respaldo muestra \"No disponible\" en rojo y el error se reporta; un administrador sin ninguna tarjeta permitida no ve el widget."
+      ],
+      "validateCommand": "vendor/bin/pint --format agent app/Modules/Admin/Filament/Widgets/KeyIndicatorsWidget.php app/Modules/Admin/Tests/Filament/Widgets/KeyIndicatorsWidgetTest.php && php artisan test --compact app/Modules/Admin/Tests/Filament/Widgets/KeyIndicatorsWidgetTest.php app/Modules/Admin/Tests/Filament/Pages/DashboardTest.php app/Modules/Admin/Tests/Translations",
+      "writeScope": [
+        "app/Modules/Admin/UI/Views/filament/widgets/key-indicators.blade.php",
+        "app/Modules/Admin/Filament/Widgets/KeyIndicatorsWidget.php",
+        "app/Modules/Admin/Tests/Filament/Widgets/KeyIndicatorsWidgetTest.php"
+      ],
+      "review": "claude",
+      "group": "Indicadores clave con vista propia"
+    },
+    {
+      "id": "TASK-034",
+      "title": "Documentar los indicadores y borrar los textos viejos",
+      "description": "En `admin.md`, la fila 1 del dashboard describe la vista propia de los indicadores (tarjetas iguales, cambio, tendencias, estado del respaldo) y nombra `DrawsTrendLines`. En `lang/{en,es}/admin/dashboard.php`, borrar las claves de `key_indicators` que la vista ya no usa, comprobando antes con `rg` que nada las usa.",
+      "type": "docs",
+      "priority": "P3",
+      "effort": "XS",
+      "agent": "technical-writer",
+      "dependsOn": [
+        "TASK-033"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "docs/architecture/modules/admin.md",
+        "lang/en/admin/dashboard.php",
+        "lang/es/admin/dashboard.php"
+      ],
+      "filesToDelete": [],
+      "filesToMove": [],
+      "acceptanceCriteria": [
+        "`admin.md` describe la fila 1 tal como se ve ahora.",
+        "Borde: `AdminTranslationKeysTest` y `KeyIndicatorsWidgetTest` pasan tras borrar las claves."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Translations app/Modules/Admin/Tests/Filament/Widgets/KeyIndicatorsWidgetTest.php",
+      "writeScope": [
+        "docs/architecture/modules/admin.md",
+        "lang/en/admin/dashboard.php",
+        "lang/es/admin/dashboard.php"
+      ],
+      "review": "claude",
+      "group": "Indicadores clave con vista propia"
+    },
+    {
+      "id": "TASK-035",
+      "title": "Gates finales de los indicadores",
+      "description": "Correr los mismos gates que TASK-030: Rector (caché limpia, dry y aplicar), Pint, `composer phpstan`, `npm run build`, la suite completa y `composer doctor` al final.",
+      "type": "chore",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-034"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [],
+      "filesToDelete": [],
+      "filesToMove": [],
+      "acceptanceCriteria": [
+        "Todos los gates pasan; lo que proponga Rector se revisa y se aplica.",
+        "Falla: si un gate falla, se arregla en la tarea dueña del archivo antes de `composer doctor`."
+      ],
+      "validateCommand": "composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run build && php artisan test --compact && composer doctor",
+      "writeScope": [],
+      "review": "claude",
+      "group": "Indicadores clave con vista propia"
     }
   ],
   "dependencies": {
@@ -1253,10 +1408,26 @@
     ],
     "TASK-030": [
       "TASK-029"
+    ],
+    "TASK-031": [
+      "TASK-030"
+    ],
+    "TASK-032": [
+      "TASK-030"
+    ],
+    "TASK-033": [
+      "TASK-031",
+      "TASK-032"
+    ],
+    "TASK-034": [
+      "TASK-033"
+    ],
+    "TASK-035": [
+      "TASK-034"
     ]
   },
   "executionSummary": {
-    "taskCount": 30,
+    "taskCount": 35,
     "layers": {
       "L0": [
         "TASK-001",
@@ -1307,6 +1478,19 @@
       ],
       "L9": [
         "TASK-030"
+      ],
+      "L10": [
+        "TASK-031",
+        "TASK-032"
+      ],
+      "L11": [
+        "TASK-033"
+      ],
+      "L12": [
+        "TASK-034"
+      ],
+      "L13": [
+        "TASK-035"
       ]
     },
     "criticalPath": [
@@ -1319,7 +1503,11 @@
       "TASK-022",
       "TASK-023",
       "TASK-029",
-      "TASK-030"
+      "TASK-030",
+      "TASK-031",
+      "TASK-033",
+      "TASK-034",
+      "TASK-035"
     ]
   }
 }
