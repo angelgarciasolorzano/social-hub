@@ -6,14 +6,18 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
-use Spatie\Health\ResultStores\EloquentHealthResultStore;
 
+/**
+ * The health check history table. `config/health.php` stores the results with `HealthCheckResultHistoryItem`, so
+ * its connection and table name come from that model.
+ */
 return new class extends Migration
 {
     public function up(): void
     {
-        $connection = (new HealthCheckResultHistoryItem)->getConnectionName();
-        $tableName = EloquentHealthResultStore::getHistoryItemInstance()->getTable();
+        $healthCheckResultHistoryItem = new HealthCheckResultHistoryItem;
+        $connection = $healthCheckResultHistoryItem->getConnectionName();
+        $tableName = $healthCheckResultHistoryItem->getTable();
 
         Schema::connection($connection)->create($tableName, function (Blueprint $blueprint): void {
             $blueprint->id();
@@ -38,8 +42,9 @@ return new class extends Migration
 
     public function down(): void
     {
-        $connection = (new HealthCheckResultHistoryItem)->getConnectionName();
-        $tableName = EloquentHealthResultStore::getHistoryItemInstance()->getTable();
+        $healthCheckResultHistoryItem = new HealthCheckResultHistoryItem;
+        $connection = $healthCheckResultHistoryItem->getConnectionName();
+        $tableName = $healthCheckResultHistoryItem->getTable();
 
         Schema::connection($connection)->dropIfExists($tableName);
     }
