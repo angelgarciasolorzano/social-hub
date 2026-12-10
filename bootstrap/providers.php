@@ -15,6 +15,7 @@ use App\Modules\Notification\Providers\NotificationServiceProvider;
 use App\Modules\Post\Providers\PostServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\FortifyServiceProvider;
+use App\Providers\HorizonServiceProvider;
 use App\User\Providers\UserServiceProvider;
 
 return [
@@ -32,4 +33,5 @@ return [
     ActivityLogServiceProvider::class,
     FriendshipServiceProvider::class,
     FortifyServiceProvider::class,
+    HorizonServiceProvider::class,
 ];

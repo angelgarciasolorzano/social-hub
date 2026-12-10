@@ -118,7 +118,7 @@ Publicar `config/schedule-monitor.php` y la migración de `monitored_scheduled_t
 
 ### TASK-004: Instalar Horizon (`horizon:install`)
 
-`php artisan horizon:install`: crea `config/horizon.php` y `app/Providers/HorizonServiceProvider.php` (proveedor global, permitido por SOC-42) y lo registra en `bootstrap/providers.php`. Un supervisor para la cola `default` en la conexión `redis`.
+`php artisan horizon:install`: crea `config/horizon.php` y `app/Providers/HorizonServiceProvider.php` (proveedor global, permitido por SOC-42) y lo registra en `bootstrap/providers.php`. Un supervisor para la cola `default` en la conexión `redis` (valores generados: `tries` 1, `timeout` 60 < `retry_after` 90). `horizon:install` reescribe `bootstrap/providers.php` completo (sin `declare`, sin imports y en otro orden): se restauró el archivo y solo se agregó `HorizonServiceProvider` al final.
 
 **Type:** chore · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 

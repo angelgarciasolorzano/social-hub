@@ -187,7 +187,7 @@
     {
       "id": "TASK-004",
       "title": "Instalar Horizon (`horizon:install`)",
-      "description": "`php artisan horizon:install`: crea `config/horizon.php` y `app/Providers/HorizonServiceProvider.php` (proveedor global, permitido por SOC-42) y lo registra en `bootstrap/providers.php`. Un supervisor para la cola `default` en la conexión `redis`.",
+      "description": "`php artisan horizon:install`: crea `config/horizon.php` y `app/Providers/HorizonServiceProvider.php` (proveedor global, permitido por SOC-42) y lo registra en `bootstrap/providers.php`. Un supervisor para la cola `default` en la conexión `redis` (valores generados: `tries` 1, `timeout` 60 < `retry_after` 90). `horizon:install` reescribe `bootstrap/providers.php` completo (sin `declare`, sin imports y en otro orden): se restauró el archivo y solo se agregó `HorizonServiceProvider` al final.",
       "type": "chore",
       "priority": "P0",
       "effort": "S",
