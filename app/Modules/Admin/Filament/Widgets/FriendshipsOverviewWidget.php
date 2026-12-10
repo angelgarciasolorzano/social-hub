@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Widgets;
 
 use App\Modules\Admin\Filament\Concerns\BuildsDailyActivityCharts;
+use App\Modules\Admin\Filament\Concerns\DrawsTrendLines;
 use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
 use App\Modules\Admin\Filament\Concerns\ReadsAggregateCounts;
 use App\Modules\Friendship\Enums\FriendshipStatus;
@@ -26,17 +27,11 @@ use Override;
 class FriendshipsOverviewWidget extends Widget
 {
     use BuildsDailyActivityCharts;
+    use DrawsTrendLines;
     use FillsDashboardRows;
     use ReadsAggregateCounts;
 
     private const int CHART_DAYS = 30;
-
-    /**
-     * The width and the height of the trend line's drawing area.
-     */
-    private const int TREND_WIDTH = 100;
-
-    private const int TREND_HEIGHT = 32;
 
     /**
      * The tile and line classes of each metric's color, written out whole so the theme compiles them.
@@ -102,35 +97,6 @@ class FriendshipsOverviewWidget extends Widget
             )),
             $this->metric('new', $totals['new'], Heroicon::OutlinedSparkles, 'primary', null),
         ];
-    }
-
-    /**
-     * The points of a trend line through the given daily counts, oldest on the left, scaled to the drawing area.
-     * Counts that are all zero draw a flat line along the bottom.
-     *
-     * @param  list<float>  $dailyCounts
-     */
-    public static function trendPoints(array $dailyCounts): string
-    {
-        $lastIndex = max(\count($dailyCounts) - 1, 1);
-        $highestCount = max([...$dailyCounts, 0.0]);
-        $drawableHeight = self::TREND_HEIGHT - 2;
-
-        return implode(' ', array_map(
-            static function (int $index, float $count) use ($lastIndex, $highestCount, $drawableHeight): string {
-                $x = $index / $lastIndex * self::TREND_WIDTH;
-                $y = self::TREND_HEIGHT - 1 - ($highestCount > 0 ? $count / $highestCount * $drawableHeight : 0);
-
-                return round($x, 2).','.round($y, 2);
-            },
-            array_keys($dailyCounts),
-            $dailyCounts,
-        ));
-    }
-
-    public function getTrendViewBox(): string
-    {
-        return '0 0 '.self::TREND_WIDTH.' '.self::TREND_HEIGHT;
     }
 
     /**
