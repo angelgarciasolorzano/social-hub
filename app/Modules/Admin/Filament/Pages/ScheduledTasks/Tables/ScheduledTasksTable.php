@@ -6,11 +6,13 @@ namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables;
 
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Support\Translation\TranslatedText;
+use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Lang;
@@ -19,6 +21,20 @@ use Illuminate\Support\Str;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
 
+/**
+ * @phpstan-type HistoryEntry array{
+ *     key: int,
+ *     result: string,
+ *     label: string,
+ *     icon: Heroicon,
+ *     at: string,
+ *     ago: string,
+ *     duration: string|null,
+ *     memory: string|null,
+ *     exitCode: int|null,
+ *     error: string|null,
+ * }
+ */
 class ScheduledTasksTable
 {
     private const int FAILURE_MESSAGE_LIMIT = 300;
@@ -49,6 +65,18 @@ class ScheduledTasksTable
         'activity_log_purge' => Heroicon::OutlinedTrash,
         'monitoring_history_prune' => Heroicon::OutlinedTrash,
         'trusted_devices_purge' => Heroicon::OutlinedTrash,
+    ];
+
+    /**
+     * The icon of each run result in the history.
+     *
+     * @var array<string, Heroicon>
+     */
+    private const array RESULT_ICONS = [
+        MonitoredScheduledTaskLogItem::TYPE_STARTING => Heroicon::OutlinedArrowPath,
+        MonitoredScheduledTaskLogItem::TYPE_FINISHED => Heroicon::OutlinedCheckCircle,
+        MonitoredScheduledTaskLogItem::TYPE_FAILED => Heroicon::OutlinedXCircle,
+        MonitoredScheduledTaskLogItem::TYPE_SKIPPED => Heroicon::OutlinedMinusCircle,
     ];
 
     public static function configure(Table $table): Table
@@ -140,6 +168,9 @@ class ScheduledTasksTable
                         ? $query->whereKey(self::taskIdsWithStatus($scheduledTaskMonitor, $data['value']))
                         : $query),
             ])
+            ->recordActions([
+                self::historyAction($scheduledTaskMonitor),
+            ])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25)
             ->emptyStateHeading(TranslatedText::of('admin/monitoring.scheduled_tasks.empty_state.heading'))
@@ -218,6 +249,67 @@ class ScheduledTasksTable
             'minutes' => intdiv($wholeSeconds, 60),
             'seconds' => $wholeSeconds % 60,
         ]);
+    }
+
+    /**
+     * The runs of the task, newest first, as the history slide-over shows them: the result with its icon, the
+     * time, and the duration, memory, exit code and error the log recorded.
+     *
+     * @return list<HistoryEntry>
+     */
+    public static function historyEntries(ScheduledTaskMonitor $scheduledTaskMonitor, MonitoredScheduledTask $monitoredScheduledTask): array
+    {
+        $dateFormat = TranslatedText::of('admin/monitoring.scheduled_tasks.date_format');
+
+        return array_values($scheduledTaskMonitor->recentRuns($monitoredScheduledTask)
+            ->map(static function (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem) use ($dateFormat): array {
+                $meta = $monitoredScheduledTaskLogItem->meta ?? [];
+                $createdAt = $monitoredScheduledTaskLogItem->created_at;
+                $runtime = $meta['runtime'] ?? null;
+                $memory = $meta['memory'] ?? null;
+                $exitCode = $meta['exit_code'] ?? null;
+                $error = $meta['failure_message'] ?? null;
+                $result = $monitoredScheduledTaskLogItem->type;
+
+                return [
+                    'key' => $monitoredScheduledTaskLogItem->id,
+                    'result' => $result,
+                    'label' => TranslatedText::of("admin/monitoring.scheduled_tasks.history.results.{$result}"),
+                    'icon' => self::RESULT_ICONS[$result] ?? Heroicon::OutlinedClock,
+                    'at' => $createdAt?->translatedFormat($dateFormat) ?? '',
+                    'ago' => $createdAt?->diffForHumans() ?? '',
+                    'duration' => is_numeric($runtime) && $result !== MonitoredScheduledTaskLogItem::TYPE_STARTING ? self::duration((float) $runtime) : null,
+                    'memory' => is_numeric($memory) && (float) $memory > 0 ? Number::fileSize((float) $memory, maxPrecision: 1) : null,
+                    'exitCode' => \is_int($exitCode) && $exitCode !== 0 ? $exitCode : null,
+                    'error' => \is_string($error) && $error !== '' ? $error : null,
+                ];
+            })
+            ->all());
+    }
+
+    /**
+     * The row action that opens the task's last runs in a slide-over.
+     */
+    private static function historyAction(ScheduledTaskMonitor $scheduledTaskMonitor): Action
+    {
+        return Action::make('history')
+            ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.history.action'))
+            ->icon(Heroicon::OutlinedQueueList)
+            ->color('gray')
+            ->slideOver()
+            ->modalWidth('lg')
+            ->modalHeading(static fn (MonitoredScheduledTask $record): string => TranslatedText::of(
+                'admin/monitoring.scheduled_tasks.history.heading',
+                ['task' => self::taskLabel($record)],
+            ))
+            ->modalDescription(TranslatedText::of(
+                'admin/monitoring.scheduled_tasks.history.description',
+                ['count' => ScheduledTaskMonitor::RECENT_RUNS_LIMIT],
+            ))
+            ->modalContent(static fn (MonitoredScheduledTask $record): View => view('admin::filament.scheduled-tasks.scheduled-task-history', [
+                'entries' => self::historyEntries($scheduledTaskMonitor, $record),
+            ]))
+            ->modalSubmitAction(false);
     }
 
     /**
