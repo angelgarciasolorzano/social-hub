@@ -13,7 +13,7 @@ Environment variables and the services behind them. Everything is defined in `.e
 
 ## Broadcasting (Laravel Reverb)
 
-`.env.example` sets `BROADCAST_CONNECTION=reverb` and `QUEUE_CONNECTION=redis`, and `composer run dev` starts Reverb and Horizon, which processes the queue.
+`.env.example` sets `BROADCAST_CONNECTION=reverb` and `QUEUE_CONNECTION=redis`, and `composer run dev` starts Reverb, Horizon, which processes the queue, and the scheduler (`schedule:work`, registered in `AppServiceProvider`).
 
 - **Server:** `REVERB_APP_ID`, `REVERB_APP_KEY` and `REVERB_APP_SECRET` are the Reverb application's credentials; `REVERB_HOST`, `REVERB_PORT` (`8080`) and `REVERB_SCHEME` tell Laravel where to publish. The example values are for local development: change them if the server is reachable from outside your machine, and never expose `REVERB_APP_SECRET` to the frontend.
 - **Client:** `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT` and `VITE_REVERB_SCHEME` are derived from the `REVERB_*` values; Vite bakes them into the bundle, so restart Vite or rebuild after changing them.
@@ -81,7 +81,7 @@ The panel side (Health and Scheduled tasks pages, roles and permissions) is desc
 
 ### Health checks
 
-- `health:check` runs every minute from the scheduler, with the schedule and queue heartbeats, and stores its results in `health_check_result_history_items` (7 days). `/up` answers 500 when a check of the last run failed or crashed.
+- `health:check` runs every minute from the scheduler (in development, the `scheduler` process of `composer run dev`; in production, cron or `schedule:work`), with the schedule and queue heartbeats, and stores its results in `health_check_result_history_items` (7 days). `/up` answers 500 when a check of the last run failed or crashed.
 - `HEALTH_NOTIFICATIONS_ENABLED=true` mails failing checks to `HEALTH_TO_ADDRESS`, at most once an hour. It is off by default.
 
 ### Scheduled tasks

@@ -3,13 +3,14 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Filament\Pages\Monitoring\HealthCheckResults;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use Livewire\Livewire;
-use ShuvroRoy\FilamentSpatieLaravelHealth\Pages\HealthCheckResults;
 use Spatie\Health\Checks\Check;
 use Spatie\Health\Checks\Result;
 use Spatie\Health\Facades\Health;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
+use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResult;
 use Tests\TestCase;
 
 beforeEach(function (): void {
@@ -67,4 +68,38 @@ it('forbids a monitoring reader from running the checks', function (): void {
     Livewire::test(HealthCheckResults::class)->call('refresh')->assertForbidden();
 
     expect(HealthCheckResultHistoryItem::query()->exists())->toBeFalse();
+});
+
+it('names the checks in the panel language', function (string $locale, string $expectedLabel): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    app()->setLocale($locale);
+
+    expect(HealthCheckResults::checkLabel(new StoredCheckResult(name: 'UsedDiskSpace', label: 'Used Disk Space')))
+        ->toBe($expectedLabel);
+})->with([
+    'English' => ['en', 'Disk space'],
+    'Spanish' => ['es', 'Espacio en disco'],
+]);
+
+it('keeps the stored label of a check without a translation', function (): void {
+    expect(HealthCheckResults::checkLabel(new StoredCheckResult(name: 'CustomCheck', label: 'Custom check')))
+        ->toBe('Custom check');
+});
+
+it('shows the translated names on the page cards', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    app()->setLocale('es');
+
+    HealthCheckResultHistoryItem::query()->create([
+        'check_name' => 'Database',
+        'check_label' => 'Database',
+        'status' => 'ok',
+        'notification_message' => '',
+        'short_summary' => 'Ok',
+        'meta' => [],
+        'ended_at' => now(),
+        'batch' => 'translated-labels-run',
+    ]);
+
+    Livewire::test(HealthCheckResults::class)->assertSeeText('Base de datos');
 });

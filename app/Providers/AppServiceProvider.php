@@ -17,6 +17,7 @@ use App\User\Models\User;
 use DeviceDetector\DeviceDetector;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Request;
 use Illuminate\Support\ServiceProvider;
 use Override;
@@ -44,6 +45,16 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->registerMorphMap();
         $this->prohibitDestructiveCommandsInProduction();
+        $this->registerDevelopmentProcesses();
+    }
+
+    /**
+     * Run the scheduler as one more process of `composer run dev`, so the scheduled tasks and the
+     * health checks' heartbeats run locally without a separate terminal.
+     */
+    private function registerDevelopmentProcesses(): void
+    {
+        DevCommands::artisan('schedule:work', 'scheduler');
     }
 
     /**

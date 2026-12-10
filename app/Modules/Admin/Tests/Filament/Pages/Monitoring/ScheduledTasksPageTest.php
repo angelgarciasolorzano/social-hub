@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Pages\Monitoring\ScheduledTasks;
 use App\Modules\Admin\Filament\Pages\Monitoring\Tables\ScheduledTasksTable;
+use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Artisan;
 use Livewire\Livewire;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Tests\TestCase;
@@ -84,4 +86,49 @@ it('explains how to register the tasks when none is monitored', function (): voi
     Livewire::test(ScheduledTasks::class)
         ->assertSeeText('No monitored scheduled tasks')
         ->assertSeeText('schedule-monitor:sync');
+});
+
+it('names the tasks, their type and their schedule in the panel language', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    app()->setLocale('es');
+
+    MonitoredScheduledTask::query()->create([
+        'name' => 'database-backup',
+        'type' => 'job',
+        'cron_expression' => '0 1 * * *',
+        'grace_time_in_minutes' => 5,
+    ]);
+
+    Livewire::test(ScheduledTasks::class)
+        ->assertSeeText(['Respaldo de la base de datos', 'Job', 'Diario a las 01:00']);
+});
+
+it('translates the task names from the command or job and keeps unknown ones', function (string $name, string $type, string $expectedLabel): void {
+    $monitoredScheduledTask = new MonitoredScheduledTask(['name' => $name, 'type' => $type]);
+
+    expect(ScheduledTasksTable::taskLabel($monitoredScheduledTask))->toBe($expectedLabel);
+})->with([
+    'command' => ['activity-log:purge', 'command', 'Activity log cleanup'],
+    'command with arguments' => ['activity-log:purge --days=30', 'command', 'Activity log cleanup'],
+    'job with a monitor name' => ['database-backup', 'job', 'Database backup'],
+    'prune with a monitor name' => ['monitoring-history-prune', 'command', 'Monitoring history cleanup'],
+    'unknown command' => ['reports:send', 'command', 'reports:send'],
+]);
+
+it('describes the usual schedules in words and keeps any other cron expression', function (string $cronExpression, string $expectedSchedule): void {
+    expect(ScheduledTasksTable::schedule($cronExpression))->toBe($expectedSchedule);
+})->with([
+    'every minute' => ['* * * * *', 'Every minute'],
+    'every five minutes' => ['*/5 * * * *', 'Every 5 minutes'],
+    'hourly' => ['15 * * * *', 'Every hour at minute 15'],
+    'daily' => ['30 3 * * *', 'Daily at 03:30'],
+    'weekly' => ['0 4 * * 1', '0 4 * * 1'],
+]);
+
+it('registers the backup and the history prune under fixed names', function (): void {
+    Artisan::call('schedule-monitor:sync');
+
+    expect(MonitoredScheduledTask::query()->pluck('name')->all())
+        ->toContain('database-backup', 'monitoring-history-prune')
+        ->not->toContain(RunDatabaseBackup::class);
 });

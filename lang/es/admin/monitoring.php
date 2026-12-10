@@ -11,6 +11,18 @@ return [
 
     'health' => [
         'navigation_label' => 'Salud',
+        'checks' => [
+            'database' => 'Base de datos',
+            'cache' => 'Caché',
+            'redis' => 'Redis',
+            'queue' => 'Cola',
+            'schedule' => 'Programador de tareas',
+            'horizon' => 'Horizon',
+            'reverb' => 'Reverb',
+            'used_disk_space' => 'Espacio en disco',
+            'debug_mode' => 'Modo debug',
+            'environment' => 'Entorno',
+        ],
     ],
 
     'scheduled_tasks' => [
@@ -26,6 +38,26 @@ return [
             'last_finished_at' => 'Último fin',
             'last_failed_at' => 'Último fallo',
             'status' => 'Estado',
+        ],
+        'tasks' => [
+            'activity_log_purge' => 'Limpieza del registro de actividad',
+            'backup_monitor' => 'Revisión de los respaldos',
+            'database_backup' => 'Respaldo de la base de datos',
+            'horizon_snapshot' => 'Métricas de Horizon',
+            'monitoring_history_prune' => 'Limpieza del historial de monitoreo',
+            'trusted_devices_purge' => 'Limpieza de dispositivos de confianza',
+        ],
+        'types' => [
+            'command' => 'Comando',
+            'job' => 'Job',
+            'closure' => 'Closure',
+            'shell' => 'Shell',
+        ],
+        'schedules' => [
+            'every_minute' => 'Cada minuto',
+            'every_minutes' => 'Cada :minutes minutos',
+            'hourly_at' => 'Cada hora, al minuto :minute',
+            'daily_at' => 'Diario a las :time',
         ],
         'statuses' => [
             'finished' => 'Terminada',

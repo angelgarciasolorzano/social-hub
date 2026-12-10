@@ -7,6 +7,8 @@ namespace App\Modules\Admin\Filament\Pages\Monitoring\Tables;
 use App\Support\Translation\TranslatedText;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Str;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 
 class ScheduledTasksTable
@@ -22,14 +24,20 @@ class ScheduledTasksTable
             ->columns([
                 TextColumn::make('name')
                     ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.name'))
+                    ->formatStateUsing(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => self::taskLabel($monitoredScheduledTask))
+                    ->description(static fn (MonitoredScheduledTask $monitoredScheduledTask): ?string => self::taskLabel($monitoredScheduledTask) === $monitoredScheduledTask->name
+                        ? null
+                        : Str::limit($monitoredScheduledTask->name, 60))
+                    ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => $monitoredScheduledTask->name)
                     ->searchable()
-                    ->sortable()
-                    ->wrap(),
+                    ->sortable(),
                 TextColumn::make('type')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.type')),
+                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.type'))
+                    ->formatStateUsing(static fn (string $state): string => self::translationOrFallback("admin/monitoring.scheduled_tasks.types.{$state}", $state)),
                 TextColumn::make('cron_expression')
                     ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.cron_expression'))
-                    ->fontFamily('mono'),
+                    ->formatStateUsing(static fn (string $state): string => self::schedule($state))
+                    ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => $monitoredScheduledTask->cron_expression),
                 TextColumn::make('last_started_at')
                     ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.last_started_at'))
                     ->dateTime($dateFormat)
@@ -84,5 +92,56 @@ class ScheduledTasksTable
         }
 
         return $lastFailedAt !== null && $lastFailedAt->greaterThanOrEqualTo($lastEndedAt) ? 'failed' : 'finished';
+    }
+
+    /**
+     * The task's name in the panel's language, from `admin/monitoring.scheduled_tasks.tasks.*`, or its
+     * stored name when it has none. The key is the stored name without arguments, in snake case: a task
+     * scheduled with `monitorName('database-backup')` is `database_backup` and `activity-log:purge` is
+     * `activity_log_purge`.
+     */
+    public static function taskLabel(MonitoredScheduledTask $monitoredScheduledTask): string
+    {
+        $taskName = $monitoredScheduledTask->name;
+        $translationKey = Str::of($taskName)->before(' ')->replace([':', '-'], '_')->lower()->toString();
+
+        return self::translationOrFallback("admin/monitoring.scheduled_tasks.tasks.{$translationKey}", $taskName);
+    }
+
+    /**
+     * The cron expression in words for the usual schedules (every minute, every few minutes, hourly and
+     * daily), or the expression itself for any other.
+     */
+    public static function schedule(string $cronExpression): string
+    {
+        $fields = preg_split('/\s+/', trim($cronExpression));
+
+        if ($fields === false || \count($fields) !== 5 || \array_slice($fields, 2) !== ['*', '*', '*']) {
+            return $cronExpression;
+        }
+
+        [$minute, $hour] = $fields;
+
+        return match (true) {
+            $minute === '*' && $hour === '*' => TranslatedText::of('admin/monitoring.scheduled_tasks.schedules.every_minute'),
+            preg_match('/^\*\/(\d+)$/', $minute, $everyMinutes) === 1 && $hour === '*' => TranslatedText::of(
+                'admin/monitoring.scheduled_tasks.schedules.every_minutes',
+                ['minutes' => (int) $everyMinutes[1]],
+            ),
+            ctype_digit($minute) && $hour === '*' => TranslatedText::of(
+                'admin/monitoring.scheduled_tasks.schedules.hourly_at',
+                ['minute' => \sprintf('%02d', (int) $minute)],
+            ),
+            ctype_digit($minute) && ctype_digit($hour) => TranslatedText::of(
+                'admin/monitoring.scheduled_tasks.schedules.daily_at',
+                ['time' => \sprintf('%02d:%02d', (int) $hour, (int) $minute)],
+            ),
+            default => $cronExpression,
+        };
+    }
+
+    private static function translationOrFallback(string $translationKey, string $fallback): string
+    {
+        return Lang::has($translationKey) ? TranslatedText::of($translationKey) : $fallback;
     }
 }

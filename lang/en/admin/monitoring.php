@@ -11,6 +11,18 @@ return [
 
     'health' => [
         'navigation_label' => 'Health',
+        'checks' => [
+            'database' => 'Database',
+            'cache' => 'Cache',
+            'redis' => 'Redis',
+            'queue' => 'Queue',
+            'schedule' => 'Scheduler',
+            'horizon' => 'Horizon',
+            'reverb' => 'Reverb',
+            'used_disk_space' => 'Disk space',
+            'debug_mode' => 'Debug mode',
+            'environment' => 'Environment',
+        ],
     ],
 
     'scheduled_tasks' => [
@@ -26,6 +38,26 @@ return [
             'last_finished_at' => 'Last finish',
             'last_failed_at' => 'Last failure',
             'status' => 'Status',
+        ],
+        'tasks' => [
+            'activity_log_purge' => 'Activity log cleanup',
+            'backup_monitor' => 'Backup health check',
+            'database_backup' => 'Database backup',
+            'horizon_snapshot' => 'Horizon metrics snapshot',
+            'monitoring_history_prune' => 'Monitoring history cleanup',
+            'trusted_devices_purge' => 'Trusted devices cleanup',
+        ],
+        'types' => [
+            'command' => 'Command',
+            'job' => 'Job',
+            'closure' => 'Closure',
+            'shell' => 'Shell',
+        ],
+        'schedules' => [
+            'every_minute' => 'Every minute',
+            'every_minutes' => 'Every :minutes minutes',
+            'hourly_at' => 'Every hour at minute :minute',
+            'daily_at' => 'Daily at :time',
         ],
         'statuses' => [
             'finished' => 'Finished',

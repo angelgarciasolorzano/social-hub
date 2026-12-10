@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Providers;
 
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Filament\Pages\Monitoring\HealthCheckResults;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
@@ -52,6 +53,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Modules/Admin/Filament/Widgets'), for: 'App\Modules\Admin\Filament\Widgets')
             ->plugin(
                 FilamentSpatieLaravelHealthPlugin::make()
+                    ->usingPage(HealthCheckResults::class)
                     ->authorize(fn (): bool => $this->administratorCan(AdminPermission::AdminMonitoringView))
                     ->authorizeRunChecks(fn (): bool => $this->administratorCan(AdminPermission::AdminMonitoringRunChecks))
                     ->navigationGroup(fn (): string => TranslatedText::of('admin/monitoring.navigation_group'))

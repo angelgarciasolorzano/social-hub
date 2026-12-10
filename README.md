@@ -42,7 +42,7 @@ Levanta el entorno de desarrollo:
 composer run dev
 ```
 
-Arranca el servidor de Laravel, Reverb, Horizon (que procesa la cola en Redis), los logs y Vite. La aplicación queda en <http://localhost:8000>, el panel de administración en <http://localhost:8000/admin> y Horizon en <http://localhost:8000/horizon>.
+Arranca el servidor de Laravel, Reverb, Horizon (que procesa la cola en Redis), el scheduler (`schedule:work`), los logs y Vite. La aplicación queda en <http://localhost:8000>, el panel de administración en <http://localhost:8000/admin> y Horizon en <http://localhost:8000/horizon>.
 
 Comprueba que todo funciona:
 

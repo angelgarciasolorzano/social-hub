@@ -51,6 +51,12 @@ class AdminServiceProvider extends ServiceProvider
      */
     public const array SWITCH_LOCALES = [PreferredLocale::ENGLISH, PreferredLocale::SPANISH];
 
+    /**
+     * Minutes the scheduler's heartbeat stays fresh for the schedule check. The heartbeat is written once
+     * a minute, so a one-minute limit fails whenever a run starts a few seconds late.
+     */
+    public const int SCHEDULE_HEARTBEAT_MAX_AGE_IN_MINUTES = 2;
+
     public function boot(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/../Database/Migrations');
@@ -123,7 +129,8 @@ class AdminServiceProvider extends ServiceProvider
     {
         Schedule::job(new RunDatabaseBackup)
             ->dailyAt('01:00')
-            ->withoutOverlapping();
+            ->withoutOverlapping()
+            ->monitorName('database-backup');
 
         Schedule::command('backup:monitor')
             ->dailyAt('04:30')
@@ -145,7 +152,7 @@ class AdminServiceProvider extends ServiceProvider
             CacheCheck::new(),
             RedisCheck::new(),
             QueueCheck::new(),
-            ScheduleCheck::new(),
+            ScheduleCheck::new()->heartbeatMaxAgeInMinutes(self::SCHEDULE_HEARTBEAT_MAX_AGE_IN_MINUTES),
             HorizonCheck::new(),
             ReverbCheck::new(),
             UsedDiskSpaceCheck::new(),
@@ -154,16 +161,12 @@ class AdminServiceProvider extends ServiceProvider
     }
 
     /**
-     * Run the health checks with their heartbeats every minute, snapshot Horizon's metrics and prune the
-     * monitoring history. The every-minute commands are left out of the schedule monitor's log.
+     * Run the health checks every minute, after their heartbeats so the schedule check reads this
+     * minute's heartbeat, snapshot Horizon's metrics and prune the monitoring history. The every-minute
+     * commands are left out of the schedule monitor's log.
      */
     private function registerMonitoringSchedule(): void
     {
-        Schedule::command(RunHealthChecksCommand::class)
-            ->everyMinute()
-            ->withoutOverlapping()
-            ->doNotMonitor();
-
         Schedule::command(ScheduleCheckHeartbeatCommand::class)
             ->everyMinute()
             ->doNotMonitor();
@@ -172,11 +175,18 @@ class AdminServiceProvider extends ServiceProvider
             ->everyMinute()
             ->doNotMonitor();
 
+        Schedule::command(RunHealthChecksCommand::class)
+            ->everyMinute()
+            ->withoutOverlapping()
+            ->doNotMonitor();
+
         Schedule::command(SnapshotCommand::class)
             ->everyFiveMinutes();
 
         Schedule::command('model:prune', [
             '--model' => [HealthCheckResultHistoryItem::class, MonitoredScheduledTaskLogItem::class],
-        ])->dailyAt('03:45');
+        ])
+            ->dailyAt('03:45')
+            ->monitorName('monitoring-history-prune');
     }
 }

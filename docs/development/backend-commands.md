@@ -291,7 +291,8 @@ composer run dev
 Runs `php artisan dev`, which starts the roster of `Illuminate\Foundation\DevCommands` in parallel (colored per process):
 
 - 🟦 `php artisan serve` (HTTP server)
-- 🟪 `php artisan queue:listen` (processes the queue configured in `QUEUE_CONNECTION`)
+- 🟪 `php artisan horizon` (processes the Redis queue; Horizon registers it and removes the default `queue:listen`)
+- `php artisan schedule:work` (runs the scheduler every minute; registered as `scheduler` in `AppServiceProvider`)
 - 🟥 `php artisan pail` (real-time logs)
 - 🟧 `npm run dev` (Vite with HMR)
 - 🟩 `php artisan reverb:start` (local WebSocket server)
@@ -307,20 +308,20 @@ php artisan config:show broadcasting.default
 php artisan config:show queue.default
 ```
 
-The first command must show `reverb` for Laravel to send broadcasts to the Reverb server; if it shows `log`, broadcasts are written to the log and never reach Echo. The second shows the queue that `queue:listen` processes. If you edited `.env` while the configuration was cached, run `php artisan config:clear` and check both values again.
+The first command must show `reverb` for Laravel to send broadcasts to the Reverb server; if it shows `log`, broadcasts are written to the log and never reach Echo. The second shows the queue connection that Horizon processes (`redis`). If you edited `.env` while the configuration was cached, run `php artisan config:clear` and check both values again.
 
 The variables have two uses:
 
 - **Laravel/Reverb server:** `REVERB_APP_ID`, `REVERB_APP_KEY` and `REVERB_APP_SECRET` are the Reverb application's credentials. `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME` tell Laravel where to publish events. Never expose `REVERB_APP_SECRET` to the frontend.
 - **React/Vite client:** `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT` and `VITE_REVERB_SCHEME` hold the public key and the browser's connection data. The example derives them from their `REVERB_*` counterparts; Vite bakes them into the bundle, so restart Vite or rebuild after changing them.
 
-`composer run dev` starts Reverb and `queue:listen` together with the HTTP server and Vite; do not start another Reverb instance in parallel. To restart the running Reverb server gracefully:
+`composer run dev` starts Reverb and Horizon together with the HTTP server, the scheduler and Vite; do not start another Reverb instance in parallel. To restart the running Reverb server gracefully:
 
 ```bash
 php artisan reverb:restart
 ```
 
-After changing environment variables, clear the configuration cache if needed and restart `composer run dev` so Reverb, Laravel, the queue and Vite read the current configuration. Check `broadcasting.default` again and that the development roster shows the Reverb process.
+After changing environment variables, clear the configuration cache if needed and restart `composer run dev` so Reverb, Laravel, Horizon, the scheduler and Vite read the current configuration. Check `broadcasting.default` again and that the development roster shows the Reverb process.
 
 ### `composer phpstan-clear-cache`
 

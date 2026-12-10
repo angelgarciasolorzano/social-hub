@@ -57,6 +57,36 @@ it('runs the health checks and their heartbeats every minute', function (string 
     'queue heartbeat' => 'health:queue-check-heartbeat',
 ]);
 
+it('writes the heartbeats before running the health checks', function (): void {
+    $commandOrder = collect(Schedule::events())
+        ->map(fn (Event $event): string => $event->command ?? '')
+        ->map(fn (string $command): ?string => match (true) {
+            str_contains($command, 'health:schedule-check-heartbeat') => 'schedule heartbeat',
+            str_contains($command, 'health:queue-check-heartbeat') => 'queue heartbeat',
+            str_contains($command, 'health:check') => 'checks',
+            default => null,
+        })
+        ->filter()
+        ->values()
+        ->all();
+
+    expect($commandOrder)->toBe(['schedule heartbeat', 'queue heartbeat', 'checks']);
+});
+
+it('accepts a schedule heartbeat written a little over a minute ago', function (int $secondsAgo, string $expectedStatus): void {
+    $scheduleCheck = Health::registeredChecks()->first(fn (Check $check): bool => $check instanceof ScheduleCheck);
+
+    expect($scheduleCheck)->toBeInstanceOf(ScheduleCheck::class);
+
+    /** @var ScheduleCheck $scheduleCheck */
+    cache()->put($scheduleCheck->getCacheKey(), now()->subSeconds($secondsAgo)->getTimestamp());
+
+    expect($scheduleCheck->run()->status->value)->toBe($expectedStatus);
+})->with([
+    'one minute and a few seconds' => [65, 'ok'],
+    'three minutes' => [180, 'failed'],
+]);
+
 it('snapshots the Horizon metrics every five minutes', function (): void {
     expect(scheduledMonitoringEvents('horizon:snapshot'))->toBe(['*/5 * * * *']);
 });
