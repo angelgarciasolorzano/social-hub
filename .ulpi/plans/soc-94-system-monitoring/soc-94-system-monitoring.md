@@ -106,7 +106,7 @@ Publicar `config/schedule-monitor.php` y la migración de `monitored_scheduled_t
 **writeScope:**
 
 - `config/schedule-monitor.php` (nuevo)
-- `database/migrations/2026_12_10_000002_create_schedule_monitor_tables.php` (nuevo)
+- `database/migrations/2026_12_10_185856_create_schedule_monitor_tables.php` (nuevo)
 
 **Acceptance Criteria:**
 

@@ -169,12 +169,12 @@
       ],
       "filesToCreate": [
         "config/schedule-monitor.php",
-        "database/migrations/2026_12_10_000002_create_schedule_monitor_tables.php"
+        "database/migrations/2026_12_10_185856_create_schedule_monitor_tables.php"
       ],
       "filesToModify": [],
       "writeScope": [
         "config/schedule-monitor.php",
-        "database/migrations/2026_12_10_000002_create_schedule_monitor_tables.php"
+        "database/migrations/2026_12_10_185856_create_schedule_monitor_tables.php"
       ],
       "acceptanceCriteria": [
         "Tras `migrate` y `php artisan schedule-monitor:sync`, `schedule-monitor:list` muestra `backup:monitor`, `trusted-devices:purge` y `activity-log:purge`.",
