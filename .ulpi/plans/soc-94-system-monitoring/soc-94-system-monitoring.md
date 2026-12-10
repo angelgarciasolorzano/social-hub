@@ -184,7 +184,7 @@ En `lang/{en,es}/admin/roles.php`: `catalog.permissions.admin_monitoring_view|ad
 
 ### TASK-007: Textos de las páginas de monitoreo
 
-Crear `lang/{en,es}/admin/monitoring.php`: grupo de navegación (`navigation_group`), etiqueta de la página de salud, título y columnas de la página de tareas programadas (nombre, cron, último inicio, último fin, último fallo, estado) y su estado vacío.
+Crear `lang/{en,es}/admin/monitoring.php`: `navigation_group` (mismo valor que Backups, "Administration"/"Administración", para compartir grupo), `health.navigation_label`, y `scheduled_tasks.*` (título, etiqueta, formato de fecha, `never`, columnas, estados `finished`/`failed`/`running`/`never_ran` y estado vacío).
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 
@@ -310,7 +310,7 @@ Horizon 5.52 registra su propio dev command (`DevCommands::artisan('horizon', 'h
 
 ### TASK-013: Página de tareas programadas en el panel
 
-`ScheduledTasks` (Page en `Filament/Pages/Monitoring/`, descubierta por el panel) con una tabla de solo lectura sobre `Spatie\ScheduleMonitor\Models\MonitoredScheduledTask`: nombre, cron, último inicio, último fin, último fallo y un badge de estado (falló si el último fallo es posterior al último fin). `canAccess()` con `admin.monitoring.view`. Usar `content()` con una tabla embebida para no crear vista Blade; si Filament 5 no lo permite, la vista entra en esta tarea en lugar del archivo de tabla.
+`ScheduledTasks` (Page en `Filament/Pages/Monitoring/`, descubierta por el panel) con una tabla de solo lectura sobre `Spatie\ScheduleMonitor\Models\MonitoredScheduledTask`: nombre, cron, último inicio, último fin, último fallo y un badge de estado (falló si el último fallo es posterior al último fin). `canAccess()` con `admin.monitoring.view`. Usar `content()` con una tabla embebida para no crear vista Blade; si Filament 5 no lo permite, la vista entra en esta tarea en lugar del archivo de tabla. Textos en `admin/monitoring.scheduled_tasks.*` (TASK-007). Agregar `app/Modules/Admin/Filament/Pages/Monitoring` a `ADMIN_TRANSLATED_PATHS` de `AdminHardcodedTextTest`.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
