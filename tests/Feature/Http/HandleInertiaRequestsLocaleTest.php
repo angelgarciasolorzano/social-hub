@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
+use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
