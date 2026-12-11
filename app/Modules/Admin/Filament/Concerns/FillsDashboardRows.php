@@ -10,6 +10,7 @@ use App\Modules\Admin\Filament\Widgets\NeedsAttentionWidget;
 use App\Modules\Admin\Filament\Widgets\RecentActivityTable;
 use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use App\Modules\Admin\Filament\Widgets\RunningAnnouncementsTable;
+use App\Modules\Admin\Filament\Widgets\SystemHealthWidget;
 use LogicException;
 
 /**
@@ -33,8 +34,9 @@ trait FillsDashboardRows
         AccountStatusChart::class => ['sort' => 4, 'column' => 'side'],
         RecentActivityTable::class => ['sort' => 5, 'column' => 'main'],
         NeedsAttentionWidget::class => ['sort' => 6, 'column' => 'side'],
-        RunningAnnouncementsTable::class => ['sort' => 7, 'column' => 'main'],
-        FriendshipsOverviewWidget::class => ['sort' => 8, 'column' => 'side'],
+        SystemHealthWidget::class => ['sort' => 7, 'column' => 'side'],
+        RunningAnnouncementsTable::class => ['sort' => 8, 'column' => 'main'],
+        FriendshipsOverviewWidget::class => ['sort' => 9, 'column' => 'side'],
     ];
 
     public static function getSort(): int

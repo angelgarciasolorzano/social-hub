@@ -9,6 +9,7 @@ use App\Modules\Admin\Filament\Widgets\NeedsAttentionWidget;
 use App\Modules\Admin\Filament\Widgets\RecentActivityTable;
 use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use App\Modules\Admin\Filament\Widgets\RunningAnnouncementsTable;
+use App\Modules\Admin\Filament\Widgets\SystemHealthWidget;
 use Filament\Widgets\Widget;
 
 /**
@@ -41,6 +42,7 @@ it('places each widget in its column, in dashboard order', function (): void {
         AccountStatusChart::class => [AccountStatusChart::getSort(), AccountStatusChart::getDashboardColumn()],
         RecentActivityTable::class => [RecentActivityTable::getSort(), RecentActivityTable::getDashboardColumn()],
         NeedsAttentionWidget::class => [NeedsAttentionWidget::getSort(), NeedsAttentionWidget::getDashboardColumn()],
+        SystemHealthWidget::class => [SystemHealthWidget::getSort(), SystemHealthWidget::getDashboardColumn()],
         RunningAnnouncementsTable::class => [RunningAnnouncementsTable::getSort(), RunningAnnouncementsTable::getDashboardColumn()],
         FriendshipsOverviewWidget::class => [FriendshipsOverviewWidget::getSort(), FriendshipsOverviewWidget::getDashboardColumn()],
     ])->toBe([
@@ -48,8 +50,9 @@ it('places each widget in its column, in dashboard order', function (): void {
         AccountStatusChart::class => [4, 'side'],
         RecentActivityTable::class => [5, 'main'],
         NeedsAttentionWidget::class => [6, 'side'],
-        RunningAnnouncementsTable::class => [7, 'main'],
-        FriendshipsOverviewWidget::class => [8, 'side'],
+        SystemHealthWidget::class => [7, 'side'],
+        RunningAnnouncementsTable::class => [8, 'main'],
+        FriendshipsOverviewWidget::class => [9, 'side'],
     ]);
 });
 

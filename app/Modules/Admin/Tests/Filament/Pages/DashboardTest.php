@@ -15,6 +15,7 @@ use App\Modules\Admin\Filament\Widgets\RecentActivityTable;
 use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use App\Modules\Admin\Filament\Widgets\RegistrationSummaryWidget;
 use App\Modules\Admin\Filament\Widgets\RunningAnnouncementsTable;
+use App\Modules\Admin\Filament\Widgets\SystemHealthWidget;
 use App\Modules\Admin\Services\DashboardBackupSummaryCache;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\RegistrationDashboardTestData;
@@ -217,7 +218,7 @@ it('lays the full-width rows out first and the main and side columns under them 
         ],
         [
             'span' => ['default' => 'full', 'xl' => 1],
-            'widgets' => [AccountStatusChart::class, NeedsAttentionWidget::class, FriendshipsOverviewWidget::class],
+            'widgets' => [AccountStatusChart::class, NeedsAttentionWidget::class, SystemHealthWidget::class, FriendshipsOverviewWidget::class],
         ],
     ])
         ->and(array_values(array_unique(visibleDashboardWidgets(), SORT_REGULAR)))->toBe(['full']);
