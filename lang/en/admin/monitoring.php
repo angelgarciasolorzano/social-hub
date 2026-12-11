@@ -214,6 +214,7 @@ return [
                 'heading' => 'Indicators',
                 'description' => 'How the task ran in the chosen period, manual runs included.',
                 'empty' => '—',
+                'no_runs' => 'No runs in the period',
                 'success_rate' => [
                     'title' => 'Success rate',
                     'caption' => ':finished of :runs runs finished',

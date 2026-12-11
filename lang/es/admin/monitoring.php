@@ -214,6 +214,7 @@ return [
                 'heading' => 'Indicadores',
                 'description' => 'Cómo corrió la tarea en el periodo elegido, incluidas las ejecuciones manuales.',
                 'empty' => '—',
+                'no_runs' => 'Sin ejecuciones en el periodo',
                 'success_rate' => [
                     'title' => 'Tasa de éxito',
                     'caption' => ':finished de :runs ejecuciones terminaron bien',
