@@ -11,6 +11,7 @@ use App\Modules\Admin\Console\Commands\AdminRolePermissionsCommand;
 use App\Modules\Admin\Console\Commands\AdminUserRoleCommand;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Listeners\FailHealthRouteOnFailingChecks;
+use App\Modules\Admin\Listeners\LogBackupProblems;
 use App\Modules\Admin\Listeners\StoreAdminPreferredLocale;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
@@ -28,6 +29,8 @@ use Illuminate\Support\ServiceProvider;
 use Laravel\Horizon\Console\SnapshotCommand;
 use Livewire\Livewire;
 use Override;
+use Spatie\Backup\Events\CleanupHasFailed;
+use Spatie\Backup\Events\UnhealthyBackupWasFound;
 use Spatie\Health\Checks\Checks\CacheCheck;
 use Spatie\Health\Checks\Checks\DatabaseCheck;
 use Spatie\Health\Checks\Checks\DatabaseSizeCheck;
@@ -105,6 +108,7 @@ class AdminServiceProvider extends ServiceProvider
         Event::listen(LocaleChanged::class, StoreAdminPreferredLocale::class);
 
         Event::listen(DiagnosingHealth::class, FailHealthRouteOnFailingChecks::class);
+        Event::listen([CleanupHasFailed::class, UnhealthyBackupWasFound::class], LogBackupProblems::class);
     }
 
     /**

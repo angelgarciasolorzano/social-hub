@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
+use App\Modules\Admin\Services\ScheduledTaskRunner;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use Carbon\CarbonImmutable;
@@ -78,6 +79,17 @@ it('shows the error of a failed run and a start without an end as running', func
 
     openHistoryOf($monitoredScheduledTask)
         ->__call('assertMountedActionModalSee', [['Running', 'Failed', 'Error', 'The backup disk is not reachable']]);
+});
+
+it('marks the runs an administrator started from the panel', function (): void {
+    $monitoredScheduledTask = historyTask('backup:monitor');
+    historyRunLog($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, '2026-12-09 03:00:02', ['runtime' => 1.5]);
+
+    openHistoryOf($monitoredScheduledTask)->__call('assertMountedActionModalDontSee', ['Manual run']);
+
+    historyRunLog($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, '2026-12-10 10:00:00', [ScheduledTaskRunner::MANUAL_RUN_META_KEY => true, 'exit_code' => 1]);
+
+    openHistoryOf($monitoredScheduledTask)->__call('assertMountedActionModalSee', [['Manual run', 'Failed', 'Exit code']]);
 });
 
 it('shows the empty state for a task without runs and never the runs of other tasks', function (): void {

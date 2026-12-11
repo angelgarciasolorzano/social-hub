@@ -39,6 +39,7 @@ use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
  *     memory: string|null,
  *     exitCode: int|null,
  *     error: string|null,
+ *     manual: bool,
  * }
  */
 class ScheduledTasksTable
@@ -260,7 +261,8 @@ class ScheduledTasksTable
 
     /**
      * The runs of the task, newest first, as the history slide-over shows them: the result with its icon, the
-     * time, and the duration, memory, exit code and error the log recorded.
+     * time, the duration, memory, exit code and error the log recorded, and whether an administrator ran it from
+     * the panel.
      *
      * @return list<HistoryEntry>
      */
@@ -289,14 +291,12 @@ class ScheduledTasksTable
                     'memory' => is_numeric($memory) && (float) $memory > 0 ? Number::fileSize((float) $memory, maxPrecision: 1) : null,
                     'exitCode' => \is_int($exitCode) && $exitCode !== 0 ? $exitCode : null,
                     'error' => \is_string($error) && $error !== '' ? $error : null,
+                    'manual' => ($meta[ScheduledTaskRunner::MANUAL_RUN_META_KEY] ?? false) === true,
                 ];
             })
             ->all());
     }
 
-    /**
-     * The row action that opens the task's last runs in a slide-over.
-     */
     /**
      * The row action that runs a safe task right away, after a confirmation. Only an administrator who may run the
      * checks sees it, and only on the tasks that change no data; the runner checks both again.
@@ -353,6 +353,9 @@ class ScheduledTasksTable
             && $authenticatedUser->can(AdminPermission::AdminMonitoringRunChecks->value);
     }
 
+    /**
+     * The row action that opens the task's last runs in a slide-over.
+     */
     private static function historyAction(ScheduledTaskMonitor $scheduledTaskMonitor): Action
     {
         return Action::make('history')

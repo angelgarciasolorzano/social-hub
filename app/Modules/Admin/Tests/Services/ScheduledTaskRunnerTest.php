@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Exceptions;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
 
 beforeEach(function (): void {
     $this->seed(AdminAuthorizationSeeder::class);
@@ -69,13 +70,45 @@ it('counts a command that throws as failed and reports the error', function (): 
     Exceptions::assertReported(RuntimeException::class);
 });
 
+it('logs a manual run in the task history without touching its last start, finish or failure', function (int $exitCode, string $expectedType): void {
+    $user = administratorWithRole(AdminRole::AdminMonitoringOperator);
+    $monitoredScheduledTask = runnableTask('backup:monitor');
+    Artisan::shouldReceive('call')->once()->with('backup:monitor')->andReturn($exitCode);
+
+    resolve(ScheduledTaskRunner::class)->run($user, $monitoredScheduledTask);
+
+    $monitoredScheduledTaskLogItem = MonitoredScheduledTaskLogItem::query()->sole();
+    $monitoredScheduledTask->refresh();
+
+    expect($monitoredScheduledTaskLogItem->monitored_scheduled_task_id)->toBe($monitoredScheduledTask->id)
+        ->and($monitoredScheduledTaskLogItem->type)->toBe($expectedType)
+        ->and($monitoredScheduledTaskLogItem->meta)->toMatchArray([ScheduledTaskRunner::MANUAL_RUN_META_KEY => true, 'exit_code' => $exitCode])
+        ->and($monitoredScheduledTaskLogItem->meta)->toHaveKeys(['runtime', 'memory'])
+        ->and([$monitoredScheduledTask->last_started_at, $monitoredScheduledTask->last_finished_at, $monitoredScheduledTask->last_failed_at])->toBe([null, null, null]);
+})->with([
+    'finished' => [0, MonitoredScheduledTaskLogItem::TYPE_FINISHED],
+    'failed' => [1, MonitoredScheduledTaskLogItem::TYPE_FAILED],
+]);
+
+it('logs the error of a manual run that throws', function (): void {
+    Exceptions::fake();
+    $user = administratorWithRole(AdminRole::AdminMonitoringOperator);
+    Artisan::shouldReceive('call')->once()->andThrow(new RuntimeException('Redis is not reachable'));
+
+    resolve(ScheduledTaskRunner::class)->run($user, runnableTask('horizon:snapshot'));
+
+    expect(MonitoredScheduledTaskLogItem::query()->sole()->meta)
+        ->toMatchArray(['exit_code' => 1, 'failure_message' => 'Redis is not reachable']);
+});
+
 it('runs and audits nothing for a monitoring reader', function (): void {
     $user = administratorWithRole(AdminRole::AdminMonitoringReader);
     Artisan::shouldReceive('call')->never();
 
     expect(fn (): int => resolve(ScheduledTaskRunner::class)->run($user, runnableTask('horizon:snapshot')))
         ->toThrow(AuthorizationException::class)
-        ->and(Activity::query()->count())->toBe(0);
+        ->and(Activity::query()->count())->toBe(0)
+        ->and(MonitoredScheduledTaskLogItem::query()->count())->toBe(0);
 });
 
 it('refuses a task that changes data even for a monitoring operator', function (): void {
@@ -84,5 +117,6 @@ it('refuses a task that changes data even for a monitoring operator', function (
 
     expect(fn (): int => resolve(ScheduledTaskRunner::class)->run($user, runnableTask('activity-log:purge')))
         ->toThrow(AuthorizationException::class)
-        ->and(Activity::query()->count())->toBe(0);
+        ->and(Activity::query()->count())->toBe(0)
+        ->and(MonitoredScheduledTaskLogItem::query()->count())->toBe(0);
 });

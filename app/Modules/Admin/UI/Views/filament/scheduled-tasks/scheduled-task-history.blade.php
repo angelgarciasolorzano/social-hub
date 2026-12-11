@@ -2,8 +2,8 @@
 
 {{--
     The last runs of a scheduled task as a vertical timeline, newest first. Each entry comes ready from
-    ScheduledTasksTable::historyEntries(): the result with its icon, the time, and the duration, memory,
-    exit code and error the log recorded.
+    ScheduledTasksTable::historyEntries(): the result with its icon, the time, the duration, memory,
+    exit code and error the log recorded, and a badge on the runs an administrator started from the panel.
 
     @param  list<array<string, mixed>>  $entries
 --}}
@@ -54,9 +54,17 @@
 
                 <div class="min-w-0 flex-1 pt-1">
                     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                        <p @class(['text-sm font-semibold', $labelClasses[$entry['result']] ?? $labelClasses['skipped']])>
-                            {{ $entry['label'] }}
-                        </p>
+                        <div class="flex items-center gap-2">
+                            <p @class(['text-sm font-semibold', $labelClasses[$entry['result']] ?? $labelClasses['skipped']])>
+                                {{ $entry['label'] }}
+                            </p>
+
+                            @if ($entry['manual'])
+                                <x-filament::badge color="gray" size="sm" icon="heroicon-m-hand-raised">
+                                    {{ __('admin/monitoring.scheduled_tasks.history.manual') }}
+                                </x-filament::badge>
+                            @endif
+                        </div>
 
                         <time class="text-xs text-gray-500 tabular-nums dark:text-gray-400" title="{{ $entry['ago'] }}">
                             {{ $entry['at'] }}

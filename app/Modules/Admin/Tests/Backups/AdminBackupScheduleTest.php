@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Jobs\RunBackupCleanup;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
+use App\Modules\Admin\Notifications\Backups\UnhealthyBackupWasFoundNotification;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Support\Facades\Schedule;
-use Spatie\Backup\Notifications\Notifications\UnhealthyBackupWasFoundNotification;
 use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays;
 use Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumStorageInMegabytes;
 

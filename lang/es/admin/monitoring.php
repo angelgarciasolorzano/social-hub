@@ -169,6 +169,7 @@ return [
             'memory' => 'Memoria',
             'exit_code' => 'Código de salida',
             'error' => 'Error',
+            'manual' => 'Ejecución manual',
         ],
         'run_now' => [
             'action' => 'Ejecutar ahora',
