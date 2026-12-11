@@ -82,7 +82,11 @@ it('logs a manual run in the task history without touching its last start, finis
 
     expect($monitoredScheduledTaskLogItem->monitored_scheduled_task_id)->toBe($monitoredScheduledTask->id)
         ->and($monitoredScheduledTaskLogItem->type)->toBe($expectedType)
-        ->and($monitoredScheduledTaskLogItem->meta)->toMatchArray([ScheduledTaskRunner::MANUAL_RUN_META_KEY => true, 'exit_code' => $exitCode])
+        ->and($monitoredScheduledTaskLogItem->meta)->toMatchArray([
+            ScheduledTaskRunner::MANUAL_RUN_META_KEY => true,
+            ScheduledTaskRunner::MANUAL_RUN_USER_META_KEY => $user->id,
+            'exit_code' => $exitCode,
+        ])
         ->and($monitoredScheduledTaskLogItem->meta)->toHaveKeys(['runtime', 'memory'])
         ->and([$monitoredScheduledTask->last_started_at, $monitoredScheduledTask->last_finished_at, $monitoredScheduledTask->last_failed_at])->toBe([null, null, null]);
 })->with([
@@ -98,7 +102,7 @@ it('logs the error of a manual run that throws', function (): void {
     resolve(ScheduledTaskRunner::class)->run($user, runnableTask('horizon:snapshot'));
 
     expect(MonitoredScheduledTaskLogItem::query()->sole()->meta)
-        ->toMatchArray(['exit_code' => 1, 'failure_message' => 'Redis is not reachable']);
+        ->toMatchArray([ScheduledTaskRunner::MANUAL_RUN_USER_META_KEY => $user->id, 'exit_code' => 1, 'failure_message' => 'Redis is not reachable']);
 });
 
 it('runs and audits nothing for a monitoring reader', function (): void {

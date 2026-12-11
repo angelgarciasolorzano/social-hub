@@ -21,13 +21,18 @@ use Throwable;
  * Every run is audited with the task and its exit code, whether it succeeded or not.
  *
  * schedule-monitor only logs the runs the scheduler starts, so the runner logs the manual run itself: one finished
- * or failed log item marked with `MANUAL_RUN_META_KEY`, with its duration, memory and exit code, which the task's
- * history shows. It leaves the task's last start, finish and failure alone, so its status keeps following the
+ * or failed log item marked with `MANUAL_RUN_META_KEY`, with who ran it (`MANUAL_RUN_USER_META_KEY`), its duration,
+ * memory and exit code, which the task's history shows. It leaves the task's last start, finish and failure alone, so its status keeps following the
  * scheduler: a late task stays late until the scheduler runs it.
  */
 final readonly class ScheduledTaskRunner
 {
     public const string MANUAL_RUN_META_KEY = 'manual';
+
+    /**
+     * The `meta` key of a manual run that holds the id of the administrator who ran it.
+     */
+    public const string MANUAL_RUN_USER_META_KEY = 'user_id';
 
     private const int FAILURE_MESSAGE_LENGTH = 255;
 
@@ -64,6 +69,7 @@ final readonly class ScheduledTaskRunner
             'type' => $exitCode === 0 ? MonitoredScheduledTaskLogItem::TYPE_FINISHED : MonitoredScheduledTaskLogItem::TYPE_FAILED,
             'meta' => array_filter([
                 self::MANUAL_RUN_META_KEY => true,
+                self::MANUAL_RUN_USER_META_KEY => $user->id,
                 'runtime' => round((hrtime(true) - $startedAt) / 1_000_000_000, 2),
                 'memory' => memory_get_usage(true),
                 'exit_code' => $exitCode,
