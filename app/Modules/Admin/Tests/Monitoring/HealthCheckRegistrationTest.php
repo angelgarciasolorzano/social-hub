@@ -2,15 +2,26 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Checks\DatabaseBackupsCheck;
+use App\Modules\Admin\Checks\ScheduledTasksCheck;
+use App\Modules\Admin\Providers\AdminServiceProvider;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Health\Checks\Check;
 use Spatie\Health\Checks\Checks\CacheCheck;
 use Spatie\Health\Checks\Checks\DatabaseCheck;
+use Spatie\Health\Checks\Checks\DatabaseSizeCheck;
+use Spatie\Health\Checks\Checks\DatabaseTableSizeCheck;
+use Spatie\Health\Checks\Checks\DebugModeCheck;
+use Spatie\Health\Checks\Checks\EnvironmentCheck;
 use Spatie\Health\Checks\Checks\HorizonCheck;
+use Spatie\Health\Checks\Checks\OptimizedAppCheck;
 use Spatie\Health\Checks\Checks\QueueCheck;
 use Spatie\Health\Checks\Checks\RedisCheck;
+use Spatie\Health\Checks\Checks\RedisMemoryUsageCheck;
 use Spatie\Health\Checks\Checks\ReverbCheck;
 use Spatie\Health\Checks\Checks\ScheduleCheck;
 use Spatie\Health\Checks\Checks\UsedDiskSpaceCheck;
@@ -46,7 +57,85 @@ it('registers the health checks of the application outside production', function
         HorizonCheck::class,
         ReverbCheck::class,
         UsedDiskSpaceCheck::class,
+        RedisMemoryUsageCheck::class,
+        DatabaseSizeCheck::class,
+        DatabaseTableSizeCheck::class,
+        DatabaseBackupsCheck::class,
+        ScheduledTasksCheck::class,
     ]);
+});
+
+it('adds the debug mode, environment and optimized app checks in production', function (): void {
+    app()->detectEnvironment(fn (): string => 'production');
+    Health::clearChecks();
+
+    new ReflectionMethod(AdminServiceProvider::class, 'registerHealthChecks')->invoke(new AdminServiceProvider(app()));
+
+    expect(Health::registeredChecks()->map(fn (Check $check): string => $check::class)->slice(-3)->values()->all())
+        ->toBe([DebugModeCheck::class, EnvironmentCheck::class, OptimizedAppCheck::class])
+        ->and(Health::registeredChecks())->toHaveCount(16);
+});
+
+it('runs every check every minute so the health page always shows its last result', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:07:00'));
+
+    expect(Health::registeredChecks()->reject(fn (Check $check): bool => $check->shouldRun())->all())
+        ->toBeEmpty();
+});
+
+it('warns about the disk above 70 percent and fails above 90 percent', function (): void {
+    $diskSpaceCheck = Health::registeredChecks()->first(fn (Check $check): bool => $check instanceof UsedDiskSpaceCheck);
+
+    expect($diskSpaceCheck)->toBeInstanceOf(UsedDiskSpaceCheck::class);
+
+    /** @var UsedDiskSpaceCheck $diskSpaceCheck */
+    expect(new ReflectionProperty(UsedDiskSpaceCheck::class, 'warningThreshold')->getValue($diskSpaceCheck))->toBe(70)
+        ->and(new ReflectionProperty(UsedDiskSpaceCheck::class, 'errorThreshold')->getValue($diskSpaceCheck))->toBe(90);
+});
+
+it('takes the thresholds from the monitoring configuration', function (): void {
+    config()->set('module.admin_monitoring.health.disk_warning_percentage', 60);
+    config()->set('module.admin_monitoring.health.redis_memory_failure_mb', 1024);
+    config()->set('module.admin_monitoring.health.table_max_size_mb', ['activity_log' => 2000]);
+    Health::clearChecks();
+    new ReflectionMethod(AdminServiceProvider::class, 'registerHealthChecks')->invoke(new AdminServiceProvider(app()));
+
+    $checks = Health::registeredChecks();
+    $diskSpaceCheck = $checks->first(fn (Check $check): bool => $check instanceof UsedDiskSpaceCheck);
+    $redisMemoryCheck = $checks->first(fn (Check $check): bool => $check instanceof RedisMemoryUsageCheck);
+    $tableSizeCheck = $checks->first(fn (Check $check): bool => $check instanceof DatabaseTableSizeCheck);
+
+    expect(new ReflectionProperty(UsedDiskSpaceCheck::class, 'warningThreshold')->getValue($diskSpaceCheck))->toBe(60)
+        ->and(new ReflectionProperty(RedisMemoryUsageCheck::class, 'failWhenAboveMb')->getValue($redisMemoryCheck))->toBe(1024.0)
+        ->and(new ReflectionProperty(DatabaseTableSizeCheck::class, 'checkingTables')->getValue($tableSizeCheck))->toBe(['activity_log' => 2000]);
+});
+
+it('fails the backups check when the newest backup is older than 26 hours', function (int $hoursAgo, string $expectedStatus): void {
+    Storage::fake('backups');
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00'));
+    $backupPath = config('backup.backup.name').'/database-backup.zip';
+    Storage::disk('backups')->put($backupPath, 'backup archive');
+    touch(Storage::disk('backups')->path($backupPath), CarbonImmutable::now()->subHours($hoursAgo)->getTimestamp());
+
+    $backupsCheck = Health::registeredChecks()->first(fn (Check $check): bool => $check instanceof DatabaseBackupsCheck);
+
+    expect($backupsCheck)->toBeInstanceOf(DatabaseBackupsCheck::class);
+
+    /** @var DatabaseBackupsCheck $backupsCheck */
+    expect($backupsCheck->run()->status->value)->toBe($expectedStatus)
+        ->and($backupsCheck->getName())->toBe('Backups');
+})->with([
+    'made 25 hours ago' => [25, 'ok'],
+    'made 27 hours ago' => [27, 'failed'],
+]);
+
+it('fails the backups check when the backup disk holds no backup', function (): void {
+    Storage::fake('backups');
+
+    $backupsCheck = Health::registeredChecks()->first(fn (Check $check): bool => $check instanceof DatabaseBackupsCheck);
+
+    /** @var DatabaseBackupsCheck $backupsCheck */
+    expect($backupsCheck->run()->getNotificationMessage())->toBe('No backups found');
 });
 
 it('runs the health checks and their heartbeats every minute', function (string $commandFragment): void {
