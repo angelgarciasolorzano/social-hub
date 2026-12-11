@@ -15,7 +15,6 @@ use Filament\Widgets\Widget;
 use Override;
 use Spatie\Health\ResultStores\ResultStore;
 use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResult;
-use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 
 /**
  * The state of the system on the dashboard: how many health checks were healthy, had a warning or failed in the
@@ -59,6 +58,17 @@ class SystemHealthWidget extends Widget
      */
     public function getHealthChecks(): ?array
     {
+        return self::latestHealthCheckCounts();
+    }
+
+    /**
+     * The counts of the latest stored health check run by status, or null when no run was stored yet. The dashboard's
+     * needs attention section reads the same counts.
+     *
+     * @return array{ok: int, warning: int, failed: int, overall: 'ok'|'warning'|'failed', checkedAt: CarbonImmutable}|null
+     */
+    public static function latestHealthCheckCounts(): ?array
+    {
         $latestResults = resolve(ResultStore::class)->latestResults();
 
         if ($latestResults === null || $latestResults->storedCheckResults->isEmpty()) {
@@ -89,15 +99,7 @@ class SystemHealthWidget extends Widget
      */
     public function getScheduledTaskProblemCount(): int
     {
-        $scheduledTaskMonitor = resolve(ScheduledTaskMonitor::class);
-
-        return MonitoredScheduledTask::query()->get()
-            ->filter(static fn (MonitoredScheduledTask $monitoredScheduledTask): bool => \in_array(
-                $scheduledTaskMonitor->status($monitoredScheduledTask),
-                [ScheduledTaskMonitor::STATUS_LATE, ScheduledTaskMonitor::STATUS_FAILED],
-                true,
-            ))
-            ->count();
+        return array_sum(resolve(ScheduledTaskMonitor::class)->problemTaskCounts());
     }
 
     public function getHealthUrl(): string

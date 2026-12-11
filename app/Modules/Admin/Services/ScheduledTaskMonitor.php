@@ -230,6 +230,22 @@ final class ScheduledTaskMonitor
     /**
      * The totals of the page's overview, read with the same number of queries whatever the number of tasks or runs.
      */
+    /**
+     * How many monitored tasks are late and how many failed on their last run, in one query.
+     *
+     * @return array{late: int, failed: int}
+     */
+    public function problemTaskCounts(): array
+    {
+        $statuses = MonitoredScheduledTask::query()->get()
+            ->map(fn (MonitoredScheduledTask $monitoredScheduledTask): string => $this->status($monitoredScheduledTask));
+
+        return [
+            'late' => $statuses->filter(static fn (string $status): bool => $status === self::STATUS_LATE)->count(),
+            'failed' => $statuses->filter(static fn (string $status): bool => $status === self::STATUS_FAILED)->count(),
+        ];
+    }
+
     public function summary(): ScheduledTasksSummaryData
     {
         /** @var Collection<int, MonitoredScheduledTask> $monitoredScheduledTasks */

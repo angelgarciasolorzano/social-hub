@@ -8,6 +8,8 @@
     $announcements = $sections['announcements'];
     $suspensions = $sections['suspensions'];
     $backups = $sections['backups'];
+    $healthChecks = $sections['healthChecks'];
+    $scheduledTasks = $sections['scheduledTasks'];
 @endphp
 
 <x-filament-widgets::widget>
@@ -16,7 +18,7 @@
 
         <x-slot name="description">{{ __('admin/dashboard.needs_attention.description') }}</x-slot>
 
-        @if ($announcements === null && $suspensions === null && $backups === null)
+        @if ($announcements === null && $suspensions === null && $backups === null && $healthChecks === null && $scheduledTasks === null)
             <div class="flex flex-col items-center gap-2 py-6 text-center">
                 <x-filament::icon icon="heroicon-o-check-circle" class="text-success-500 size-8" aria-hidden="true" />
 
@@ -127,6 +129,84 @@
                                 icon-position="after"
                             >
                                 {{ __('admin/dashboard.needs_attention.backups.action') }}
+                            </x-filament::link>
+                        </div>
+                    </section>
+                @endif
+
+                @if ($healthChecks !== null)
+                    <section class="flex gap-3 py-3 first:pt-0 last:pb-0">
+                        <div @class([
+                            'flex size-9 shrink-0 items-center justify-center rounded-full',
+                            'bg-danger-50 text-danger-600 dark:bg-danger-400/10 dark:text-danger-400' => $healthChecks['failed'] > 0,
+                            'bg-warning-50 text-warning-600 dark:bg-warning-400/10 dark:text-warning-400' => $healthChecks['failed'] === 0,
+                        ])>
+                            <x-filament::icon icon="heroicon-o-heart" class="size-5" aria-hidden="true" />
+                        </div>
+
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
+                                {{ __('admin/dashboard.needs_attention.health_checks.heading') }}
+                            </h3>
+
+                            @if ($healthChecks['failed'] > 0)
+                                <p class="text-danger-600 dark:text-danger-400 text-sm">
+                                    {{ trans_choice('admin/dashboard.needs_attention.health_checks.failed', $healthChecks['failed']) }}
+                                </p>
+                            @endif
+
+                            @if ($healthChecks['warning'] > 0)
+                                <p class="text-warning-600 dark:text-warning-400 text-sm">
+                                    {{ trans_choice('admin/dashboard.needs_attention.health_checks.warning', $healthChecks['warning']) }}
+                                </p>
+                            @endif
+
+                            <x-filament::link
+                                :href="$healthChecks['url']"
+                                size="sm"
+                                icon="heroicon-m-arrow-right"
+                                icon-position="after"
+                            >
+                                {{ __('admin/dashboard.needs_attention.health_checks.action') }}
+                            </x-filament::link>
+                        </div>
+                    </section>
+                @endif
+
+                @if ($scheduledTasks !== null)
+                    <section class="flex gap-3 py-3 first:pt-0 last:pb-0">
+                        <div @class([
+                            'flex size-9 shrink-0 items-center justify-center rounded-full',
+                            'bg-danger-50 text-danger-600 dark:bg-danger-400/10 dark:text-danger-400' => $scheduledTasks['failed'] > 0,
+                            'bg-warning-50 text-warning-600 dark:bg-warning-400/10 dark:text-warning-400' => $scheduledTasks['failed'] === 0,
+                        ])>
+                            <x-filament::icon icon="heroicon-o-clock" class="size-5" aria-hidden="true" />
+                        </div>
+
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
+                                {{ __('admin/dashboard.needs_attention.scheduled_tasks.heading') }}
+                            </h3>
+
+                            @if ($scheduledTasks['late'] > 0)
+                                <p class="text-warning-600 dark:text-warning-400 text-sm">
+                                    {{ trans_choice('admin/dashboard.needs_attention.scheduled_tasks.late', $scheduledTasks['late']) }}
+                                </p>
+                            @endif
+
+                            @if ($scheduledTasks['failed'] > 0)
+                                <p class="text-danger-600 dark:text-danger-400 text-sm">
+                                    {{ trans_choice('admin/dashboard.needs_attention.scheduled_tasks.failed', $scheduledTasks['failed']) }}
+                                </p>
+                            @endif
+
+                            <x-filament::link
+                                :href="$scheduledTasks['url']"
+                                size="sm"
+                                icon="heroicon-m-arrow-right"
+                                icon-position="after"
+                            >
+                                {{ __('admin/dashboard.needs_attention.scheduled_tasks.action') }}
                             </x-filament::link>
                         </div>
                     </section>
