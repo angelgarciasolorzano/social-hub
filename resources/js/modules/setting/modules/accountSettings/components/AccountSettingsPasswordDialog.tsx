@@ -5,7 +5,7 @@ import { useForm } from "@inertiajs/react";
 
 import { ChevronRight, CircleAlert, KeyRound } from "lucide-react";
 
-import { update as updatePassword } from "@/shared/wayfinder/actions/App/Auth/Modules/Password/Controllers/PasswordController";
+import { update as updatePassword } from "@/shared/wayfinder/actions/App/Modules/Auth/Modules/Password/Controllers/PasswordController";
 
 import { InputError, PasswordInput } from "@/shared/components/form";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/shadcn/ui/alert";
