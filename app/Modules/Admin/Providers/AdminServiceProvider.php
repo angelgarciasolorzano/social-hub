@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Providers;
 
+use App\Modules\Admin\Checks\DatabaseBackupsCheck;
+use App\Modules\Admin\Checks\ScheduledTasksCheck;
 use App\Modules\Admin\Console\Commands\AdminBootstrapCommand;
 use App\Modules\Admin\Console\Commands\AdminRolePermissionsCommand;
 use App\Modules\Admin\Console\Commands\AdminUserRoleCommand;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Listeners\FailHealthRouteOnFailingChecks;
+use App\Modules\Admin\Listeners\LogBackupProblems;
 use App\Modules\Admin\Listeners\StoreAdminPreferredLocale;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
@@ -19,18 +22,26 @@ use BezhanSalleh\LanguageSwitch\Http\Middleware\SwitchLanguageLocale;
 use BezhanSalleh\LanguageSwitch\LanguageSwitch;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Events\DiagnosingHealth;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Horizon\Console\SnapshotCommand;
 use Livewire\Livewire;
+use Override;
+use Spatie\Backup\Events\CleanupHasFailed;
+use Spatie\Backup\Events\UnhealthyBackupWasFound;
 use Spatie\Health\Checks\Checks\CacheCheck;
 use Spatie\Health\Checks\Checks\DatabaseCheck;
+use Spatie\Health\Checks\Checks\DatabaseSizeCheck;
+use Spatie\Health\Checks\Checks\DatabaseTableSizeCheck;
 use Spatie\Health\Checks\Checks\DebugModeCheck;
 use Spatie\Health\Checks\Checks\EnvironmentCheck;
 use Spatie\Health\Checks\Checks\HorizonCheck;
+use Spatie\Health\Checks\Checks\OptimizedAppCheck;
 use Spatie\Health\Checks\Checks\QueueCheck;
 use Spatie\Health\Checks\Checks\RedisCheck;
+use Spatie\Health\Checks\Checks\RedisMemoryUsageCheck;
 use Spatie\Health\Checks\Checks\ReverbCheck;
 use Spatie\Health\Checks\Checks\ScheduleCheck;
 use Spatie\Health\Checks\Checks\UsedDiskSpaceCheck;
@@ -56,6 +67,17 @@ class AdminServiceProvider extends ServiceProvider
      * a minute, so a one-minute limit fails whenever a run starts a few seconds late.
      */
     public const int SCHEDULE_HEARTBEAT_MAX_AGE_IN_MINUTES = 2;
+
+    /**
+     * The configuration key of the health check thresholds, from the module's `config/monitoring.php`.
+     */
+    private const string HEALTH_THRESHOLDS = 'module.admin_monitoring.health';
+
+    #[Override]
+    public function register(): void
+    {
+        $this->mergeConfigFrom(__DIR__.'/../config/monitoring.php', 'module.admin_monitoring');
+    }
 
     public function boot(): void
     {
@@ -86,6 +108,7 @@ class AdminServiceProvider extends ServiceProvider
         Event::listen(LocaleChanged::class, StoreAdminPreferredLocale::class);
 
         Event::listen(DiagnosingHealth::class, FailHealthRouteOnFailingChecks::class);
+        Event::listen([CleanupHasFailed::class, UnhealthyBackupWasFound::class], LogBackupProblems::class);
     }
 
     /**
@@ -138,14 +161,23 @@ class AdminServiceProvider extends ServiceProvider
     }
 
     /**
-     * Register the checks that `health:check` runs and the panel's health page shows. The debug mode and
-     * environment checks only make sense in production, where both must be off and `production`.
+     * Register the checks that `health:check` runs every minute and the panel's health page shows, with the
+     * thresholds of `module.admin_monitoring.health`. The debug mode, environment and cached app checks only
+     * make sense in production, where the app must be optimized.
      */
     private function registerHealthChecks(): void
     {
         $productionChecks = $this->app->isProduction()
-            ? [DebugModeCheck::new(), EnvironmentCheck::new()]
+            ? [DebugModeCheck::new(), EnvironmentCheck::new(), OptimizedAppCheck::new()]
             : [];
+
+        $databaseTableSizeCheck = DatabaseTableSizeCheck::new();
+
+        foreach (Config::array(self::HEALTH_THRESHOLDS.'.table_max_size_mb') as $tableName => $maximumSizeInMb) {
+            if (\is_string($tableName) && is_numeric($maximumSizeInMb)) {
+                $databaseTableSizeCheck->table($tableName, (int) $maximumSizeInMb);
+            }
+        }
 
         Health::checks([
             DatabaseCheck::new(),
@@ -155,7 +187,19 @@ class AdminServiceProvider extends ServiceProvider
             ScheduleCheck::new()->heartbeatMaxAgeInMinutes(self::SCHEDULE_HEARTBEAT_MAX_AGE_IN_MINUTES),
             HorizonCheck::new(),
             ReverbCheck::new(),
-            UsedDiskSpaceCheck::new(),
+            UsedDiskSpaceCheck::new()
+                ->warnWhenUsedSpaceIsAbovePercentage(Config::integer(self::HEALTH_THRESHOLDS.'.disk_warning_percentage'))
+                ->failWhenUsedSpaceIsAbovePercentage(Config::integer(self::HEALTH_THRESHOLDS.'.disk_failure_percentage')),
+            RedisMemoryUsageCheck::new()
+                ->warnWhenAboveMb(Config::integer(self::HEALTH_THRESHOLDS.'.redis_memory_warning_mb'))
+                ->failWhenAboveMb(Config::integer(self::HEALTH_THRESHOLDS.'.redis_memory_failure_mb')),
+            DatabaseSizeCheck::new()->failWhenSizeAboveGb(Config::float(self::HEALTH_THRESHOLDS.'.database_size_failure_gb')),
+            $databaseTableSizeCheck,
+            DatabaseBackupsCheck::new()
+                ->onBackupDisk('backups', Config::string('backup.backup.name'))
+                ->newestBackupWithinHours(Config::integer(self::HEALTH_THRESHOLDS.'.backup_max_age_hours'))
+                ->rememberResultForMinutes(Config::integer(self::HEALTH_THRESHOLDS.'.backup_check_cache_minutes')),
+            ScheduledTasksCheck::new(),
             ...$productionChecks,
         ]);
     }

@@ -151,7 +151,7 @@ it('sits last in the side column, filling it', function (): void {
 
     throw_unless($component instanceof FriendshipsOverviewWidget, LogicException::class, 'The friendships widget must be mounted.');
 
-    expect(FriendshipsOverviewWidget::getSort())->toBe(8)
+    expect(FriendshipsOverviewWidget::getSort())->toBe(9)
         ->and(FriendshipsOverviewWidget::getDashboardColumn())->toBe('side')
         ->and($component->getColumnSpan())->toBe('full');
 });

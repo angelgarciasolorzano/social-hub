@@ -1,0 +1,306 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
+use App\Modules\Admin\Jobs\RunDatabaseBackup;
+use App\Modules\Admin\Services\ScheduledTaskMonitor;
+use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\FilamentTableRecords;
+use Carbon\CarbonImmutable;
+use Filament\Actions\Testing\TestAction;
+use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Illuminate\Support\Facades\Artisan;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
+use Tests\TestCase;
+
+/**
+ * A monitored task named `$name`, daily at 03:00, with the given last start, finish and failure times. It is
+ * registered now unless `$registeredAt` says otherwise, so it is only late when registered before 03:00.
+ */
+function monitoredScheduledTask(
+    string $name,
+    ?CarbonImmutable $lastStartedAt = null,
+    ?CarbonImmutable $lastFinishedAt = null,
+    ?CarbonImmutable $lastFailedAt = null,
+    ?CarbonImmutable $registeredAt = null,
+): MonitoredScheduledTask {
+    return MonitoredScheduledTask::query()->create([
+        'name' => $name,
+        'type' => 'command',
+        'cron_expression' => '0 3 * * *',
+        'grace_time_in_minutes' => 5,
+        'last_started_at' => $lastStartedAt,
+        'last_finished_at' => $lastFinishedAt,
+        'last_failed_at' => $lastFailedAt,
+        'created_at' => $registeredAt ?? CarbonImmutable::now(),
+    ]);
+}
+
+/**
+ * The status column of the scheduled tasks table, bound to the given task.
+ *
+ * @param  Testable<ScheduledTasks>  $testable
+ */
+function statusColumnOf(Testable $testable, MonitoredScheduledTask $monitoredScheduledTask): TextColumn
+{
+    $statusColumn = FilamentTableRecords::table($testable)->getTable()->getColumn('status');
+
+    throw_unless($statusColumn instanceof TextColumn, LogicException::class, 'The scheduled tasks table must have a status text column.');
+
+    return $statusColumn->record($monitoredScheduledTask);
+}
+
+/**
+ * A log item of the task's run, recorded at the given time.
+ *
+ * @param  array<string, mixed>  $meta
+ */
+function scheduledTaskRunLog(MonitoredScheduledTask $monitoredScheduledTask, string $type, CarbonImmutable $createdAt, array $meta = []): MonitoredScheduledTaskLogItem
+{
+    return MonitoredScheduledTaskLogItem::query()->create([
+        'monitored_scheduled_task_id' => $monitoredScheduledTask->id,
+        'type' => $type,
+        'meta' => $meta,
+        'created_at' => $createdAt,
+    ]);
+}
+
+beforeEach(function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+
+    AdminFilamentTestContext::configure($testCase);
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00'));
+});
+
+it('shows the scheduled tasks page and its navigation to a monitoring reader', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    $this->get(ScheduledTasks::getUrl(isAbsolute: false))
+        ->assertOk()
+        ->assertSeeText('Scheduled tasks');
+});
+
+it('shows the overview cards above the table to a monitoring reader', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    monitoredScheduledTask('activity-log:purge');
+
+    $this->get(ScheduledTasks::getUrl(isAbsolute: false))
+        ->assertOk()
+        ->assertSeeInOrder(['Monitored tasks', 'Late', 'Next task', 'Activity log cleanup']);
+});
+
+it('shows zero in the cards and the empty table when no task is monitored', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    $this->get(ScheduledTasks::getUrl(isAbsolute: false))
+        ->assertOk()
+        ->assertSeeInOrder(['Monitored tasks', '0', 'No upcoming task', 'No monitored scheduled tasks']);
+});
+
+it('forbids the scheduled tasks page without the monitoring view', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    $this->get(ScheduledTasks::getUrl(isAbsolute: false))->assertForbidden();
+});
+
+it('lists every monitored task by name with the state of its last run', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    $now = CarbonImmutable::now();
+    $monitoredScheduledTask = monitoredScheduledTask('activity-log:purge', $now->subHour(), $now->subMinutes(59));
+    $failedTask = monitoredScheduledTask('backup:monitor', $now->subHour(), $now->subDay(), $now->subMinutes(59));
+    $runningTask = monitoredScheduledTask('trusted-devices:purge', $now->subMinute(), $now->subDay());
+    $neverRanTask = monitoredScheduledTask('horizon:snapshot');
+
+    $testable = Livewire::test(ScheduledTasks::class)
+        ->assertSeeText(['Finished', 'Failed', 'Running', 'Never ran', 'Never']);
+
+    expect(FilamentTableRecords::shownKeys($testable, MonitoredScheduledTask::class))->toBe(array_map(
+        FilamentTableRecords::recordKey(...),
+        [$monitoredScheduledTask, $failedTask, $neverRanTask, $runningTask],
+    ))
+        ->and(array_map(
+            resolve(ScheduledTaskMonitor::class)->status(...),
+            [$monitoredScheduledTask, $failedTask, $runningTask, $neverRanTask],
+        ))->toBe(['finished', 'failed', 'running', 'never_ran']);
+});
+
+it('shows a late task in amber and filters the tasks by status', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    $now = CarbonImmutable::now();
+    $monitoredScheduledTask = monitoredScheduledTask('activity-log:purge', $now->subDays(2), $now->subDays(2), registeredAt: $now->subWeek());
+    $finishedTask = monitoredScheduledTask('backup:monitor', $now->subHours(9), $now->subHours(9), registeredAt: $now->subWeek());
+
+    $testable = Livewire::test(ScheduledTasks::class)->assertSeeText('Late');
+
+    expect(statusColumnOf($testable, $monitoredScheduledTask)->getColor(ScheduledTaskMonitor::STATUS_LATE))->toBe('warning');
+
+    $testable->__call('filterTable', ['status', ScheduledTaskMonitor::STATUS_LATE]);
+
+    expect(FilamentTableRecords::shownKeys($testable, MonitoredScheduledTask::class))
+        ->toBe([FilamentTableRecords::recordKey($monitoredScheduledTask)])
+        ->not->toContain(FilamentTableRecords::recordKey($finishedTask));
+});
+
+it('shows the duration of the last finished run and never for a task without runs', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    $now = CarbonImmutable::now();
+    $monitoredScheduledTask = monitoredScheduledTask('activity-log:purge', $now->subHours(9), $now->subHours(9));
+    $neverRanTask = monitoredScheduledTask('horizon:snapshot');
+    scheduledTaskRunLog($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, $now->subDay(), ['runtime' => 95.2]);
+    scheduledTaskRunLog($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, $now->subHours(9), ['runtime' => 2.34]);
+
+    $testable = Livewire::test(ScheduledTasks::class)->assertDontSeeText('0 s');
+
+    $testable->__call('assertTableColumnStateSet', ['duration', 2.34, $monitoredScheduledTask]);
+    $testable->__call('assertTableColumnFormattedStateSet', ['duration', '2.3 s', $monitoredScheduledTask]);
+    $testable->__call('assertTableColumnStateSet', ['duration', null, $neverRanTask]);
+
+    expect(ScheduledTasksTable::duration(95.2))->toBe('1 min 35 s');
+});
+
+it('shows the last failure message on a failed task and a generic icon for an unknown task', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    $now = CarbonImmutable::now();
+    $monitoredScheduledTask = monitoredScheduledTask('backup:monitor', $now->subHours(9), $now->subDays(2), $now->subHours(9));
+    scheduledTaskRunLog($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, $now->subDays(3), ['failure_message' => 'An older failure']);
+    scheduledTaskRunLog($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, $now->subHours(9), ['failure_message' => 'The backup disk is not reachable']);
+
+    $textColumn = statusColumnOf(Livewire::test(ScheduledTasks::class), $monitoredScheduledTask);
+
+    expect($textColumn->getTooltip(ScheduledTaskMonitor::STATUS_FAILED))->toBe('The backup disk is not reachable')
+        ->and($textColumn->getTooltip(ScheduledTaskMonitor::STATUS_FINISHED))->toBeNull()
+        ->and(ScheduledTasksTable::taskIcon(new MonitoredScheduledTask(['name' => 'reports:send'])))->toBe(Heroicon::OutlinedClock)
+        ->and(ScheduledTasksTable::taskIcon(new MonitoredScheduledTask(['name' => 'database-backup'])))->toBe(Heroicon::OutlinedCircleStack);
+});
+
+it('shows when each task runs next', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    $monitoredScheduledTask = monitoredScheduledTask('activity-log:purge');
+
+    Livewire::test(ScheduledTasks::class)
+        ->__call('assertTableColumnStateSet', ['next_run_at', '2026-12-11T03:00:00+00:00', $monitoredScheduledTask]);
+});
+
+it('explains how to register the tasks when none is monitored', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    Livewire::test(ScheduledTasks::class)
+        ->assertSeeText('No monitored scheduled tasks')
+        ->assertSeeText('schedule-monitor:sync');
+});
+
+it('names the tasks, their type and their schedule in the panel language', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    app()->setLocale('es');
+
+    MonitoredScheduledTask::query()->create([
+        'name' => 'database-backup',
+        'type' => 'job',
+        'cron_expression' => '0 1 * * *',
+        'grace_time_in_minutes' => 5,
+    ]);
+
+    Livewire::test(ScheduledTasks::class)
+        ->assertSeeText(['Respaldo de la base de datos', 'Job', 'Diario a las 01:00']);
+});
+
+it('translates the task names from the command or job and keeps unknown ones', function (string $name, string $type, string $expectedLabel): void {
+    $monitoredScheduledTask = new MonitoredScheduledTask(['name' => $name, 'type' => $type]);
+
+    expect(ScheduledTasksTable::taskLabel($monitoredScheduledTask))->toBe($expectedLabel);
+})->with([
+    'command' => ['activity-log:purge', 'command', 'Activity log cleanup'],
+    'command with arguments' => ['activity-log:purge --days=30', 'command', 'Activity log cleanup'],
+    'job with a monitor name' => ['database-backup', 'job', 'Database backup'],
+    'prune with a monitor name' => ['monitoring-history-prune', 'command', 'Monitoring history cleanup'],
+    'unknown command' => ['reports:send', 'command', 'reports:send'],
+]);
+
+it('describes the usual schedules in words and keeps any other cron expression', function (string $cronExpression, string $expectedSchedule): void {
+    expect(ScheduledTasksTable::schedule($cronExpression))->toBe($expectedSchedule);
+})->with([
+    'every minute' => ['* * * * *', 'Every minute'],
+    'every five minutes' => ['*/5 * * * *', 'Every 5 minutes'],
+    'hourly' => ['15 * * * *', 'Every hour at minute 15'],
+    'daily' => ['30 3 * * *', 'Daily at 03:30'],
+    'weekly' => ['0 4 * * 1', '0 4 * * 1'],
+]);
+
+it('registers the backup and the history prune under fixed names', function (): void {
+    Artisan::call('schedule-monitor:sync');
+
+    expect(MonitoredScheduledTask::query()->pluck('name')->all())
+        ->toContain('database-backup', 'monitoring-history-prune')
+        ->not->toContain(RunDatabaseBackup::class);
+});
+
+it('lets a monitoring operator run the safe tasks now and tells when they succeeded', function (string $name, string $expectedLabel): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $monitoredScheduledTask = monitoredScheduledTask($name);
+    Artisan::shouldReceive('call')->once()->with($name)->andReturn(0);
+
+    $testable = Livewire::test(ScheduledTasks::class);
+    $testable->__call('assertActionVisible', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
+    $testable->__call('callAction', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
+
+    Notification::assertNotified("{$expectedLabel} ran successfully.");
+})->with([
+    'horizon snapshot' => ['horizon:snapshot', 'Horizon metrics snapshot'],
+    'backup monitor' => ['backup:monitor', 'Backup health check'],
+]);
+
+it('tells in plain words when a task run now could not finish, without its exit code', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $monitoredScheduledTask = monitoredScheduledTask('horizon:snapshot');
+    Artisan::shouldReceive('call')->once()->with('horizon:snapshot')->andReturn(1);
+
+    Livewire::test(ScheduledTasks::class)
+        ->__call('callAction', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
+
+    Notification::assertNotified(
+        Notification::make()
+            ->title('Horizon metrics snapshot could not finish.')
+            ->body('Open its history to see what went wrong.')
+            ->danger(),
+    );
+});
+
+it('hides run now from a monitoring reader and on the tasks that change data', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoredScheduledTask = monitoredScheduledTask('horizon:snapshot');
+
+    Livewire::test(ScheduledTasks::class)
+        ->__call('assertActionHidden', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
+
+    $tasksThatChangeData = array_map(
+        monitoredScheduledTask(...),
+        ['activity-log:purge', 'database-backup', 'monitoring-history-prune', 'trusted-devices:purge'],
+    );
+
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $testable = Livewire::test(ScheduledTasks::class);
+    $testable->__call('assertActionVisible', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
+
+    foreach ($tasksThatChangeData as $taskThatChangeData) {
+        $testable->__call('assertActionHidden', [TestAction::make('runNow')->table($taskThatChangeData)]);
+    }
+});

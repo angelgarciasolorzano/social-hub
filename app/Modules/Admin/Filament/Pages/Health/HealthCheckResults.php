@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Admin\Filament\Pages\Monitoring;
+namespace App\Modules\Admin\Filament\Pages\Health;
 
 use App\Support\Translation\TranslatedText;
 use Illuminate\Support\Facades\Lang;
@@ -13,9 +13,10 @@ use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResult;
 use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResults;
 
 /**
- * The Health page of the laravel-health plugin, with the name of each check in the panel's language.
- * `health:check` stores the checks' labels in the language it runs in, so they are replaced when
- * shown, by the check's name, with `admin/monitoring.health.checks.*`; an unknown check keeps its label.
+ * The Health page of the laravel-health plugin, in the panel's language. `health:check` stores the checks'
+ * labels, summaries and messages in English, so they are replaced when shown: the label by the check's name
+ * with `admin/monitoring.health.checks.*`, and the fixed summaries and messages with `summaries.*` and
+ * `messages.*`, keyed by the stored text. A text with numbers or names in it, or with no translation, stays.
  */
 class HealthCheckResults extends PluginHealthCheckResults
 {
@@ -31,6 +32,8 @@ class HealthCheckResults extends PluginHealthCheckResults
         if ($checkResults instanceof StoredCheckResults) {
             $checkResults->storedCheckResults->each(static function (StoredCheckResult $storedCheckResult): void {
                 $storedCheckResult->label = self::checkLabel($storedCheckResult);
+                $storedCheckResult->shortSummary = self::translatedText('summaries', $storedCheckResult->shortSummary);
+                $storedCheckResult->notificationMessage = self::translatedText('messages', $storedCheckResult->notificationMessage ?? '');
             });
         }
 
@@ -47,5 +50,24 @@ class HealthCheckResults extends PluginHealthCheckResults
         return Lang::has($translationKey)
             ? TranslatedText::of($translationKey)
             : $storedCheckResult->label;
+    }
+
+    /**
+     * The panel's translation of a fixed summary or message the package stores in English, keyed by the text as
+     * `Str::slug($text, '_')` (`Not running` is `not_running`), or the stored text when it has none.
+     *
+     * @param  'summaries'|'messages'  $group
+     */
+    public static function translatedText(string $group, string $storedText): string
+    {
+        if ($storedText === '') {
+            return $storedText;
+        }
+
+        $translationKey = "admin/monitoring.health.{$group}.".Str::slug($storedText, '_');
+
+        return Lang::has($translationKey)
+            ? TranslatedText::of($translationKey)
+            : $storedText;
     }
 }

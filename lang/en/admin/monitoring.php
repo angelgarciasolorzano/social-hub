@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Texts of the monitoring pages of the admin panel: the health page of the laravel-health plugin and
- * the scheduled tasks page with its table, statuses and empty state.
+ * Texts of the monitoring pages of the admin panel: the health page of the laravel-health plugin, with the
+ * fixed summaries and messages the checks store in English (keyed by `Str::slug($text, '_')`), and
+ * the scheduled tasks page with its overview cards, table, statuses, run history, "run now" action and
+ * empty state.
  */
 return [
     'navigation_group' => 'Administration',
@@ -22,6 +24,53 @@ return [
             'used_disk_space' => 'Disk space',
             'debug_mode' => 'Debug mode',
             'environment' => 'Environment',
+            'backups' => 'Backups',
+            'redis_memory_usage' => 'Redis memory',
+            'database_size' => 'Database size',
+            'database_table_size' => 'Table sizes',
+            'optimized_app' => 'Optimized app',
+            'scheduled_tasks' => 'Scheduled tasks',
+        ],
+        'summaries' => [
+            'ok' => 'Ok',
+            'failed' => 'Failed',
+            'warning' => 'Warning',
+            'crashed' => 'Crashed',
+            'skipped' => 'Skipped',
+            'running' => 'Running',
+            'paused' => 'Paused',
+            'not_running' => 'Not running',
+            'connected' => 'Connected',
+            'not_configured' => 'Not configured',
+            'unexpected_response' => 'Unexpected response',
+            'unauthorized' => 'Unauthorized',
+            'unreachable' => 'Unreachable',
+            'needs_attention' => 'Needs attention',
+            'table_sizes_are_ok' => 'Table sizes are ok',
+            'true' => 'On',
+            'false' => 'Off',
+        ],
+        'messages' => [
+            'the_schedule_did_not_run_yet' => 'The schedule did not run yet.',
+            'no_backups_found' => 'No backups found.',
+            'not_enough_backups_found' => 'Not enough backups found.',
+            'too_many_backups_found' => 'Too many backups found.',
+            'the_youngest_backup_was_too_old' => 'The latest backup is too old.',
+            'the_oldest_backup_was_too_young' => 'The oldest backup is too recent.',
+            'backups_are_not_large_enough' => 'The backups are smaller than expected.',
+            'configs_are_not_cached' => 'The configuration is not cached.',
+            'routes_are_not_cached' => 'The routes are not cached.',
+            'the_events_are_not_cached' => 'The events are not cached.',
+            'horizon_is_not_running' => 'Horizon is not running.',
+            'horizon_is_running_but_the_status_is_paused' => 'Horizon is running, but it is paused.',
+            'horizon_does_not_seem_to_be_installed_correctly' => 'Horizon does not seem to be installed correctly.',
+            'could_not_set_or_retrieve_an_application_cache_value' => 'Could not write or read a value in the application cache.',
+            'redis_returned_a_falsy_response_when_try_to_connection_to_it' => 'Redis returned an empty response to the connection.',
+            'queue_jobs_running_failed_check_meta_for_more_information' => 'The queue test jobs did not run in time.',
+            'the_reverb_server_did_not_return_a_channel_listing' => 'The Reverb server did not return a channel listing.',
+            'the_reverb_server_did_not_return_a_valid_channel_listing' => 'The Reverb server did not return a valid channel listing.',
+            'could_not_reach_the_reverb_server' => 'Could not reach the Reverb server.',
+            'an_exception_occurred_when_checking_the_reverb_server' => 'An error occurred while checking the Reverb server.',
         ],
     ],
 
@@ -38,6 +87,8 @@ return [
             'last_finished_at' => 'Last finish',
             'last_failed_at' => 'Last failure',
             'status' => 'Status',
+            'next_run_at' => 'Next run',
+            'duration' => 'Duration',
         ],
         'tasks' => [
             'activity_log_purge' => 'Activity log cleanup',
@@ -64,6 +115,71 @@ return [
             'failed' => 'Failed',
             'running' => 'Running',
             'never_ran' => 'Never ran',
+            'late' => 'Late',
+            'skipped' => 'Skipped',
+        ],
+        'never_scheduled' => 'Not scheduled',
+        'duration_seconds' => ':seconds s',
+        'duration_minutes' => ':minutes min :seconds s',
+        'filters' => [
+            'status' => 'Status',
+        ],
+        'overview' => [
+            'heading' => 'Overview',
+            'description' => 'How the scheduled tasks ran in the last days.',
+            'trend' => 'Trend of the last 7 days',
+            'monitored' => [
+                'title' => 'Monitored tasks',
+                'caption' => 'Registered with schedule-monitor:sync',
+                'never_ran' => '{0} All have run at least once|{1} :count has never run|[2,*] :count have never run',
+            ],
+            'runs' => [
+                'title' => 'Runs',
+                'caption' => 'In the last 24 hours',
+            ],
+            'failures' => [
+                'title' => 'Failures',
+                'caption' => 'In the last 7 days',
+                'none' => 'No failures',
+                'some' => '{1} :count task failed|[2,*] :count tasks failed',
+            ],
+            'late' => [
+                'title' => 'Late',
+                'caption' => 'Missed their last run',
+                'none' => 'All on time',
+                'some' => 'Review the tasks marked as late',
+            ],
+            'next' => [
+                'title' => 'Next task',
+                'none' => 'No upcoming task',
+            ],
+        ],
+        'history' => [
+            'action' => 'View history',
+            'heading' => 'History of :task',
+            'description' => 'The last :count runs, newest first.',
+            'empty' => 'This task has not run yet.',
+            'results' => [
+                'starting' => 'Running',
+                'finished' => 'Finished',
+                'failed' => 'Failed',
+                'skipped' => 'Skipped',
+            ],
+            'duration' => 'Duration',
+            'memory' => 'Memory',
+            'exit_code' => 'Exit code',
+            'error' => 'Error',
+            'manual' => 'Manual run',
+        ],
+        'run_now' => [
+            'action' => 'Run now',
+            'confirmation_heading' => 'Run :task now?',
+            'confirmation_description' => 'The task runs right away, outside its schedule. It does not change its next run.',
+            'confirm' => 'Run',
+            'succeeded' => ':task ran successfully.',
+            'failed' => ':task could not finish.',
+            'failed_body' => 'Open its history to see what went wrong.',
+            'not_allowed' => 'This task cannot be run from the panel.',
         ],
         'empty_state' => [
             'heading' => 'No monitored scheduled tasks',

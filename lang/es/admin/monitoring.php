@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Texts of the monitoring pages of the admin panel: the health page of the laravel-health plugin and
- * the scheduled tasks page with its table, statuses and empty state.
+ * Texts of the monitoring pages of the admin panel: the health page of the laravel-health plugin, with the
+ * fixed summaries and messages the checks store in English (keyed by `Str::slug($text, '_')`), and
+ * the scheduled tasks page with its overview cards, table, statuses, run history, "run now" action and
+ * empty state.
  */
 return [
     'navigation_group' => 'Administración',
@@ -22,6 +24,53 @@ return [
             'used_disk_space' => 'Espacio en disco',
             'debug_mode' => 'Modo debug',
             'environment' => 'Entorno',
+            'backups' => 'Respaldos',
+            'redis_memory_usage' => 'Memoria de Redis',
+            'database_size' => 'Tamaño de la base de datos',
+            'database_table_size' => 'Tamaño de las tablas',
+            'optimized_app' => 'Aplicación optimizada',
+            'scheduled_tasks' => 'Tareas programadas',
+        ],
+        'summaries' => [
+            'ok' => 'Correcto',
+            'failed' => 'Con fallos',
+            'warning' => 'Advertencia',
+            'crashed' => 'Error al revisar',
+            'skipped' => 'Omitido',
+            'running' => 'En ejecución',
+            'paused' => 'En pausa',
+            'not_running' => 'Detenido',
+            'connected' => 'Conectado',
+            'not_configured' => 'Sin configurar',
+            'unexpected_response' => 'Respuesta inesperada',
+            'unauthorized' => 'No autorizado',
+            'unreachable' => 'Inaccesible',
+            'needs_attention' => 'Requiere atención',
+            'table_sizes_are_ok' => 'Tablas dentro del límite',
+            'true' => 'Activado',
+            'false' => 'Desactivado',
+        ],
+        'messages' => [
+            'the_schedule_did_not_run_yet' => 'El programador de tareas todavía no se ha ejecutado.',
+            'no_backups_found' => 'No se encontraron respaldos.',
+            'not_enough_backups_found' => 'No hay suficientes respaldos.',
+            'too_many_backups_found' => 'Hay más respaldos de los esperados.',
+            'the_youngest_backup_was_too_old' => 'El respaldo más reciente es demasiado antiguo.',
+            'the_oldest_backup_was_too_young' => 'El respaldo más antiguo es demasiado reciente.',
+            'backups_are_not_large_enough' => 'Los respaldos son más pequeños de lo esperado.',
+            'configs_are_not_cached' => 'La configuración no está en caché.',
+            'routes_are_not_cached' => 'Las rutas no están en caché.',
+            'the_events_are_not_cached' => 'Los eventos no están en caché.',
+            'horizon_is_not_running' => 'Horizon no se está ejecutando.',
+            'horizon_is_running_but_the_status_is_paused' => 'Horizon se está ejecutando, pero está en pausa.',
+            'horizon_does_not_seem_to_be_installed_correctly' => 'Horizon no parece estar bien instalado.',
+            'could_not_set_or_retrieve_an_application_cache_value' => 'No se pudo escribir ni leer un valor en la caché de la aplicación.',
+            'redis_returned_a_falsy_response_when_try_to_connection_to_it' => 'Redis devolvió una respuesta vacía al conectarse.',
+            'queue_jobs_running_failed_check_meta_for_more_information' => 'Los trabajos de prueba de la cola no se ejecutaron a tiempo.',
+            'the_reverb_server_did_not_return_a_channel_listing' => 'El servidor de Reverb no devolvió la lista de canales.',
+            'the_reverb_server_did_not_return_a_valid_channel_listing' => 'El servidor de Reverb no devolvió una lista de canales válida.',
+            'could_not_reach_the_reverb_server' => 'No se pudo conectar con el servidor de Reverb.',
+            'an_exception_occurred_when_checking_the_reverb_server' => 'Ocurrió un error al revisar el servidor de Reverb.',
         ],
     ],
 
@@ -38,6 +87,8 @@ return [
             'last_finished_at' => 'Último fin',
             'last_failed_at' => 'Último fallo',
             'status' => 'Estado',
+            'next_run_at' => 'Próxima ejecución',
+            'duration' => 'Duración',
         ],
         'tasks' => [
             'activity_log_purge' => 'Limpieza del registro de actividad',
@@ -64,6 +115,71 @@ return [
             'failed' => 'Fallida',
             'running' => 'En ejecución',
             'never_ran' => 'Sin ejecuciones',
+            'late' => 'Atrasada',
+            'skipped' => 'Omitida',
+        ],
+        'never_scheduled' => 'Sin programar',
+        'duration_seconds' => ':seconds s',
+        'duration_minutes' => ':minutes min :seconds s',
+        'filters' => [
+            'status' => 'Estado',
+        ],
+        'overview' => [
+            'heading' => 'Resumen',
+            'description' => 'Cómo se ejecutaron las tareas programadas en los últimos días.',
+            'trend' => 'Tendencia de los últimos 7 días',
+            'monitored' => [
+                'title' => 'Tareas monitoreadas',
+                'caption' => 'Registradas con schedule-monitor:sync',
+                'never_ran' => '{0} Todas se ejecutaron al menos una vez|{1} :count nunca se ejecutó|[2,*] :count nunca se ejecutaron',
+            ],
+            'runs' => [
+                'title' => 'Ejecuciones',
+                'caption' => 'En las últimas 24 horas',
+            ],
+            'failures' => [
+                'title' => 'Fallos',
+                'caption' => 'En los últimos 7 días',
+                'none' => 'Sin fallos',
+                'some' => '{1} :count tarea falló|[2,*] :count tareas fallaron',
+            ],
+            'late' => [
+                'title' => 'Atrasadas',
+                'caption' => 'No se ejecutaron a su hora',
+                'none' => 'Todas a tiempo',
+                'some' => 'Revisa las tareas marcadas como atrasadas',
+            ],
+            'next' => [
+                'title' => 'Próxima tarea',
+                'none' => 'No hay tareas próximas',
+            ],
+        ],
+        'history' => [
+            'action' => 'Ver historial',
+            'heading' => 'Historial de :task',
+            'description' => 'Las últimas :count ejecuciones, de la más reciente a la más antigua.',
+            'empty' => 'Esta tarea todavía no se ha ejecutado.',
+            'results' => [
+                'starting' => 'En curso',
+                'finished' => 'Terminada',
+                'failed' => 'Fallida',
+                'skipped' => 'Omitida',
+            ],
+            'duration' => 'Duración',
+            'memory' => 'Memoria',
+            'exit_code' => 'Código de salida',
+            'error' => 'Error',
+            'manual' => 'Ejecución manual',
+        ],
+        'run_now' => [
+            'action' => 'Ejecutar ahora',
+            'confirmation_heading' => '¿Ejecutar :task ahora?',
+            'confirmation_description' => 'La tarea se ejecuta en este momento, fuera de su horario. Su próxima ejecución no cambia.',
+            'confirm' => 'Ejecutar',
+            'succeeded' => ':task se ejecutó correctamente.',
+            'failed' => ':task no pudo terminar.',
+            'failed_body' => 'Abre su historial para ver qué salió mal.',
+            'not_allowed' => 'Esta tarea no se puede ejecutar desde el panel.',
         ],
         'empty_state' => [
             'heading' => 'No hay tareas programadas monitoreadas',

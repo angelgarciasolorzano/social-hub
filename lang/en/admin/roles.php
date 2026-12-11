@@ -59,7 +59,7 @@ return [
             ],
             'admin_monitoring_operator' => [
                 'label' => 'Monitoring operator',
-                'description' => 'View the health checks and the scheduled tasks, and run the checks on demand.',
+                'description' => 'View the health checks and the scheduled tasks, run the checks on demand and run the safe scheduled tasks now.',
             ],
             'admin_announcements_manager' => [
                 'label' => 'Announcements manager',
@@ -149,8 +149,8 @@ return [
                 'description' => 'Open the health and scheduled tasks pages.',
             ],
             'admin_monitoring_run_checks' => [
-                'label' => 'Run health checks',
-                'description' => 'Run every health check from the panel instead of waiting for the next scheduled run.',
+                'label' => 'Run health checks and safe tasks',
+                'description' => 'Run every health check, and the scheduled tasks that change no data, from the panel instead of waiting for their next scheduled run.',
             ],
             'admin_announcements_view_any' => [
                 'label' => 'List announcements',

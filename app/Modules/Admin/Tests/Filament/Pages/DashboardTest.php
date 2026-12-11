@@ -15,6 +15,7 @@ use App\Modules\Admin\Filament\Widgets\RecentActivityTable;
 use App\Modules\Admin\Filament\Widgets\RegistrationsChart;
 use App\Modules\Admin\Filament\Widgets\RegistrationSummaryWidget;
 use App\Modules\Admin\Filament\Widgets\RunningAnnouncementsTable;
+use App\Modules\Admin\Filament\Widgets\SystemHealthWidget;
 use App\Modules\Admin\Services\DashboardBackupSummaryCache;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\RegistrationDashboardTestData;
@@ -42,6 +43,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\Health\Models\HealthCheckResultHistoryItem;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Tests\TestCase;
 
 /**
@@ -148,6 +151,28 @@ function seedDashboardRows(int $count): void
         $suspendedUser = createUser();
         $suspendedUser->forceFill(['status' => AccountStatus::Suspended])->save();
         AccountStatusChangeFactory::new()->suspended()->for($suspendedUser)->createOne();
+
+        $monitoredScheduledTask = new MonitoredScheduledTask;
+        $monitoredScheduledTask->forceFill([
+            'name' => 'dashboard:task-'.$count.'-'.$position,
+            'type' => 'command',
+            'cron_expression' => '0 3 * * *',
+            'grace_time_in_minutes' => 5,
+            'last_started_at' => now()->subDays($position % 3),
+            'last_finished_at' => now()->subDays($position % 3)->addMinute(),
+        ])->save();
+
+        $healthCheckResultHistoryItem = new HealthCheckResultHistoryItem;
+        $healthCheckResultHistoryItem->forceFill([
+            'check_name' => 'DashboardCheck'.$position,
+            'check_label' => 'Dashboard check '.$position,
+            'status' => ['ok', 'warning', 'failed'][$position % 3],
+            'notification_message' => '',
+            'short_summary' => '',
+            'meta' => [],
+            'ended_at' => now(),
+            'batch' => 'dashboard-run-'.$count,
+        ])->save();
     }
 }
 
@@ -217,7 +242,7 @@ it('lays the full-width rows out first and the main and side columns under them 
         ],
         [
             'span' => ['default' => 'full', 'xl' => 1],
-            'widgets' => [AccountStatusChart::class, NeedsAttentionWidget::class, FriendshipsOverviewWidget::class],
+            'widgets' => [AccountStatusChart::class, NeedsAttentionWidget::class, SystemHealthWidget::class, FriendshipsOverviewWidget::class],
         ],
     ])
         ->and(array_values(array_unique(visibleDashboardWidgets(), SORT_REGULAR)))->toBe(['full']);
@@ -250,6 +275,39 @@ it('gives the side column the whole width to an administrator who sees no main w
             'widgets' => [FriendshipsOverviewWidget::class],
         ],
     ]);
+});
+
+it('gives the side column the whole width to a monitoring reader, who sees what needs attention and the system health', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    expect(dashboardLayout())->toBe([
+        [
+            'span' => ['default' => 'full', 'xl' => 'full'],
+            'widgets' => [NeedsAttentionWidget::class, SystemHealthWidget::class],
+        ],
+    ]);
+});
+
+it('runs no health or scheduled task query for an administrator without admin.monitoring.view', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    actingAsFullDashboardAdministrator($testCase)->revokePermissionTo(AdminPermission::AdminMonitoringView->value);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $testCase->get(Dashboard::getUrl(panel: 'admin'))->assertOk();
+    $visibleWidgets = visibleDashboardWidgets();
+    DB::disableQueryLog();
+
+    $monitoringQueries = array_filter(
+        array_column(DB::getQueryLog(), 'query'),
+        static fn (string $query): bool => str_contains($query, 'health_check_result_history_items')
+            || str_contains($query, 'monitored_scheduled_task'),
+    );
+
+    expect($visibleWidgets)->not->toHaveKey(SystemHealthWidget::class)
+        ->and($monitoringQueries)
+        ->toBeEmpty();
 });
 
 it('no longer registers the widgets the redesign replaced', function (): void {

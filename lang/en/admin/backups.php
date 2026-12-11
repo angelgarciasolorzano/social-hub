@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Texts of the Backups page of the admin panel: the page, its actions, table, destination and
- * retention details, summary widget and download errors.
+ * retention details, summary widget, download errors and the backup problem mails.
  */
 return [
     'page' => [
@@ -117,5 +117,15 @@ return [
             'sizes_unavailable' => 'One or more archive sizes are unavailable',
             'none' => 'No backups stored',
         ],
+    ],
+
+    'notifications' => [
+        'greeting' => 'Backup problem',
+        'unreachable' => 'The backup storage could not be reached. Check the backups disk and its credentials.',
+        'details_logged' => 'The technical details are in the application log.',
+        'action' => 'Open backups',
+        'salutation' => 'Regards,',
+        'subcopy' => 'If the ":action" button does not work, copy and paste this address into your browser:',
+        'rights' => 'All rights reserved.',
     ],
 ];

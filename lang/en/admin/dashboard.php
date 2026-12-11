@@ -158,6 +158,45 @@ return [
             'unavailable' => 'The backup status could not be loaded',
             'action' => 'Open backups',
         ],
+        'health_checks' => [
+            'heading' => 'Health checks',
+            'failed' => '{1} :count check failed|[2,*] :count checks failed',
+            'warning' => '{1} :count check has a warning|[2,*] :count checks have a warning',
+            'action' => 'Open health',
+        ],
+        'scheduled_tasks' => [
+            'heading' => 'Scheduled tasks',
+            'late' => '{1} :count task is late|[2,*] :count tasks are late',
+            'failed' => '{1} :count task failed on its last run|[2,*] :count tasks failed on their last run',
+            'action' => 'Open scheduled tasks',
+        ],
+    ],
+
+    'system_health' => [
+        'heading' => 'System health',
+        'description' => 'The latest result of the health checks and the scheduled tasks.',
+        'empty_heading' => 'No health results yet',
+        'empty_description' => 'Results appear here after the first health check run.',
+        'last_checked' => 'Last checked :time',
+        'statuses' => [
+            'ok' => 'Healthy',
+            'warning' => 'Warning',
+            'failed' => 'Failed',
+        ],
+        'overall' => [
+            'ok' => 'All systems healthy',
+            'warning' => 'Some checks have warnings',
+            'failed' => 'Some checks failed',
+        ],
+        'scheduled_tasks' => [
+            'label' => 'Scheduled tasks',
+            'healthy' => 'All tasks on time',
+            'problems' => '{1} :count task needs attention|[2,*] :count tasks need attention',
+        ],
+        'actions' => [
+            'health' => 'Open health',
+            'scheduled_tasks' => 'Open scheduled tasks',
+        ],
     ],
 
     'running_announcements' => [

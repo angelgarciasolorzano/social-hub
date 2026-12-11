@@ -328,12 +328,12 @@ it('counts the friends each person shares with the viewer', function (): void {
     $requester = friendsPageUserNamed('Bruno');
     createFriendRequest($requester, $user);
 
-    $sharedWithBoth = createUser();
+    $sharedWithBoth = friendsPageUserNamed('Carla');
     createFriendship($user, $sharedWithBoth);
     createFriendship($sharedWithBoth, $friend);
     createFriendship($requester, $sharedWithBoth);
 
-    $sharedWithFriend = createUser();
+    $sharedWithFriend = friendsPageUserNamed('Diego');
     createFriendship($sharedWithFriend, $user);
     createFriendship($friend, $sharedWithFriend);
     createFriendRequest($requester, $sharedWithFriend);

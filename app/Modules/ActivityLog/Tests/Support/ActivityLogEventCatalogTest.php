@@ -14,6 +14,7 @@ it('finds the cataloged event behind a stored event value', function (): void {
     expect(ActivityLogEventCatalog::find('auth.password_updated'))->toBe(ActivityLogAuthEvent::PasswordUpdated)
         ->and(ActivityLogEventCatalog::find('admin.backup_created'))->toBe(ActivityLogAdminEvent::BackupCreated)
         ->and(ActivityLogEventCatalog::find('admin.backup_downloaded'))->toBe(ActivityLogAdminEvent::BackupDownloaded)
+        ->and(ActivityLogEventCatalog::find('admin.scheduled_task_run_manually'))->toBe(ActivityLogAdminEvent::ScheduledTaskRunManually)
         ->and(ActivityLogEventCatalog::find('legacy.unknown'))->toBeNull();
 });
 
@@ -22,6 +23,7 @@ it('labels a stored event with its readable name', function (): void {
         ->and(ActivityLogEventCatalog::label('admin.role_permission_granted'))->toBe('Role Permission Granted')
         ->and(ActivityLogEventCatalog::label('admin.backup_created'))->toBe('Backup Created')
         ->and(ActivityLogEventCatalog::label('admin.backup_downloaded'))->toBe('Backup Downloaded')
+        ->and(ActivityLogEventCatalog::label('admin.scheduled_task_run_manually'))->toBe('Scheduled Task Run Manually')
         ->and(ActivityLogEventCatalog::label(ActivityLogLikeEvent::Added->value))->toBe('Like Added')
         ->and(ActivityLogEventCatalog::label(ActivityLogTrustedDeviceEvent::Created->value))->toBe('Trusted Device Added')
         ->and(ActivityLogEventCatalog::label(ActivityLogTrustedDeviceEvent::Renamed->value))->toBe('Trusted Device Renamed')
@@ -69,6 +71,7 @@ it('labels events and logs in Spanish', function (): void {
         ->and(ActivityLogEventCatalog::logOptions())->toHaveKey('admin', 'Administración')
         ->and($eventOptions['Autenticación']['auth.login'])->toBe('Inicio de sesión')
         ->and($eventOptions['Administración']['admin.backup_created'])->toBe('Respaldo creado')
+        ->and($eventOptions['Administración']['admin.scheduled_task_run_manually'])->toBe('Tarea programada ejecutada manualmente')
         ->and(ActivityLogEventCatalog::label('legacy.unknown'))->toBe('legacy.unknown');
 });
 

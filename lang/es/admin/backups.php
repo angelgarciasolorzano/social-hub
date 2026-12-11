@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Texts of the Backups page of the admin panel: the page, its actions, table, destination and
- * retention details, summary widget and download errors.
+ * retention details, summary widget, download errors and the backup problem mails.
  */
 return [
     'page' => [
@@ -117,5 +117,15 @@ return [
             'sizes_unavailable' => 'No se conoce el tamaño de uno o más archivos',
             'none' => 'No hay respaldos guardados',
         ],
+    ],
+
+    'notifications' => [
+        'greeting' => 'Problema con los respaldos',
+        'unreachable' => 'No se pudo acceder al almacenamiento de los respaldos. Revisa el disco de respaldos y sus credenciales.',
+        'details_logged' => 'El detalle técnico está en el registro de la aplicación.',
+        'action' => 'Abrir respaldos',
+        'salutation' => 'Saludos,',
+        'subcopy' => 'Si el botón «:action» no funciona, copia y pega esta dirección en tu navegador:',
+        'rights' => 'Todos los derechos reservados.',
     ],
 ];

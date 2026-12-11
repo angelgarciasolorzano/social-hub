@@ -1,0 +1,228 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Admin\Services\ScheduledTaskMonitor;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
+
+beforeEach(function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 04:00:00', 'UTC'));
+});
+
+/**
+ * Register a monitored task, by default a daily task at 03:30 registered a week ago.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function monitoredTask(array $attributes = []): MonitoredScheduledTask
+{
+    $monitoredScheduledTask = new MonitoredScheduledTask;
+    $monitoredScheduledTask->forceFill([
+        'name' => 'activity-log:purge',
+        'type' => 'command',
+        'cron_expression' => '30 3 * * *',
+        'grace_time_in_minutes' => 5,
+        'created_at' => now()->subWeek(),
+        ...$attributes,
+    ])->save();
+
+    return $monitoredScheduledTask;
+}
+
+/**
+ * Record a log item of the task at the given time.
+ *
+ * @param  array<string, mixed>  $meta
+ */
+function monitoredTaskLogItem(MonitoredScheduledTask $monitoredScheduledTask, string $type, string $createdAt, array $meta = []): MonitoredScheduledTaskLogItem
+{
+    return MonitoredScheduledTaskLogItem::query()->create([
+        'monitored_scheduled_task_id' => $monitoredScheduledTask->id,
+        'type' => $type,
+        'meta' => $meta,
+        'created_at' => CarbonImmutable::parse($createdAt, 'UTC'),
+    ]);
+}
+
+function scheduledTaskMonitor(): ScheduledTaskMonitor
+{
+    return resolve(ScheduledTaskMonitor::class);
+}
+
+it('marks a task as late once its due run and grace time are over without a start', function (): void {
+    $monitoredScheduledTask = monitoredTask([
+        'last_started_at' => now()->subDay()->setTime(3, 30),
+        'last_finished_at' => now()->subDay()->setTime(3, 30, 5),
+    ]);
+
+    expect(scheduledTaskMonitor()->isLate($monitoredScheduledTask))->toBeTrue()
+        ->and(scheduledTaskMonitor()->status($monitoredScheduledTask))->toBe(ScheduledTaskMonitor::STATUS_LATE);
+});
+
+it('keeps the previous status of a task while its due run is within the grace time', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 03:33:00', 'UTC'));
+
+    $monitoredScheduledTask = monitoredTask([
+        'last_started_at' => now()->subDay()->setTime(3, 30),
+        'last_finished_at' => now()->subDay()->setTime(3, 30, 5),
+    ]);
+
+    expect(scheduledTaskMonitor()->isLate($monitoredScheduledTask))->toBeFalse()
+        ->and(scheduledTaskMonitor()->status($monitoredScheduledTask))->toBe(ScheduledTaskMonitor::STATUS_FINISHED);
+});
+
+it('does not mark as late a task registered after its last due run', function (): void {
+    $monitoredScheduledTask = monitoredTask(['created_at' => now()->subMinutes(10)]);
+
+    expect(scheduledTaskMonitor()->isLate($monitoredScheduledTask))->toBeFalse()
+        ->and(scheduledTaskMonitor()->status($monitoredScheduledTask))->toBe(ScheduledTaskMonitor::STATUS_NEVER_RAN);
+});
+
+it('marks as late a task that never ran although it was due after it was registered', function (): void {
+    expect(scheduledTaskMonitor()->status(monitoredTask()))->toBe(ScheduledTaskMonitor::STATUS_LATE);
+});
+
+it('does not mark as late a task the scheduler skipped at its due run', function (): void {
+    $monitoredScheduledTask = monitoredTask([
+        'last_started_at' => now()->subDays(2)->setTime(3, 30),
+        'last_finished_at' => now()->subDays(2)->setTime(3, 30, 5),
+        'last_skipped_at' => now()->setTime(3, 30),
+    ]);
+
+    expect(scheduledTaskMonitor()->status($monitoredScheduledTask))->toBe(ScheduledTaskMonitor::STATUS_SKIPPED);
+});
+
+it('works out the status from the last start and the last result', function (array $times, string $expectedStatus): void {
+    $attributes = [];
+
+    foreach ($times as $column => $time) {
+        if (\is_string($time)) {
+            $attributes[(string) $column] = CarbonImmutable::parse($time, 'UTC');
+        }
+    }
+
+    $monitoredScheduledTask = monitoredTask($attributes);
+
+    expect(scheduledTaskMonitor()->status($monitoredScheduledTask))->toBe($expectedStatus);
+})->with([
+    'running' => [['last_started_at' => '2026-12-10 03:59:00', 'last_finished_at' => '2026-12-10 03:30:05'], ScheduledTaskMonitor::STATUS_RUNNING],
+    'failed' => [['last_started_at' => '2026-12-10 03:30:00', 'last_failed_at' => '2026-12-10 03:30:02'], ScheduledTaskMonitor::STATUS_FAILED],
+    'finished after a failure' => [['last_started_at' => '2026-12-10 03:30:00', 'last_failed_at' => '2026-12-09 03:30:02', 'last_finished_at' => '2026-12-10 03:30:04'], ScheduledTaskMonitor::STATUS_FINISHED],
+]);
+
+it('works out the next and the last due run in the application time', function (): void {
+    $monitoredScheduledTask = monitoredTask();
+
+    expect(scheduledTaskMonitor()->nextRunAt($monitoredScheduledTask)?->toDateTimeString())->toBe('2026-12-11 03:30:00')
+        ->and(scheduledTaskMonitor()->previousDueAt($monitoredScheduledTask)?->toDateTimeString())->toBe('2026-12-10 03:30:00');
+});
+
+it('leaves out the due runs of a task with an invalid cron expression', function (): void {
+    $monitoredScheduledTask = monitoredTask(['cron_expression' => 'not a cron expression']);
+
+    expect(scheduledTaskMonitor()->nextRunAt($monitoredScheduledTask))->toBeNull()
+        ->and(scheduledTaskMonitor()->isLate($monitoredScheduledTask))->toBeFalse();
+});
+
+it('reads the duration of the last finished run of each task', function (): void {
+    $monitoredScheduledTask = monitoredTask();
+    $snapshot = monitoredTask(['name' => 'horizon:snapshot', 'cron_expression' => '*/5 * * * *']);
+    $neverFinished = monitoredTask(['name' => 'backup:monitor']);
+    monitoredTaskLogItem($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, '2026-12-09 03:30:05', ['runtime' => 4.2]);
+    monitoredTaskLogItem($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, '2026-12-10 03:30:02', ['runtime' => 1.5]);
+    monitoredTaskLogItem($snapshot, MonitoredScheduledTaskLogItem::TYPE_FINISHED, '2026-12-10 03:55:01', ['runtime' => 0.3]);
+
+    expect(scheduledTaskMonitor()->lastRuntimesInSeconds([$monitoredScheduledTask, $snapshot, $neverFinished]))
+        ->toBe([$monitoredScheduledTask->id => 1.5, $snapshot->id => 0.3])
+        ->and(scheduledTaskMonitor()->lastRuntimeInSeconds($neverFinished))->toBeNull();
+});
+
+it('lists the recent runs with the run in progress first and without the starts of ended runs', function (): void {
+    $monitoredScheduledTask = monitoredTask();
+    $otherTask = monitoredTask(['name' => 'backup:monitor']);
+    monitoredTaskLogItem($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_STARTING, '2026-12-09 03:30:00');
+    $monitoredScheduledTaskLogItem = monitoredTaskLogItem($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, '2026-12-09 03:30:05');
+    monitoredTaskLogItem($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_STARTING, '2026-12-10 03:30:00');
+    $failed = monitoredTaskLogItem($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, '2026-12-10 03:30:02');
+    $running = monitoredTaskLogItem($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_STARTING, '2026-12-10 03:59:00');
+    monitoredTaskLogItem($otherTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, '2026-12-10 03:59:30');
+
+    expect(scheduledTaskMonitor()->recentRuns($monitoredScheduledTask)->modelKeys())
+        ->toBe([$running->id, $failed->id, $monitoredScheduledTaskLogItem->id])
+        ->and(scheduledTaskMonitor()->recentRuns($monitoredScheduledTask, 1)->modelKeys())->toBe([$running->id]);
+});
+
+it('only lets the panel run the tasks that change no data', function (string $name, bool $expectedSafe): void {
+    expect(scheduledTaskMonitor()->isSafeToRun(monitoredTask(['name' => $name])))->toBe($expectedSafe);
+})->with([
+    'horizon snapshot' => ['horizon:snapshot', true],
+    'backup monitor' => ['backup:monitor', true],
+    'activity log purge' => ['activity-log:purge', false],
+    'database backup' => ['database-backup', false],
+]);
+
+it('sums up the runs, failures, late tasks and the next task', function (): void {
+    $monitoredScheduledTask = monitoredTask([
+        'last_started_at' => now()->subDay()->setTime(3, 30),
+        'last_finished_at' => now()->subDay()->setTime(3, 30, 5),
+    ]);
+    $snapshot = monitoredTask([
+        'name' => 'horizon:snapshot',
+        'cron_expression' => '*/5 * * * *',
+        'last_started_at' => now()->setTime(4, 0),
+        'last_finished_at' => now()->setTime(4, 0, 1),
+    ]);
+    monitoredTask(['name' => 'backup:monitor', 'cron_expression' => '30 4 * * *', 'created_at' => now()->subMinutes(10)]);
+    monitoredTaskLogItem($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, '2026-12-09 03:30:05');
+    monitoredTaskLogItem($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, '2026-12-05 03:30:05');
+    monitoredTaskLogItem($snapshot, MonitoredScheduledTaskLogItem::TYPE_FINISHED, '2026-12-10 03:55:01');
+    monitoredTaskLogItem($snapshot, MonitoredScheduledTaskLogItem::TYPE_FAILED, '2026-12-10 03:50:01');
+    monitoredTaskLogItem($snapshot, MonitoredScheduledTaskLogItem::TYPE_STARTING, '2026-12-10 03:55:00');
+    monitoredTaskLogItem($snapshot, MonitoredScheduledTaskLogItem::TYPE_FAILED, '2026-11-20 03:50:01');
+
+    $summary = scheduledTaskMonitor()->summary();
+
+    expect($summary->monitoredCount)->toBe(3)
+        ->and($summary->neverRanCount)->toBe(1)
+        ->and($summary->runsInLastDay)->toBe(2)
+        ->and($summary->runsTrend)->toBe([0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 2.0])
+        ->and($summary->failuresInLastWeek)->toBe(2)
+        ->and($summary->failedTaskCount)->toBe(2)
+        ->and($summary->failuresTrend)->toBe([0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+        ->and($summary->lateCount)->toBe(1)
+        ->and($summary->nextTaskName)->toBe('horizon:snapshot')
+        ->and($summary->nextRunAt)->toBe('2026-12-10T04:05:00+00:00');
+});
+
+it('sums up with the same number of queries whatever the number of tasks', function (): void {
+    $queryCountFor = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        scheduledTaskMonitor()->summary();
+        DB::disableQueryLog();
+
+        return \count(DB::getQueryLog());
+    };
+
+    monitoredTask();
+    $fewTasksQueryCount = $queryCountFor();
+
+    foreach (range(1, 10) as $taskNumber) {
+        $monitoredScheduledTask = monitoredTask(['name' => 'task:'.$taskNumber]);
+        monitoredTaskLogItem($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, '2026-12-09 03:30:05');
+    }
+
+    expect($queryCountFor())->toBe($fewTasksQueryCount);
+});
+
+it('counts no tasks, runs or next task when nothing is monitored', function (): void {
+    $summary = scheduledTaskMonitor()->summary();
+
+    expect($summary->monitoredCount)->toBe(0)
+        ->and($summary->runsTrend)->toBe(array_fill(0, 7, 0.0))
+        ->and($summary->nextTaskName)->toBeNull()
+        ->and($summary->nextRunAt)->toBeNull();
+});

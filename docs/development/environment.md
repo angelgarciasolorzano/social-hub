@@ -82,7 +82,19 @@ The panel side (Health and Scheduled tasks pages, roles and permissions) is desc
 ### Health checks
 
 - `health:check` runs every minute from the scheduler (in development, the `scheduler` process of `composer run dev`; in production, cron or `schedule:work`), with the schedule and queue heartbeats, and stores its results in `health_check_result_history_items` (7 days). `/up` answers 500 when a check of the last run failed or crashed.
-- `HEALTH_NOTIFICATIONS_ENABLED=true` mails failing checks to `HEALTH_TO_ADDRESS`, at most once an hour. It is off by default.
+- Notices of failing checks (warnings are not sent), each channel at most once an hour:
+  - `HEALTH_NOTIFICATIONS_ENABLED` — `true` turns the notices on; off by default.
+  - `HEALTH_TO_ADDRESS` — with a value, the notices are mailed to it.
+  - `HEALTH_SLACK_WEBHOOK_URL` — with a value, the notices are posted to that Slack incoming webhook.
+  - Only the channels with a value are used; with neither, nothing is sent even when the notices are on.
+- The checks' limits can be overridden per environment (defaults in `app/Modules/Admin/config/monitoring.php`):
+  - `SOCIALHUB_HEALTH_DISK_WARNING_PERCENTAGE` / `SOCIALHUB_HEALTH_DISK_FAILURE_PERCENTAGE` — used disk space that warns and fails (default `70` and `90`).
+  - `SOCIALHUB_HEALTH_REDIS_MEMORY_WARNING_MB` / `SOCIALHUB_HEALTH_REDIS_MEMORY_FAILURE_MB` — Redis memory that warns and fails (default `256` and `512`).
+  - `SOCIALHUB_HEALTH_DATABASE_SIZE_FAILURE_GB` — database size that fails (default `5`).
+  - `SOCIALHUB_HEALTH_ACTIVITY_LOG_MAX_MB`, `SOCIALHUB_HEALTH_HEALTH_HISTORY_MAX_MB`, `SOCIALHUB_HEALTH_SCHEDULED_TASK_LOG_MAX_MB` — size of `activity_log`, `health_check_result_history_items` and `monitored_scheduled_task_log_items` that fails (default `500`, `100` and `50`).
+  - `SOCIALHUB_HEALTH_BACKUP_MAX_AGE_HOURS` — hours the newest database backup stays fresh (default `26`).
+  - `SOCIALHUB_HEALTH_BACKUP_CHECK_CACHE_MINUTES` — minutes the backups check keeps its result before it lists the backup disk again (default `60`), so the every-minute health run does not read S3 every minute.
+- The backups check reads the `backups` disk of [Database backups](#database-backups): without its `BACKUP_S3_*` variables (as usual in local development) it fails, because it finds no backups.
 
 ### Scheduled tasks
 

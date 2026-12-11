@@ -8,9 +8,12 @@ use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
 use App\Modules\Admin\Filament\Concerns\ReadsDashboardBackupSummary;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
+use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
 use App\Modules\Admin\Filament\Resources\Announcements\Widgets\AnnouncementsOverview;
 use App\Modules\Admin\Filament\Resources\Users\UserResource;
+use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
@@ -25,8 +28,9 @@ use Override;
 use Throwable;
 
 /**
- * What is waiting for an administrator: announcements to review, accounts suspended in the last days and backup
- * problems. Each section has its own permission, and a section with nothing pending is not shown.
+ * What is waiting for an administrator: announcements to review, accounts suspended in the last days, backup
+ * problems, health checks with a warning or a failure in their latest run and late or failed scheduled tasks. Each
+ * section has its own permission, and a section with nothing pending is not shown.
  */
 class NeedsAttentionWidget extends Widget
 {
@@ -50,6 +54,7 @@ class NeedsAttentionWidget extends Widget
                 self::canReviewAnnouncements($authenticatedUser)
                 || self::canSeeSuspensions($authenticatedUser)
                 || self::canSeeBackups($authenticatedUser)
+                || self::canSeeMonitoring($authenticatedUser)
             );
     }
 
@@ -60,6 +65,8 @@ class NeedsAttentionWidget extends Widget
      *     announcements: array{pending: int, overdue: int, url: string|null}|null,
      *     suspensions: list<array{name: string, suspendedAt: CarbonImmutable|null, url: string|null}>|null,
      *     backups: array{problems: list<string>, unavailable: bool, url: string}|null,
+     *     healthChecks: array{failed: int, warning: int, url: string}|null,
+     *     scheduledTasks: array{late: int, failed: int, url: string}|null,
      * }
      */
     public function getSections(): array
@@ -67,13 +74,17 @@ class NeedsAttentionWidget extends Widget
         $authenticatedUser = auth('admin')->user();
 
         if (! $authenticatedUser instanceof User) {
-            return ['announcements' => null, 'suspensions' => null, 'backups' => null];
+            return ['announcements' => null, 'suspensions' => null, 'backups' => null, 'healthChecks' => null, 'scheduledTasks' => null];
         }
+
+        $canSeeMonitoring = self::canSeeMonitoring($authenticatedUser);
 
         return [
             'announcements' => self::canReviewAnnouncements($authenticatedUser) ? $this->announcementsToReview() : null,
             'suspensions' => self::canSeeSuspensions($authenticatedUser) ? $this->recentSuspensions() : null,
             'backups' => self::canSeeBackups($authenticatedUser) ? $this->backupsSection($authenticatedUser) : null,
+            'healthChecks' => $canSeeMonitoring ? $this->healthChecksSection() : null,
+            'scheduledTasks' => $canSeeMonitoring ? $this->scheduledTasksSection() : null,
         ];
     }
 
@@ -95,6 +106,11 @@ class NeedsAttentionWidget extends Widget
     private static function canSeeBackups(User $authenticatedUser): bool
     {
         return $authenticatedUser->can(AdminPermission::AdminBackupsView->value);
+    }
+
+    private static function canSeeMonitoring(User $authenticatedUser): bool
+    {
+        return $authenticatedUser->can(AdminPermission::AdminMonitoringView->value);
     }
 
     /**
@@ -182,5 +198,42 @@ class NeedsAttentionWidget extends Widget
         }
 
         return $problems === [] ? null : ['problems' => $problems, 'unavailable' => false, 'url' => $backupsUrl];
+    }
+
+    /**
+     * How many checks failed or warned in the latest stored health check run; null when there is no run or every
+     * check was healthy.
+     *
+     * @return array{failed: int, warning: int, url: string}|null
+     */
+    private function healthChecksSection(): ?array
+    {
+        $healthCheckCounts = SystemHealthWidget::latestHealthCheckCounts();
+
+        if ($healthCheckCounts === null || $healthCheckCounts['failed'] + $healthCheckCounts['warning'] === 0) {
+            return null;
+        }
+
+        return [
+            'failed' => $healthCheckCounts['failed'],
+            'warning' => $healthCheckCounts['warning'],
+            'url' => HealthCheckResults::getUrl(panel: 'admin'),
+        ];
+    }
+
+    /**
+     * How many scheduled tasks are late or failed on their last run; null when every task is on time.
+     *
+     * @return array{late: int, failed: int, url: string}|null
+     */
+    private function scheduledTasksSection(): ?array
+    {
+        $problemTaskCounts = resolve(ScheduledTaskMonitor::class)->problemTaskCounts();
+
+        if ($problemTaskCounts['late'] + $problemTaskCounts['failed'] === 0) {
+            return null;
+        }
+
+        return [...$problemTaskCounts, 'url' => ScheduledTasks::getUrl(panel: 'admin')];
     }
 }

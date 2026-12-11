@@ -21,6 +21,7 @@
         "laravel/horizon": "^5.52",
         "laravel/nightwatch": "^1.30",
         "laravel/reverb": "^1.11.1",
+        "laravel/slack-notification-channel": "^3.12",
         "laravel/tinker": "^3.0.0",
         "laravel/wayfinder": "^0.1.21",
         "league/flysystem-aws-s3-v3": "^3.0",
@@ -179,13 +180,6 @@
             "pestphp/pest-plugin": true,
             "php-http/discovery": true,
             "phpstan/extension-installer": true
-        },
-        "policy": {
-            "advisories": {
-                "ignore-id": {
-                    "PKSA-88pq-9bwm-q4nh": "Malformed range on Packagist (>=1.0.0|>=0.8.0 matches every version); fixed in 1.1.0 and 0.9.7. Temporary: see docs/development/backend-commands.md"
-                }
-            }
         }
     },
     "minimum-stability": "stable",
