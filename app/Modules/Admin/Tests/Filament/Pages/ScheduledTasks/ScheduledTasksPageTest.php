@@ -10,6 +10,8 @@ use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Testing\TestAction;
+use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Support\Facades\Artisan;
@@ -249,4 +251,51 @@ it('registers the backup and the history prune under fixed names', function (): 
     expect(MonitoredScheduledTask::query()->pluck('name')->all())
         ->toContain('database-backup', 'monitoring-history-prune')
         ->not->toContain(RunDatabaseBackup::class);
+});
+
+it('lets a monitoring operator run the safe tasks now and tells when they succeeded', function (string $name, string $expectedLabel): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $monitoredScheduledTask = monitoredScheduledTask($name);
+    Artisan::shouldReceive('call')->once()->with($name)->andReturn(0);
+
+    $testable = Livewire::test(ScheduledTasks::class);
+    $testable->__call('assertActionVisible', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
+    $testable->__call('callAction', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
+
+    Notification::assertNotified("{$expectedLabel} ran successfully.");
+})->with([
+    'horizon snapshot' => ['horizon:snapshot', 'Horizon metrics snapshot'],
+    'backup monitor' => ['backup:monitor', 'Backup health check'],
+]);
+
+it('tells when a task run now finished with errors', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $monitoredScheduledTask = monitoredScheduledTask('horizon:snapshot');
+    Artisan::shouldReceive('call')->once()->with('horizon:snapshot')->andReturn(1);
+
+    Livewire::test(ScheduledTasks::class)
+        ->__call('callAction', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
+
+    Notification::assertNotified('Horizon metrics snapshot finished with errors (exit code 1).');
+});
+
+it('hides run now from a monitoring reader and on the tasks that change data', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoredScheduledTask = monitoredScheduledTask('horizon:snapshot');
+
+    Livewire::test(ScheduledTasks::class)
+        ->__call('assertActionHidden', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
+
+    $tasksThatChangeData = array_map(
+        monitoredScheduledTask(...),
+        ['activity-log:purge', 'database-backup', 'monitoring-history-prune', 'trusted-devices:purge'],
+    );
+
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $testable = Livewire::test(ScheduledTasks::class);
+    $testable->__call('assertActionVisible', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
+
+    foreach ($tasksThatChangeData as $taskThatChangeData) {
+        $testable->__call('assertActionHidden', [TestAction::make('runNow')->table($taskThatChangeData)]);
+    }
 });

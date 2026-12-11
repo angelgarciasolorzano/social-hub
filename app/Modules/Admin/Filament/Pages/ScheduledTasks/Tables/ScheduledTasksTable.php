@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables;
 
+use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
+use App\Modules\Admin\Services\ScheduledTaskRunner;
 use App\Support\Translation\TranslatedText;
+use App\User\Models\User;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -170,6 +176,7 @@ class ScheduledTasksTable
             ])
             ->recordActions([
                 self::historyAction($scheduledTaskMonitor),
+                self::runNowAction($scheduledTaskMonitor),
             ])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25)
@@ -290,6 +297,62 @@ class ScheduledTasksTable
     /**
      * The row action that opens the task's last runs in a slide-over.
      */
+    /**
+     * The row action that runs a safe task right away, after a confirmation. Only an administrator who may run the
+     * checks sees it, and only on the tasks that change no data; the runner checks both again.
+     */
+    private static function runNowAction(ScheduledTaskMonitor $scheduledTaskMonitor): Action
+    {
+        return Action::make('runNow')
+            ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.action'))
+            ->icon(Heroicon::OutlinedPlay)
+            ->color('primary')
+            ->visible(static fn (MonitoredScheduledTask $record): bool => self::canRunChecks()
+                && $scheduledTaskMonitor->isSafeToRun($record))
+            ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedPlay)
+            ->modalHeading(static fn (MonitoredScheduledTask $record): string => TranslatedText::of(
+                'admin/monitoring.scheduled_tasks.run_now.confirmation_heading',
+                ['task' => self::taskLabel($record)],
+            ))
+            ->modalDescription(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.confirmation_description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.confirm'))
+            ->action(static function (MonitoredScheduledTask $record): void {
+                $authenticatedUser = Filament::auth()->user();
+                $taskLabel = self::taskLabel($record);
+
+                try {
+                    throw_unless($authenticatedUser instanceof User, AuthorizationException::class);
+                    $exitCode = resolve(ScheduledTaskRunner::class)->run($authenticatedUser, $record);
+                } catch (AuthorizationException) {
+                    Notification::make()
+                        ->title(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.not_allowed'))
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
+
+                $exitCode === 0
+                    ? Notification::make()
+                        ->title(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.succeeded', ['task' => $taskLabel]))
+                        ->success()
+                        ->send()
+                    : Notification::make()
+                        ->title(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.failed', ['task' => $taskLabel, 'code' => $exitCode]))
+                        ->danger()
+                        ->send();
+            });
+    }
+
+    private static function canRunChecks(): bool
+    {
+        $authenticatedUser = Filament::auth()->user();
+
+        return $authenticatedUser instanceof User
+            && $authenticatedUser->can(AdminPermission::AdminMonitoringRunChecks->value);
+    }
+
     private static function historyAction(ScheduledTaskMonitor $scheduledTaskMonitor): Action
     {
         return Action::make('history')
