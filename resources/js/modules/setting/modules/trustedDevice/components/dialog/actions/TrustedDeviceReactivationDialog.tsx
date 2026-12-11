@@ -11,7 +11,7 @@ import type {
 } from "@/modules/setting/modules/trustedDevice/types/trustedDevice";
 import TwoFactorCodeField from "@/modules/setting/shared/components/TwoFactorCodeField";
 
-import { reactivate } from "@/shared/wayfinder/actions/App/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceController";
+import { reactivate } from "@/shared/wayfinder/actions/App/Modules/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceController";
 
 import { InputError } from "@/shared/components/form";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/shadcn/ui/alert";
