@@ -4,7 +4,7 @@ import { Form, Head } from "@inertiajs/react";
 
 import { LoaderCircle } from "lucide-react";
 
-import { store } from "@/shared/wayfinder/actions/App/Auth/Modules/Email/Controllers/EmailVerificationNotificationController";
+import { store } from "@/shared/wayfinder/actions/App/Modules/Auth/Modules/Email/Controllers/EmailVerificationNotificationController";
 
 import { logout } from "@/shared/wayfinder/routes";
 
