@@ -158,6 +158,45 @@ return [
             'unavailable' => 'No se pudo cargar el estado de los respaldos',
             'action' => 'Abrir respaldos',
         ],
+        'health_checks' => [
+            'heading' => 'Chequeos de salud',
+            'failed' => '{1} :count chequeo falló|[2,*] :count chequeos fallaron',
+            'warning' => '{1} :count chequeo tiene una advertencia|[2,*] :count chequeos tienen advertencias',
+            'action' => 'Abrir salud',
+        ],
+        'scheduled_tasks' => [
+            'heading' => 'Tareas programadas',
+            'late' => '{1} :count tarea está atrasada|[2,*] :count tareas están atrasadas',
+            'failed' => '{1} :count tarea falló en su última ejecución|[2,*] :count tareas fallaron en su última ejecución',
+            'action' => 'Abrir tareas programadas',
+        ],
+    ],
+
+    'system_health' => [
+        'heading' => 'Salud del sistema',
+        'description' => 'El último resultado de los chequeos de salud y de las tareas programadas.',
+        'empty_heading' => 'Todavía no hay resultados de salud',
+        'empty_description' => 'Los resultados aparecen aquí después de la primera comprobación.',
+        'last_checked' => 'Última comprobación :time',
+        'statuses' => [
+            'ok' => 'Correctos',
+            'warning' => 'Con advertencia',
+            'failed' => 'Con fallos',
+        ],
+        'overall' => [
+            'ok' => 'Todo funciona correctamente',
+            'warning' => 'Algunos chequeos tienen advertencias',
+            'failed' => 'Algunos chequeos fallaron',
+        ],
+        'scheduled_tasks' => [
+            'label' => 'Tareas programadas',
+            'healthy' => 'Todas las tareas al día',
+            'problems' => '{1} :count tarea requiere atención|[2,*] :count tareas requieren atención',
+        ],
+        'actions' => [
+            'health' => 'Abrir salud',
+            'scheduled_tasks' => 'Abrir tareas programadas',
+        ],
     ],
 
     'running_announcements' => [
