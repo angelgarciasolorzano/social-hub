@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Auth\Models\TrustedDeviceEvent;
 use App\Console\Commands\MediaLibraryCleanFoldersCommand;
 use App\Modules\Admin\Models\AdminInvitation;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Announcement\Models\Announcement;
+use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Like\Models\Like;
 use App\Modules\Post\Models\Post;
