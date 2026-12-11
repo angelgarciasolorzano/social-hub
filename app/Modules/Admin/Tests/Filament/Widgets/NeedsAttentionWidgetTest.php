@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
+use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
 use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Admin\Filament\Widgets\NeedsAttentionWidget;
@@ -22,6 +24,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\Health\Models\HealthCheckResultHistoryItem;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Tests\TestCase;
 
 function actingAsNeedsAttentionAdministrator(TestCase $testCase, AdminPermission ...$adminPermissions): User
@@ -64,6 +68,50 @@ function createSuspendedAccount(string $name, int $daysAgo): User
         ->createOne(['created_at' => CarbonImmutable::now()->subDays($daysAgo)]);
 
     return $user;
+}
+
+/**
+ * One stored health check run, finished now, with one result per given status.
+ *
+ * @param  list<string>  $statuses
+ */
+function storeNeedsAttentionHealthRun(array $statuses): void
+{
+    foreach ($statuses as $position => $status) {
+        $healthCheckResultHistoryItem = new HealthCheckResultHistoryItem;
+        $healthCheckResultHistoryItem->forceFill([
+            'check_name' => 'Check'.$position,
+            'check_label' => 'Check '.$position,
+            'status' => $status,
+            'notification_message' => '',
+            'short_summary' => '',
+            'meta' => [],
+            'ended_at' => now(),
+            'batch' => 'needs-attention-run',
+        ])->save();
+    }
+}
+
+/**
+ * A task due daily at 03:00, registered a week ago, that ran today at 03:00 unless told otherwise.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function createNeedsAttentionTask(string $name, array $attributes = []): void
+{
+    $ranAt = CarbonImmutable::now()->setTime(3, 0);
+
+    $monitoredScheduledTask = new MonitoredScheduledTask;
+    $monitoredScheduledTask->forceFill([
+        'name' => $name,
+        'type' => 'command',
+        'cron_expression' => '0 3 * * *',
+        'grace_time_in_minutes' => 5,
+        'last_started_at' => $ranAt,
+        'last_finished_at' => $ranAt->addMinute(),
+        'created_at' => CarbonImmutable::now()->subWeek(),
+        ...$attributes,
+    ])->save();
 }
 
 function storeFreshDashboardBackup(): void
@@ -201,4 +249,81 @@ it('forbids the widget to an administrator who may see no section', function ():
     actingAsNeedsAttentionAdministrator($testCase, AdminPermission::AdminDashboardView);
 
     Livewire::test(NeedsAttentionWidget::class)->assertForbidden();
+});
+
+it('shows the failing health checks and the late and failed scheduled tasks with links to their pages', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    actingAsNeedsAttentionAdministrator($testCase, AdminPermission::AdminMonitoringView);
+    storeNeedsAttentionHealthRun(['ok', 'failed', 'crashed', 'warning']);
+    createNeedsAttentionTask('backup:monitor');
+    createNeedsAttentionTask('activity-log:purge', [
+        'last_started_at' => CarbonImmutable::now()->subDays(2),
+        'last_finished_at' => CarbonImmutable::now()->subDays(2),
+    ]);
+    createNeedsAttentionTask('backup:clean', ['last_failed_at' => CarbonImmutable::now()->setTime(3, 2)]);
+
+    Livewire::test(NeedsAttentionWidget::class)
+        ->assertSeeText('Health checks')
+        ->assertSeeText('2 checks failed')
+        ->assertSeeText('1 check has a warning')
+        ->assertSee(HealthCheckResults::getUrl(panel: 'admin'))
+        ->assertSeeText('Scheduled tasks')
+        ->assertSeeText('1 task is late')
+        ->assertSeeText('1 task failed on its last run')
+        ->assertSee(ScheduledTasks::getUrl(panel: 'admin'))
+        ->assertDontSeeText('Nothing pending');
+});
+
+it('hides the monitoring sections while every check is healthy and every task is on time', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    actingAsNeedsAttentionAdministrator($testCase, AdminPermission::AdminMonitoringView);
+    storeNeedsAttentionHealthRun(['ok', 'skipped']);
+    createNeedsAttentionTask('backup:monitor');
+
+    Livewire::test(NeedsAttentionWidget::class)
+        ->assertSeeText('Nothing pending')
+        ->assertDontSeeText('Health checks')
+        ->assertDontSeeText('Scheduled tasks');
+});
+
+it('shows the monitoring sections in Spanish', function (): void {
+    app()->setLocale('es');
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    actingAsNeedsAttentionAdministrator($testCase, AdminPermission::AdminMonitoringView);
+    storeNeedsAttentionHealthRun(['warning', 'warning']);
+    createNeedsAttentionTask('backup:clean', ['last_failed_at' => CarbonImmutable::now()->setTime(3, 2)]);
+
+    Livewire::test(NeedsAttentionWidget::class)
+        ->assertSeeText('Chequeos de salud')
+        ->assertSeeText('2 chequeos tienen advertencias')
+        ->assertSeeText('1 tarea falló en su última ejecución')
+        ->assertSeeText('Abrir tareas programadas');
+});
+
+it('hides the monitoring sections and runs none of their queries without admin.monitoring.view', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    actingAsNeedsAttentionAdministrator($testCase, AdminPermission::AdminUsersViewAny);
+    storeNeedsAttentionHealthRun(['failed']);
+    createNeedsAttentionTask('backup:clean', ['last_failed_at' => CarbonImmutable::now()->setTime(3, 2)]);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $testable = Livewire::test(NeedsAttentionWidget::class);
+    DB::disableQueryLog();
+
+    $monitoringQueries = array_filter(
+        array_column(DB::getQueryLog(), 'query'),
+        static fn (string $query): bool => str_contains($query, 'health_check_result_history_items')
+            || str_contains($query, 'monitored_scheduled_task'),
+    );
+
+    $testable->assertDontSeeText('Health checks')
+        ->assertDontSeeText('Scheduled tasks')
+        ->assertSeeText('Nothing pending');
+
+    expect($monitoringQueries)->toBeEmpty();
 });

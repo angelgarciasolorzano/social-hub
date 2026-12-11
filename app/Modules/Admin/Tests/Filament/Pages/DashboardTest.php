@@ -277,13 +277,13 @@ it('gives the side column the whole width to an administrator who sees no main w
     ]);
 });
 
-it('gives the side column the whole width to a monitoring reader, who sees only the system health', function (): void {
+it('gives the side column the whole width to a monitoring reader, who sees what needs attention and the system health', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
 
     expect(dashboardLayout())->toBe([
         [
             'span' => ['default' => 'full', 'xl' => 'full'],
-            'widgets' => [SystemHealthWidget::class],
+            'widgets' => [NeedsAttentionWidget::class, SystemHealthWidget::class],
         ],
     ]);
 });
