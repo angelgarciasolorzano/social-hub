@@ -16,7 +16,7 @@ import { valueOrFallback } from "@/modules/setting/modules/trustedDevice/utils/v
 import TwoFactorOtpField from "@/modules/setting/shared/components/TwoFactorOtpField";
 import { getDeviceIcon } from "@/modules/setting/shared/utils/trustedDevice";
 
-import { store } from "@/shared/wayfinder/actions/App/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceController";
+import { store } from "@/shared/wayfinder/actions/App/Modules/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceController";
 
 import { index as twoFactorAuthenticationIndex } from "@/shared/wayfinder/routes/setting/security/two-factor-authentication";
 
