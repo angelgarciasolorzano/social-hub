@@ -115,3 +115,59 @@ it('leaves every figure empty for a task without runs in the period', function (
             $scheduledTaskPeriodStatisticsData->lastFailureMessage,
         ])->each->toBeNull();
 });
+
+it('counts the finished and failed runs of each day, the days without runs included', function (): void {
+    $monitoredScheduledTask = statisticsTask();
+    statisticsRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 1);
+    statisticsRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 2);
+    statisticsRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, 3);
+    statisticsRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_SKIPPED, 4);
+    statisticsRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, 3 * 24);
+    statisticsRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 8 * 24);
+
+    expect(scheduledTaskStatistics()->dailyRunCounts($monitoredScheduledTask, 7))->toBe([
+        ['date' => '2026-12-04', 'finished' => 0, 'failed' => 0],
+        ['date' => '2026-12-05', 'finished' => 0, 'failed' => 0],
+        ['date' => '2026-12-06', 'finished' => 0, 'failed' => 0],
+        ['date' => '2026-12-07', 'finished' => 0, 'failed' => 1],
+        ['date' => '2026-12-08', 'finished' => 0, 'failed' => 0],
+        ['date' => '2026-12-09', 'finished' => 0, 'failed' => 0],
+        ['date' => '2026-12-10', 'finished' => 2, 'failed' => 1],
+    ]);
+});
+
+it('lists the duration of each finished run of the period, oldest first', function (): void {
+    $monitoredScheduledTask = statisticsTask();
+    statisticsRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 2, ['runtime' => 3.5]);
+    statisticsRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 1, ['runtime' => 1.25]);
+    statisticsRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, 1, ['runtime' => 90.0]);
+    statisticsRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 8 * 24, ['runtime' => 7.0]);
+
+    expect(scheduledTaskStatistics()->runtimeSeries($monitoredScheduledTask, 7))->toBe([
+        ['at' => '2026-12-10T10:00:00+00:00', 'seconds' => 3.5],
+        ['at' => '2026-12-10T11:00:00+00:00', 'seconds' => 1.25],
+    ]);
+});
+
+it('keeps at most the maximum number of duration points, the first and the latest among them', function (): void {
+    $monitoredScheduledTask = statisticsTask('horizon:snapshot');
+    $startedAt = CarbonImmutable::now()->subDays(6);
+
+    MonitoredScheduledTaskLogItem::query()->insert(array_map(
+        static fn (int $position): array => [
+            'monitored_scheduled_task_id' => $monitoredScheduledTask->id,
+            'type' => MonitoredScheduledTaskLogItem::TYPE_FINISHED,
+            'meta' => json_encode(['runtime' => $position / 10], JSON_THROW_ON_ERROR),
+            'created_at' => $startedAt->addMinutes($position * 4),
+            'updated_at' => $startedAt->addMinutes($position * 4),
+        ],
+        range(0, 1999),
+    ));
+
+    $runtimeSeries = scheduledTaskStatistics()->runtimeSeries($monitoredScheduledTask, 7);
+
+    expect($runtimeSeries)->toHaveCount(ScheduledTaskStatistics::MAX_RUNTIME_POINTS)
+        ->and($runtimeSeries[0]['seconds'])->toBe(0.0)
+        ->and($runtimeSeries[ScheduledTaskStatistics::MAX_RUNTIME_POINTS - 1]['seconds'])->toBe(199.9)
+        ->and(array_column($runtimeSeries, 'at'))->toBe(collect($runtimeSeries)->pluck('at')->sort()->values()->all());
+});
