@@ -15,11 +15,11 @@ Domain modules live in `app/Modules/<Module>/` (namespace `App\Modules\<Module>\
 | The domain's controllers, models, requests, resources, routes and tests                | `app/Providers/`, `app/Http/` (middleware, base controller), `app/Events/`, `app/Console/Commands/`, `app/Support/` |
 | The module's own providers (`<Module>ServiceProvider`, `<Module>RouteServiceProvider`) | Listeners, policies and services shared by several modules                                                         |
 
-**Migration status:** the migration is incremental. **Post**, **Comment**, **Like** and **Friendship** moved to `app/Modules/Post/`, `app/Modules/Comment/`, `app/Modules/Like/` and `app/Modules/Friendship/` (Friendship rebuilt in SOC-83), and **ActivityLog**, **Announcement** and **Notification** were born there (SOC-54, SOC-61 and SOC-68); **Admin** lives in `app/Modules/Admin/` as a system module, not a standard CRUD domain. The other domains (`Auth`, `Home`, `User`) stay in `app/<Domain>/` (the _old architecture_) until their own task moves them; for example, `Auth` will move to `app/Modules/Auth/`. The submodules described in section 3 (`app/<Domain>/Modules/<Feature>/`) also belong to the old architecture: do not confuse them with the top-level `app/Modules/` folder.
+**Migration status:** the migration is incremental. **Auth** moved to `app/Modules/Auth/` in SOC-90; **Post**, **Comment**, **Like** and **Friendship** live in `app/Modules/Post/`, `app/Modules/Comment/`, `app/Modules/Like/` and `app/Modules/Friendship/` (Friendship rebuilt in SOC-83), and **ActivityLog**, **Announcement** and **Notification** were born there (SOC-54, SOC-61 and SOC-68); **Admin** lives in `app/Modules/Admin/` as a system module, not a standard CRUD domain. **Home** and **User** remain under `app/<Domain>/` (the _old architecture_). The submodules described in section 3 (`app/<Domain>/Modules/<Feature>/`) also belong to the old architecture: do not confuse them with the top-level `app/Modules/` folder. PHPStan's `parameters.configDirectories` includes `app/Modules/Auth/config`.
 
 **Global code (SOC-42):** not everything in the root of `app/` is a domain waiting to be migrated. Code that serves several domains or the framework and has no models, routes or business logic of its own goes outside `app/Modules/`: Artisan commands in `app/Console/Commands/` (auto-discovered, no provider needed), global providers and middleware, and shared classes with no domain in `app/Support/`. `MediaLibrary` is the example: it is an integration with `spatie/laravel-medialibrary` that Post and User use, so its path generator lives in `app/Support/MediaLibrary/`, its command in `app/Console/Commands/MediaLibraryCleanFoldersCommand.php` and its tests in `tests/Feature/MediaLibrary/`. `app/Support/` is a base folder explicitly approved in SOC-42; any other new base folder needs approval, as `AGENTS.md` says. Destructive commands use `Prohibitable` and are prohibited in production from `AppServiceProvider::boot()`. Tests for global code live in `tests/Feature/<Area>/`; tests that touch the filesystem redirect `storage_path()` / `public_path()` with `useStoragePath()` / `usePublicPath()` to a temporary directory.
 
-**Frontend and Wayfinder:** the controller's namespace decides the path of the generated actions. A migrated module is imported from `@/shared/wayfinder/actions/App/Modules/<Module>/Controllers/<Controller>`; an old-architecture one from `@/shared/wayfinder/actions/App/<Domain>/…`. The folder is gitignored: after moving a module, regenerate with `php artisan wayfinder:generate --with-form --path=resources/js/shared/wayfinder` and update the imports.
+**Frontend and Wayfinder:** the controller's namespace decides the path of the generated actions. Auth's actions are imported from `@/shared/wayfinder/actions/App/Modules/Auth/…`; other migrated modules use `@/shared/wayfinder/actions/App/Modules/<Module>/Controllers/<Controller>`, while an old-architecture module uses `@/shared/wayfinder/actions/App/<Domain>/…`. The folder is gitignored: after moving a module, regenerate with `php artisan wayfinder:generate --with-form --path=resources/js/shared/wayfinder` and update the imports.
 
 ## 1. Naming convention
 
@@ -82,14 +82,14 @@ A module with its own migrations registers them with `loadMigrationsFrom()` in i
 
 ## 3. Submodules (old architecture)
 
-> This section describes the `app/<Domain>/Modules/<Feature>/` layout of the old architecture (Auth and User). When those domains are migrated they will live in `app/Modules/<Domain>/` (e.g. `app/Modules/Auth/`).
+> This section describes the `app/<Domain>/Modules/<Feature>/` layout of the old architecture, which User still uses. Any Auth submodule examples here describe its pre-SOC-90 layout; current Auth lives in `app/Modules/Auth/` under the `App\Modules\Auth\…` namespace.
 
 When a module has **several independent areas** that deserve their own space, it is split. Examples in the project:
 
-- `app/Auth/Modules/` → `Email/`, `Login/`, `Password/`, `Register/`, `TrustedDevice/`
 - `app/User/` → `Profile/`, `Preferences/`, `Modules/AccountSettings/`, `Modules/AccountStatus/`, `Modules/TwoFactor/`
+- Historical before SOC-90: Auth's `Email/`, `Login/`, `Password/`, `Register/` and `TrustedDevice/` submodules now live under `app/Modules/Auth/Modules/`.
 
-How Auth and User split their features (TrustedDevice, the 2FA settings, AccountSettings, AccountStatus, the password change owned by Auth) is described in [Auth](modules/auth.md) and [User](modules/user.md). Laravel's initial migrations stay in the root `database/migrations/` folder.
+How Auth and User split their features (TrustedDevice, the 2FA settings, AccountSettings, AccountStatus, the password change owned by Auth) is described in [Auth](modules/auth.md) and [User](modules/user.md). User's initial migrations stay in the root `database/migrations/`; Auth's module migrations live under `app/Modules/Auth/Database/Migrations/`.
 
 ### When to split
 
@@ -114,17 +114,17 @@ app/<Module>/<Submodule>/
 **Important:** submodules have NO providers of their own. Routes are centralized in `app/<Module>/routes/` with one file per submodule:
 
 ```
-app/Auth/routes/
+app/User/routes/
 ├── routes.php        ← loads the includes
-├── email.php
-├── login.php
-├── password.php
-└── register.php
+├── preference.php
+├── profile.php
+├── security.php
+└── user.php
 ```
 
 ### The `Modules/<Feature>/` convention (introduced in SOC-14)
 
-When a feature **inside a module grows enough to deserve its own namespace**, it is extracted under `app/<Module>/Modules/<Feature>/`. Canonical example: `app/Auth/Modules/TrustedDevice/`.
+When a feature **inside a module grows enough to deserve its own namespace**, it is extracted under `app/<Module>/Modules/<Feature>/`. The current old-architecture example is `app/User/Modules/TwoFactor/`; Auth's corresponding feature path is now `app/Modules/Auth/Modules/TrustedDevice/`.
 
 **What the submodule DOES have** (it mirrors the feature side of the parent module):
 
@@ -143,11 +143,11 @@ app/<Module>/Modules/<Feature>/
 
 - `Providers/` — the `<Module>ServiceProvider` and `<Module>RouteServiceProvider` already cover the feature.
 - `Models/` — the Eloquent model lives in the parent so its relations (`User::trustedDevices()`) stay with the rest of the domain.
-- `routes/` — registered through the central `AuthRouteServiceProvider` with one file per concern (e.g. `routes/trustedDevice.php`).
+- `routes/` — registered through the parent module's `<Module>RouteServiceProvider` with one file per concern (for example, `UserRouteServiceProvider` for User).
 - `Database/Migrations/`, `Database/Factories/` and `Database/Seeders/` — migrations and factories are registered through `<Module>ServiceProvider::loadMigrationsFrom`; seeders are called from `DatabaseSeeder`.
 - `config/` — the module's configuration lives in the parent.
 
-**Rule of thumb for extracting a submodule**: the feature has its own event listeners **or** 3+ controllers/requests of its own. Below that, keep it in the matching concern of the parent module. SOC-32 sets an explicit exception for Auth: Email, Login and Register live in `app/Auth/Modules/{Email,Login,Register}/` with their tests co-located; Login and Register are below the general threshold but follow the structure agreed for that task.
+**Rule of thumb for extracting a submodule**: the feature has its own event listeners **or** 3+ controllers/requests of its own. Below that, keep it in the matching concern of the parent module. Historical note: SOC-32 established Email, Login and Register as Auth submodules in the old architecture; since SOC-90, these features live under `app/Modules/Auth/Modules/{Email,Login,Register}/` with their tests co-located.
 
 ## 4. What each file is responsible for
 
