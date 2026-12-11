@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\ActivityLog\Listeners;
 
-use App\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
-use App\Auth\Modules\TrustedDevice\Events\TrustedDeviceEventRecorded;
 use App\Modules\ActivityLog\Enums\Events\ActivityLogTrustedDeviceEvent;
 use App\Modules\ActivityLog\Services\ActivityLogger;
+use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
+use App\Modules\Auth\Modules\TrustedDevice\Events\TrustedDeviceEventRecorded;
 
 final readonly class TrustedDeviceActivityMirror
 {

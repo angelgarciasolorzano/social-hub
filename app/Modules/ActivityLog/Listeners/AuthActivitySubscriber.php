@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\ActivityLog\Listeners;
 
-use App\Auth\Modules\Password\Events\PasswordUpdated;
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAuthEvent;
 use App\Modules\ActivityLog\Services\ActivityLogger;
+use App\Modules\Auth\Modules\Password\Events\PasswordUpdated;
 use App\User\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
