@@ -2,11 +2,54 @@
 
 declare(strict_types=1);
 
+use App\Modules\Auth\Modules\Login\Controllers\LoginSessionController;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
+
+it('keeps login and logout routes bound to the migrated auth controller', function (): void {
+    /** @var array<string, array{uri: string, methods: list<string>, action: string, middleware: list<string>}> $expectedRouteContracts */
+    $expectedRouteContracts = [
+        'login' => [
+            'uri' => 'login',
+            'methods' => ['GET', 'HEAD'],
+            'action' => LoginSessionController::class.'@create',
+            'middleware' => ['web', 'guest'],
+        ],
+        'login.store' => [
+            'uri' => 'login',
+            'methods' => ['POST'],
+            'action' => LoginSessionController::class.'@store',
+            'middleware' => ['web', 'guest'],
+        ],
+        'logout' => [
+            'uri' => 'logout',
+            'methods' => ['POST'],
+            'action' => LoginSessionController::class.'@destroy',
+            'middleware' => ['web', 'auth'],
+        ],
+    ];
+
+    $routeCollection = Route::getRoutes();
+
+    foreach ($expectedRouteContracts as $routeName => $expectedRouteContract) {
+        $route = $routeCollection->getByName($routeName);
+
+        expect([
+            'name' => $route?->getName(),
+            'uri' => $route?->uri(),
+            'methods' => $route?->methods(),
+            'action' => $route?->getActionName(),
+            'middleware' => $route?->gatherMiddleware(),
+        ])->toBe([
+            'name' => $routeName,
+            ...$expectedRouteContract,
+        ]);
+    }
+});
 
 it('renders the login page with reset-password availability and status', function (): void {
     $statusMessage = 'Check your inbox.';
