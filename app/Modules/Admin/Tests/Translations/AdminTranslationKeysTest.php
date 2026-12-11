@@ -130,3 +130,15 @@ it('names every role type and describes every authorization failure in both lang
 
     expect($missingKeys)->toBe([], "lang/{$locale}/admin/roles.php is missing role type or failure keys");
 })->with(['en', 'es']);
+
+it('describes every named scheduled task on its detail page in both languages, with a generic fallback', function (string $locale): void {
+    $taskKeys = array_keys((array) trans('admin/monitoring.scheduled_tasks.tasks', [], $locale));
+
+    $missingKeys = array_values(array_filter(
+        [...$taskKeys, 'generic'],
+        static fn (string $taskKey): bool => ! Lang::has("admin/monitoring.scheduled_tasks.detail.descriptions.{$taskKey}", $locale, false),
+    ));
+
+    expect($taskKeys)->not->toBeEmpty()
+        ->and($missingKeys)->toBe([], "lang/{$locale}/admin/monitoring.php is missing scheduled task descriptions");
+})->with(['en', 'es']);
