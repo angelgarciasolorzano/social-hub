@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Auth\Modules\TrustedDevice\Services\TwoFactorCodeVerifier;
+use App\Modules\Auth\Modules\TrustedDevice\Services\TwoFactorCodeVerifier;
 use App\User\Database\Factories\UserFactory;
 use App\User\Models\User;
 

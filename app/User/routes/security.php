@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\User\Controllers;
 
-use App\Auth\Modules\TrustedDevice\Controllers\TrustedDeviceIndexController;
+use App\Modules\Auth\Modules\TrustedDevice\Controllers\TrustedDeviceIndexController;
 use App\User\Modules\TwoFactor\Controllers\TwoFactorController;
 use Illuminate\Support\Facades\Route;
 
