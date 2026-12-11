@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\User\Modules\AccountStatus\Services;
 
-use App\Auth\Modules\TrustedDevice\Services\TrustedDeviceService;
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAdminEvent;
 use App\Modules\ActivityLog\Services\ActivityLogger;
+use App\Modules\Auth\Modules\TrustedDevice\Services\TrustedDeviceService;
 use App\User\Enums\AccountStatus;
 use App\User\Models\AccountStatusChange;
 use App\User\Models\User;

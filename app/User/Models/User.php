@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\User\Models;
 
-use App\Auth\Models\TrustedDevice;
-use App\Auth\Models\TrustedDeviceEvent;
 use App\Modules\ActivityLog\Models\ActivityLog;
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Auth\Models\TrustedDevice;
+use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Friendship\Enums\FriendshipStatus;
 use App\Modules\Friendship\Models\Friendship;

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\User\Database\Seeders;
 
-use App\Auth\Models\TrustedDevice;
-use App\Auth\Models\TrustedDeviceEvent;
-use App\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Auth\Models\TrustedDevice;
+use App\Modules\Auth\Models\TrustedDeviceEvent;
+use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use App\User\Database\Factories\AccountStatusChangeFactory;
 use App\User\Enums\AccountStatus;
 use App\User\Models\AccountStatusChange;
