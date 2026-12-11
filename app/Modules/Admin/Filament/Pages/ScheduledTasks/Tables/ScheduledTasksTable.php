@@ -116,7 +116,7 @@ class ScheduledTasksTable
                     ->badge()
                     ->state(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => $scheduledTaskMonitor->status($monitoredScheduledTask))
                     ->formatStateUsing(static fn (string $state): string => TranslatedText::of("admin/monitoring.scheduled_tasks.statuses.{$state}"))
-                    ->color(static fn (string $state): string => self::STATUS_COLORS[$state] ?? 'gray')
+                    ->color(static fn (string $state): string => self::statusColor($state))
                     ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask, string $state): ?string => $state === ScheduledTaskMonitor::STATUS_FAILED
                         ? self::lastFailureMessage($monitoredScheduledTask)
                         : null),
@@ -195,6 +195,26 @@ class ScheduledTasksTable
             'admin/monitoring.scheduled_tasks.tasks.'.self::taskKey($monitoredScheduledTask),
             $monitoredScheduledTask->name,
         );
+    }
+
+    /**
+     * What the task does in plain words, from `admin/monitoring.scheduled_tasks.detail.descriptions.*`, or a
+     * generic text for a task with none.
+     */
+    public static function taskDescription(MonitoredScheduledTask $monitoredScheduledTask): string
+    {
+        return self::translationOrFallback(
+            'admin/monitoring.scheduled_tasks.detail.descriptions.'.self::taskKey($monitoredScheduledTask),
+            TranslatedText::of('admin/monitoring.scheduled_tasks.detail.descriptions.generic'),
+        );
+    }
+
+    /**
+     * The badge color of a status of `ScheduledTaskMonitor`.
+     */
+    public static function statusColor(string $status): string
+    {
+        return self::STATUS_COLORS[$status] ?? 'gray';
     }
 
     /**

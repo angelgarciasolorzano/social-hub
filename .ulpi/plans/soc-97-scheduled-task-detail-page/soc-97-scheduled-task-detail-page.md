@@ -32,7 +32,7 @@ Una tarea atómica a la vez; al terminar cada una se resumen cambios y validacio
 
 - `ScheduledTaskStatistics` (TASK-003, TASK-004) es la única fuente de los indicadores y las series; las tarjetas y las gráficas no consultan el historial por su cuenta.
 - `ScheduledTaskMonitor` sigue siendo la única fuente del estado y del horario; la página no recalcula nada.
-- Ruta: `ScheduledTaskDetail::getUrl(['task' => $id])` → `/admin/scheduled-tasks/{id}`; la página no se registra en la navegación.
+- Ruta: `ViewScheduledTask::getUrl(['task' => $id])` → `/admin/scheduled-tasks/{id}`; la página no se registra en la navegación.
 - Seguridad: la página y cada widget guardan el id de la tarea como propiedad `#[Locked]`, la vuelven a consultar y exigen `admin.monitoring.view`; «Ejecutar ahora» sigue pidiendo `admin.monitoring.runChecks` y `SAFE_TO_RUN`.
 - Persistencia: el `meta` de los log items del paquete. Claves nuevas: `user_id` (TASK-001) y `output` (la escribe el paquete con `storeOutputInDb()`, recortada por TASK-013).
 - Registro: Filament descubre la página en `Filament/Pages/`; los widgets los registra la página en TASK-012; el listener de recorte lo registra `AdminServiceProvider` en TASK-013.
@@ -156,7 +156,7 @@ Claves nuevas en `lang/{en,es}/admin/monitoring.php`, bajo `scheduled_tasks.deta
 
 ### TASK-006: Página de detalle con su encabezado
 
-Nueva página `Filament/Pages/ScheduledTasks/ScheduledTaskDetail` en `/admin/scheduled-tasks/{task}` (`getRoutePath()`; `$slug` propio para el nombre de ruta; sin navegación) y su vista `scheduled-task-detail.blade.php`. Guarda el id de la tarea como propiedad `#[Locked]` y vuelve a consultar la tarea en cada pedido (guía de seguridad de Filament). Muestra el encabezado: icono y nombre traducido (`ScheduledTasksTable::taskLabel()`), nombre guardado, qué hace, estado (`ScheduledTaskMonitor::status()`), horario en palabras con su cron y zona horaria, tolerancia y las próximas 5 ejecuciones (TASK-002). Filament la descubre en `Filament/Pages/`.
+Nueva página `Filament/Pages/ScheduledTasks/Pages/ViewScheduledTask` en `/admin/scheduled-tasks/{task}` (`getRoutePath()`; `$slug` propio para el nombre de ruta; sin navegación) y su vista `view-scheduled-task.blade.php`. Guarda el id de la tarea como propiedad `#[Locked]` y vuelve a consultar la tarea en cada pedido (guía de seguridad de Filament). Muestra el encabezado: icono y nombre traducido (`ScheduledTasksTable::taskLabel()`), nombre guardado, qué hace, estado (`ScheduledTaskMonitor::status()`), horario en palabras con su cron y zona horaria, tolerancia y las próximas 5 ejecuciones (TASK-002). Filament la descubre en `Filament/Pages/`.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
@@ -164,21 +164,21 @@ Nueva página `Filament/Pages/ScheduledTasks/ScheduledTaskDetail` en `/admin/sch
 
 **writeScope:**
 
-- `app/Modules/Admin/Filament/Pages/ScheduledTasks/ScheduledTaskDetail.php` (nuevo)
-- `app/Modules/Admin/UI/Views/filament/scheduled-tasks/scheduled-task-detail.blade.php` (nuevo)
-- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/ScheduledTaskDetailPageTest.php` (nuevo)
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTask.php` (nuevo)
+- `app/Modules/Admin/UI/Views/filament/scheduled-tasks/view-scheduled-task.blade.php` (nuevo)
+- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTaskTest.php` (nuevo)
 
 **Acceptance Criteria:**
 
 - Con `admin.monitoring.view` la página muestra nombre, qué hace, estado, horario, cron, zona horaria, tolerancia y 5 próximas ejecuciones.
 - Borde: sin el permiso responde 403; con un id inexistente responde 404.
-- La ruta no aparece en la navegación y `ScheduledTaskDetail::getUrl(['task' => $id])` da `/admin/scheduled-tasks/{id}`.
+- La ruta no aparece en la navegación y `ViewScheduledTask::getUrl(['task' => $id])` da `/admin/scheduled-tasks/{id}`.
 
-**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/ScheduledTaskDetailPageTest.php`
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTaskTest.php`
 
 ### TASK-007: Abrir el detalle al hacer clic en una tarea
 
-`ScheduledTasksTable` usa `recordUrl()` hacia `ScheduledTaskDetail`. La acción «Historial» (panel lateral) queda como vista rápida.
+`ScheduledTasksTable` usa `recordUrl()` hacia `ViewScheduledTask`. La acción «Historial» (panel lateral) queda como vista rápida.
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
@@ -286,7 +286,7 @@ Nuevo `TableWidget` `Filament/Pages/ScheduledTasks/Widgets/ScheduledTaskRunsTabl
 
 ### TASK-012: Armar la página: indicadores, gráficas, historial, acción y relacionados
 
-`ScheduledTaskDetail` suma las tarjetas (TASK-009) como widget de encabezado, las gráficas (TASK-010) y el historial (TASK-011) como widgets de pie, pasándoles el id de la tarea, y «Ejecutar ahora» (TASK-008) como acción de encabezado. La vista suma la sección de relacionados: en `database-backup` y `backup:monitor`, un enlace a Respaldos con la fecha del último respaldo (`ReadsDashboardBackupSummary`); y, cuando la tarea está atrasada o falló, que el check de salud de tareas programadas la está marcando, con enlace a Salud.
+`ViewScheduledTask` suma las tarjetas (TASK-009) como widget de encabezado, las gráficas (TASK-010) y el historial (TASK-011) como widgets de pie, pasándoles el id de la tarea, y «Ejecutar ahora» (TASK-008) como acción de encabezado. La vista suma la sección de relacionados: en `database-backup` y `backup:monitor`, un enlace a Respaldos con la fecha del último respaldo (`ReadsDashboardBackupSummary`); y, cuando la tarea está atrasada o falló, que el check de salud de tareas programadas la está marcando, con enlace a Salud.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
@@ -294,9 +294,9 @@ Nuevo `TableWidget` `Filament/Pages/ScheduledTasks/Widgets/ScheduledTaskRunsTabl
 
 **writeScope:**
 
-- `app/Modules/Admin/Filament/Pages/ScheduledTasks/ScheduledTaskDetail.php`
-- `app/Modules/Admin/UI/Views/filament/scheduled-tasks/scheduled-task-detail.blade.php`
-- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/ScheduledTaskDetailPageTest.php`
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTask.php`
+- `app/Modules/Admin/UI/Views/filament/scheduled-tasks/view-scheduled-task.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTaskTest.php`
 
 **Acceptance Criteria:**
 
