@@ -182,25 +182,6 @@ Runs Laravel Doctor with GitHub annotation output for the CI workflow.
 
 **When:** the `Backend Code Quality Laravel Doctor` workflow runs it with GitHub Actions annotations. It runs in CI at that step; it does not replace the final local gate and is not an intermediate check during implementation.
 
-### Temporary security advisory exceptions
-
-`composer audit` (run by `composer doctor` and `composer doctor-ci`) and Composer's install blocking skip the advisories listed in `composer.json` under `config.policy.advisories.ignore-id`. Each entry is **temporary** and carries its reason next to its ID.
-
-| Advisory | Package | Why it is ignored | Added |
-| --- | --- | --- | --- |
-| `PKSA-88pq-9bwm-q4nh` (SSRF and credential exposure in MCP client OAuth discovery, GHSA-m25c-38v7-94p8) | `laravel/mcp` | Packagist publishes the range as `>=1.0.0\|>=0.8.0`, with no upper bound, so it matches every version; GitHub's advisory gives the fix in 1.1.0 and 0.9.7, and the project runs 1.4.0 or later | 2026-12-10 |
-
-Without this entry Composer refuses to install any `laravel/mcp` version (a dependency of `laravel/boost`) and `composer doctor` fails on "Composer audit passes".
-
-**Check at the start of every dependency or security task, and remove an entry once it is no longer needed:**
-
-1. Remove one ID from `config.policy.advisories.ignore-id` in `composer.json` (drop the whole `policy` key when it is the last one).
-2. Run `composer update --lock` (it only refreshes the lock's content hash) and `composer audit`.
-3. If `composer audit` no longer reports that advisory, Packagist has fixed its range: keep it removed, delete its row above (and this section when the table is empty), and run `composer doctor`.
-4. If it is still reported for the installed version, restore the entry and leave the row.
-
-Never ignore a whole package or turn off `policy.advisories.block`: only these IDs, while their ranges are wrong.
-
 ### `composer phpcpd`
 
 ```bash
