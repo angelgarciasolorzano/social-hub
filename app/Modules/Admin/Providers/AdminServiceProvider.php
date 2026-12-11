@@ -197,7 +197,8 @@ class AdminServiceProvider extends ServiceProvider
             $databaseTableSizeCheck,
             DatabaseBackupsCheck::new()
                 ->onBackupDisk('backups', Config::string('backup.backup.name'))
-                ->newestBackupWithinHours(Config::integer(self::HEALTH_THRESHOLDS.'.backup_max_age_hours')),
+                ->newestBackupWithinHours(Config::integer(self::HEALTH_THRESHOLDS.'.backup_max_age_hours'))
+                ->rememberResultForMinutes(Config::integer(self::HEALTH_THRESHOLDS.'.backup_check_cache_minutes')),
             ScheduledTasksCheck::new(),
             ...$productionChecks,
         ]);

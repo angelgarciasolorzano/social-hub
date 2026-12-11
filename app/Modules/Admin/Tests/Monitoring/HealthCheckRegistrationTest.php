@@ -8,6 +8,7 @@ use App\Modules\Admin\Providers\AdminServiceProvider;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Health\Checks\Check;
@@ -136,6 +137,37 @@ it('fails the backups check when the backup disk holds no backup', function (): 
 
     /** @var DatabaseBackupsCheck $backupsCheck */
     expect($backupsCheck->run()->getNotificationMessage())->toBe('No backups found');
+});
+
+it('lists the backup disk once per hour and keeps its result in between', function (): void {
+    Storage::fake('backups');
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00'));
+
+    $backupsCheck = Health::registeredChecks()->first(fn (Check $check): bool => $check instanceof DatabaseBackupsCheck);
+
+    /** @var DatabaseBackupsCheck $backupsCheck */
+    $firstResult = $backupsCheck->run();
+    Storage::disk('backups')->put(config('backup.backup.name').'/database-backup.zip', 'backup archive');
+    $this->travel(59)->minutes();
+    $cachedResult = $backupsCheck->run();
+    $this->travel(2)->minutes();
+
+    expect($firstResult->status->value)->toBe('failed')
+        ->and($cachedResult->status->value)->toBe('failed')
+        ->and($cachedResult->getNotificationMessage())->toBe('No backups found')
+        ->and($cachedResult->meta)->toBe($firstResult->meta)
+        ->and($backupsCheck->run()->status->value)->toBe('ok');
+});
+
+it('does not keep the result of a backups check that throws', function (): void {
+    Storage::shouldReceive('disk')->with('backups')->twice()->andThrow(new RuntimeException('NoSuchBucket'));
+
+    $backupsCheck = Health::registeredChecks()->first(fn (Check $check): bool => $check instanceof DatabaseBackupsCheck);
+
+    /** @var DatabaseBackupsCheck $backupsCheck */
+    expect(fn (): Result => $backupsCheck->run())->toThrow(RuntimeException::class)
+        ->and(fn (): Result => $backupsCheck->run())->toThrow(RuntimeException::class)
+        ->and(Cache::has(DatabaseBackupsCheck::RESULT_CACHE_KEY))->toBeFalse();
 });
 
 it('runs the health checks and their heartbeats every minute', function (string $commandFragment): void {

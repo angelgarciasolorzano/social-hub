@@ -24,6 +24,7 @@ return [
         'redis_memory_failure_mb' => (int) env('SOCIALHUB_HEALTH_REDIS_MEMORY_FAILURE_MB', 512),
         'database_size_failure_gb' => (float) env('SOCIALHUB_HEALTH_DATABASE_SIZE_FAILURE_GB', 5),
         'backup_max_age_hours' => (int) env('SOCIALHUB_HEALTH_BACKUP_MAX_AGE_HOURS', 26),
+        'backup_check_cache_minutes' => (int) env('SOCIALHUB_HEALTH_BACKUP_CHECK_CACHE_MINUTES', 60),
         'table_max_size_mb' => [
             'activity_log' => (int) env('SOCIALHUB_HEALTH_ACTIVITY_LOG_MAX_MB', 500),
             'health_check_result_history_items' => (int) env('SOCIALHUB_HEALTH_HEALTH_HISTORY_MAX_MB', 100),
