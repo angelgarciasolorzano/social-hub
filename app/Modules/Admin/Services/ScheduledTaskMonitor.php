@@ -58,6 +58,16 @@ final class ScheduledTaskMonitor
 
     public const int NEXT_RUNS_COUNT = 5;
 
+    /**
+     * The most characters of a run's output the history keeps in `meta.output`.
+     */
+    public const int OUTPUT_LIMIT = 10_000;
+
+    /**
+     * The `meta` key that marks a run whose output was cut to `OUTPUT_LIMIT` characters.
+     */
+    public const string OUTPUT_TRUNCATED_META_KEY = 'output_truncated';
+
     private const int TREND_DAYS = 7;
 
     /**

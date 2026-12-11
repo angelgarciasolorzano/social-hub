@@ -308,7 +308,7 @@ Nuevo `TableWidget` `Filament/Pages/ScheduledTasks/Widgets/ScheduledTaskRunsTabl
 
 ### TASK-013: Guardar y limitar la salida de los comandos
 
-`storeOutputInDb()` en los comandos programados de Admin (`backup:monitor`, `horizon:snapshot`, `monitoring-history-prune`) y en `activity-log:purge` (ActivityLog). `database-backup` es un job y no tiene salida: la página dice «Esta tarea no guarda su salida». Un listener `saving` de `MonitoredScheduledTaskLogItem`, registrado en `AdminServiceProvider`, recorta `meta.output` a 10 000 caracteres (constante del provider) con una marca de recorte, para que una salida enorme no infle la tabla.
+`storeOutputInDb()` en los comandos programados de Admin (`backup:monitor`, `horizon:snapshot`, `monitoring-history-prune`) y en `activity-log:purge` (ActivityLog). `database-backup` es un job y no tiene salida: la página dice «Esta tarea no guarda su salida». Un listener `saving` de `MonitoredScheduledTaskLogItem`, registrado en `AdminServiceProvider`, recorta `meta.output` a `ScheduledTaskMonitor::OUTPUT_LIMIT` (10 000) caracteres y marca el registro con `meta[ScheduledTaskMonitor::OUTPUT_TRUNCATED_META_KEY] = true` (constantes creadas en TASK-011; el historial ya muestra el aviso «Salida recortada» con esa marca), para que una salida enorme no infle la tabla.
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
