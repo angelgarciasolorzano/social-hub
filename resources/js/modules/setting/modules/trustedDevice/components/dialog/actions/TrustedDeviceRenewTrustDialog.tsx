@@ -15,7 +15,7 @@ import type {
 import { pickReloadKeys } from "@/modules/setting/modules/trustedDevice/utils/inertiaPageProps";
 import TwoFactorOtpField from "@/modules/setting/shared/components/TwoFactorOtpField";
 
-import { renew as renewTrustedDevice } from "@/shared/wayfinder/actions/App/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceController";
+import { renew as renewTrustedDevice } from "@/shared/wayfinder/actions/App/Modules/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceController";
 
 import { InputError } from "@/shared/components/form";
 import { Alert, AlertTitle } from "@/shared/components/shadcn/ui/alert";
