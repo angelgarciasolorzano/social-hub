@@ -1,7 +1,9 @@
 <?php declare(strict_types=1); ?>
 
+@use('App\Modules\Admin\Filament\Widgets\FriendshipsOverviewWidget')
+
 @php
-    /** @var \App\Modules\Admin\Filament\Widgets\FriendshipsOverviewWidget $this */
+    /** @var FriendshipsOverviewWidget $this */
     $metrics = $this->getMetrics();
     $trendViewBox = $this->getTrendViewBox();
 @endphp

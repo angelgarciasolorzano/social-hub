@@ -5,13 +5,14 @@
     and a footer with a status and an optional action. The card is a link when the indicator has a URL.
 
     @param  array  $indicator  An indicator with the `Indicator` shape documented on KeyIndicatorsWidget.
-    @param  array<string, array{text: string, dot: string}>  $toneClasses  The text and dot classes of each footer tone.
     @param  string  $trendViewBox  The view box of the trend line's drawing area.
     @param  string  $trendLabel  The accessible name of the trend line.
 --}}
 
+@use('App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget')
+
 @php
-    $footerClasses = $toneClasses[$indicator['footer']['tone']];
+    $footerClasses = KeyIndicatorsWidget::TONE_CLASSES[$indicator['footer']['tone']];
 @endphp
 
 <{{ $indicator['url'] !== null ? 'a' : 'div' }}
@@ -30,9 +31,7 @@
         </div>
 
         <div class="min-w-0">
-            <p class="truncate text-sm font-medium text-gray-950 dark:text-white">
-                {{ $indicator['label'] }}
-            </p>
+            <p class="truncate text-sm font-medium text-gray-950 dark:text-white">{{ $indicator['label'] }}</p>
 
             <p class="truncate text-xs text-gray-500 dark:text-gray-400">{{ $indicator['caption'] }}</p>
         </div>
@@ -72,15 +71,10 @@
                 aria-hidden="true"
             />
         @else
-            <span
-                @class(['size-2 shrink-0 rounded-full', $footerClasses['dot']])
-                aria-hidden="true"
-            ></span>
+            <span @class(['size-2 shrink-0 rounded-full', $footerClasses['dot']]) aria-hidden="true"></span>
         @endif
 
-        <span @class(['truncate font-medium', $footerClasses['text']])>
-            {{ $indicator['footer']['text'] }}
-        </span>
+        <span @class(['truncate font-medium', $footerClasses['text']])> {{ $indicator['footer']['text'] }} </span>
 
         @if ($indicator['actionLabel'] !== null)
             <span class="text-primary-600 dark:text-primary-400 ms-auto inline-flex shrink-0 items-center gap-1 font-medium">

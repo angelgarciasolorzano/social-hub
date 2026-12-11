@@ -1,7 +1,9 @@
 <?php declare(strict_types=1); ?>
 
+@use('App\Modules\Admin\Filament\Widgets\NeedsAttentionWidget')
+
 @php
-    /** @var \App\Modules\Admin\Filament\Widgets\NeedsAttentionWidget $this */
+    /** @var NeedsAttentionWidget $this */
     $sections = $this->getSections();
     $announcements = $sections['announcements'];
     $suspensions = $sections['suspensions'];

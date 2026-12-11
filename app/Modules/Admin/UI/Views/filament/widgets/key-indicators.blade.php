@@ -1,10 +1,11 @@
 <?php declare(strict_types=1); ?>
 
+@use('App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget')
+
 @php
-    /** @var \App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget $this */
+    /** @var KeyIndicatorsWidget $this */
     $indicators = $this->getIndicators();
     $trendViewBox = $this->getTrendViewBox();
-    $toneClasses = \App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget::TONE_CLASSES;
     $trendLabel = __('admin/dashboard.key_indicators.trend');
 @endphp
 
@@ -16,7 +17,7 @@
 
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             @foreach ($indicators as $indicator)
-                @include('admin::filament.widgets.partials.indicator-card', compact('indicator', 'toneClasses', 'trendViewBox', 'trendLabel'))
+                @include('admin::filament.widgets.partials.indicator-card', compact('indicator', 'trendViewBox', 'trendLabel'))
             @endforeach
         </div>
     </x-filament::section>

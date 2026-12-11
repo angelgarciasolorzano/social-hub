@@ -1,10 +1,11 @@
 <?php declare(strict_types=1); ?>
 
+@use('App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksOverview')
+
 @php
-    /** @var \App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksOverview $this */
+    /** @var ScheduledTasksOverview $this */
     $indicators = $this->getIndicators();
     $trendViewBox = $this->getTrendViewBox();
-    $toneClasses = \App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget::TONE_CLASSES;
     $trendLabel = __('admin/monitoring.scheduled_tasks.overview.trend');
 @endphp
 
@@ -16,7 +17,7 @@
 
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             @foreach ($indicators as $indicator)
-                @include('admin::filament.widgets.partials.indicator-card', compact('indicator', 'toneClasses', 'trendViewBox', 'trendLabel'))
+                @include('admin::filament.widgets.partials.indicator-card', compact('indicator', 'trendViewBox', 'trendLabel'))
             @endforeach
         </div>
     </x-filament::section>
