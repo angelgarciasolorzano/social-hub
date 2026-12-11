@@ -45,6 +45,7 @@ return [
             'unexpected_response' => 'Unexpected response',
             'unauthorized' => 'Unauthorized',
             'unreachable' => 'Unreachable',
+            'needs_attention' => 'Needs attention',
             'table_sizes_are_ok' => 'Table sizes are ok',
             'true' => 'On',
             'false' => 'Off',

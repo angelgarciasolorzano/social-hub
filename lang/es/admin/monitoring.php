@@ -45,6 +45,7 @@ return [
             'unexpected_response' => 'Respuesta inesperada',
             'unauthorized' => 'No autorizado',
             'unreachable' => 'Inaccesible',
+            'needs_attention' => 'Requiere atención',
             'table_sizes_are_ok' => 'Tablas dentro del límite',
             'true' => 'Activado',
             'false' => 'Desactivado',
