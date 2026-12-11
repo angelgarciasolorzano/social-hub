@@ -103,3 +103,44 @@ it('shows the translated names on the page cards', function (): void {
 
     Livewire::test(HealthCheckResults::class)->assertSeeText('Base de datos');
 });
+
+it('translates the fixed summaries and messages and keeps the ones with numbers or no translation', function (string $group, string $storedText, string $expectedText): void {
+    app()->setLocale('es');
+
+    /** @var 'summaries'|'messages' $group */
+    expect(HealthCheckResults::translatedText($group, $storedText))->toBe($expectedText);
+})->with([
+    'ok summary' => ['summaries', 'Ok', 'Correcto'],
+    'two-word summary' => ['summaries', 'Not running', 'Detenido'],
+    'percentage summary' => ['summaries', '20%', '20%'],
+    'fixed message' => ['messages', 'Horizon is running, but the status is paused.', 'Horizon se está ejecutando, pero está en pausa.'],
+    'message with numbers' => ['messages', 'The disk is almost full (93% used).', 'The disk is almost full (93% used).'],
+    'empty message' => ['messages', '', ''],
+]);
+
+it('shows the summaries and messages on the page cards in the panel language', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    app()->setLocale('es');
+
+    foreach ([
+        ['Database', 'ok', 'Ok', ''],
+        ['UsedDiskSpace', 'ok', '20%', ''],
+        ['Horizon', 'failed', 'Not running', 'Horizon is not running.'],
+        ['CustomCheck', 'failed', 'Broken', 'Something custom broke.'],
+    ] as [$checkName, $status, $shortSummary, $notificationMessage]) {
+        HealthCheckResultHistoryItem::query()->create([
+            'check_name' => $checkName,
+            'check_label' => $checkName,
+            'status' => $status,
+            'notification_message' => $notificationMessage,
+            'short_summary' => $shortSummary,
+            'meta' => [],
+            'ended_at' => now(),
+            'batch' => 'translated-texts-run',
+        ]);
+    }
+
+    Livewire::test(HealthCheckResults::class)
+        ->assertSeeText(['Correcto', '20%', 'Detenido', 'Horizon no se está ejecutando.', 'CustomCheck', 'Broken', 'Something custom broke.'])
+        ->assertDontSeeText('Not running');
+});
