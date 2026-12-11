@@ -44,8 +44,15 @@ return [
          */
         'enabled' => env('HEALTH_NOTIFICATIONS_ENABLED', false),
 
+        /*
+         * A failing check is sent by mail when `HEALTH_TO_ADDRESS` has a value and to Slack when
+         * `HEALTH_SLACK_WEBHOOK_URL` has one; with neither, nothing is sent.
+         */
         'notifications' => [
-            CheckFailedNotification::class => ['mail'],
+            CheckFailedNotification::class => array_keys(array_filter([
+                'mail' => filled(env('HEALTH_TO_ADDRESS')),
+                'slack' => filled(env('HEALTH_SLACK_WEBHOOK_URL')),
+            ])),
         ],
 
         /*
@@ -68,7 +75,7 @@ return [
          * When set to true, notifications will only be sent when at least one
          * check has a 'failed' status. Warnings will be ignored.
          */
-        'only_on_failure' => false,
+        'only_on_failure' => true,
 
         'mail' => [
             'to' => env('HEALTH_TO_ADDRESS', ''),
