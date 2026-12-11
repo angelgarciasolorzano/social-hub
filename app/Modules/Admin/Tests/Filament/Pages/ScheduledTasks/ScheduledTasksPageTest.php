@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
@@ -303,4 +304,19 @@ it('hides run now from a monitoring reader and on the tasks that change data', f
     foreach ($tasksThatChangeData as $taskThatChangeData) {
         $testable->__call('assertActionHidden', [TestAction::make('runNow')->table($taskThatChangeData)]);
     }
+});
+
+it('opens the detail page of each task from its row to a monitoring reader', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoredScheduledTask = monitoredScheduledTask('activity-log:purge');
+    $otherTask = monitoredScheduledTask('horizon:snapshot');
+
+    $testable = Livewire::test(ScheduledTasks::class);
+    $table = FilamentTableRecords::table($testable)->getTable();
+
+    expect($table->getRecordUrl($monitoredScheduledTask))->toBe(ViewScheduledTask::getUrl(['task' => $monitoredScheduledTask->id]))
+        ->and($table->getRecordUrl($otherTask))->toEndWith("/admin/scheduled-tasks/{$otherTask->id}");
+
+    $testable->assertSeeHtml('href="'.e(ViewScheduledTask::getUrl(['task' => $monitoredScheduledTask->id])).'"')
+        ->__call('assertActionVisible', [TestAction::make('history')->table($monitoredScheduledTask)]);
 });

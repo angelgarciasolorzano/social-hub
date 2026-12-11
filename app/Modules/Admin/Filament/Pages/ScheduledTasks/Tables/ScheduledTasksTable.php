@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables;
 
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\Admin\Services\ScheduledTaskRunner;
 use App\Support\Translation\TranslatedText;
@@ -98,6 +99,7 @@ class ScheduledTasksTable
         return $table
             ->query(MonitoredScheduledTask::query())
             ->defaultSort('name')
+            ->recordUrl(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => ViewScheduledTask::getUrl(['task' => $monitoredScheduledTask->id]))
             ->columns([
                 TextColumn::make('name')
                     ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.name'))
