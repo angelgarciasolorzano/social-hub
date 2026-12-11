@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use App\Auth\Models\TrustedDevice;
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAdminEvent;
 use App\Modules\ActivityLog\Models\ActivityLog;
+use App\Modules\Auth\Models\TrustedDevice;
 use App\User\Enums\AccountStatus;
 use App\User\Models\AccountStatusChange;
 use App\User\Models\User;

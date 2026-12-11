@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\User\Modules\TwoFactor\Controllers;
 
-use App\Auth\Models\TrustedDevice;
-use App\Auth\Modules\TrustedDevice\Props\TrustedDeviceCurrentProps;
-use App\Auth\Modules\TrustedDevice\Resources\TrustedDeviceResource;
 use App\Http\Controllers\Controller;
+use App\Modules\Auth\Models\TrustedDevice;
+use App\Modules\Auth\Modules\TrustedDevice\Props\TrustedDeviceCurrentProps;
+use App\Modules\Auth\Modules\TrustedDevice\Resources\TrustedDeviceResource;
 use App\Support\Translation\FrontendTranslations;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;

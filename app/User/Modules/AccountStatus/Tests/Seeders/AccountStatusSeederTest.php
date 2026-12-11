@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use App\Auth\Models\TrustedDevice;
-use App\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use App\Modules\ActivityLog\Models\ActivityLog;
 use App\Modules\Admin\Database\Seeders\AdminAuthorizationSeeder;
 use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Auth\Models\TrustedDevice;
+use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use App\User\Database\Seeders\AccountStatusSeeder;
 use App\User\Database\Seeders\UserSeeder;
 use App\User\Enums\AccountStatus;
