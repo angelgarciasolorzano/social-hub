@@ -41,7 +41,7 @@ Files are handled via `spatie/laravel-medialibrary` with a custom path generator
 
 ## Tooling configuration
 
-- `phpstan.neon` — paths `app`, `bootstrap`, `database`, `routes`; excludes `bootstrap/cache` and `app/Http/Middleware/HandleInertiaRequests.php`; scans `_ide_helper_models.php`; `configDirectories` lists `config`, `app/Auth/config` and `app/Modules/ActivityLog/config` (module config files may call `env()`).
+- `phpstan.neon` — paths `app`, `bootstrap`, `database`, `routes`; excludes `bootstrap/cache` and `app/Http/Middleware/HandleInertiaRequests.php`; scans `_ide_helper_models.php`; `configDirectories` lists `config`, `app/Modules/Auth/config` and `app/Modules/ActivityLog/config` (module config files may call `env()`).
 - `.vscode/settings.json` — excludes `vendor/_laravel_ide/` from Intelephense: the Laravel extension generates stale model helpers there (e.g. `delete(mixed $id)` without its default), and `_ide_helper_models.php` already documents the models.
 - `phpunit.xml` — `APP_ENV=testing`; database and test runtime settings are configured in `.env.testing`.
 - `eslint.config.ts` — flat config with `typescript-eslint`, `eslint-plugin-react`, `eslint-plugin-perfectionist`, prettier integration.
