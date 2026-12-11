@@ -268,7 +268,7 @@ it('lets a monitoring operator run the safe tasks now and tells when they succee
     'backup monitor' => ['backup:monitor', 'Backup health check'],
 ]);
 
-it('tells when a task run now finished with errors', function (): void {
+it('tells in plain words when a task run now could not finish, without its exit code', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
     $monitoredScheduledTask = monitoredScheduledTask('horizon:snapshot');
     Artisan::shouldReceive('call')->once()->with('horizon:snapshot')->andReturn(1);
@@ -276,7 +276,12 @@ it('tells when a task run now finished with errors', function (): void {
     Livewire::test(ScheduledTasks::class)
         ->__call('callAction', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
 
-    Notification::assertNotified('Horizon metrics snapshot finished with errors (exit code 1).');
+    Notification::assertNotified(
+        Notification::make()
+            ->title('Horizon metrics snapshot could not finish.')
+            ->body('Open its history to see what went wrong.')
+            ->danger(),
+    );
 });
 
 it('hides run now from a monitoring reader and on the tasks that change data', function (): void {

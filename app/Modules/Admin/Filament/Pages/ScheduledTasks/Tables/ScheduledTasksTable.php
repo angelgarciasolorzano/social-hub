@@ -339,7 +339,8 @@ class ScheduledTasksTable
                         ->success()
                         ->send()
                     : Notification::make()
-                        ->title(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.failed', ['task' => $taskLabel, 'code' => $exitCode]))
+                        ->title(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.failed', ['task' => $taskLabel]))
+                        ->body(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.failed_body'))
                         ->danger()
                         ->send();
             });

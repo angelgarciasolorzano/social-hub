@@ -124,5 +124,8 @@ return [
         'unreachable' => 'The backup storage could not be reached. Check the backups disk and its credentials.',
         'details_logged' => 'The technical details are in the application log.',
         'action' => 'Open backups',
+        'salutation' => 'Regards,',
+        'subcopy' => 'If the ":action" button does not work, copy and paste this address into your browser:',
+        'rights' => 'All rights reserved.',
     ],
 ];

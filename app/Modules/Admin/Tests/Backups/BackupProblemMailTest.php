@@ -104,6 +104,22 @@ it('writes the mail in the application language', function (): void {
         ->toContain('Abrir respaldos');
 });
 
+it('renders the whole mail, salutation and footer included, in the application language', function (): void {
+    app()->setLocale('es');
+
+    $renderedMail = (string) new UnhealthyBackupWasFoundNotification(unreachableBackupEvent())->toMail()->render();
+
+    expect($renderedMail)
+        ->toContain('Problema con los respaldos</h1>')
+        ->not->toContain('<pre>')
+        ->toContain('Saludos,')
+        ->toContain('Si el botón «Abrir respaldos» no funciona')
+        ->toContain('Todos los derechos reservados.')
+        ->not->toContain('Regards,')
+        ->not->toContain("If you're having trouble")
+        ->not->toContain('All rights reserved.');
+});
+
 it('logs the problems of unhealthy backups and reports a failed cleanup', function (): void {
     Notification::fake();
     Exceptions::fake();

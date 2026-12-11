@@ -177,7 +177,8 @@ return [
             'confirmation_description' => 'La tarea se ejecuta en este momento, fuera de su horario. Su próxima ejecución no cambia.',
             'confirm' => 'Ejecutar',
             'succeeded' => ':task se ejecutó correctamente.',
-            'failed' => ':task terminó con errores (código de salida :code).',
+            'failed' => ':task no pudo terminar.',
+            'failed_body' => 'Abre su historial para ver qué salió mal.',
             'not_allowed' => 'Esta tarea no se puede ejecutar desde el panel.',
         ],
         'empty_state' => [

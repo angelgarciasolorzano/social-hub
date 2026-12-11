@@ -177,7 +177,8 @@ return [
             'confirmation_description' => 'The task runs right away, outside its schedule. It does not change its next run.',
             'confirm' => 'Run',
             'succeeded' => ':task ran successfully.',
-            'failed' => ':task finished with errors (exit code :code).',
+            'failed' => ':task could not finish.',
+            'failed_body' => 'Open its history to see what went wrong.',
             'not_allowed' => 'This task cannot be run from the panel.',
         ],
         'empty_state' => [

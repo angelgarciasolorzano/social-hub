@@ -124,5 +124,8 @@ return [
         'unreachable' => 'No se pudo acceder al almacenamiento de los respaldos. Revisa el disco de respaldos y sus credenciales.',
         'details_logged' => 'El detalle técnico está en el registro de la aplicación.',
         'action' => 'Abrir respaldos',
+        'salutation' => 'Saludos,',
+        'subcopy' => 'Si el botón «:action» no funciona, copia y pega esta dirección en tu navegador:',
+        'rights' => 'Todos los derechos reservados.',
     ],
 ];
