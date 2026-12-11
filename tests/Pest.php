@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-use App\Auth\Models\TrustedDevice;
-use App\Auth\Models\TrustedDeviceEvent;
-use App\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
-use App\Auth\Modules\TrustedDevice\Services\TrustedDeviceDashboardCache;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Resources\Roles\Pages\PermissionHolders;
 use App\Modules\Admin\Filament\Resources\Roles\Pages\ViewRole;
 use App\Modules\Admin\Models\AdminInvitation;
 use App\Modules\Admin\Models\Role as AdminGuardRole;
+use App\Modules\Auth\Models\TrustedDevice;
+use App\Modules\Auth\Models\TrustedDeviceEvent;
+use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
+use App\Modules\Auth\Modules\TrustedDevice\Services\TrustedDeviceDashboardCache;
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Friendship\Database\Factories\FriendshipFactory;
 use App\Modules\Friendship\Models\Friendship;
@@ -61,11 +61,11 @@ pest()->extend(TestCase::class)
         __DIR__.'/../app/Modules/Announcement/Tests',
         __DIR__.'/../app/Modules/Notification/Tests',
         __DIR__.'/../app/Modules/Friendship/Tests',
-        __DIR__.'/../app/Auth/Modules/TrustedDevice/Tests',
-        __DIR__.'/../app/Auth/Modules/Password/Tests',
-        __DIR__.'/../app/Auth/Modules/Login/Tests',
-        __DIR__.'/../app/Auth/Modules/Register/Tests',
-        __DIR__.'/../app/Auth/Modules/Email/Tests',
+        __DIR__.'/../app/Modules/Auth/Modules/TrustedDevice/Tests',
+        __DIR__.'/../app/Modules/Auth/Modules/Password/Tests',
+        __DIR__.'/../app/Modules/Auth/Modules/Login/Tests',
+        __DIR__.'/../app/Modules/Auth/Modules/Register/Tests',
+        __DIR__.'/../app/Modules/Auth/Modules/Email/Tests',
         __DIR__.'/../app/User/Modules/TwoFactor/Tests',
         __DIR__.'/../app/User/Modules/AccountSettings/Tests',
         __DIR__.'/../app/User/Modules/AccountStatus/Tests',
@@ -79,7 +79,7 @@ pest()->group('browser')
         Vite::useHotFile(storage_path('framework/testing-vite.hot'));
     })
     ->in(
-        __DIR__.'/../app/Auth/Modules/Login/Tests/LoginBrowserTest.php',
+        __DIR__.'/../app/Modules/Auth/Modules/Login/Tests/Browser/LoginBrowserTest.php',
         __DIR__.'/../app/Modules/*/Tests/Browser',
         __DIR__.'/../app/*/Tests/Browser',
         __DIR__.'/../app/*/Modules/*/Tests/Browser',
