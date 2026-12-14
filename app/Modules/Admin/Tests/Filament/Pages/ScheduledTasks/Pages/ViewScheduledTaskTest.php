@@ -191,6 +191,7 @@ it('points to the health check only while the task is late or failed', function 
 
     $isFlagged
         ? $testable->assertSeeText(['The scheduled tasks health check is reporting this task.', 'Open health'])
+            ->assertSeeHtml('href="'.url('/admin/health/ScheduledTasks').'"')
         : $testable->assertDontSeeText('Open health');
 })->with([
     'late' => [[], true],
