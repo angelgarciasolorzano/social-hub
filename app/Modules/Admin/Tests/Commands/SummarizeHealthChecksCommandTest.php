@@ -5,30 +5,6 @@ declare(strict_types=1);
 use App\Modules\Admin\Models\HealthCheckDailySummary;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Str;
-use Spatie\Health\Models\HealthCheckResultHistoryItem;
-
-/**
- * Store a run of a health check in the history at the given time.
- *
- * @param  array<string, mixed>  $meta
- */
-function storeHealthHistoryRun(string $checkName, string $status, array $meta, string $createdAt): void
-{
-    $historyItem = new HealthCheckResultHistoryItem;
-    $historyItem->forceFill([
-        'check_name' => $checkName,
-        'check_label' => $checkName,
-        'status' => $status,
-        'notification_message' => '',
-        'short_summary' => '',
-        'meta' => $meta,
-        'ended_at' => $createdAt,
-        'batch' => (string) Str::uuid(),
-        'created_at' => $createdAt,
-        'updated_at' => $createdAt,
-    ])->save();
-}
 
 beforeEach(function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-12-14 03:40:00'));
