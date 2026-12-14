@@ -144,7 +144,9 @@ return [
             ],
             'trends' => [
                 'heading' => 'Crecimiento',
+                'description' => 'Valor más alto de cada hora, o de cada día pasados 7 días',
                 'failure_limit' => 'Límite de fallo',
+                'failure_limit_of' => 'Límite de fallo · :measurement',
                 'empty' => 'No hay valores guardados en este período.',
             ],
             'periods' => [
