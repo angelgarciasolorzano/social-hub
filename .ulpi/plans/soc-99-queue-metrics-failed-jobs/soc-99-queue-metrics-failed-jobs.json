@@ -387,7 +387,7 @@
   {
    "id": "TASK-010",
    "title": "Tabla de colas con pendientes, espera y procesos",
-   "description": "Expansión. `Queue/Widgets/QueueWorkloadTable`: una fila por cola de `QueueMetricsData` (nombre, pendientes, espera, procesos) con la espera en ámbar cuando pasa su límite de `horizon.waits`. Tabla de Filament sobre registros que no son modelos (`records()`), sin paginación.",
+   "description": "Expansión. `Queue/Widgets/QueueWorkloadTable`: una fila por cola de `QueueMetricsData` (nombre, pendientes, espera, procesos) con la espera en ámbar cuando pasa su límite de `horizon.waits`. Tabla de Filament sobre registros que no son modelos (`records()`), sin paginación. Al implementar se agregó la clave `admin/monitoring.queue.whole_minutes` para mostrar «1 min» en vez de «1 min 0 s».",
    "type": "feature",
    "priority": "P2",
    "effort": "S",

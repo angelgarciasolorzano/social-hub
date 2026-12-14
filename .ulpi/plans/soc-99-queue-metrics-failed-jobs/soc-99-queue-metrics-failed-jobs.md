@@ -248,7 +248,7 @@ Sección `queue` en `lang/{en,es}/admin/monitoring.php`: título y menú, estado
 
 ### TASK-010: Tabla de colas con pendientes, espera y procesos
 
-Expansión. `Queue/Widgets/QueueWorkloadTable`: una fila por cola de `QueueMetricsData` (nombre, pendientes, espera, procesos) con la espera en ámbar cuando pasa su límite de `horizon.waits`. Tabla de Filament sobre registros que no son modelos (`records()`), sin paginación.
+Expansión. `Queue/Widgets/QueueWorkloadTable`: una fila por cola de `QueueMetricsData` (nombre, pendientes, espera, procesos) con la espera en ámbar cuando pasa su límite de `horizon.waits`. Tabla de Filament sobre registros que no son modelos (`records()`), sin paginación. Al implementar se agregó la clave `admin/monitoring.queue.whole_minutes` para mostrar «1 min» en vez de «1 min 0 s».
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
 
