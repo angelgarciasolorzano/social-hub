@@ -28,11 +28,13 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Vite;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PragmaRX\Google2FA\Google2FA;
+use Spatie\Health\Models\HealthCheckResultHistoryItem;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\HttpFoundation\Response;
@@ -737,6 +739,30 @@ function storeBackupArchive(string $filename, string $contents, ?CarbonInterface
     touch(Storage::disk('backups')->path($path), ($modifiedAt ?? now())->getTimestamp());
 
     return $path;
+}
+
+/**
+ * Store a run of a health check in the health check history at the given time, as `health:check` does.
+ *
+ * @param  array<string, mixed>  $meta
+ */
+function storeHealthHistoryRun(string $checkName, string $status, array $meta, string $createdAt, string $message = ''): HealthCheckResultHistoryItem
+{
+    $healthCheckResultHistoryItem = new HealthCheckResultHistoryItem;
+    $healthCheckResultHistoryItem->forceFill([
+        'check_name' => $checkName,
+        'check_label' => $checkName,
+        'status' => $status,
+        'notification_message' => $message,
+        'short_summary' => '',
+        'meta' => $meta,
+        'ended_at' => $createdAt,
+        'batch' => (string) Str::uuid(),
+        'created_at' => $createdAt,
+        'updated_at' => $createdAt,
+    ])->save();
+
+    return $healthCheckResultHistoryItem;
 }
 
 /**

@@ -23,6 +23,10 @@ use Spatie\Health\Enums\Status;
  * skipped check is stored as `skipped` in every batch and the panel would hide the backups' real status. A run
  * that throws is not stored, so a disk that cannot be reached is tried again on the next run.
  *
+ * Besides the package's `meta`, it stores when the newest backup was made (`NEWEST_BACKUP_AT_META_KEY`, ISO 8601)
+ * and its age in hours when the check listed the disk (`NEWEST_BACKUP_AGE_META_KEY`), which the check's detail page
+ * compares with the maximum age (SOC-98). Both are left out when the disk holds no backup.
+ *
  * @phpstan-type StoredResult array{status: string, notification_message: string, short_summary: string, meta: array<string, mixed>}
  */
 class DatabaseBackupsCheck extends BackupsCheck
@@ -37,6 +41,16 @@ class DatabaseBackupsCheck extends BackupsCheck
      * The cache key of the stored result.
      */
     public const string RESULT_CACHE_KEY = 'health:database-backups-check:result';
+
+    /**
+     * The `meta` key of when the newest backup was made, in ISO 8601.
+     */
+    public const string NEWEST_BACKUP_AT_META_KEY = 'newest_backup_at';
+
+    /**
+     * The `meta` key of the newest backup's age in hours, with one decimal.
+     */
+    public const string NEWEST_BACKUP_AGE_META_KEY = 'newest_backup_age_hours';
 
     /**
      * The disk and the folder of the backups, read from the backup configuration when the check runs.
@@ -89,9 +103,22 @@ class DatabaseBackupsCheck extends BackupsCheck
     private function checkBackupDisk(): Result
     {
         $this->disk = Storage::disk($this->backupDiskName);
-        $this->youngestBackShouldHaveBeenMadeBefore(CarbonImmutable::now()->subHours($this->maximumAgeInHours));
+        $now = CarbonImmutable::now();
+        $this->youngestBackShouldHaveBeenMadeBefore($now->subHours($this->maximumAgeInHours));
 
-        return parent::run();
+        $result = parent::run();
+        $youngestBackup = $result->meta['youngest_backup'] ?? null;
+
+        if (\is_string($youngestBackup)) {
+            $newestBackupAt = CarbonImmutable::parse($youngestBackup);
+
+            $result->appendMeta([
+                self::NEWEST_BACKUP_AT_META_KEY => $newestBackupAt->toIso8601String(),
+                self::NEWEST_BACKUP_AGE_META_KEY => round($newestBackupAt->diffInMinutes($now) / 60, 1),
+            ]);
+        }
+
+        return $result;
     }
 
     /**

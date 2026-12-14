@@ -16,10 +16,14 @@ use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResults;
  * The Health page of the laravel-health plugin, in the panel's language. `health:check` stores the checks'
  * labels, summaries and messages in English, so they are replaced when shown: the label by the check's name
  * with `admin/monitoring.health.checks.*`, and the fixed summaries and messages with `summaries.*` and
- * `messages.*`, keyed by the stored text. A text with numbers or names in it, or with no translation, stays.
+ * `messages.*`, keyed by the stored text. A text with numbers or names in it, or with no translation, stays. Its
+ * own view, a copy of the plugin's, links each card of the latest run to the check's detail page.
  */
 class HealthCheckResults extends PluginHealthCheckResults
 {
+    #[Override]
+    protected string $view = 'admin::filament.health.health-check-results';
+
     /**
      * @return array<string, mixed>
      */
@@ -45,11 +49,19 @@ class HealthCheckResults extends PluginHealthCheckResults
      */
     public static function checkLabel(StoredCheckResult $storedCheckResult): string
     {
-        $translationKey = 'admin/monitoring.health.checks.'.Str::snake($storedCheckResult->name);
+        return self::labelFor($storedCheckResult->name, $storedCheckResult->label);
+    }
+
+    /**
+     * The translated name of the check with the given name, or the given stored label when it has no translation.
+     */
+    public static function labelFor(string $checkName, string $storedLabel): string
+    {
+        $translationKey = 'admin/monitoring.health.checks.'.Str::snake($checkName);
 
         return Lang::has($translationKey)
             ? TranslatedText::of($translationKey)
-            : $storedCheckResult->label;
+            : $storedLabel;
     }
 
     /**

@@ -142,3 +142,15 @@ it('describes every named scheduled task on its detail page in both languages, w
     expect($taskKeys)->not->toBeEmpty()
         ->and($missingKeys)->toBe([], "lang/{$locale}/admin/monitoring.php is missing scheduled task descriptions");
 })->with(['en', 'es']);
+
+it('describes every named health check on its detail page in both languages, with a generic fallback', function (string $locale): void {
+    $checkKeys = array_keys((array) trans('admin/monitoring.health.checks', [], $locale));
+
+    $missingKeys = array_values(array_filter(
+        [...$checkKeys, 'generic'],
+        static fn (string $checkKey): bool => ! Lang::has("admin/monitoring.health.detail.descriptions.{$checkKey}", $locale, false),
+    ));
+
+    expect($checkKeys)->not->toBeEmpty()
+        ->and($missingKeys)->toBe([], "lang/{$locale}/admin/monitoring.php is missing health check descriptions");
+})->with(['en', 'es']);

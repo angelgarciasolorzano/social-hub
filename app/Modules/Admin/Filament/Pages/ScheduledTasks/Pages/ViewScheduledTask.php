@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages;
 
+use App\Modules\Admin\Checks\ScheduledTasksCheck;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Concerns\ReadsDashboardBackupSummary;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
 use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
+use App\Modules\Admin\Filament\Pages\Health\Pages\ViewHealthCheck;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Actions\RunScheduledTaskNowAction;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
@@ -168,8 +170,8 @@ class ViewScheduledTask extends Page
 
     /**
      * The links to the related pages: Backups with the date of the last backup on the two backup tasks, when the
-     * administrator may see backups, and Health when the task is late or failed, since the scheduled tasks check is
-     * reporting it then. A backup storage that cannot be read shows as unavailable instead of failing the page.
+     * administrator may see backups, and the scheduled tasks check's detail page when the task is late or failed, since
+     * that check is reporting it then. A backup storage that cannot be read shows as unavailable instead of failing the page.
      *
      * @return RelatedSection
      */
@@ -183,7 +185,7 @@ class ViewScheduledTask extends Page
                 ? $this->relatedBackups()
                 : null,
             'health' => \in_array($status, [ScheduledTaskMonitor::STATUS_LATE, ScheduledTaskMonitor::STATUS_FAILED], true)
-                ? ['url' => HealthCheckResults::getUrl()]
+                ? ['url' => $this->scheduledTasksCheckUrl()]
                 : null,
         ];
     }
@@ -223,6 +225,18 @@ class ViewScheduledTask extends Page
     public function getFooterWidgetsColumns(): int|array
     {
         return ['md' => 2];
+    }
+
+    /**
+     * The detail page of the scheduled tasks check, or the Health page when that check is not registered.
+     */
+    private function scheduledTasksCheckUrl(): string
+    {
+        $checkName = ScheduledTasksCheck::new()->getName();
+
+        return ViewHealthCheck::isRegisteredCheck($checkName)
+            ? ViewHealthCheck::getUrl(['check' => $checkName])
+            : HealthCheckResults::getUrl();
     }
 
     /**
