@@ -258,3 +258,15 @@ it('stores a failed result when a check fails', function (): void {
         ->status->toBe('failed')
         ->notification_message->toBe('The cache store is unreachable.');
 });
+
+it('prunes the failed queue jobs older than 30 days once a day, keeping its output', function (): void {
+    $failedJobsPruneEvent = collect(Schedule::events())
+        ->first(fn (Event $event): bool => str_contains($event->command ?? '', 'queue:prune-failed'));
+
+    throw_unless($failedJobsPruneEvent instanceof Event, LogicException::class, 'The failed jobs prune is not scheduled.');
+
+    expect($failedJobsPruneEvent->getExpression())->toBe('50 3 * * *')
+        ->and($failedJobsPruneEvent->command)->toContain('--hours=720')
+        ->and(resolve(MonitoredScheduledTasks::class)->getMonitorName($failedJobsPruneEvent))->toBe('failed-jobs-prune')
+        ->and(resolve(MonitoredScheduledTasks::class)->getStoreOutputInDb($failedJobsPruneEvent))->toBeTrue();
+});

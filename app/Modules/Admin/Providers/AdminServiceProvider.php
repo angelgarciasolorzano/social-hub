@@ -66,6 +66,11 @@ class AdminServiceProvider extends ServiceProvider
     public const array SWITCH_LOCALES = [PreferredLocale::ENGLISH, PreferredLocale::SPANISH];
 
     /**
+     * Hours a failed queue job stays in the failed jobs table, and on the queue page, before it is pruned: 30 days.
+     */
+    public const int FAILED_JOBS_RETENTION_HOURS = 720;
+
+    /**
      * Minutes the scheduler's heartbeat stays fresh for the schedule check. The heartbeat is written once
      * a minute, so a one-minute limit fails whenever a run starts a few seconds late.
      */
@@ -216,8 +221,8 @@ class AdminServiceProvider extends ServiceProvider
 
     /**
      * Run the health checks every minute, after their heartbeats so the schedule check reads this
-     * minute's heartbeat, snapshot Horizon's metrics, summarize yesterday's health checks and prune the monitoring
-     * history. The summary runs before the prune, so the day it reads is still whole in the 7 days of history, and
+     * minute's heartbeat, snapshot Horizon's metrics, summarize yesterday's health checks, prune the monitoring
+     * history and the failed queue jobs older than `FAILED_JOBS_RETENTION_HOURS`. The summary runs before the prune, so the day it reads is still whole in the 7 days of history, and
      * its rows are pruned with the rest after `HealthCheckDailySummary::RETENTION_DAYS`. The every-minute commands
      * are left out of the schedule monitor's log; the others keep their output in it, which the run history of the
      * task's page shows.
@@ -254,5 +259,12 @@ class AdminServiceProvider extends ServiceProvider
         $event->monitorName('monitoring-history-prune');
 
         $event->storeOutputInDb();
+
+        $failedJobsPruneEvent = Schedule::command('queue:prune-failed', ['--hours' => self::FAILED_JOBS_RETENTION_HOURS])
+            ->dailyAt('03:50');
+
+        $failedJobsPruneEvent->monitorName('failed-jobs-prune');
+
+        $failedJobsPruneEvent->storeOutputInDb();
     }
 }

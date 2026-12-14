@@ -234,6 +234,7 @@ it('translates the task names from the command or job and keeps unknown ones', f
     'command with arguments' => ['activity-log:purge --days=30', 'command', 'Activity log cleanup'],
     'job with a monitor name' => ['database-backup', 'job', 'Database backup'],
     'prune with a monitor name' => ['monitoring-history-prune', 'command', 'Monitoring history cleanup'],
+    'failed jobs prune' => ['failed-jobs-prune', 'command', 'Failed jobs cleanup'],
     'unknown command' => ['reports:send', 'command', 'reports:send'],
 ]);
 
@@ -251,7 +252,7 @@ it('registers the backup and the history prune under fixed names', function (): 
     Artisan::call('schedule-monitor:sync');
 
     expect(MonitoredScheduledTask::query()->pluck('name')->all())
-        ->toContain('database-backup', 'monitoring-history-prune')
+        ->toContain('database-backup', 'monitoring-history-prune', 'failed-jobs-prune')
         ->not->toContain(RunDatabaseBackup::class);
 });
 
