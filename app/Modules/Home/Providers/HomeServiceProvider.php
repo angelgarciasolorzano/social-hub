@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Home\Providers;
+namespace App\Modules\Home\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Override;

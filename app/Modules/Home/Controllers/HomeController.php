@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Home\Controllers;
+namespace App\Modules\Home\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Comment\Props\CommentThreadProps;
