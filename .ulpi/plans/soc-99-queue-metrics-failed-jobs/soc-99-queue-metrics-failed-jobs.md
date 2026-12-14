@@ -94,7 +94,7 @@ Una tarea atómica a la vez; al terminar cada una se resumen cambios y validacio
 
 ### TASK-003: Eventos de auditoría para reintentar y descartar
 
-Dos casos nuevos en `ActivityLogAdminEvent`: `FailedJobRetried` (`admin.failed_job_retried`) y `FailedJobForgotten` (`admin.failed_job_forgotten`), con sus nombres en `lang/{en,es}/admin/activity-log.php`. Las pruebas que ya recorren todos los eventos (contrato, catálogo y privacidad del módulo ActivityLog) los cubren.
+Dos casos nuevos en `ActivityLogAdminEvent`: `FailedJobRetried` (`admin.failed_job_retried`) y `FailedJobForgotten` (`admin.failed_job_forgotten`), con sus nombres en `lang/{en,es}/admin/activity-log.php`. Las pruebas que ya recorren todos los eventos (contrato, catálogo y privacidad del módulo ActivityLog) los cubren; la de privacidad exige que un servicio registre cada evento, así que esta tarea se implementa y valida junto con TASK-004. También agrega los dos eventos a `ActivityLogEventCatalogTest`.
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 
@@ -111,7 +111,7 @@ Dos casos nuevos en `ActivityLogAdminEvent`: `FailedJobRetried` (`admin.failed_j
 - El catálogo encuentra los dos eventos y los nombra en inglés y en español.
 - Borde: siguen pasando las pruebas de contrato, catálogo y privacidad de ActivityLog con los casos nuevos.
 
-**validateCommand:** `php artisan test --compact app/Modules/ActivityLog/Tests`
+**validateCommand:** `php artisan test --compact app/Modules/ActivityLog/Tests app/Modules/Admin/Tests/Services/FailedJobManagerTest.php`
 
 ### TASK-004: Reintentar y descartar trabajos fallidos con auditoría
 

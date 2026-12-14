@@ -80,7 +80,7 @@ class FailedJobFactory extends Factory
             'pushedAt' => '1765702800.1234',
             'data' => [
                 'commandName' => $jobClass,
-                'command' => serialize(['queue' => $queue]),
+                'command' => \sprintf('O:%d:"%s":1:{s:5:"queue";s:%d:"%s";}', \strlen($jobClass), $jobClass, \strlen($queue), $queue),
             ],
         ], JSON_THROW_ON_ERROR);
     }
