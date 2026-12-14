@@ -23,3 +23,6 @@ Before starting implementation work in this project, use `.agents/skills/plan-to
 
 ## Pause after each implementation step for review
 For an approved multi-step plan, implement only the next atomic step. After it is complete, give the user a brief summary of changes and checks, then stop for review; continue only after the user explicitly asks to proceed. Finish any files needed to keep that step coherent before pausing.
+
+## Write GitHub pull request titles and descriptions in English
+Write GitHub pull request titles and descriptions in English, including summaries and reviewer-facing notes. This rule applies to PR metadata; Linear issue bodies remain Spanish under their separate rule.
