@@ -120,10 +120,42 @@ it('works out the next and the last due run in the application time', function (
         ->and(scheduledTaskMonitor()->previousDueAt($monitoredScheduledTask)?->toDateTimeString())->toBe('2026-12-10 03:30:00');
 });
 
+it('lists the next five runs of the task, soonest first, the first one being its next run', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00', 'UTC'));
+    $monitoredScheduledTask = monitoredTask(['cron_expression' => '0 3 * * *']);
+
+    $nextRuns = array_map(
+        static fn (CarbonImmutable $nextRunAt): string => $nextRunAt->toDateTimeString(),
+        scheduledTaskMonitor()->nextRunsAt($monitoredScheduledTask),
+    );
+
+    expect($nextRuns)->toBe([
+        '2026-12-11 03:00:00',
+        '2026-12-12 03:00:00',
+        '2026-12-13 03:00:00',
+        '2026-12-14 03:00:00',
+        '2026-12-15 03:00:00',
+    ])
+        ->and(scheduledTaskMonitor()->nextRunAt($monitoredScheduledTask)?->toDateTimeString())->toBe($nextRuns[0]);
+});
+
+it('reads the next runs in the task timezone and returns them in the application time', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00', 'UTC'));
+    $monitoredScheduledTask = monitoredTask(['cron_expression' => '0 3 * * *', 'timezone' => 'America/Mexico_City']);
+
+    $nextRuns = scheduledTaskMonitor()->nextRunsAt($monitoredScheduledTask, 2);
+
+    expect(array_map(static fn (CarbonImmutable $nextRunAt): string => $nextRunAt->toDateTimeString(), $nextRuns))
+        ->toBe(['2026-12-11 09:00:00', '2026-12-12 09:00:00'])
+        ->and($nextRuns[0]->timezoneName)->toBe('UTC');
+});
+
 it('leaves out the due runs of a task with an invalid cron expression', function (): void {
     $monitoredScheduledTask = monitoredTask(['cron_expression' => 'not a cron expression']);
 
     expect(scheduledTaskMonitor()->nextRunAt($monitoredScheduledTask))->toBeNull()
+        ->and(scheduledTaskMonitor()->nextRunsAt($monitoredScheduledTask))
+        ->toBeEmpty()
         ->and(scheduledTaskMonitor()->isLate($monitoredScheduledTask))->toBeFalse();
 });
 

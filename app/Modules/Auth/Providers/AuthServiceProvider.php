@@ -42,11 +42,13 @@ class AuthServiceProvider extends ServiceProvider
 
     /**
      * Schedule the daily purge of soft-deleted trusted devices past the
-     * configured retention window. Runs at 03:00 server local time.
+     * configured retention window. Runs at 03:00 server local time and keeps its
+     * output in the schedule monitor's run history.
      */
     private function registerTrustedDeviceSchedule(): void
     {
         Schedule::command('trusted-devices:purge')
-            ->dailyAt('03:00');
+            ->dailyAt('03:00')
+            ->storeOutputInDb();
     }
 }

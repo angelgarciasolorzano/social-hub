@@ -65,6 +65,7 @@ class ActivityLogServiceProvider extends ServiceProvider
     private function registerPurgeSchedule(): void
     {
         Schedule::command('activity-log:purge')
-            ->dailyAt('03:30');
+            ->dailyAt('03:30')
+            ->storeOutputInDb();
     }
 }

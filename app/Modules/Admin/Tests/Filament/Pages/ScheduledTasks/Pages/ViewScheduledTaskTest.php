@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
+use App\Modules\Admin\Jobs\RunDatabaseBackup;
+use App\Modules\Admin\Services\DashboardBackupSummaryCache;
+use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use Carbon\CarbonImmutable;
+use Filament\Actions\Testing\TestAction;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
+use Symfony\Component\Console\Output\BufferedOutput;
+use Tests\TestCase;
+
+/**
+ * A monitored task registered a week ago, daily at 03:00 unless the attributes say otherwise.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function viewScheduledTaskPageTask(array $attributes = []): MonitoredScheduledTask
+{
+    $monitoredScheduledTask = new MonitoredScheduledTask;
+    $monitoredScheduledTask->forceFill([
+        'name' => 'activity-log:purge',
+        'type' => 'command',
+        'cron_expression' => '0 3 * * *',
+        'grace_time_in_minutes' => 5,
+        'created_at' => CarbonImmutable::now()->subWeek(),
+        ...$attributes,
+    ])->save();
+
+    return $monitoredScheduledTask;
+}
+
+function viewScheduledTaskPageUrl(MonitoredScheduledTask|int $task): string
+{
+    return ViewScheduledTask::getUrl(['task' => $task instanceof MonitoredScheduledTask ? $task->id : $task], isAbsolute: false);
+}
+
+beforeEach(function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+
+    AdminFilamentTestContext::configure($testCase);
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00', 'UTC'));
+    config()->set('backup.backup.name', 'social-hub-test');
+    Cache::forget(DashboardBackupSummaryCache::KEY);
+    Storage::fake('backups');
+});
+
+it('shows the header of the task to a monitoring reader', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    $monitoredScheduledTask = viewScheduledTaskPageTask(['last_started_at' => CarbonImmutable::parse('2026-12-10 03:00:00'), 'last_finished_at' => CarbonImmutable::parse('2026-12-10 03:00:05')]);
+
+    $this->get(viewScheduledTaskPageUrl($monitoredScheduledTask))
+        ->assertOk()
+        ->assertSeeText([
+            'Activity log cleanup',
+            'Registered as: activity-log:purge',
+            'Deletes the activity log entries older than the retention period',
+            'Finished',
+            'Daily at 03:00',
+            '0 3 * * *',
+            'UTC',
+            '5 minutes',
+            'Next runs',
+        ])
+        ->assertSeeTextInOrder(['Dec 11, 2026 03:00', 'Dec 12, 2026 03:00', 'Dec 13, 2026 03:00', 'Dec 14, 2026 03:00', 'Dec 15, 2026 03:00']);
+});
+
+it('describes an unknown task with the generic text and its stored name', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    $monitoredScheduledTask = viewScheduledTaskPageTask(['name' => 'reports:send', 'cron_expression' => 'not a cron expression', 'grace_time_in_minutes' => 1]);
+
+    $this->get(viewScheduledTaskPageUrl($monitoredScheduledTask))
+        ->assertOk()
+        ->assertSeeText(['reports:send', 'A task of the application scheduler.', '1 minute', 'No upcoming runs: its schedule is not valid.'])
+        ->assertDontSeeText('Registered as');
+});
+
+it('forbids the page without the monitoring view', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    $this->get(viewScheduledTaskPageUrl(viewScheduledTaskPageTask()))->assertForbidden();
+});
+
+it('responds with not found for a task that does not exist', function (string|int $task): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    $this->get('/admin/scheduled-tasks/'.$task)->assertNotFound();
+})->with([
+    'unknown id' => [999_999],
+    'not an id' => ['abc'],
+]);
+
+it('lives at the task path and stays out of the navigation', function (): void {
+    expect(ViewScheduledTask::getUrl(['task' => 42], isAbsolute: false))->toBe('/admin/scheduled-tasks/42')
+        ->and(ViewScheduledTask::shouldRegisterNavigation())->toBeFalse();
+});
+
+it('shows the cards, the charts and the history of its own task only', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    $monitoredScheduledTask = viewScheduledTaskPageTask();
+    $otherTask = viewScheduledTaskPageTask(['name' => 'horizon:snapshot']);
+
+    foreach ([[$monitoredScheduledTask, 'Disk full'], [$otherTask, 'Redis is down']] as [$task, $failureMessage]) {
+        $monitoredScheduledTaskLogItem = new MonitoredScheduledTaskLogItem;
+        $monitoredScheduledTaskLogItem->forceFill([
+            'monitored_scheduled_task_id' => $task->id,
+            'type' => MonitoredScheduledTaskLogItem::TYPE_FAILED,
+            'meta' => ['failure_message' => $failureMessage],
+            'created_at' => CarbonImmutable::now()->subHour(),
+        ])->save();
+    }
+
+    $this->get(viewScheduledTaskPageUrl($monitoredScheduledTask))
+        ->assertOk()
+        ->assertSeeTextInOrder(['Activity log cleanup', 'Indicators', 'Run duration', 'Runs per day', 'Run history'])
+        ->assertSeeText('Disk full')
+        ->assertDontSeeText('Redis is down');
+});
+
+it('offers run now to a monitoring operator on the safe tasks only', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $monitoredScheduledTask = viewScheduledTaskPageTask(['name' => 'horizon:snapshot']);
+    Artisan::shouldReceive('call')->once()->with('horizon:snapshot', [], Mockery::type(BufferedOutput::class))->andReturn(0);
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) $monitoredScheduledTask->id])
+        ->__call('callAction', [TestAction::make('runNow')])
+        ->__call('assertNotified', ['Horizon metrics snapshot ran successfully.']);
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask(['name' => 'trusted-devices:purge'])->id])
+        ->__call('assertActionHidden', [TestAction::make('runNow')]);
+});
+
+it('hides run now from a monitoring reader', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask(['name' => 'horizon:snapshot'])->id])
+        ->__call('assertActionHidden', [TestAction::make('runNow')]);
+});
+
+it('links the backup tasks to Backups with the date of the last backup', function (string $name): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader, AdminRole::AdminBackupsReader);
+    storeBackupArchive((new RunDatabaseBackup)->filename, 'backup', CarbonImmutable::parse('2026-12-10 03:00:00', 'UTC'));
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask(['name' => $name])->id])
+        ->assertSeeText(['Related', 'Backups', 'Last backup: Dec 10, 2026 03:00', 'Open backups']);
+})->with(['database-backup', 'backup:monitor']);
+
+it('leaves out the backups link on other tasks and without the backups view', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader, AdminRole::AdminBackupsReader);
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask(['name' => 'horizon:snapshot'])->id])
+        ->assertDontSeeText('Open backups');
+
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask(['name' => 'backup:monitor'])->id])
+        ->assertDontSeeText('Open backups');
+});
+
+it('says the last backup is unavailable when the backup storage cannot be read', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader, AdminRole::AdminBackupsReader);
+    config()->set('backup.backup.destination.disks', []);
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask(['name' => 'database-backup'])->id])
+        ->assertOk()
+        ->assertSeeText(['Backups', 'Unavailable', 'Open backups']);
+});
+
+it('points to the health check only while the task is late or failed', function (array $attributes, bool $isFlagged): void {
+    /** @var array<string, mixed> $attributes */
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask($attributes)->id]);
+
+    $isFlagged
+        ? $testable->assertSeeText(['The scheduled tasks health check is reporting this task.', 'Open health'])
+        : $testable->assertDontSeeText('Open health');
+})->with([
+    'late' => [[], true],
+    'failed' => [['last_started_at' => CarbonImmutable::parse('2026-12-10 03:00:00'), 'last_failed_at' => CarbonImmutable::parse('2026-12-10 03:00:05')], true],
+    'finished' => [['last_started_at' => CarbonImmutable::parse('2026-12-10 03:00:00'), 'last_finished_at' => CarbonImmutable::parse('2026-12-10 03:00:05')], false],
+]);
+
+it('says a job keeps no output', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask(['name' => 'database-backup', 'type' => 'job'])->id])
+        ->assertSeeText('This task does not keep its output.');
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask()->id])
+        ->assertDontSeeText('This task does not keep its output.');
+});

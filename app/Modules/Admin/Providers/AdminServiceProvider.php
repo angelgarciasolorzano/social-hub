@@ -13,6 +13,7 @@ use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Listeners\FailHealthRouteOnFailingChecks;
 use App\Modules\Admin\Listeners\LogBackupProblems;
 use App\Modules\Admin\Listeners\StoreAdminPreferredLocale;
+use App\Modules\Admin\Listeners\TruncateScheduledTaskRunOutput;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use BezhanSalleh\LanguageSwitch\Enums\Placement;
@@ -108,6 +109,11 @@ class AdminServiceProvider extends ServiceProvider
         Event::listen(LocaleChanged::class, StoreAdminPreferredLocale::class);
 
         Event::listen(DiagnosingHealth::class, FailHealthRouteOnFailingChecks::class);
+
+        MonitoredScheduledTaskLogItem::saving(static function (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): void {
+            resolve(TruncateScheduledTaskRunOutput::class)->handle($monitoredScheduledTaskLogItem);
+        });
+
         Event::listen([CleanupHasFailed::class, UnhealthyBackupWasFound::class], LogBackupProblems::class);
     }
 
@@ -157,7 +163,8 @@ class AdminServiceProvider extends ServiceProvider
 
         Schedule::command('backup:monitor')
             ->dailyAt('04:30')
-            ->withoutOverlapping();
+            ->withoutOverlapping()
+            ->storeOutputInDb();
     }
 
     /**
@@ -207,7 +214,8 @@ class AdminServiceProvider extends ServiceProvider
     /**
      * Run the health checks every minute, after their heartbeats so the schedule check reads this
      * minute's heartbeat, snapshot Horizon's metrics and prune the monitoring history. The every-minute
-     * commands are left out of the schedule monitor's log.
+     * commands are left out of the schedule monitor's log; the snapshot and the prune keep their output in it, which
+     * the run history of the task's page shows.
      */
     private function registerMonitoringSchedule(): void
     {
@@ -225,12 +233,16 @@ class AdminServiceProvider extends ServiceProvider
             ->doNotMonitor();
 
         Schedule::command(SnapshotCommand::class)
-            ->everyFiveMinutes();
+            ->everyFiveMinutes()
+            ->storeOutputInDb();
 
-        Schedule::command('model:prune', [
+        $event = Schedule::command('model:prune', [
             '--model' => [HealthCheckResultHistoryItem::class, MonitoredScheduledTaskLogItem::class],
         ])
-            ->dailyAt('03:45')
-            ->monitorName('monitoring-history-prune');
+            ->dailyAt('03:45');
+
+        $event->monitorName('monitoring-history-prune');
+
+        $event->storeOutputInDb();
     }
 }

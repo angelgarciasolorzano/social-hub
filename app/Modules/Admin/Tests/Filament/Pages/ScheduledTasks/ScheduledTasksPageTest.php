@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
@@ -19,6 +20,7 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\TestCase;
 
 /**
@@ -256,7 +258,7 @@ it('registers the backup and the history prune under fixed names', function (): 
 it('lets a monitoring operator run the safe tasks now and tells when they succeeded', function (string $name, string $expectedLabel): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
     $monitoredScheduledTask = monitoredScheduledTask($name);
-    Artisan::shouldReceive('call')->once()->with($name)->andReturn(0);
+    Artisan::shouldReceive('call')->once()->with($name, [], Mockery::type(BufferedOutput::class))->andReturn(0);
 
     $testable = Livewire::test(ScheduledTasks::class);
     $testable->__call('assertActionVisible', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
@@ -271,7 +273,7 @@ it('lets a monitoring operator run the safe tasks now and tells when they succee
 it('tells in plain words when a task run now could not finish, without its exit code', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
     $monitoredScheduledTask = monitoredScheduledTask('horizon:snapshot');
-    Artisan::shouldReceive('call')->once()->with('horizon:snapshot')->andReturn(1);
+    Artisan::shouldReceive('call')->once()->with('horizon:snapshot', [], Mockery::type(BufferedOutput::class))->andReturn(1);
 
     Livewire::test(ScheduledTasks::class)
         ->__call('callAction', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
@@ -303,4 +305,19 @@ it('hides run now from a monitoring reader and on the tasks that change data', f
     foreach ($tasksThatChangeData as $taskThatChangeData) {
         $testable->__call('assertActionHidden', [TestAction::make('runNow')->table($taskThatChangeData)]);
     }
+});
+
+it('opens the detail page of each task from its row to a monitoring reader', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoredScheduledTask = monitoredScheduledTask('activity-log:purge');
+    $otherTask = monitoredScheduledTask('horizon:snapshot');
+
+    $testable = Livewire::test(ScheduledTasks::class);
+    $table = FilamentTableRecords::table($testable)->getTable();
+
+    expect($table->getRecordUrl($monitoredScheduledTask))->toBe(ViewScheduledTask::getUrl(['task' => $monitoredScheduledTask->id]))
+        ->and($table->getRecordUrl($otherTask))->toEndWith("/admin/scheduled-tasks/{$otherTask->id}");
+
+    $testable->assertSeeHtml('href="'.e(ViewScheduledTask::getUrl(['task' => $monitoredScheduledTask->id])).'"')
+        ->__call('assertActionVisible', [TestAction::make('history')->table($monitoredScheduledTask)]);
 });

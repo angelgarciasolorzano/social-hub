@@ -56,6 +56,18 @@ final class ScheduledTaskMonitor
 
     public const int RECENT_RUNS_LIMIT = 20;
 
+    public const int NEXT_RUNS_COUNT = 5;
+
+    /**
+     * The most characters of a run's output the history keeps in `meta.output`.
+     */
+    public const int OUTPUT_LIMIT = 10_000;
+
+    /**
+     * The `meta` key that marks a run whose output was cut to `OUTPUT_LIMIT` characters.
+     */
+    public const string OUTPUT_TRUNCATED_META_KEY = 'output_truncated';
+
     private const int TREND_DAYS = 7;
 
     /**
@@ -140,6 +152,26 @@ final class ScheduledTaskMonitor
         return $cronExpression instanceof CronExpression
             ? $this->toApplicationTime($cronExpression->getNextRunDate(CarbonImmutable::now(), 0, false, $this->timezone($monitoredScheduledTask)))
             : null;
+    }
+
+    /**
+     * The next times the task is due, soonest first and in the application time, read like `nextRunAt()`; an
+     * empty list when its cron expression is not valid.
+     *
+     * @return list<CarbonImmutable>
+     */
+    public function nextRunsAt(MonitoredScheduledTask $monitoredScheduledTask, int $count = self::NEXT_RUNS_COUNT): array
+    {
+        $cronExpression = $this->cronExpression($monitoredScheduledTask);
+
+        if (! $cronExpression instanceof CronExpression) {
+            return [];
+        }
+
+        return array_values(array_map(
+            $this->toApplicationTime(...),
+            $cronExpression->getMultipleRunDates($count, CarbonImmutable::now(), false, false, $this->timezone($monitoredScheduledTask)),
+        ));
     }
 
     /**
@@ -228,9 +260,6 @@ final class ScheduledTaskMonitor
     }
 
     /**
-     * The totals of the page's overview, read with the same number of queries whatever the number of tasks or runs.
-     */
-    /**
      * How many monitored tasks are late and how many failed on their last run, in one query.
      *
      * @return array{late: int, failed: int}
@@ -246,6 +275,9 @@ final class ScheduledTaskMonitor
         ];
     }
 
+    /**
+     * The totals of the page's overview, read with the same number of queries whatever the number of tasks or runs.
+     */
     public function summary(): ScheduledTasksSummaryData
     {
         /** @var Collection<int, MonitoredScheduledTask> $monitoredScheduledTasks */

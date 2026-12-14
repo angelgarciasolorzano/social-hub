@@ -42,6 +42,12 @@ For finite domain values represented by a backed enum, type Laravel Data propert
 ## Preserve Filament resource directory conventions
 For code under app/Modules/Admin/Filament, keep Filament's generated resource layout beneath the module root: place each resource in a directory named for its plural model (for example, Resources/Users/UserResource.php) and keep resource pages under that directory's Pages folder. When using Filament generators with custom namespaces, preserve this per-resource hierarchy.
 
+## Mirror the resource layout in a custom Filament page
+A section that is not a resource stays a custom page in its own folder under `app/Modules/Admin/Filament/Pages/<Section>/`, with the page class at the folder root. Its other pages and parts follow the resource layout and Filament's names inside that folder: extra pages in `Pages/` named like resource pages (`ViewScheduledTask`, not `ScheduledTaskDetail`), the table in `Tables/`, row or header actions in `Actions/` and its widgets in `Widgets/`. Its Blade views take the page's name in kebab case (`UI/Views/filament/scheduled-tasks/view-scheduled-task.blade.php`) and its tests mirror the folder (`Tests/Filament/Pages/<Section>/Pages/ViewScheduledTaskTest.php`, like `Tests/Filament/Resources/Users/Pages/ViewUserTest.php`). Do not turn such a section into a resource only to get this layout.
+
+Correct: `Pages/ScheduledTasks/ScheduledTasks.php` with `Pages/ScheduledTasks/Pages/ViewScheduledTask.php`.
+Wrong: `Pages/ScheduledTasks/ScheduledTaskDetail.php` next to the list page, or a detail page in another section's folder.
+
 ## Place a Filament concern by who uses it
 A trait that only one Filament resource's classes use (its table, form, infolist, pages, actions or widgets) lives in that resource's `Resources/<PluralModel>/Concerns/`, namespaced with it. A trait used by several resources lives in `app/Modules/Admin/Filament/Concerns/`. When a second resource starts using a resource's trait, move it to the shared folder in the same change.
 

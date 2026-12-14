@@ -4,20 +4,17 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables;
 
-use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Actions\RunScheduledTaskNowAction;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\Admin\Services\ScheduledTaskRunner;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use Filament\Actions\Action;
-use Filament\Facades\Filament;
-use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -98,6 +95,7 @@ class ScheduledTasksTable
         return $table
             ->query(MonitoredScheduledTask::query())
             ->defaultSort('name')
+            ->recordUrl(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => ViewScheduledTask::getUrl(['task' => $monitoredScheduledTask->id]))
             ->columns([
                 TextColumn::make('name')
                     ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.name'))
@@ -116,7 +114,7 @@ class ScheduledTasksTable
                     ->badge()
                     ->state(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => $scheduledTaskMonitor->status($monitoredScheduledTask))
                     ->formatStateUsing(static fn (string $state): string => TranslatedText::of("admin/monitoring.scheduled_tasks.statuses.{$state}"))
-                    ->color(static fn (string $state): string => self::STATUS_COLORS[$state] ?? 'gray')
+                    ->color(static fn (string $state): string => self::statusColor($state))
                     ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask, string $state): ?string => $state === ScheduledTaskMonitor::STATUS_FAILED
                         ? self::lastFailureMessage($monitoredScheduledTask)
                         : null),
@@ -177,7 +175,7 @@ class ScheduledTasksTable
             ])
             ->recordActions([
                 self::historyAction($scheduledTaskMonitor),
-                self::runNowAction($scheduledTaskMonitor),
+                RunScheduledTaskNowAction::make(),
             ])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25)
@@ -195,6 +193,26 @@ class ScheduledTasksTable
             'admin/monitoring.scheduled_tasks.tasks.'.self::taskKey($monitoredScheduledTask),
             $monitoredScheduledTask->name,
         );
+    }
+
+    /**
+     * What the task does in plain words, from `admin/monitoring.scheduled_tasks.detail.descriptions.*`, or a
+     * generic text for a task with none.
+     */
+    public static function taskDescription(MonitoredScheduledTask $monitoredScheduledTask): string
+    {
+        return self::translationOrFallback(
+            'admin/monitoring.scheduled_tasks.detail.descriptions.'.self::taskKey($monitoredScheduledTask),
+            TranslatedText::of('admin/monitoring.scheduled_tasks.detail.descriptions.generic'),
+        );
+    }
+
+    /**
+     * The badge color of a status of `ScheduledTaskMonitor`.
+     */
+    public static function statusColor(string $status): string
+    {
+        return self::STATUS_COLORS[$status] ?? 'gray';
     }
 
     /**
@@ -295,63 +313,6 @@ class ScheduledTasksTable
                 ];
             })
             ->all());
-    }
-
-    /**
-     * The row action that runs a safe task right away, after a confirmation. Only an administrator who may run the
-     * checks sees it, and only on the tasks that change no data; the runner checks both again.
-     */
-    private static function runNowAction(ScheduledTaskMonitor $scheduledTaskMonitor): Action
-    {
-        return Action::make('runNow')
-            ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.action'))
-            ->icon(Heroicon::OutlinedPlay)
-            ->color('primary')
-            ->visible(static fn (MonitoredScheduledTask $record): bool => self::canRunChecks()
-                && $scheduledTaskMonitor->isSafeToRun($record))
-            ->requiresConfirmation()
-            ->modalIcon(Heroicon::OutlinedPlay)
-            ->modalHeading(static fn (MonitoredScheduledTask $record): string => TranslatedText::of(
-                'admin/monitoring.scheduled_tasks.run_now.confirmation_heading',
-                ['task' => self::taskLabel($record)],
-            ))
-            ->modalDescription(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.confirmation_description'))
-            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.confirm'))
-            ->action(static function (MonitoredScheduledTask $record): void {
-                $authenticatedUser = Filament::auth()->user();
-                $taskLabel = self::taskLabel($record);
-
-                try {
-                    throw_unless($authenticatedUser instanceof User, AuthorizationException::class);
-                    $exitCode = resolve(ScheduledTaskRunner::class)->run($authenticatedUser, $record);
-                } catch (AuthorizationException) {
-                    Notification::make()
-                        ->title(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.not_allowed'))
-                        ->danger()
-                        ->send();
-
-                    return;
-                }
-
-                $exitCode === 0
-                    ? Notification::make()
-                        ->title(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.succeeded', ['task' => $taskLabel]))
-                        ->success()
-                        ->send()
-                    : Notification::make()
-                        ->title(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.failed', ['task' => $taskLabel]))
-                        ->body(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.failed_body'))
-                        ->danger()
-                        ->send();
-            });
-    }
-
-    private static function canRunChecks(): bool
-    {
-        $authenticatedUser = Filament::auth()->user();
-
-        return $authenticatedUser instanceof User
-            && $authenticatedUser->can(AdminPermission::AdminMonitoringRunChecks->value);
     }
 
     /**
