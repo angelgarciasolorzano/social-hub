@@ -5,19 +5,30 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages;
 
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Filament\Concerns\ReadsDashboardBackupSummary;
+use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
+use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Actions\RunScheduledTaskNowAction;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRunsChart;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRunsTable;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRuntimeChart;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskStatisticsOverview;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Support\Icons\Heroicon;
+use Filament\Widgets\WidgetConfiguration;
 use Livewire\Attributes\Locked;
 use Override;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
+use Throwable;
 
 /**
  * @phpstan-type NextRun array{at: string, ago: string}
@@ -33,14 +44,28 @@ use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
  *     timezone: string,
  *     graceTime: string,
  *     nextRuns: list<NextRun>,
+ *     keepsNoOutput: bool,
  * }
+ * @phpstan-type RelatedBackups array{url: string, lastBackup: string|null, unavailable: bool}
+ * @phpstan-type RelatedHealth array{url: string}
+ * @phpstan-type RelatedSection array{backups: RelatedBackups|null, health: RelatedHealth|null}
  *
  * Read-only page of one scheduled task, at `/admin/scheduled-tasks/{task}`: what it does, its status, schedule,
- * grace time and next runs. It is reached from the scheduled tasks table, not from the navigation. The task id is
+ * grace time and next runs, then its indicator cards, its duration and runs-per-day charts and its full run history,
+ * with 'Run now' in the header and links to the related pages. It is reached from the scheduled tasks table, not from the navigation. The task id is
  * locked and the task is read again on every request, so a request cannot swap it for another one.
  */
 class ViewScheduledTask extends Page
 {
+    use ReadsDashboardBackupSummary;
+
+    /**
+     * The tasks that make or check the backups, whose page links to Backups.
+     *
+     * @var list<string>
+     */
+    private const array BACKUP_TASKS = ['database-backup', 'backup:monitor'];
+
     #[Override]
     protected static ?string $slug = 'scheduled-tasks/view';
 
@@ -137,6 +162,95 @@ class ViewScheduledTask extends Page
                 ],
                 $scheduledTaskMonitor->nextRunsAt($monitoredScheduledTask),
             ),
+            'keepsNoOutput' => $monitoredScheduledTask->type === 'job',
+        ];
+    }
+
+    /**
+     * The links to the related pages: Backups with the date of the last backup on the two backup tasks, when the
+     * administrator may see backups, and Health when the task is late or failed, since the scheduled tasks check is
+     * reporting it then. A backup storage that cannot be read shows as unavailable instead of failing the page.
+     *
+     * @return RelatedSection
+     */
+    public function related(): array
+    {
+        $monitoredScheduledTask = $this->task();
+        $status = resolve(ScheduledTaskMonitor::class)->status($monitoredScheduledTask);
+
+        return [
+            'backups' => \in_array($monitoredScheduledTask->name, self::BACKUP_TASKS, true) && BackupManagement::canAccess()
+                ? $this->relatedBackups()
+                : null,
+            'health' => \in_array($status, [ScheduledTaskMonitor::STATUS_LATE, ScheduledTaskMonitor::STATUS_FAILED], true)
+                ? ['url' => HealthCheckResults::getUrl()]
+                : null,
+        ];
+    }
+
+    /**
+     * 'Run now' for the task of the page, with the same rules as in the table.
+     *
+     * @return list<Action>
+     */
+    #[Override]
+    protected function getHeaderActions(): array
+    {
+        return [
+            RunScheduledTaskNowAction::make()->record(fn (): MonitoredScheduledTask => $this->task()),
+        ];
+    }
+
+    /**
+     * The indicator cards over the full width, the two charts side by side and the run history, all of this task.
+     *
+     * @return list<WidgetConfiguration>
+     */
+    #[Override]
+    protected function getFooterWidgets(): array
+    {
+        $widgetProperties = ['taskId' => $this->taskId];
+
+        return [
+            ScheduledTaskStatisticsOverview::make($widgetProperties),
+            ScheduledTaskRuntimeChart::make($widgetProperties),
+            ScheduledTaskRunsChart::make($widgetProperties),
+            ScheduledTaskRunsTable::make($widgetProperties),
+        ];
+    }
+
+    #[Override]
+    public function getFooterWidgetsColumns(): int|array
+    {
+        return ['md' => 2];
+    }
+
+    /**
+     * @return RelatedBackups
+     */
+    private function relatedBackups(): array
+    {
+        $backupsUrl = BackupManagement::getUrl();
+        $authenticatedUser = Filament::auth()->user();
+
+        if (! $authenticatedUser instanceof User) {
+            return ['url' => $backupsUrl, 'lastBackup' => null, 'unavailable' => true];
+        }
+
+        try {
+            $latestCreatedAt = $this->backupSummary($authenticatedUser)->latestCreatedAt;
+        } catch (Throwable $throwable) {
+            report($throwable);
+
+            return ['url' => $backupsUrl, 'lastBackup' => null, 'unavailable' => true];
+        }
+
+        return [
+            'url' => $backupsUrl,
+            'lastBackup' => $latestCreatedAt === null
+                ? null
+                : CarbonImmutable::parse($latestCreatedAt)->translatedFormat(TranslatedText::of('admin/monitoring.scheduled_tasks.date_format')),
+            'unavailable' => false,
         ];
     }
 }

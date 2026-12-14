@@ -2,11 +2,13 @@
 
 {{--
     The detail page of one scheduled task. The header comes ready from ViewScheduledTask::header(): the
-    task's name, what it does, its status, schedule, cron expression, timezone, grace time and next runs.
+    task's name, what it does, its status, schedule, cron expression, timezone, grace time and next runs. The
+    related section comes from ViewScheduledTask::related(); the cards, charts and history are footer widgets.
 --}}
 
 @php
     $header = $this->header();
+    $related = $this->related();
 @endphp
 
 <x-filament-panels::page>
@@ -91,6 +93,68 @@
                     @endif
                 </div>
             </div>
+
+            @if ($header['keepsNoOutput'])
+                <p class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    <x-filament::icon icon="heroicon-o-command-line" class="size-4 shrink-0" aria-hidden="true" />
+                    {{ __('admin/monitoring.scheduled_tasks.detail.output.not_stored') }}
+                </p>
+            @endif
         </div>
     </x-filament::section>
+
+    @if ($related['backups'] !== null || $related['health'] !== null)
+        <x-filament::section icon="heroicon-o-link" icon-color="gray" compact>
+            <x-slot name="heading">{{ __('admin/monitoring.scheduled_tasks.detail.related.heading') }}</x-slot>
+
+            <ul class="flex flex-col divide-y divide-gray-200 dark:divide-white/10">
+                @if ($related['health'] !== null)
+                    <li class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                        <p class="text-warning-600 dark:text-warning-400 flex items-center gap-2 text-sm">
+                            <x-filament::icon icon="heroicon-o-heart" class="size-5 shrink-0" aria-hidden="true" />
+                            {{ __('admin/monitoring.scheduled_tasks.detail.related.health_flagged') }}
+                        </p>
+
+                        <x-filament::link
+                            :href="$related['health']['url']"
+                            icon="heroicon-m-arrow-right"
+                            icon-position="after"
+                        >
+                            {{ __('admin/monitoring.scheduled_tasks.detail.related.open_health') }}
+                        </x-filament::link>
+                    </li>
+                @endif
+
+                @if ($related['backups'] !== null)
+                    <li class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                        <p class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                            <x-filament::icon
+                                icon="heroicon-o-archive-box"
+                                class="size-5 shrink-0 text-gray-400"
+                                aria-hidden="true"
+                            />
+                            <span class="font-medium">{{ __('admin/monitoring.scheduled_tasks.detail.related.backups') }}</span>
+                            <span class="text-gray-500 dark:text-gray-400">
+                                @if ($related['backups']['unavailable'])
+                                    {{ __('admin/common.unavailable') }}
+                                @elseif ($related['backups']['lastBackup'] === null)
+                                    {{ __('admin/monitoring.scheduled_tasks.detail.related.no_backup') }}
+                                @else
+                                    {{ __('admin/monitoring.scheduled_tasks.detail.related.last_backup', ['date' => $related['backups']['lastBackup']]) }}
+                                @endif
+                            </span>
+                        </p>
+
+                        <x-filament::link
+                            :href="$related['backups']['url']"
+                            icon="heroicon-m-arrow-right"
+                            icon-position="after"
+                        >
+                            {{ __('admin/monitoring.scheduled_tasks.detail.related.open_backups') }}
+                        </x-filament::link>
+                    </li>
+                @endif
+            </ul>
+        </x-filament::section>
+    @endif
 </x-filament-panels::page>
