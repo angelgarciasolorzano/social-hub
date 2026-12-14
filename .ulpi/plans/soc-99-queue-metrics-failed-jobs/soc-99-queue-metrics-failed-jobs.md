@@ -158,7 +158,7 @@ Dos casos nuevos en `ActivityLogAdminEvent`: `FailedJobRetried` (`admin.failed_j
 
 ### TASK-006: Textos de la página Cola (inglés y español)
 
-Sección `queue` en `lang/{en,es}/admin/monitoring.php`: título y menú, estados de Horizon, tarjetas, columnas y filtros de la tabla de fallidos, el detalle (datos del trabajo, error, traza), acciones con su confirmación y su aviso (uno y varios), la gráfica, la tabla de colas, el aviso de Horizon no disponible, el enlace a `/horizon` y la sección de «Requiere atención». También el nombre y la descripción de la tarea programada `failed-jobs-prune` en `scheduled_tasks.tasks` y `detail.descriptions`. Las pruebas de paridad y de textos fijos ya existentes lo cubren.
+Sección `queue` en `lang/{en,es}/admin/monitoring.php`: título y menú, estados de Horizon, tarjetas, columnas y filtros de la tabla de fallidos, el detalle (datos del trabajo, error, traza), acciones con su confirmación y su aviso (uno y varios), la gráfica, la tabla de colas, el aviso de Horizon no disponible, el enlace a `/horizon` y la sección `needs_attention.queue` de «Requiere atención», que va en `lang/{en,es}/admin/dashboard.php` junto a las demás secciones del escritorio. También el nombre y la descripción de la tarea programada `failed-jobs-prune` en `scheduled_tasks.tasks` y `detail.descriptions`. Las pruebas de paridad y de textos fijos ya existentes lo cubren.
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 
@@ -168,6 +168,8 @@ Sección `queue` en `lang/{en,es}/admin/monitoring.php`: título y menú, estado
 
 - `lang/en/admin/monitoring.php`
 - `lang/es/admin/monitoring.php`
+- `lang/en/admin/dashboard.php`
+- `lang/es/admin/dashboard.php`
 
 **Acceptance Criteria:**
 

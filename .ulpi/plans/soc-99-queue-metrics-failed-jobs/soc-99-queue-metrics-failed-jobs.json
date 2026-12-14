@@ -260,7 +260,7 @@
   {
    "id": "TASK-006",
    "title": "Textos de la página Cola (inglés y español)",
-   "description": "Sección `queue` en `lang/{en,es}/admin/monitoring.php`: título y menú, estados de Horizon, tarjetas, columnas y filtros de la tabla de fallidos, el detalle (datos del trabajo, error, traza), acciones con su confirmación y su aviso (uno y varios), la gráfica, la tabla de colas, el aviso de Horizon no disponible, el enlace a `/horizon` y la sección de «Requiere atención». También el nombre y la descripción de la tarea programada `failed-jobs-prune` en `scheduled_tasks.tasks` y `detail.descriptions`. Las pruebas de paridad y de textos fijos ya existentes lo cubren.",
+   "description": "Sección `queue` en `lang/{en,es}/admin/monitoring.php`: título y menú, estados de Horizon, tarjetas, columnas y filtros de la tabla de fallidos, el detalle (datos del trabajo, error, traza), acciones con su confirmación y su aviso (uno y varios), la gráfica, la tabla de colas, el aviso de Horizon no disponible, el enlace a `/horizon` y la sección `needs_attention.queue` de «Requiere atención», que va en `lang/{en,es}/admin/dashboard.php` junto a las demás secciones del escritorio. También el nombre y la descripción de la tarea programada `failed-jobs-prune` en `scheduled_tasks.tasks` y `detail.descriptions`. Las pruebas de paridad y de textos fijos ya existentes lo cubren.",
    "type": "feature",
    "priority": "P0",
    "effort": "S",
@@ -269,11 +269,15 @@
    "filesToCreate": [],
    "filesToModify": [
     "lang/en/admin/monitoring.php",
-    "lang/es/admin/monitoring.php"
+    "lang/es/admin/monitoring.php",
+    "lang/en/admin/dashboard.php",
+    "lang/es/admin/dashboard.php"
    ],
    "writeScope": [
     "lang/en/admin/monitoring.php",
-    "lang/es/admin/monitoring.php"
+    "lang/es/admin/monitoring.php",
+    "lang/en/admin/dashboard.php",
+    "lang/es/admin/dashboard.php"
    ],
    "acceptanceCriteria": [
     "Cada clave nueva existe en los dos idiomas y los plurales («1 trabajo», «3 trabajos») usan `trans_choice`.",
