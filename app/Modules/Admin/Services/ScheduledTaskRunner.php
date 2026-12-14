@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Throwable;
 
 /**
@@ -22,8 +23,9 @@ use Throwable;
  *
  * schedule-monitor only logs the runs the scheduler starts, so the runner logs the manual run itself: one finished
  * or failed log item marked with `MANUAL_RUN_META_KEY`, with who ran it (`MANUAL_RUN_USER_META_KEY`), its duration,
- * memory and exit code, which the task's history shows. It leaves the task's last start, finish and failure alone, so its status keeps following the
- * scheduler: a late task stays late until the scheduler runs it.
+ * memory, exit code and output, which the task's history shows (the output is cut on save like a scheduled run's). It
+ * leaves the task's last start, finish and failure alone, so its status keeps following the scheduler: a late task
+ * stays late until the scheduler runs it.
  */
 final readonly class ScheduledTaskRunner
 {
@@ -54,14 +56,17 @@ final readonly class ScheduledTaskRunner
 
         $startedAt = hrtime(true);
         $failureMessage = null;
+        $bufferedOutput = new BufferedOutput;
 
         try {
-            $exitCode = Artisan::call($monitoredScheduledTask->name);
+            $exitCode = Artisan::call($monitoredScheduledTask->name, [], $bufferedOutput);
         } catch (Throwable $throwable) {
             report($throwable);
             $exitCode = 1;
             $failureMessage = Str::limit($throwable->getMessage(), self::FAILURE_MESSAGE_LENGTH);
         }
+
+        $output = $bufferedOutput->fetch();
 
         $monitoredScheduledTaskLogItem = new MonitoredScheduledTaskLogItem;
         $monitoredScheduledTaskLogItem->forceFill([
@@ -74,6 +79,7 @@ final readonly class ScheduledTaskRunner
                 'memory' => memory_get_usage(true),
                 'exit_code' => $exitCode,
                 'failure_message' => $failureMessage,
+                'output' => trim($output) === '' ? null : $output,
             ], static fn (mixed $value): bool => $value !== null),
         ])->save();
 

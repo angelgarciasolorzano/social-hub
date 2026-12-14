@@ -20,6 +20,7 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\TestCase;
 
 /**
@@ -257,7 +258,7 @@ it('registers the backup and the history prune under fixed names', function (): 
 it('lets a monitoring operator run the safe tasks now and tells when they succeeded', function (string $name, string $expectedLabel): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
     $monitoredScheduledTask = monitoredScheduledTask($name);
-    Artisan::shouldReceive('call')->once()->with($name)->andReturn(0);
+    Artisan::shouldReceive('call')->once()->with($name, [], Mockery::type(BufferedOutput::class))->andReturn(0);
 
     $testable = Livewire::test(ScheduledTasks::class);
     $testable->__call('assertActionVisible', [TestAction::make('runNow')->table($monitoredScheduledTask)]);
@@ -272,7 +273,7 @@ it('lets a monitoring operator run the safe tasks now and tells when they succee
 it('tells in plain words when a task run now could not finish, without its exit code', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
     $monitoredScheduledTask = monitoredScheduledTask('horizon:snapshot');
-    Artisan::shouldReceive('call')->once()->with('horizon:snapshot')->andReturn(1);
+    Artisan::shouldReceive('call')->once()->with('horizon:snapshot', [], Mockery::type(BufferedOutput::class))->andReturn(1);
 
     Livewire::test(ScheduledTasks::class)
         ->__call('callAction', [TestAction::make('runNow')->table($monitoredScheduledTask)]);

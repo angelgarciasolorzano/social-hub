@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\TestCase;
 
 /**
@@ -136,7 +137,7 @@ it('shows the cards, the charts and the history of its own task only', function 
 it('offers run now to a monitoring operator on the safe tasks only', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
     $monitoredScheduledTask = viewScheduledTaskPageTask(['name' => 'horizon:snapshot']);
-    Artisan::shouldReceive('call')->once()->with('horizon:snapshot')->andReturn(0);
+    Artisan::shouldReceive('call')->once()->with('horizon:snapshot', [], Mockery::type(BufferedOutput::class))->andReturn(0);
 
     Livewire::test(ViewScheduledTask::class, ['task' => (string) $monitoredScheduledTask->id])
         ->__call('callAction', [TestAction::make('runNow')])
