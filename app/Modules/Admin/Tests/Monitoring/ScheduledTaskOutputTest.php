@@ -57,6 +57,7 @@ it('keeps the output of the scheduled commands in the run history and captures i
     'horizon snapshot' => ['horizon:snapshot'],
     'monitoring history prune' => ['model:prune'],
     'activity log purge' => ['activity-log:purge'],
+    'trusted devices purge' => ['trusted-devices:purge'],
 ]);
 
 it('cuts an output longer than the limit and marks it as cut', function (): void {
