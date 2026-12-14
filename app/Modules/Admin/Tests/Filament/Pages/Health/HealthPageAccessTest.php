@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
+use App\Modules\Admin\Filament\Pages\Health\Pages\ViewHealthCheck;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Spatie\Health\Checks\Check;
 use Spatie\Health\Checks\Result;
@@ -143,4 +145,51 @@ it('shows the summaries and messages on the page cards in the panel language', f
     Livewire::test(HealthCheckResults::class)
         ->assertSeeText(['Correcto', '20%', 'Detenido', 'Horizon no se está ejecutando.', 'CustomCheck', 'Broken', 'Something custom broke.'])
         ->assertDontSeeText('Not running');
+});
+
+/**
+ * Register a check named Database and store one run of it in the given batch.
+ */
+function storeLinkedHealthCardRun(string $batch): void
+{
+    Health::clearChecks()->checks([
+        (new class extends Check
+        {
+            public function run(): Result
+            {
+                return Result::make()->ok();
+            }
+        })->name('Database'),
+    ]);
+
+    HealthCheckResultHistoryItem::query()->create([
+        'check_name' => 'Database',
+        'check_label' => 'Database',
+        'status' => 'ok',
+        'notification_message' => '',
+        'short_summary' => 'Ok',
+        'meta' => [],
+        'ended_at' => now(),
+        'batch' => $batch,
+    ]);
+}
+
+it('links each card of the latest run to the check detail page and keeps the quick view', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeLinkedHealthCardRun((string) Str::uuid());
+
+    Livewire::test(HealthCheckResults::class)
+        ->assertSeeHtml('href="'.ViewHealthCheck::getUrl(['check' => 'Database']).'"')
+        ->assertSeeText(['Database', 'View details']);
+});
+
+it('leaves the cards of a saved run without the link to the detail page', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $batch = (string) Str::uuid();
+    storeLinkedHealthCardRun($batch);
+
+    Livewire::withQueryParams(['run' => $batch])
+        ->test(HealthCheckResults::class)
+        ->assertSeeText('Database')
+        ->assertDontSeeHtml(ViewHealthCheck::getUrl(['check' => 'Database']));
 });
