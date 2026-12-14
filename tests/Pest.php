@@ -63,6 +63,7 @@ pest()->extend(TestCase::class)
         __DIR__.'/../app/Modules/Announcement/Tests',
         __DIR__.'/../app/Modules/Notification/Tests',
         __DIR__.'/../app/Modules/Friendship/Tests',
+        __DIR__.'/../app/Modules/Home/Tests',
         __DIR__.'/../app/Modules/Auth/Modules/TrustedDevice/Tests',
         __DIR__.'/../app/Modules/Auth/Modules/Password/Tests',
         __DIR__.'/../app/Modules/Auth/Modules/Login/Tests',

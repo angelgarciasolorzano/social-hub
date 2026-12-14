@@ -35,6 +35,9 @@
         <testsuite name="Friendship">
             <directory>app/Modules/Friendship/Tests</directory>
         </testsuite>
+        <testsuite name="Home">
+            <directory>app/Modules/Home/Tests</directory>
+        </testsuite>
         <testsuite name="Login">
             <directory>app/Modules/Auth/Modules/Login/Tests</directory>
         </testsuite>
