@@ -26,7 +26,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Announcement | `app/Modules/Announcement/` | System announcements from the panel, approval workflow, four presentations (guest banner, notice stack, news card, dialog) with a category, all dismissible, content translated per language, button clicks counted for the panel | [announcement.md](docs/architecture/modules/announcement.md) |
 | Notification | `app/Modules/Notification/` | Real-time React notification center (Reverb, private channel, history page): comments, replies, grouped likes and friend requests received or accepted, with a link and an icon per type | [notification.md](docs/architecture/modules/notification.md) |
 | ActivityLog | `app/Modules/ActivityLog/` | Activity log of user actions (auth, content, likes, friendships, account) and the administrative audit | [activity-log.md](docs/architecture/modules/activity-log.md) |
-| Admin | `app/Modules/Admin/` | System module: Filament panel, roles and permissions, backups, system monitoring (health checks, scheduled tasks; Horizon outside the panel), Admin commands | [admin.md](docs/architecture/modules/admin.md) |
+| Admin | `app/Modules/Admin/` | System module: Filament panel, roles and permissions, backups, system monitoring (health checks with a detail page and daily summaries, scheduled tasks; Horizon outside the panel), Admin commands | [admin.md](docs/architecture/modules/admin.md) |
 
 Cross-cutting documents: [languages (panel and application)](docs/architecture/i18n.md) and [global infrastructure, morph map, media, seeders, test infrastructure, frontend layout and tooling](docs/architecture/infrastructure.md).
 
