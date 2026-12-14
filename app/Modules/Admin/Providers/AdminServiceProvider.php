@@ -9,6 +9,7 @@ use App\Modules\Admin\Checks\ScheduledTasksCheck;
 use App\Modules\Admin\Console\Commands\AdminBootstrapCommand;
 use App\Modules\Admin\Console\Commands\AdminRolePermissionsCommand;
 use App\Modules\Admin\Console\Commands\AdminUserRoleCommand;
+use App\Modules\Admin\Console\Commands\SummarizeHealthChecksCommand;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Listeners\FailHealthRouteOnFailingChecks;
 use App\Modules\Admin\Listeners\LogBackupProblems;
@@ -93,6 +94,7 @@ class AdminServiceProvider extends ServiceProvider
                 AdminBootstrapCommand::class,
                 AdminRolePermissionsCommand::class,
                 AdminUserRoleCommand::class,
+                SummarizeHealthChecksCommand::class,
             ]);
         }
 

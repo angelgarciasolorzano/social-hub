@@ -35,7 +35,7 @@
   "Ruta: `ViewHealthCheck::getUrl(['check' => $name])` → `/admin/health/{check}`, con el nombre que guarda el paquete (`UsedDiskSpace`, `Backups`); sin navegación; 404 si el nombre no está registrado.",
   "Seguridad: la página y cada widget guardan el nombre como `#[Locked]` y exigen `admin.monitoring.view`; «Correr los checks» exige `admin.monitoring.runChecks`.",
   "Persistencia: `health_check_daily_summaries` (TASK-003), escrita solo por `health:summarize-daily` (TASK-005) con `upsert` por `(check_name, date)`, podada a 365 días por `monitoring-history-prune`; y el `meta` del check de respaldos (TASK-002).",
-  "Registro: Filament descubre la página en `Filament/Pages/`; los widgets los monta la página (TASK-014); el comando, su horario y su poda los registra `AdminServiceProvider` (TASK-006)."
+  "Registro: Filament descubre la página en `Filament/Pages/`; los widgets los monta la página (TASK-014); `AdminServiceProvider` registra el comando (TASK-005) y su horario y su poda (TASK-006)."
  ],
  "existingCodeLeverage": [
   "`App\\Modules\\Admin\\Filament\\Pages\\Health\\HealthCheckResults`: `checkLabel()` y `translatedText()` para nombres, resúmenes y mensajes traducidos.",
@@ -224,7 +224,7 @@
   {
    "id": "TASK-005",
    "title": "Comando que resume un día de cada check",
-   "description": "`Console/Commands/SummarizeHealthChecksCommand` (`health:summarize-daily {--date=}`, por defecto ayer en la zona de la app) agrupa el historial de ese día por check: cuenta las corridas por estado y, con `HealthCheckMeasurements`, guarda el mínimo, el máximo y el último valor de cada medida. Hace `upsert` por `(check_name, date)`, así que correrlo dos veces no duplica. Imprime cuántos checks resumió.",
+   "description": "`Console/Commands/SummarizeHealthChecksCommand` (`health:summarize-daily {--date=}`, por defecto ayer en la zona de la app) agrupa el historial de ese día por check: cuenta las corridas por estado y, con `HealthCheckMeasurements`, guarda el mínimo, el máximo y el último valor de cada medida. Hace `upsert` por `(check_name, date)`, así que correrlo dos veces no duplica. Imprime cuántos checks resumió. El comando se registra en `AdminServiceProvider` en esta tarea, porque la prueba lo llama por su nombre.",
    "type": "feature",
    "priority": "P1",
    "effort": "M",
@@ -238,10 +238,13 @@
     "app/Modules/Admin/Console/Commands/SummarizeHealthChecksCommand.php",
     "app/Modules/Admin/Tests/Commands/SummarizeHealthChecksCommandTest.php"
    ],
-   "filesToModify": [],
+   "filesToModify": [
+    "app/Modules/Admin/Providers/AdminServiceProvider.php"
+   ],
    "writeScope": [
     "app/Modules/Admin/Console/Commands/SummarizeHealthChecksCommand.php",
-    "app/Modules/Admin/Tests/Commands/SummarizeHealthChecksCommandTest.php"
+    "app/Modules/Admin/Tests/Commands/SummarizeHealthChecksCommandTest.php",
+    "app/Modules/Admin/Providers/AdminServiceProvider.php"
    ],
    "acceptanceCriteria": [
     "Con corridas de disco de 60 %, 65 % y 62 % en el día, el resumen guarda 3 corridas OK y `{min: 60, max: 65, last: 62}`.",
@@ -254,7 +257,7 @@
   {
    "id": "TASK-006",
    "title": "Registrar, programar y podar el resumen diario",
-   "description": "`AdminServiceProvider` registra el comando, lo programa a las 03:40 (antes del prune de las 03:45, que borra lo de más de 7 días) con `storeOutputInDb()`, y agrega `HealthCheckDailySummary` a la lista de modelos de `monitoring-history-prune`. Las pruebas de registro de monitoreo cubren el horario y la poda.",
+   "description": "`AdminServiceProvider` programa el comando (ya registrado en TASK-005) a las 03:40 (antes del prune de las 03:45, que borra lo de más de 7 días) con `storeOutputInDb()`, y agrega `HealthCheckDailySummary` a la lista de modelos de `monitoring-history-prune`. Las pruebas de registro de monitoreo cubren el horario y la poda.",
    "type": "feature",
    "priority": "P1",
    "effort": "S",

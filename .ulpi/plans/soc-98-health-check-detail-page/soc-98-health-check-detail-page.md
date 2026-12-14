@@ -36,7 +36,7 @@ Una tarea atómica a la vez; al terminar cada una se resumen cambios y validacio
 - Ruta: `ViewHealthCheck::getUrl(['check' => $name])` → `/admin/health/{check}`, con el nombre que guarda el paquete (`UsedDiskSpace`, `Backups`); sin navegación; 404 si el nombre no está registrado.
 - Seguridad: la página y cada widget guardan el nombre como `#[Locked]` y exigen `admin.monitoring.view`; «Correr los checks» exige `admin.monitoring.runChecks`.
 - Persistencia: `health_check_daily_summaries` (TASK-003), escrita solo por `health:summarize-daily` (TASK-005) con `upsert` por `(check_name, date)`, podada a 365 días por `monitoring-history-prune`; y el `meta` del check de respaldos (TASK-002).
-- Registro: Filament descubre la página en `Filament/Pages/`; los widgets los monta la página (TASK-014); el comando, su horario y su poda los registra `AdminServiceProvider` (TASK-006).
+- Registro: Filament descubre la página en `Filament/Pages/`; los widgets los monta la página (TASK-014); `AdminServiceProvider` registra el comando (TASK-005) y su horario y su poda (TASK-006).
 
 ## Existing Code Leverage
 
@@ -136,7 +136,7 @@ Migración `health_check_daily_summaries` en el módulo Admin: `check_name`, `da
 
 ### TASK-005: Comando que resume un día de cada check
 
-`Console/Commands/SummarizeHealthChecksCommand` (`health:summarize-daily {--date=}`, por defecto ayer en la zona de la app) agrupa el historial de ese día por check: cuenta las corridas por estado y, con `HealthCheckMeasurements`, guarda el mínimo, el máximo y el último valor de cada medida. Hace `upsert` por `(check_name, date)`, así que correrlo dos veces no duplica. Imprime cuántos checks resumió.
+`Console/Commands/SummarizeHealthChecksCommand` (`health:summarize-daily {--date=}`, por defecto ayer en la zona de la app) agrupa el historial de ese día por check: cuenta las corridas por estado y, con `HealthCheckMeasurements`, guarda el mínimo, el máximo y el último valor de cada medida. Hace `upsert` por `(check_name, date)`, así que correrlo dos veces no duplica. Imprime cuántos checks resumió. El comando se registra en `AdminServiceProvider` en esta tarea, porque la prueba lo llama por su nombre.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
@@ -146,6 +146,7 @@ Migración `health_check_daily_summaries` en el módulo Admin: `check_name`, `da
 
 - `app/Modules/Admin/Console/Commands/SummarizeHealthChecksCommand.php`
 - `app/Modules/Admin/Tests/Commands/SummarizeHealthChecksCommandTest.php`
+- `app/Modules/Admin/Providers/AdminServiceProvider.php`
 
 **Acceptance Criteria:**
 
@@ -157,7 +158,7 @@ Migración `health_check_daily_summaries` en el módulo Admin: `check_name`, `da
 
 ### TASK-006: Registrar, programar y podar el resumen diario
 
-`AdminServiceProvider` registra el comando, lo programa a las 03:40 (antes del prune de las 03:45, que borra lo de más de 7 días) con `storeOutputInDb()`, y agrega `HealthCheckDailySummary` a la lista de modelos de `monitoring-history-prune`. Las pruebas de registro de monitoreo cubren el horario y la poda.
+`AdminServiceProvider` programa el comando (ya registrado en TASK-005) a las 03:40 (antes del prune de las 03:45, que borra lo de más de 7 días) con `storeOutputInDb()`, y agrega `HealthCheckDailySummary` a la lista de modelos de `monitoring-history-prune`. Las pruebas de registro de monitoreo cubren el horario y la poda.
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
