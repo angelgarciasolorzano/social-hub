@@ -22,7 +22,7 @@ parameters:
 
     configDirectories:
         - config
-        - app/Auth/config
+        - app/Modules/Auth/config
         - app/Modules/ActivityLog/config
         - app/Modules/Admin/config
         - app/Modules/Friendship/config

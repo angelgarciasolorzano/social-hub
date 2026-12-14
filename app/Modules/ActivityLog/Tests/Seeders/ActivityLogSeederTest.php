@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use App\Modules\ActivityLog\Database\Seeders\ActivityLogSeeder;
 use App\Modules\ActivityLog\Models\ActivityLog;
 use App\Modules\Admin\Database\Factories\RoleFactory;
@@ -17,6 +16,7 @@ use App\Modules\Announcement\Database\Factories\AnnouncementReviewFactory;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
+use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use App\Providers\AppServiceProvider;
 use App\User\Database\Factories\AccountStatusChangeFactory;
 use App\User\Database\Seeders\UserSeeder;

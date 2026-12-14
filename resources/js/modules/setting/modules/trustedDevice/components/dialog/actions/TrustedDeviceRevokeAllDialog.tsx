@@ -19,7 +19,7 @@ import { pickReloadKeys } from "@/modules/setting/modules/trustedDevice/utils/in
 import EmptyState from "@/modules/setting/shared/components/EmptyState";
 import { getDeviceIcon } from "@/modules/setting/shared/utils/trustedDevice";
 
-import { destroyAll as destroyAllTrustedDevices } from "@/shared/wayfinder/actions/App/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceController";
+import { destroyAll as destroyAllTrustedDevices } from "@/shared/wayfinder/actions/App/Modules/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceController";
 
 import { InputError, LabelForm, PasswordInput } from "@/shared/components/form";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/shadcn/ui/alert";

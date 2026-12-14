@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Auth\Models\TrustedDeviceEvent;
-use App\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
+use App\Modules\Auth\Models\TrustedDeviceEvent;
+use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
 

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\ActivityLog\Database\Seeders;
 
-use App\Auth\Models\TrustedDeviceEvent;
 use App\Modules\ActivityLog\Contracts\ActivityLogEvent;
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAdminEvent;
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAuthEvent;
@@ -19,6 +18,7 @@ use App\Modules\Admin\Models\Role;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
+use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Comment\Enums\CommentType;
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Friendship\Models\Friendship;

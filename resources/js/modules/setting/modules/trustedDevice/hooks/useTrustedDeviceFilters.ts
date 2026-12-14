@@ -16,7 +16,7 @@ import {
 } from "@/modules/setting/modules/trustedDevice/data/trustedDeviceSort";
 import type { TrustedDeviceFilters } from "@/modules/setting/modules/trustedDevice/types/trustedDevice";
 
-import TrustedDeviceIndexController from "@/shared/wayfinder/actions/App/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceIndexController";
+import TrustedDeviceIndexController from "@/shared/wayfinder/actions/App/Modules/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceIndexController";
 
 export interface TrustedDeviceFilterState {
   browser: TrustedDeviceBrowserFilter[] | null;

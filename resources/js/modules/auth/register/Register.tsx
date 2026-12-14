@@ -4,7 +4,7 @@ import { Form, Head } from "@inertiajs/react";
 
 import { LoaderCircle } from "lucide-react";
 
-import { store } from "@/shared/wayfinder/actions/App/Auth/Modules/Register/Controllers/RegisterUserController";
+import { store } from "@/shared/wayfinder/actions/App/Modules/Auth/Modules/Register/Controllers/RegisterUserController";
 
 import { login } from "@/shared/wayfinder/routes";
 

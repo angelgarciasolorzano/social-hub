@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Auth\Modules\Login\Requests\TwoFactorLoginRequest;
+use App\Modules\Auth\Modules\Login\Requests\TwoFactorLoginRequest;
 use App\User\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\RedirectResponse;

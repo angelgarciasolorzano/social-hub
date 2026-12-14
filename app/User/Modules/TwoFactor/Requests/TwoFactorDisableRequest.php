@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\User\Modules\TwoFactor\Requests;
 
-use App\Auth\Modules\TrustedDevice\Services\TwoFactorCodeVerifier;
+use App\Modules\Auth\Modules\TrustedDevice\Services\TwoFactorCodeVerifier;
 use App\Support\Translation\TranslatedText;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
