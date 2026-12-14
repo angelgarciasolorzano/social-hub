@@ -91,7 +91,7 @@ Migración del módulo Admin que agrega un índice compuesto `(check_name, creat
 
 ### TASK-003: Tabla y modelo del resumen diario de salud
 
-Migración `health_check_daily_summaries` en el módulo Admin: `check_name`, `date`, `status_counts` (json: cuántas corridas hubo por estado), `measurements` (json: por medida, `min`, `max` y `last`), timestamps y único `(check_name, date)`. Modelo `Models/HealthCheckDailySummary` con casts (`date` como fecha inmutable, los json como arrays) y `MassPrunable` a `RETENTION_DAYS = 365`.
+Migración `health_check_daily_summaries` en el módulo Admin: `check_name`, `date`, `status_counts` (json: cuántas corridas hubo por estado), `measurements` (json: por medida, `min`, `max` y `last`), timestamps y único `(check_name, date)`. Modelo `Models/HealthCheckDailySummary` con casts (`date` como fecha inmutable, los json como arrays) y `MassPrunable` a `RETENTION_DAYS = 365`. Incluye su factory (`forCheckOn()`, `withMeasurement()`), que pide Rector (`AddHasFactoryToModelsRector`) y usan las pruebas del comando y de tendencias.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 
@@ -101,6 +101,7 @@ Migración `health_check_daily_summaries` en el módulo Admin: `check_name`, `da
 
 - `app/Modules/Admin/Database/Migrations/2026_12_14_000100_create_health_check_daily_summaries_table.php`
 - `app/Modules/Admin/Models/HealthCheckDailySummary.php`
+- `app/Modules/Admin/Database/Factories/HealthCheckDailySummaryFactory.php`
 - `app/Modules/Admin/Tests/Models/HealthCheckDailySummaryTest.php`
 
 **Acceptance Criteria:**
@@ -135,7 +136,7 @@ Migración `health_check_daily_summaries` en el módulo Admin: `check_name`, `da
 
 ### TASK-005: Comando que resume un día de cada check
 
-`Console/Commands/SummarizeHealthChecksCommand` (`health:summarize-daily {--date=}`, por defecto ayer en la zona de la app) agrupa el historial de ese día por check: cuenta las corridas por estado y, con `HealthCheckMeasurements`, guarda el mínimo, el máximo y el último valor de cada medida. Hace `upsert` por `(check_name, date)`, así que correrlo dos veces no duplica. Imprime cuántos checks resumió. Incluye la factory del modelo, que usan esta prueba y las de tendencias.
+`Console/Commands/SummarizeHealthChecksCommand` (`health:summarize-daily {--date=}`, por defecto ayer en la zona de la app) agrupa el historial de ese día por check: cuenta las corridas por estado y, con `HealthCheckMeasurements`, guarda el mínimo, el máximo y el último valor de cada medida. Hace `upsert` por `(check_name, date)`, así que correrlo dos veces no duplica. Imprime cuántos checks resumió.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
@@ -144,7 +145,6 @@ Migración `health_check_daily_summaries` en el módulo Admin: `check_name`, `da
 **writeScope:**
 
 - `app/Modules/Admin/Console/Commands/SummarizeHealthChecksCommand.php`
-- `app/Modules/Admin/Database/Factories/HealthCheckDailySummaryFactory.php`
 - `app/Modules/Admin/Tests/Commands/SummarizeHealthChecksCommandTest.php`
 
 **Acceptance Criteria:**
