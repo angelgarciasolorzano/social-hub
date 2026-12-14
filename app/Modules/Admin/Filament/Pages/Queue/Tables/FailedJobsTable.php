@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Filament\Pages\Queue\Tables;
 
 use App\Modules\Admin\Filament\Pages\Queue\Actions\ForgetFailedJobAction;
 use App\Modules\Admin\Filament\Pages\Queue\Actions\RetryFailedJobAction;
+use App\Modules\Admin\Filament\Pages\Queue\Pages\ViewFailedJob;
 use App\Modules\Admin\Models\FailedJob;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
@@ -50,6 +51,7 @@ class FailedJobsTable
             ->heading(TranslatedText::of('admin/monitoring.queue.failed_jobs.heading'))
             ->description(TranslatedText::of('admin/monitoring.queue.failed_jobs.description'))
             ->defaultSort('failed_at', 'desc')
+            ->recordUrl(static fn (FailedJob $failedJob): string => ViewFailedJob::getUrl(['job' => $failedJob->uuid]))
             ->columns([
                 TextColumn::make('job')
                     ->label(TranslatedText::of('admin/monitoring.queue.failed_jobs.columns.job'))
