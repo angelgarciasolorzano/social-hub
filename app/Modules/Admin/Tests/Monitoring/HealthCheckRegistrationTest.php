@@ -29,6 +29,7 @@ use Spatie\Health\Checks\Checks\UsedDiskSpaceCheck;
 use Spatie\Health\Checks\Result;
 use Spatie\Health\Facades\Health;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
+use Spatie\ScheduleMonitor\Support\ScheduledTasks\MonitoredScheduledTasks;
 
 /**
  * The cron expressions of the scheduled events whose command contains the given text.
@@ -212,13 +213,31 @@ it('snapshots the Horizon metrics every five minutes', function (): void {
     expect(scheduledMonitoringEvents('horizon:snapshot'))->toBe(['*/5 * * * *']);
 });
 
-it('prunes the health and scheduled task history once a day', function (): void {
+it('prunes the health and scheduled task history and the health summaries once a day', function (): void {
     $pruneEvent = collect(Schedule::events())
         ->first(fn (Event $event): bool => str_contains($event->command ?? '', 'model:prune'));
 
     expect($pruneEvent?->getExpression())->toBe('45 3 * * *')
         ->and($pruneEvent?->command)->toContain('HealthCheckResultHistoryItem')
-        ->toContain('MonitoredScheduledTaskLogItem');
+        ->toContain('MonitoredScheduledTaskLogItem')
+        ->toContain('HealthCheckDailySummary');
+});
+
+it('summarizes the health checks once a day before the history is pruned, keeping its output', function (): void {
+    $events = collect(Schedule::events());
+    $summaryEvent = $events->first(fn (Event $event): bool => str_contains($event->command ?? '', 'health:summarize-daily'));
+    $commandOrder = $events
+        ->map(fn (Event $event): string => $event->command ?? '')
+        ->filter(fn (string $command): bool => str_contains($command, 'health:summarize-daily') || str_contains($command, 'model:prune'))
+        ->map(fn (string $command): string => str_contains($command, 'model:prune') ? 'prune' : 'summary')
+        ->values()
+        ->all();
+
+    throw_unless($summaryEvent instanceof Event, LogicException::class, 'The health summary is not scheduled.');
+
+    expect($summaryEvent->getExpression())->toBe('40 3 * * *')
+        ->and(resolve(MonitoredScheduledTasks::class)->getStoreOutputInDb($summaryEvent))->toBeTrue()
+        ->and($commandOrder)->toBe(['summary', 'prune']);
 });
 
 it('stores a failed result when a check fails', function (): void {

@@ -15,6 +15,7 @@ use App\Modules\Admin\Listeners\FailHealthRouteOnFailingChecks;
 use App\Modules\Admin\Listeners\LogBackupProblems;
 use App\Modules\Admin\Listeners\StoreAdminPreferredLocale;
 use App\Modules\Admin\Listeners\TruncateScheduledTaskRunOutput;
+use App\Modules\Admin\Models\HealthCheckDailySummary;
 use App\User\Enums\PreferredLocale;
 use App\User\Models\User;
 use BezhanSalleh\LanguageSwitch\Enums\Placement;
@@ -215,9 +216,11 @@ class AdminServiceProvider extends ServiceProvider
 
     /**
      * Run the health checks every minute, after their heartbeats so the schedule check reads this
-     * minute's heartbeat, snapshot Horizon's metrics and prune the monitoring history. The every-minute
-     * commands are left out of the schedule monitor's log; the snapshot and the prune keep their output in it, which
-     * the run history of the task's page shows.
+     * minute's heartbeat, snapshot Horizon's metrics, summarize yesterday's health checks and prune the monitoring
+     * history. The summary runs before the prune, so the day it reads is still whole in the 7 days of history, and
+     * its rows are pruned with the rest after `HealthCheckDailySummary::RETENTION_DAYS`. The every-minute commands
+     * are left out of the schedule monitor's log; the others keep their output in it, which the run history of the
+     * task's page shows.
      */
     private function registerMonitoringSchedule(): void
     {
@@ -238,8 +241,13 @@ class AdminServiceProvider extends ServiceProvider
             ->everyFiveMinutes()
             ->storeOutputInDb();
 
+        Schedule::command(SummarizeHealthChecksCommand::class)
+            ->dailyAt('03:40')
+            ->withoutOverlapping()
+            ->storeOutputInDb();
+
         $event = Schedule::command('model:prune', [
-            '--model' => [HealthCheckResultHistoryItem::class, MonitoredScheduledTaskLogItem::class],
+            '--model' => [HealthCheckResultHistoryItem::class, MonitoredScheduledTaskLogItem::class, HealthCheckDailySummary::class],
         ])
             ->dailyAt('03:45');
 
