@@ -125,6 +125,8 @@ return [
                 'uptime_24_hours' => 'Uptime (24 h)',
                 'uptime_7_days' => 'Uptime (7 days)',
                 'uptime_description' => 'Share of runs that were OK',
+                'all_runs_ok' => 'All runs OK',
+                'some_runs_failed' => 'Some runs had problems',
                 'no_runs' => 'No runs',
                 'main_measurement' => 'Current value',
                 'projection' => 'Projection',

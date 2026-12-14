@@ -125,6 +125,8 @@ return [
                 'uptime_24_hours' => 'Disponibilidad (24 h)',
                 'uptime_7_days' => 'Disponibilidad (7 días)',
                 'uptime_description' => 'Porcentaje de corridas en OK',
+                'all_runs_ok' => 'Todas las corridas en OK',
+                'some_runs_failed' => 'Hubo corridas con problemas',
                 'no_runs' => 'Sin corridas',
                 'main_measurement' => 'Valor actual',
                 'projection' => 'Proyección',
