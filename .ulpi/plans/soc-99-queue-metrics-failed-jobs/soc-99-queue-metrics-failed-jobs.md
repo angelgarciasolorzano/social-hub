@@ -180,7 +180,7 @@ Sección `queue` en `lang/{en,es}/admin/monitoring.php`: título y menú, estado
 
 ### TASK-007: Página Cola con la tabla de trabajos fallidos
 
-`Filament/Pages/Queue/QueueMonitor` (`/admin/queue`) en el grupo Administración, después de Tareas programadas; `admin.monitoring.view` la abre. Usa `Tables/FailedJobsTable` (como `ScheduledTasksTable`): clase del trabajo, cola, conexión, cuándo falló (y hace cuánto) y la primera línea del error, del más nuevo al más viejo, paginada, con búsqueda por clase y filtros por cola, clase y período (24 h, 7 días, todo). En el encabezado, «Abrir Horizon» solo si la puerta `viewHorizon` deja pasar al administrador. Vista `queue/queue-monitor.blade.php`.
+`Filament/Pages/Queue/QueueMonitor` (`/admin/queue`) en el grupo Administración, después de Tareas programadas; `admin.monitoring.view` la abre. Usa `Tables/FailedJobsTable` (como `ScheduledTasksTable`): clase del trabajo, cola, conexión, cuándo falló (y hace cuánto) y la primera línea del error, del más nuevo al más viejo, paginada, con búsqueda por clase y filtros por cola, clase y período (24 h, 7 días, todo). En el encabezado, «Abrir Horizon» solo si la puerta `viewHorizon` deja pasar al administrador. Vista `queue/queue-monitor.blade.php`. La búsqueda y el filtro por clase leen solo `payload->displayName`, nunca el trabajo serializado. Agrega `Pages/Queue` y `UI/Views/filament/queue` a las rutas que revisa `AdminHardcodedTextTest`.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 

@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Admin\Filament\Pages\Queue;
+
+use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Filament\Pages\Queue\Tables\FailedJobsTable;
+use App\Support\Translation\TranslatedText;
+use App\User\Models\User;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Facades\Filament;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
+use Override;
+
+/**
+ * The queue page (`/admin/queue`): the jobs that failed, from Laravel's failed jobs table, newest first and
+ * filterable by queue, job and period. Opening Horizon's own dashboard is offered only to the administrators its
+ * `viewHorizon` gate lets in, which is a list of emails independent of the panel's permissions.
+ */
+class QueueMonitor extends Page implements HasTable
+{
+    use InteractsWithTable;
+
+    #[Override]
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedQueueList;
+
+    #[Override]
+    protected static ?string $slug = 'queue';
+
+    #[Override]
+    protected string $view = 'admin::filament.queue.queue-monitor';
+
+    #[Override]
+    public function getTitle(): string
+    {
+        return TranslatedText::of('admin/monitoring.queue.title');
+    }
+
+    #[Override]
+    public static function getNavigationGroup(): string
+    {
+        return TranslatedText::of('admin/monitoring.navigation_group');
+    }
+
+    #[Override]
+    public static function getNavigationLabel(): string
+    {
+        return TranslatedText::of('admin/monitoring.queue.navigation_label');
+    }
+
+    public static function canAccess(): bool
+    {
+        $authenticatedUser = Filament::auth()->user();
+
+        return $authenticatedUser instanceof User
+            && $authenticatedUser->can(AdminPermission::AdminMonitoringView->value);
+    }
+
+    public function table(Table $table): Table
+    {
+        return FailedJobsTable::configure($table);
+    }
+
+    /**
+     * @return array<Action>
+     */
+    #[Override]
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('openHorizon')
+                ->label(TranslatedText::of('admin/monitoring.queue.open_horizon'))
+                ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                ->color('gray')
+                ->url(route('horizon.index'))
+                ->openUrlInNewTab()
+                ->visible(static fn (): bool => Gate::forUser(Filament::auth()->user())->allows('viewHorizon')),
+        ];
+    }
+}
