@@ -50,7 +50,7 @@ Una tarea atómica a la vez; al terminar cada una se resumen cambios y validacio
 
 ### TASK-001: Modelo de solo lectura de los trabajos fallidos
 
-`Models/FailedJob` sobre la tabla `failed_jobs` de Laravel (`config('queue.failed.table')`), sin timestamps, con `failed_at` como fecha inmutable. Expone `jobName()` (el `displayName` del payload, o «desconocido»), `queueName()`, `exceptionMessage()` (solo la primera línea del error) y el scope `failedSince(CarbonInterface $since)`. No se escribe desde la app: Laravel guarda los fallos y `queue:retry` y `queue:forget` los quitan. Incluye `Database/Factories/FailedJobFactory` (pedida por `AddHasFactoryToModelsRector`) con un payload realista y el estado `forJob(string $class, string $queue)`.
+`Models/FailedJob` sobre la tabla `failed_jobs` de Laravel (`config('queue.failed.table')`), sin timestamps, con `failed_at` como fecha inmutable. Expone `jobName()` (el `displayName` del payload, o `null`; la interfaz muestra «desconocido»), `decodedPayload()`, `queueName()`, `exceptionMessage()` (solo la primera línea del error) y el scope `failedSince(CarbonInterface $since)`. No se escribe desde la app: Laravel guarda los fallos y `queue:retry` y `queue:forget` los quitan. Incluye `Database/Factories/FailedJobFactory` (pedida por `AddHasFactoryToModelsRector`) con un payload realista y el estado `forJob(string $class, string $queue)`.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 
@@ -66,13 +66,13 @@ Una tarea atómica a la vez; al terminar cada una se resumen cambios y validacio
 
 - Un fallo de `RunDatabaseBackup` en la cola `default` devuelve ese nombre, esa cola y la primera línea de su error, sin la traza.
 - `failedSince()` deja fuera los fallos anteriores a la fecha dada.
-- Borde: un payload que no es JSON o no trae `displayName` da el nombre «desconocido», sin errores.
+- Borde: un payload que no es JSON o no trae `displayName` da `jobName()` = `null`, sin errores.
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Models/FailedJobTest.php`
 
 ### TASK-002: Datos seguros del payload de un trabajo fallido
 
-`Services/FailedJobPayloadReader::read(FailedJob $failedJob): FailedJobDetailsData` saca del payload solo datos seguros: clase (`displayName` y `job`), cola, conexión, `uuid`, intentos (`attempts`), `maxTries`, `maxExceptions`, `timeout`, `retryUntil`, `backoff` y cuándo se encoló (`pushedAt`). Nunca lee `data.command` ni ninguna otra propiedad del trabajo serializado. `Data/FailedJobDetailsData` (spatie/laravel-data) con esos campos, todos opcionales menos la clase y la cola.
+`Services/FailedJobPayloadReader::read(FailedJob $failedJob): FailedJobDetailsData` saca del payload solo datos seguros: clase (`displayName` y `job`), cola, conexión, `uuid`, intentos (`attempts`), `maxTries`, `maxExceptions`, `timeout`, `retryUntil`, `backoff` y cuándo se encoló (`pushedAt`). Nunca lee `data.command` ni ninguna otra propiedad del trabajo serializado. `Data/FailedJobDetailsData` (spatie/laravel-data) con esos campos, todos opcionales menos la cola.
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 
@@ -88,7 +88,7 @@ Una tarea atómica a la vez; al terminar cada una se resumen cambios y validacio
 
 - Un payload con `maxTries` 3, `timeout` 120 y `attempts` 3 devuelve esos valores, la clase y la cola.
 - Un payload con un correo y un token dentro de `data.command` no deja ni el correo ni el token en ningún campo de los datos devueltos.
-- Borde: un payload sin `maxTries` ni `timeout`, o que no es JSON, devuelve esos campos en `null` y la clase «desconocido», sin errores.
+- Borde: un payload sin `maxTries` ni `timeout`, o que no es JSON, devuelve esos campos y la clase en `null`, sin errores.
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/FailedJobPayloadReaderTest.php`
 
@@ -393,7 +393,7 @@ Expansión. `AdminServiceProvider` programa `queue:prune-failed --hours=720` (30
 ## Failure Modes
 
 - Redis o Horizon caídos: `available = false`, avisos en los widgets y el escritorio, y la tabla de fallidos completa.
-- Payload que no es JSON o sin claves esperadas: «desconocido» y campos vacíos, sin errores.
+- Payload que no es JSON o sin claves esperadas: nombre `null` (la interfaz dice «desconocido») y campos vacíos, sin errores.
 - Un fallo que otro administrador ya reintentó o descartó: se ignora, no se audita y el aviso cuenta solo los procesados.
 - Reintentar un trabajo que vuelve a fallar: aparece como un fallido nuevo con otro `uuid`.
 - `uuid` manipulado en la URL o desde el cliente: 404 o rechazo por propiedad bloqueada.
