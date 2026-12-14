@@ -203,7 +203,7 @@ Sección `queue` en `lang/{en,es}/admin/monitoring.php`: título y menú, estado
 
 ### TASK-008: Reintentar y descartar desde la tabla, uno o varios
 
-`Actions/RetryFailedJobAction` y `Actions/ForgetFailedJobAction`, cada una con su versión de fila y su versión masiva, con confirmación, que llaman a `FailedJobManager` (TASK-004) y avisan cuántos procesaron. Solo las ve quien tiene `admin.monitoring.runChecks`. `FailedJobsTable` las agrega a cada fila y como acciones masivas.
+`Actions/RetryFailedJobAction` y `Actions/ForgetFailedJobAction`, cada una con su versión de fila y su versión masiva, con confirmación, que llaman a `FailedJobManager` (TASK-004) y avisan cuántos procesaron. Solo las ve quien tiene `admin.monitoring.runChecks`. `FailedJobsTable` las agrega a cada fila y como acciones masivas. Agrega la clave `queue.not_allowed` en `lang/{en,es}/admin/monitoring.php` para el aviso de falta de permiso.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 

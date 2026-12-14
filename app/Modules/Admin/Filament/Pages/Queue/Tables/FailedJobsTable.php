@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\Queue\Tables;
 
+use App\Modules\Admin\Filament\Pages\Queue\Actions\ForgetFailedJobAction;
+use App\Modules\Admin\Filament\Pages\Queue\Actions\RetryFailedJobAction;
 use App\Modules\Admin\Models\FailedJob;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
@@ -103,6 +105,14 @@ class FailedJobsTable
 
                         return $hours === null ? $query : $query->where('failed_at', '>=', CarbonImmutable::now()->subHours($hours));
                     }),
+            ])
+            ->recordActions([
+                RetryFailedJobAction::make(),
+                ForgetFailedJobAction::make(),
+            ])
+            ->toolbarActions([
+                RetryFailedJobAction::bulk(),
+                ForgetFailedJobAction::bulk(),
             ])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25)

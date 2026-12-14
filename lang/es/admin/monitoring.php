@@ -402,6 +402,7 @@ return [
         'date_format' => 'j M Y, H:i:s',
         'open_horizon' => 'Abrir Horizon',
         'unknown_job' => 'Trabajo desconocido',
+        'not_allowed' => 'No tienes permiso para reintentar ni descartar trabajos fallidos.',
         'seconds' => ':seconds s',
         'minutes' => ':minutes min :seconds s',
         'statuses' => [

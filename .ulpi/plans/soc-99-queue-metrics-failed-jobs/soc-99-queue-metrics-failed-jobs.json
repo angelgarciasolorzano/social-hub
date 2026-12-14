@@ -322,7 +322,7 @@
   {
    "id": "TASK-008",
    "title": "Reintentar y descartar desde la tabla, uno o varios",
-   "description": "`Actions/RetryFailedJobAction` y `Actions/ForgetFailedJobAction`, cada una con su versión de fila y su versión masiva, con confirmación, que llaman a `FailedJobManager` (TASK-004) y avisan cuántos procesaron. Solo las ve quien tiene `admin.monitoring.runChecks`. `FailedJobsTable` las agrega a cada fila y como acciones masivas.",
+   "description": "`Actions/RetryFailedJobAction` y `Actions/ForgetFailedJobAction`, cada una con su versión de fila y su versión masiva, con confirmación, que llaman a `FailedJobManager` (TASK-004) y avisan cuántos procesaron. Solo las ve quien tiene `admin.monitoring.runChecks`. `FailedJobsTable` las agrega a cada fila y como acciones masivas. Agrega la clave `queue.not_allowed` en `lang/{en,es}/admin/monitoring.php` para el aviso de falta de permiso.",
    "type": "feature",
    "priority": "P1",
    "effort": "M",

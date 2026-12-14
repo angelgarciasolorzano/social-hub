@@ -402,6 +402,7 @@ return [
         'date_format' => 'M j, Y H:i:s',
         'open_horizon' => 'Open Horizon',
         'unknown_job' => 'Unknown job',
+        'not_allowed' => 'You may not retry or discard failed jobs.',
         'seconds' => ':seconds s',
         'minutes' => ':minutes min :seconds s',
         'statuses' => [
