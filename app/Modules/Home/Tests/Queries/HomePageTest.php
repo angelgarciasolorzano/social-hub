@@ -34,11 +34,7 @@ it('redirects guests to the login page', function (): void {
 it('keeps authentication and email verification middleware on the home route', function (): void {
     $homeRoute = Route::getRoutes()->getByName('home');
 
-    if ($homeRoute === null) {
-        $this->fail('The home route should be registered.');
-
-        return;
-    }
+    throw_if($homeRoute === null, RuntimeException::class, 'The home route should be registered.');
 
     expect($homeRoute->gatherMiddleware())->toContain('auth')->toContain('verified');
 });
