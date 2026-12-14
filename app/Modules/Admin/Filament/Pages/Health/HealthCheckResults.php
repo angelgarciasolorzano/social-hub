@@ -45,11 +45,19 @@ class HealthCheckResults extends PluginHealthCheckResults
      */
     public static function checkLabel(StoredCheckResult $storedCheckResult): string
     {
-        $translationKey = 'admin/monitoring.health.checks.'.Str::snake($storedCheckResult->name);
+        return self::labelFor($storedCheckResult->name, $storedCheckResult->label);
+    }
+
+    /**
+     * The translated name of the check with the given name, or the given stored label when it has no translation.
+     */
+    public static function labelFor(string $checkName, string $storedLabel): string
+    {
+        $translationKey = 'admin/monitoring.health.checks.'.Str::snake($checkName);
 
         return Lang::has($translationKey)
             ? TranslatedText::of($translationKey)
-            : $storedCheckResult->label;
+            : $storedLabel;
     }
 
     /**
