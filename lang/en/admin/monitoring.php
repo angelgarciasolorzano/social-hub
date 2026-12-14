@@ -425,6 +425,7 @@ return [
             'pending' => [
                 'title' => 'Pending jobs',
                 'caption' => 'In every queue',
+                'queues' => '{0} No queues|{1} :count queue|[2,*] :count queues',
             ],
             'wait' => [
                 'title' => 'Longest wait',
@@ -436,6 +437,7 @@ return [
             'throughput' => [
                 'title' => 'Jobs per minute',
                 'caption' => 'Since the last snapshot',
+                'footer' => 'Horizon saves a snapshot every five minutes',
             ],
             'failed' => [
                 'title' => 'Failed jobs',

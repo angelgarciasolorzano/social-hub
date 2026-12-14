@@ -425,6 +425,7 @@ return [
             'pending' => [
                 'title' => 'Trabajos pendientes',
                 'caption' => 'En todas las colas',
+                'queues' => '{0} Ninguna cola|{1} :count cola|[2,*] :count colas',
             ],
             'wait' => [
                 'title' => 'Espera más larga',
@@ -436,6 +437,7 @@ return [
             'throughput' => [
                 'title' => 'Trabajos por minuto',
                 'caption' => 'Desde la última instantánea',
+                'footer' => 'Horizon guarda una instantánea cada cinco minutos',
             ],
             'failed' => [
                 'title' => 'Trabajos fallidos',

@@ -226,7 +226,7 @@ Sección `queue` en `lang/{en,es}/admin/monitoring.php`: título y menú, estado
 
 ### TASK-009: Tarjetas de la cola
 
-`Queue/Widgets/QueueOverview` (no lazy, como `ScheduledTasksOverview`) con el parcial `widgets/partials/indicator-card`: estado de Horizon, trabajos pendientes, la espera más larga con su cola (ámbar si pasa su límite), trabajos por minuto y fallidos de las últimas 24 horas (rojo si hay). Si Horizon no está disponible, las tarjetas de Horizon muestran «No disponible» y la de fallidos sigue funcionando. Vista `queue/queue-overview.blade.php`.
+`Queue/Widgets/QueueOverview` (no lazy, como `ScheduledTasksOverview`) con el parcial `widgets/partials/indicator-card`: estado de Horizon, trabajos pendientes, la espera más larga con su cola (ámbar si pasa su límite), trabajos por minuto y fallidos de las últimas 24 horas (rojo si hay). Si Horizon no está disponible, las tarjetas de Horizon muestran «No disponible» y la de fallidos sigue funcionando. Vista `queue/queue-overview.blade.php`. Agrega las claves `queue.overview.pending.queues` y `queue.overview.throughput.footer` en `lang/{en,es}/admin/monitoring.php`.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
