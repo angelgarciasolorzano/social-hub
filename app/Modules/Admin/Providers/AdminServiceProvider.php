@@ -72,7 +72,7 @@ class AdminServiceProvider extends ServiceProvider
     /**
      * The configuration key of the health check thresholds, from the module's `config/monitoring.php`.
      */
-    private const string HEALTH_THRESHOLDS = 'module.admin_monitoring.health';
+    public const string HEALTH_THRESHOLDS = 'module.admin_monitoring.health';
 
     #[Override]
     public function register(): void
