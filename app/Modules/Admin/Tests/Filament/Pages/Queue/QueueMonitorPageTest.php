@@ -11,7 +11,12 @@ use App\Modules\Admin\Models\FailedJob;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Exceptions;
+use Laravel\Horizon\Contracts\MasterSupervisorRepository;
+use Laravel\Horizon\Contracts\MetricsRepository;
+use Laravel\Horizon\Contracts\WorkloadRepository;
 use Livewire\Livewire;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 /**
@@ -32,6 +37,12 @@ beforeEach(function (): void {
     $testCase = $this;
 
     AdminFilamentTestContext::configure($testCase);
+    test()->mock(MasterSupervisorRepository::class, fn (MockInterface $mock) => $mock->allows('all')->andReturn([(object) ['status' => 'running']]));
+    test()->mock(WorkloadRepository::class, fn (MockInterface $mock) => $mock->allows('get')->andReturn([['name' => 'default', 'length' => 4, 'wait' => 12, 'processes' => 2]]));
+    test()->mock(MetricsRepository::class, function (MockInterface $mock): void {
+        $mock->allows('jobsProcessedPerMinute')->andReturn(15.0);
+        $mock->allows('measuredQueues')->andReturn([]);
+    });
 });
 
 it('shows the queue page in the navigation and lists the failed jobs to a monitoring reader', function (): void {
@@ -141,3 +152,28 @@ it('offers Horizon only to the administrators its gate lets in', function (strin
     'allowed' => ['ops@example.com', true],
     'not allowed' => ['someone@example.com', false],
 ]);
+
+it('shows the cards, the queues and the chart above the failed jobs', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    queuePageFailedJob(RunDatabaseBackup::class, 'backups');
+
+    $this->get(QueueMonitor::getUrl(isAbsolute: false))
+        ->assertOk()
+        ->assertSeeTextInOrder(['Overview', 'Running', 'Pending jobs', 'Queues', 'Processes', 'Jobs per minute', 'Failed jobs', 'RunDatabaseBackup']);
+});
+
+it('still lists the failed jobs when Redis does not answer', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+    Exceptions::fake();
+    test()->mock(MasterSupervisorRepository::class, fn (MockInterface $mock) => $mock->allows('all')->andThrow(new RedisException('Connection refused')));
+    test()->mock(MetricsRepository::class, fn (MockInterface $mock) => $mock->allows('measuredQueues')->andThrow(new RedisException('Connection refused')));
+
+    queuePageFailedJob(RunDatabaseBackup::class, 'backups');
+
+    $this->get(QueueMonitor::getUrl(isAbsolute: false))
+        ->assertOk()
+        ->assertSeeText(['Not available', 'Horizon is not available', 'There are no snapshots yet.', 'RunDatabaseBackup', 'backups']);
+});

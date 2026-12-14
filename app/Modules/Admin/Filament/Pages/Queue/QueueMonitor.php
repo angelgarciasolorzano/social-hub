@@ -6,6 +6,9 @@ namespace App\Modules\Admin\Filament\Pages\Queue;
 
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Pages\Queue\Tables\FailedJobsTable;
+use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueOverview;
+use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueThroughputChart;
+use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueWorkloadTable;
 use App\Support\Translation\TranslatedText;
 use App\User\Models\User;
 use BackedEnum;
@@ -16,13 +19,15 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Gate;
 use Override;
 
 /**
- * The queue page (`/admin/queue`): the jobs that failed, from Laravel's failed jobs table, newest first and
- * filterable by queue, job and period. Opening Horizon's own dashboard is offered only to the administrators its
- * `viewHorizon` gate lets in, which is a list of emails independent of the panel's permissions.
+ * The queue page (`/admin/queue`): the overview cards, the queues and the jobs per minute from Horizon, then the
+ * jobs that failed, from Laravel's failed jobs table, newest first and filterable by queue, job and period. Opening
+ * Horizon's own dashboard is offered only to the administrators its `viewHorizon` gate lets in, which is a list of
+ * emails independent of the panel's permissions.
  */
 class QueueMonitor extends Page implements HasTable
 {
@@ -61,6 +66,27 @@ class QueueMonitor extends Page implements HasTable
 
         return $authenticatedUser instanceof User
             && $authenticatedUser->can(AdminPermission::AdminMonitoringView->value);
+    }
+
+    /**
+     * The overview cards, the queues and the jobs per minute, full width above the failed jobs.
+     *
+     * @return array<class-string<Widget>>
+     */
+    #[Override]
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            QueueOverview::class,
+            QueueWorkloadTable::class,
+            QueueThroughputChart::class,
+        ];
+    }
+
+    #[Override]
+    public function getHeaderWidgetsColumns(): int|array
+    {
+        return 1;
     }
 
     public function table(Table $table): Table
