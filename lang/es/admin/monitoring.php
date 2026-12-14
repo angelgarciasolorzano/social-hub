@@ -405,6 +405,7 @@ return [
         'not_allowed' => 'No tienes permiso para reintentar ni descartar trabajos fallidos.',
         'seconds' => ':seconds s',
         'minutes' => ':minutes min :seconds s',
+        'whole_minutes' => ':minutes min',
         'statuses' => [
             'running' => 'Activo',
             'paused' => 'En pausa',

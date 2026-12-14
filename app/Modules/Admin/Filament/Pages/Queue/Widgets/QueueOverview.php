@@ -85,13 +85,15 @@ class QueueOverview extends Widget
     }
 
     /**
-     * A wait in seconds, or in minutes and seconds from one minute on.
+     * A wait in seconds, or in minutes (and the seconds left, when there are some) from one minute on.
      */
     public static function duration(int $seconds): string
     {
-        return $seconds < 60
-            ? TranslatedText::of('admin/monitoring.queue.seconds', ['seconds' => $seconds])
-            : TranslatedText::of('admin/monitoring.queue.minutes', ['minutes' => intdiv($seconds, 60), 'seconds' => $seconds % 60]);
+        return match (true) {
+            $seconds < 60 => TranslatedText::of('admin/monitoring.queue.seconds', ['seconds' => $seconds]),
+            $seconds % 60 === 0 => TranslatedText::of('admin/monitoring.queue.whole_minutes', ['minutes' => intdiv($seconds, 60)]),
+            default => TranslatedText::of('admin/monitoring.queue.minutes', ['minutes' => intdiv($seconds, 60), 'seconds' => $seconds % 60]),
+        };
     }
 
     /**

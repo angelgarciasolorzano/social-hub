@@ -405,6 +405,7 @@ return [
         'not_allowed' => 'You may not retry or discard failed jobs.',
         'seconds' => ':seconds s',
         'minutes' => ':minutes min :seconds s',
+        'whole_minutes' => ':minutes min',
         'statuses' => [
             'running' => 'Running',
             'paused' => 'Paused',
