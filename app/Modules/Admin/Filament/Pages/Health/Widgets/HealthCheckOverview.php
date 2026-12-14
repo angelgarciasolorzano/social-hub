@@ -105,7 +105,7 @@ class HealthCheckOverview extends Widget
         );
 
         $indicators[] = $this->measurementIndicator($mainMeasurement, \count($trend) > 1 ? $trend : null);
-        $indicators[] = $this->projectionIndicator($mainMeasurement, $projection);
+        $indicators[] = $this->projectionIndicator($projection);
 
         return $indicators;
     }
@@ -198,24 +198,27 @@ class HealthCheckOverview extends Widget
     }
 
     /**
+     * In how many days the main measurement reaches its failure limit: now, a number of days, or '—' when it does not
+     * grow.
+     *
      * @return Indicator
      */
-    private function projectionIndicator(HealthCheckMeasurementData $healthCheckMeasurementData, ?int $projectionInDays): array
+    private function projectionIndicator(?int $projectionInDays): array
     {
-        $value = match (true) {
-            $projectionInDays === null => TranslatedText::of('admin/monitoring.health.detail.overview.no_growth'),
-            $projectionInDays === 0 => TranslatedText::of('admin/monitoring.health.detail.overview.at_limit'),
-            default => trans_choice('admin/monitoring.health.detail.overview.reaches_limit', $projectionInDays, ['count' => $projectionInDays]),
+        [$value, $footerKey, $tone] = match (true) {
+            $projectionInDays === null => [TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.empty'), 'no_growth', 'gray'],
+            $projectionInDays === 0 => [TranslatedText::of('admin/monitoring.health.detail.overview.now'), 'at_limit', 'danger'],
+            default => [trans_choice('admin/monitoring.health.detail.overview.days_to_limit', $projectionInDays, ['count' => $projectionInDays]), 'until_limit', 'warning'],
         };
 
         return $this->indicator(
             'projection',
             Heroicon::OutlinedCalendarDays,
             $value,
-            TranslatedText::of($healthCheckMeasurementData->label, ['table' => (string) $healthCheckMeasurementData->subject]),
+            TranslatedText::of('admin/monitoring.health.detail.overview.projection_description'),
             [
-                'text' => TranslatedText::of('admin/monitoring.health.detail.overview.projection_description'),
-                'tone' => $projectionInDays === null ? 'gray' : ($projectionInDays === 0 ? 'danger' : 'warning'),
+                'text' => TranslatedText::of("admin/monitoring.health.detail.overview.{$footerKey}"),
+                'tone' => $tone,
                 'icon' => $projectionInDays === null ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedClock,
             ],
         );

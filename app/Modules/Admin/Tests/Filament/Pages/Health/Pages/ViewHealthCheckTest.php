@@ -129,3 +129,28 @@ it('keeps the check locked against a change from the browser', function (): void
     expect(fn (): mixed => Livewire::test(ViewHealthCheck::class, ['check' => 'Database'])->set('checkName', 'Backups'))
         ->toThrow('Cannot update locked property: [checkName]');
 });
+
+it('mounts the cards, the growth chart and the timeline of its own check, in that order', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    storeHealthHistoryRun('UsedDiskSpace', 'ok', ['disk_space_used_percentage' => 60], '2026-12-14 11:00:00');
+    storeHealthHistoryRun('Redis', 'failed', [], '2026-12-14 11:00:00', 'Redis is down');
+
+    $this->get(viewHealthCheckPageUrl('UsedDiskSpace'))
+        ->assertOk()
+        ->assertSeeTextInOrder(['Uptime (24 h)', 'Projection', 'Growth', 'Status changes'])
+        ->assertDontSeeText('Redis is down');
+});
+
+it('leaves the growth chart out on a check that measures nothing', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    storeHealthHistoryRun('Database', 'ok', [], '2026-12-14 11:00:00');
+
+    $this->get(viewHealthCheckPageUrl('Database'))
+        ->assertOk()
+        ->assertSeeTextInOrder(['Uptime (24 h)', 'Uptime (7 days)', 'Status changes'])
+        ->assertDontSeeText('Growth');
+});

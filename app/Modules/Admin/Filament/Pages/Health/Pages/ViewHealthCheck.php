@@ -8,6 +8,9 @@ use App\Modules\Admin\Data\HealthCheckMeasurementData;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
 use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
+use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckOverview;
+use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckStatusTimeline;
+use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckTrendChart;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Services\HealthCheckHistory;
 use App\Modules\Admin\Services\HealthCheckMeasurements;
@@ -19,6 +22,7 @@ use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Panel;
+use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Number;
@@ -206,6 +210,24 @@ class ViewHealthCheck extends Page
         }
 
         return $links;
+    }
+
+    /**
+     * The indicator cards, the growth chart and the status timeline of this check, all over the full width. The chart
+     * is left out when the check's latest run measured nothing, since it would have nothing to draw.
+     *
+     * @return list<WidgetConfiguration>
+     */
+    #[Override]
+    protected function getFooterWidgets(): array
+    {
+        $widgetProperties = ['checkName' => $this->checkName];
+
+        return array_values(array_filter([
+            HealthCheckOverview::make($widgetProperties),
+            $this->measurements() === [] ? null : HealthCheckTrendChart::make($widgetProperties),
+            HealthCheckStatusTimeline::make($widgetProperties),
+        ]));
     }
 
     /**

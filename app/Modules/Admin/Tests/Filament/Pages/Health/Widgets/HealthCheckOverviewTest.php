@@ -44,7 +44,7 @@ it('shows the measurement against its limit and in how many days it reaches it',
     }
 
     Livewire::test(HealthCheckOverview::class, ['checkName' => 'UsedDiskSpace'])
-        ->assertSeeText(['Current value', 'Disk used', '78 %', 'Fails at 90 %', 'Projection', 'Reaches the limit in 12 days', 'At the pace of the last 30 days', '0%', 'Some runs had problems']);
+        ->assertSeeText(['Current value', 'Disk used', '78 %', 'Fails at 90 %', 'Projection', '12 days', 'Until the failure limit', 'At the pace of the last 30 days', '0%', 'Some runs had problems']);
 });
 
 it('shows no growth trend for a measurement that does not grow', function (): void {
