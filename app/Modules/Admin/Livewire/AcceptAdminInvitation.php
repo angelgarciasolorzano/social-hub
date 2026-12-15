@@ -6,7 +6,7 @@ namespace App\Modules\Admin\Livewire;
 
 use App\Modules\Admin\Models\AdminInvitation;
 use App\Modules\Admin\Services\AdminInvitationService;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;

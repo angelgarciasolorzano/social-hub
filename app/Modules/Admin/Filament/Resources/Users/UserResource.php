@@ -15,8 +15,8 @@ use App\Modules\Admin\Filament\Resources\Users\RelationManagers\TrustedDevicesRe
 use App\Modules\Admin\Filament\Resources\Users\Schemas\UserInfolist;
 use App\Modules\Admin\Filament\Resources\Users\Tables\UsersTable;
 use App\Modules\Admin\Filament\Widgets\RegistrationSummaryWidget;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use BackedEnum;
 use Filament\Resources\Pages\PageRegistration;
 use Filament\Resources\RelationManagers\RelationGroup;
