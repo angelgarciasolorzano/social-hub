@@ -6,9 +6,9 @@ namespace App\Modules\Admin\Filament\Resources\Users\RelationManagers;
 
 use App\Modules\Admin\Filament\Concerns\DescribesAccountStatus;
 use App\Modules\Admin\Filament\Resources\Users\Pages\ViewUser;
+use App\Modules\User\Enums\AccountStatus;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Enums\AccountStatus;
-use App\User\Models\User;
 use Filament\Facades\Filament;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;

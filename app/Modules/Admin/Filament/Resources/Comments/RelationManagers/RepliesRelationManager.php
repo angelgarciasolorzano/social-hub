@@ -6,8 +6,8 @@ namespace App\Modules\Admin\Filament\Resources\Comments\RelationManagers;
 
 use App\Modules\Admin\Filament\Resources\Comments\Pages\ViewComment;
 use App\Modules\Comment\Models\Comment;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use DateTimeInterface;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;

@@ -6,8 +6,8 @@ namespace App\Modules\Admin\Filament\Resources\Comments\Widgets;
 
 use App\Modules\Admin\Filament\Resources\Comments\CommentResource;
 use App\Modules\Comment\Models\Comment;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Eloquent\Model;
