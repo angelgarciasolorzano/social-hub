@@ -9,7 +9,7 @@ use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementReview;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 /**
  * Administrators manage announcements from the Admin panel with the announcements permissions;

@@ -15,7 +15,7 @@ use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementClick;
 use App\Modules\Announcement\Models\AnnouncementDismissal;
 use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Carbon\CarbonImmutable;
 
 it('reads a new announcement status as draft', function (): void {

@@ -14,8 +14,8 @@ use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementClick;
 use App\Modules\Announcement\Models\AnnouncementDismissal;
 use App\Modules\Announcement\Models\AnnouncementReview;
-use App\User\Enums\PreferredLocale;
-use App\User\Models\User;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Tests\TestCase;
 

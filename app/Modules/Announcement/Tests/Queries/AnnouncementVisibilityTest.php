@@ -7,9 +7,9 @@ use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
-use App\User\Database\Factories\UserFactory;
-use App\User\Models\User;
-use App\User\Modules\TwoFactor\Enums\TwoFactorStatus;
+use App\Modules\User\Database\Factories\UserFactory;
+use App\Modules\User\Models\User;
+use App\Modules\User\Modules\TwoFactor\Enums\TwoFactorStatus;
 
 /**
  * The ids of the announcements the given visitor sees, in display order.
