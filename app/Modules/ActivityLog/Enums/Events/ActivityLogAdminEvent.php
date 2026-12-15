@@ -41,6 +41,16 @@ enum ActivityLogAdminEvent: string implements ActivityLogEvent
 
     case FailedJobForgotten = 'admin.failed_job_forgotten';
 
+    case MonitoringIncidentAcknowledged = 'admin.monitoring_incident_acknowledged';
+
+    case MonitoringIncidentResolved = 'admin.monitoring_incident_resolved';
+
+    case MonitoringTargetSilenced = 'admin.monitoring_target_silenced';
+
+    case MonitoringTargetUnsilenced = 'admin.monitoring_target_unsilenced';
+
+    case MonitoringSeverityChanged = 'admin.monitoring_severity_changed';
+
     case AccountSuspended = 'admin.account_suspended';
 
     case AccountReactivated = 'admin.account_reactivated';
