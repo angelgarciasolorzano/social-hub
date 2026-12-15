@@ -6,14 +6,19 @@ use App\Modules\Auth\Models\TrustedDevice;
 use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 
-it('redirects guests to the login page', function (): void {
+it('returns 401 to guests without permanently deleting a trusted device', function (): void {
     $trustedDevice = createTrustedDevice();
     $trustedDevice->delete();
 
-    $this->delete(route('user.trusted-devices.force-destroy', $trustedDevice), [
-        'password' => 'password',
-        'terms' => true,
-    ])->assertRedirect(route('login'));
+    $this->withHeader('Accept', 'application/json')
+        ->delete(route('user.trusted-devices.force-destroy', $trustedDevice), [
+            'password' => 'password',
+            'terms' => true,
+        ])
+        ->assertUnauthorized();
+
+    expect(TrustedDevice::withTrashed()->whereKey($trustedDevice->id)->exists())->toBeTrue()
+        ->and(TrustedDeviceEvent::query()->exists())->toBeFalse();
 });
 
 it('permanently deletes a revoked device and records a final Revoked event', function (): void {

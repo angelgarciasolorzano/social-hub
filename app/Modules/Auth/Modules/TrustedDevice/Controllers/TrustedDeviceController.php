@@ -18,6 +18,7 @@ use App\Modules\Auth\Modules\TrustedDevice\Requests\TrustedDeviceUpdateRequest;
 use App\Modules\Auth\Modules\TrustedDevice\Services\TrustedDeviceService;
 use App\Modules\User\Models\User;
 use DeviceDetector\DeviceDetector;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -28,12 +29,19 @@ class TrustedDeviceController extends Controller
 
     public function __construct(private readonly TrustedDeviceService $trustedDeviceService) {}
 
+    private function authenticatedUser(Request $request): User
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        return $user;
+    }
+
     #[Authorize('update', 'trustedDevice')]
     public function update(TrustedDeviceUpdateRequest $trustedDeviceUpdateRequest, TrustedDevice $trustedDevice): RedirectResponse
     {
-        $user = $trustedDeviceUpdateRequest->user();
-
-        abort_unless($user instanceof User, 401);
+        $user = $this->authenticatedUser($trustedDeviceUpdateRequest);
 
         $this->trustedDeviceService->rename(
             $user,
@@ -48,9 +56,7 @@ class TrustedDeviceController extends Controller
     #[Authorize('update', 'trustedDevice')]
     public function renew(TrustedDeviceRenewRequest $trustedDeviceRenewRequest, TrustedDevice $trustedDevice): RedirectResponse
     {
-        $user = $trustedDeviceRenewRequest->user();
-
-        abort_unless($user instanceof User, 401);
+        $user = $this->authenticatedUser($trustedDeviceRenewRequest);
 
         $trustedDeviceOperationResult = $this->trustedDeviceService->renew($user, $trustedDevice, $trustedDeviceRenewRequest);
 
@@ -59,9 +65,7 @@ class TrustedDeviceController extends Controller
 
     public function store(TrustedDeviceStoreRequest $trustedDeviceStoreRequest): RedirectResponse
     {
-        $user = $trustedDeviceStoreRequest->user();
-
-        abort_unless($user instanceof User, 401);
+        $user = $this->authenticatedUser($trustedDeviceStoreRequest);
 
         /** @var DeviceDetector $deviceDetector */
         $deviceDetector = resolve(DeviceDetector::class);
@@ -86,9 +90,7 @@ class TrustedDeviceController extends Controller
     #[Authorize('delete', 'trustedDevice')]
     public function destroy(TrustedDeviceDestroyRequest $trustedDeviceDestroyRequest, TrustedDevice $trustedDevice): RedirectResponse
     {
-        $user = $trustedDeviceDestroyRequest->user();
-
-        abort_unless($user instanceof User, 401);
+        $user = $this->authenticatedUser($trustedDeviceDestroyRequest);
 
         $this->trustedDeviceService->revoke($user, $trustedDevice, $trustedDeviceDestroyRequest);
 
@@ -97,9 +99,7 @@ class TrustedDeviceController extends Controller
 
     public function destroyAll(TrustedDeviceDestroyAllRequest $trustedDeviceDestroyAllRequest): RedirectResponse
     {
-        $user = $trustedDeviceDestroyAllRequest->user();
-
-        abort_unless($user instanceof User, 401);
+        $user = $this->authenticatedUser($trustedDeviceDestroyAllRequest);
 
         $this->trustedDeviceService->revokeAll($user, $trustedDeviceDestroyAllRequest);
 
@@ -109,9 +109,7 @@ class TrustedDeviceController extends Controller
     #[Authorize('restore', 'trustedDevice')]
     public function reactivate(TrustedDeviceReactivateRequest $trustedDeviceReactivateRequest, TrustedDevice $trustedDevice): RedirectResponse
     {
-        $user = $trustedDeviceReactivateRequest->user();
-
-        abort_unless($user instanceof User, 401);
+        $user = $this->authenticatedUser($trustedDeviceReactivateRequest);
         abort_if($trustedDevice->deleted_at === null, 404);
 
         $newToken = $this->trustedDeviceService->reactivate(
@@ -129,9 +127,7 @@ class TrustedDeviceController extends Controller
     #[Authorize('forceDelete', 'trustedDevice')]
     public function forceDestroy(TrustedDeviceDestroyForceRequest $trustedDeviceDestroyForceRequest, TrustedDevice $trustedDevice): RedirectResponse
     {
-        $user = $trustedDeviceDestroyForceRequest->user();
-
-        abort_unless($user instanceof User, 401);
+        $user = $this->authenticatedUser($trustedDeviceDestroyForceRequest);
         abort_if($trustedDevice->deleted_at === null, 404);
 
         $this->trustedDeviceService->forceDelete($user, $trustedDevice, $trustedDeviceDestroyForceRequest);

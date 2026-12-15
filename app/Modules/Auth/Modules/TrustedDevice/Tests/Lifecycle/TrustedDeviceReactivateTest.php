@@ -7,12 +7,20 @@ use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use App\Modules\User\Enums\PreferredLocale;
 
-it('redirects guests to the login page', function (): void {
+it('returns 401 to guests without reactivating a trusted device', function (): void {
     $trustedDevice = createTrustedDevice();
     $trustedDevice->delete();
 
-    $this->post(route('user.trusted-devices.reactivate', $trustedDevice), ['otp_code' => '123456'])
-        ->assertRedirect(route('login'));
+    $this->withHeader('Accept', 'application/json')
+        ->post(route('user.trusted-devices.reactivate', $trustedDevice), ['otp_code' => '123456'])
+        ->assertUnauthorized();
+
+    expect($trustedDevice->refresh()->deleted_at)->not->toBeNull()
+        ->and(TrustedDeviceEvent::query()
+            ->where('user_id', $trustedDevice->user_id)
+            ->where('action', TrustedDeviceAction::Reactivated)
+            ->exists())
+        ->toBeFalse();
 });
 
 it('reactivates a revoked device with a valid TOTP code', function (): void {
