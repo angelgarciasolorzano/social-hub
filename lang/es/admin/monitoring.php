@@ -659,8 +659,8 @@ return [
             'silenced_by' => 'Los silenció :name',
             'silenced_by_deleted_user' => 'Los silenció una cuenta eliminada',
             'reason' => 'Motivo',
-            'active_incident' => 'Hay un incidente activo.',
-            'open_incident' => 'Abrir el incidente',
+            'active_incidents' => '{1} Hay un incidente activo.|[2,*] Hay :count incidentes activos.',
+            'open_incident' => 'Abrir el incidente (:incident)',
             'silence' => [
                 'action' => 'Silenciar avisos',
                 'heading' => 'Silenciar los avisos de :target',

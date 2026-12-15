@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\Health\Pages;
 
+use App\Modules\Admin\Checks\ScheduledTasksCheck;
 use App\Modules\Admin\Data\HealthCheckMeasurementData;
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Enums\MonitoringTargetType;
+use App\Modules\Admin\Filament\Concerns\ManagesMonitoringTarget;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
 use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
 use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckOverview;
@@ -18,6 +21,7 @@ use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -56,14 +60,16 @@ use Spatie\Health\Models\HealthCheckResultHistoryItem;
  * }
  * @phpstan-type RelatedLink array{url: string, label: string, icon: string}
  *
- * Read-only page of one health check, at `/admin/health/{check}`: what it does, its status and since when, its last
+ * Page of one health check, at `/admin/health/{check}`: what it does, its status and since when, its last
  * run with its message, and its measurements against their limits, then its indicator cards, growth chart and status
- * timeline, with links to the related pages and 'Run the checks'. Everything comes from the stored history; nothing
+ * timeline, with links to the related pages, 'Run the checks' and the severity and silence of its incident notices. Everything comes from the stored history; nothing
  * runs the check to show the page. It is reached from the check's card on the Health page, not from the navigation.
  * The check's name is locked and must be one of the registered checks, so a request cannot point it elsewhere.
  */
 class ViewHealthCheck extends Page
 {
+    use ManagesMonitoringTarget;
+
     /**
      * The checks whose page links to the scheduled tasks, since they report on them.
      *
@@ -245,9 +251,9 @@ class ViewHealthCheck extends Page
 
     /**
      * 'Run the checks', which runs every health check now, like the button of the Health page, for an administrator
-     * who may run them.
+     * who may run them, and the menu of its severity and notices.
      *
-     * @return list<Action>
+     * @return list<Action|ActionGroup>
      */
     #[Override]
     protected function getHeaderActions(): array
@@ -270,6 +276,22 @@ class ViewHealthCheck extends Page
                         ->success()
                         ->send();
                 }),
+            $this->monitoringTargetActions(),
         ];
+    }
+
+    #[Override]
+    protected function monitoringTargetType(): MonitoringTargetType
+    {
+        return MonitoringTargetType::HealthCheck;
+    }
+
+    /**
+     * Null for the scheduled tasks check, because each task has its own incidents and settings.
+     */
+    #[Override]
+    protected function monitoringTargetKey(): ?string
+    {
+        return $this->checkName === ScheduledTasksCheck::new()->getName() ? null : $this->checkName;
     }
 }

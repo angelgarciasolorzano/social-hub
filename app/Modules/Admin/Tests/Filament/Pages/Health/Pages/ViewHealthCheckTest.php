@@ -3,8 +3,14 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Enums\MonitoringSeverity;
+use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Pages\Health\Pages\ViewHealthCheck;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
+use App\Modules\Admin\Models\MonitoringTarget;
+use App\Modules\Admin\Services\MonitoringTargetSettings;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Artisan;
@@ -153,4 +159,80 @@ it('leaves the growth chart out on a check that measures nothing', function (): 
         ->assertOk()
         ->assertSeeTextInOrder(['Uptime (24 h)', 'Uptime (7 days)', 'Status changes'])
         ->assertDontSeeText('Growth');
+});
+
+it('silences the notices with a reason, still showing the status, and turns them back on', function (): void {
+    $user = AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    storeHealthHistoryRun('Redis', 'failed', [], '2026-12-14 11:59:00', 'Could not connect to Redis.');
+
+    $testable = Livewire::test(ViewHealthCheck::class, ['check' => 'Redis']);
+    $testable->__call('callAction', ['silenceNotices', ['until' => '2026-12-15 12:00:00', 'reason' => 'Redis <b>upgrade</b>']]);
+    $testable->__call('assertNotified', ['The notices of Redis are silenced.']);
+
+    $testable
+        ->assertSee(['Silenced until Dec 15, 2026 12:00 UTC', "Silenced by {$user->name}", 'Redis <b>upgrade</b>', 'Could not connect to Redis.'])
+        ->__call('assertActionHidden', ['silenceNotices']);
+
+    $testable->__call('callAction', ['unsilenceNotices']);
+    $testable->assertDontSee('Silenced until')->__call('assertActionHidden', ['unsilenceNotices']);
+
+    expect(resolve(MonitoringTargetSettings::class)->isSilenced(MonitoringTargetType::HealthCheck, 'Redis'))->toBeFalse();
+});
+
+it('marks the error of a silence without reason, in the past or too long', function (array $data, string $field, string $message): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+
+    $testable = Livewire::test(ViewHealthCheck::class, ['check' => 'Redis']);
+    $testable->__call('callAction', ['silenceNotices', $data]);
+    $testable->__call('assertHasFormErrors', [[$field => $message]]);
+
+    expect(MonitoringTarget::query()->count())->toBe(0);
+})->with([
+    'no date' => [['until' => null, 'reason' => 'Maintenance'], 'until', 'Choose until when to silence the notices.'],
+    'past date' => [['until' => '2026-12-14 11:00:00', 'reason' => 'Maintenance'], 'until', 'Choose a date in the future.'],
+    'more than 30 days' => [['until' => '2027-01-13 12:01:00', 'reason' => 'Maintenance'], 'until', 'Notices can be silenced for 30 days at most.'],
+    'no reason' => [['until' => '2026-12-15 12:00:00', 'reason' => ''], 'reason', 'Write why the notices are silenced.'],
+    'blank reason' => [['until' => '2026-12-15 12:00:00', 'reason' => '   '], 'reason', 'Write why the notices are silenced.'],
+]);
+
+it('changes the severity and goes back to the default one', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $monitoringTargetSettings = resolve(MonitoringTargetSettings::class);
+
+    $testable = Livewire::test(ViewHealthCheck::class, ['check' => 'Redis']);
+    $testable->assertSeeText(['Critical', 'Default']);
+    $testable->__call('callAction', ['changeSeverity', ['severity' => 'warning']]);
+    $testable->__call('assertNotified', ['The severity of Redis changed.']);
+
+    expect($monitoringTargetSettings->severity(MonitoringTargetType::HealthCheck, 'Redis'))->toBe(MonitoringSeverity::Warning);
+
+    $testable->__call('callAction', ['changeSeverity', ['severity' => 'default']]);
+
+    expect($monitoringTargetSettings->severity(MonitoringTargetType::HealthCheck, 'Redis'))->toBe(MonitoringSeverity::Critical)
+        ->and(MonitoringTarget::query()->sole()->severity)->toBeNull();
+});
+
+it('shows a reader the silence, the severity and the active incident, without actions', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    MonitoringFactories::target()->silenced()->createOne(['silenced_by_user_id' => null]);
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+    MonitoringFactories::incident()->resolved()->createOne();
+
+    $testable = Livewire::test(ViewHealthCheck::class, ['check' => 'Redis'])
+        ->assertSeeText(['Warning', 'Silenced until', 'Silenced by a deleted account', 'Planned maintenance', 'There is an active incident.'])
+        ->assertSeeHtml(MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident]));
+
+    foreach (['silenceNotices', 'unsilenceNotices', 'changeSeverity'] as $action) {
+        $testable->__call('assertActionHidden', [$action]);
+    }
+});
+
+it('has no notices settings on the scheduled tasks check, since each task has its own', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+
+    $testable = Livewire::test(ViewHealthCheck::class, ['check' => 'ScheduledTasks'])->assertDontSeeText('Severity');
+
+    foreach (['silenceNotices', 'unsilenceNotices', 'changeSeverity'] as $action) {
+        $testable->__call('assertActionHidden', [$action]);
+    }
 });

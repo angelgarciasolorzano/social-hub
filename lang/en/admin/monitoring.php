@@ -659,8 +659,8 @@ return [
             'silenced_by' => 'Silenced by :name',
             'silenced_by_deleted_user' => 'Silenced by a deleted account',
             'reason' => 'Reason',
-            'active_incident' => 'There is an active incident.',
-            'open_incident' => 'Open the incident',
+            'active_incidents' => '{1} There is an active incident.|[2,*] There are :count active incidents.',
+            'open_incident' => 'Open the incident (:incident)',
             'silence' => [
                 'action' => 'Silence notices',
                 'heading' => 'Silence the notices of :target',
