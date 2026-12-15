@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Database\Seeders\AdminAuthorizationSeeder;
 use App\Modules\Admin\Enums\AdminRole;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 
 beforeEach(function (): void {

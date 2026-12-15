@@ -11,7 +11,7 @@ use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Models\FailedJob;
 use App\Modules\Admin\Services\FailedJobManager;
 use App\Modules\Admin\Tests\Support\FakeQueue;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Queue;
 use Spatie\Activitylog\Models\Activity;

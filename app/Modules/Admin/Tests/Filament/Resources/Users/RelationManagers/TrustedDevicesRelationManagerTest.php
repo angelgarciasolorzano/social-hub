@@ -9,7 +9,7 @@ use App\Modules\Admin\Filament\Resources\Users\RelationManagers\TrustedDevicesRe
 use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Filament\Tables\Columns\TextColumn;
 use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
-use App\User\Enums\AccountStatus;
+use App\Modules\User\Enums\AccountStatus;
 
 it('ends the panel session of an administrator suspended while signed in', function (): void {
     AdminFilamentTestContext::configure($this);

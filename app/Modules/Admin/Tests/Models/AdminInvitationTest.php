@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Models\AdminInvitation;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
