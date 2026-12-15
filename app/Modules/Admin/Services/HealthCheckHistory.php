@@ -62,8 +62,19 @@ final readonly class HealthCheckHistory
             return null;
         }
 
+        return $this->streakSince($checkName, [$latest->status]);
+    }
+
+    /**
+     * When the check's latest streak of runs with any of the given statuses started, or null when its latest run
+     * has another status or it has no run.
+     *
+     * @param  list<string>  $statuses
+     */
+    public function streakSince(string $checkName, array $statuses): ?CarbonImmutable
+    {
         $lastOtherStatus = $this->runsOf($checkName)
-            ->where('status', '!=', $latest->status)
+            ->whereNotIn('status', $statuses)
             ->latest('created_at')
             ->orderByDesc('id')
             ->first();
