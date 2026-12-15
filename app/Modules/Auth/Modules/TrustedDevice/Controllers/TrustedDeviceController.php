@@ -16,7 +16,7 @@ use App\Modules\Auth\Modules\TrustedDevice\Requests\TrustedDeviceRenewRequest;
 use App\Modules\Auth\Modules\TrustedDevice\Requests\TrustedDeviceStoreRequest;
 use App\Modules\Auth\Modules\TrustedDevice\Requests\TrustedDeviceUpdateRequest;
 use App\Modules\Auth\Modules\TrustedDevice\Services\TrustedDeviceService;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use DeviceDetector\DeviceDetector;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Inertia\Inertia;

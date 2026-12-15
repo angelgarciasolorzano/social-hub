@@ -8,7 +8,7 @@ use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Auth\Modules\TrustedDevice\Data\TrustedDeviceDashboardStatsData;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use App\Modules\Auth\Modules\TrustedDevice\Resources\TrustedDeviceEventResource;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;

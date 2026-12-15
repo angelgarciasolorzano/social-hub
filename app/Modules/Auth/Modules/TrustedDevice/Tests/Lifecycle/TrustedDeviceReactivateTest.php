@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Modules\Auth\Models\TrustedDevice;
 use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 
 it('redirects guests to the login page', function (): void {
     $trustedDevice = createTrustedDevice();

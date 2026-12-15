@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Auth\Modules\TrustedDevice\Policies;
 
 use App\Modules\Auth\Models\TrustedDevice;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 final class TrustedDevicePolicy
 {
