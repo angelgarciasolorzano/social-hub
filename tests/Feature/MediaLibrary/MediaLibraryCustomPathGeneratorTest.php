@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Post\Models\Post;
+use App\Modules\User\Models\User;
 use App\Support\MediaLibrary\MediaLibraryCustomPathGenerator;
-use App\User\Models\User;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**

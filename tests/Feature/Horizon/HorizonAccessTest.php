@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Modules\User\Database\Factories\UserFactory;
+use App\Modules\User\Models\User;
 use App\Providers\HorizonServiceProvider;
-use App\User\Database\Factories\UserFactory;
-use App\User\Models\User;
 use Laravel\Horizon\Horizon;
 
 /**

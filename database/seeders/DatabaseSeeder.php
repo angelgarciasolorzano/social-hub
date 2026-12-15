@@ -14,8 +14,8 @@ use App\Modules\Comment\Database\Seeders\CommentSeeder;
 use App\Modules\Friendship\Database\Seeders\FriendshipSeeder;
 use App\Modules\Like\Database\Seeders\LikeSeeder;
 use App\Modules\Post\Database\Seeders\PostSeeder;
-use App\User\Database\Seeders\AccountStatusSeeder;
-use App\User\Database\Seeders\UserSeeder;
+use App\Modules\User\Database\Seeders\AccountStatusSeeder;
+use App\Modules\User\Database\Seeders\UserSeeder;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
-use App\User\Enums\PreferredLocale;
-use App\User\Models\User;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Modules\User\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 const TRUSTED_DEVICE_COMPONENT = 'setting/modules/trustedDevice/TrustedDevice';

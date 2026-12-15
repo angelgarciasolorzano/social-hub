@@ -17,8 +17,8 @@ use App\Modules\Friendship\Database\Factories\FriendshipFactory;
 use App\Modules\Friendship\Models\Friendship;
 use App\Modules\Like\Models\Like;
 use App\Modules\Post\Models\Post;
-use App\User\Enums\PreferredLocale;
-use App\User\Models\User;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Modules\User\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -69,10 +69,10 @@ pest()->extend(TestCase::class)
         __DIR__.'/../app/Modules/Auth/Modules/Login/Tests',
         __DIR__.'/../app/Modules/Auth/Modules/Register/Tests',
         __DIR__.'/../app/Modules/Auth/Modules/Email/Tests',
-        __DIR__.'/../app/User/Modules/TwoFactor/Tests',
-        __DIR__.'/../app/User/Modules/AccountSettings/Tests',
-        __DIR__.'/../app/User/Modules/AccountStatus/Tests',
-        __DIR__.'/../app/User/Tests',
+        __DIR__.'/../app/Modules/User/Modules/TwoFactor/Tests',
+        __DIR__.'/../app/Modules/User/Modules/AccountSettings/Tests',
+        __DIR__.'/../app/Modules/User/Modules/AccountStatus/Tests',
+        __DIR__.'/../app/Modules/User/Tests',
     );
 
 pest()->group('browser')
@@ -112,7 +112,7 @@ function chromeWindowsUserAgent(): string
 /**
  * Create a persisted User. `User` resolves its factory via the #[UseFactory]
  * attribute, which Larastan doesn't infer on its own, so `User::factory()`
- * alone type-checks as mixed (see App\User\Database\Seeders\UserSeeder for the same
+ * alone type-checks as mixed (see App\Modules\User\Database\Seeders\UserSeeder for the same
  * `Factory<User>` workaround in application code).
  */
 function createUser(): User
