@@ -47,12 +47,17 @@ return [
     | Slack and warnings only by mail, each channel only when its address
     | (`HEALTH_TO_ADDRESS`, `HEALTH_SLACK_WEBHOOK_URL`) has a value.
     |
+    | `locale` is the language of the notices: the application's, whatever the
+    | language of the administrator whose action sends one.
+    |
     | A health check opens or recovers an incident after that many runs in a
     | row, so a failure that lasts one minute sends nothing.
     |
     */
 
     'incidents' => [
+        'locale' => env('APP_LOCALE', 'en'),
+
         'critical_targets' => [
             MonitoringTargetType::HealthCheck->value => ['Database', 'Redis', 'Queue', 'Schedule', 'Horizon', 'Backups'],
             MonitoringTargetType::ScheduledTask->value => ['database-backup'],
