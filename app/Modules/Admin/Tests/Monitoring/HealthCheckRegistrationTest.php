@@ -177,22 +177,24 @@ it('runs the health checks and their heartbeats every minute', function (string 
     'checks' => 'health:check',
     'schedule heartbeat' => 'health:schedule-check-heartbeat',
     'queue heartbeat' => 'health:queue-check-heartbeat',
+    'incidents' => 'monitoring:sync-incidents',
 ]);
 
-it('writes the heartbeats before running the health checks', function (): void {
+it('writes the heartbeats before running the health checks and syncs the incidents after them', function (): void {
     $commandOrder = collect(Schedule::events())
         ->map(fn (Event $event): string => $event->command ?? '')
         ->map(fn (string $command): ?string => match (true) {
             str_contains($command, 'health:schedule-check-heartbeat') => 'schedule heartbeat',
             str_contains($command, 'health:queue-check-heartbeat') => 'queue heartbeat',
             str_contains($command, 'health:check') => 'checks',
+            str_contains($command, 'monitoring:sync-incidents') => 'incidents',
             default => null,
         })
         ->filter()
         ->values()
         ->all();
 
-    expect($commandOrder)->toBe(['schedule heartbeat', 'queue heartbeat', 'checks']);
+    expect($commandOrder)->toBe(['schedule heartbeat', 'queue heartbeat', 'checks', 'incidents']);
 });
 
 it('accepts a schedule heartbeat written a little over a minute ago', function (int $secondsAgo, string $expectedStatus): void {
@@ -213,14 +215,15 @@ it('snapshots the Horizon metrics every five minutes', function (): void {
     expect(scheduledMonitoringEvents('horizon:snapshot'))->toBe(['*/5 * * * *']);
 });
 
-it('prunes the health and scheduled task history and the health summaries once a day', function (): void {
+it('prunes the health and scheduled task history, the health summaries and the old incidents once a day', function (): void {
     $pruneEvent = collect(Schedule::events())
         ->first(fn (Event $event): bool => str_contains($event->command ?? '', 'model:prune'));
 
     expect($pruneEvent?->getExpression())->toBe('45 3 * * *')
         ->and($pruneEvent?->command)->toContain('HealthCheckResultHistoryItem')
         ->toContain('MonitoredScheduledTaskLogItem')
-        ->toContain('HealthCheckDailySummary');
+        ->toContain('HealthCheckDailySummary')
+        ->toContain('MonitoringIncident');
 });
 
 it('summarizes the health checks once a day before the history is pruned, keeping its output', function (): void {

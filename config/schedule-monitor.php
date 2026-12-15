@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Models\MonitoredScheduledTask;
 use Spatie\ScheduleMonitor\Jobs\PingOhDearJob;
-use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
 
 return [
