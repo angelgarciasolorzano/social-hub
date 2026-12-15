@@ -564,7 +564,6 @@ return [
             'health_check' => 'Health check',
             'scheduled_task' => 'Scheduled task',
         ],
-        'date_format' => 'M j, Y H:i',
         'target_with_subject' => ':target · :subject',
         'columns' => [
             'target' => 'Affected',
