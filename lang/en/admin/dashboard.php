@@ -158,6 +158,14 @@ return [
             'unavailable' => 'The backup status could not be loaded',
             'action' => 'Open backups',
         ],
+        'incidents' => [
+            'heading' => 'Incidents',
+            'unresolved' => '{1} :count unresolved incident|[2,*] :count unresolved incidents',
+            'since' => 'Since :time',
+            'reviewed_by' => 'Reviewed by :name',
+            'nobody' => 'Nobody is reviewing it',
+            'action' => 'Open incidents',
+        ],
         'health_checks' => [
             'heading' => 'Health checks',
             'failed' => '{1} :count check failed|[2,*] :count checks failed',
