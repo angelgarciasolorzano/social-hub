@@ -11,7 +11,7 @@ use App\Modules\Friendship\Events\FriendRequestSent;
 use App\Modules\Friendship\Events\FriendshipEnded;
 use App\Modules\Friendship\Models\FriendRequestDecline;
 use App\Modules\Friendship\Models\Friendship;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Config;

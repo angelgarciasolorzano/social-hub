@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Modules\Admin\Database\Seeders\AdminAuthorizationSeeder;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
-use App\User\Models\User;
-use App\User\Policies\UserPolicy;
+use App\Modules\User\Models\User;
+use App\Modules\User\Policies\UserPolicy;
 use Illuminate\Support\Facades\Gate;
 
 /**

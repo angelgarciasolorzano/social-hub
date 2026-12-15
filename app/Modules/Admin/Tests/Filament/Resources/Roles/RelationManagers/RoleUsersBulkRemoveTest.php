@@ -12,7 +12,7 @@ use App\Modules\Admin\Filament\Resources\Roles\RelationManagers\RoleUsersRelatio
 use App\Modules\Admin\Models\Role;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\Notification;
 use Livewire\Component;

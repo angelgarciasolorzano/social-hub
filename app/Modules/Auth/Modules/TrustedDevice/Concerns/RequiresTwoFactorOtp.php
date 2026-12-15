@@ -6,8 +6,8 @@ namespace App\Modules\Auth\Modules\TrustedDevice\Concerns;
 
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceOperationResult;
 use App\Modules\Auth\Modules\TrustedDevice\Services\TwoFactorCodeVerifier;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use Illuminate\Contracts\Validation\Validator;
 use SanderMuller\FluentValidation\Contracts\FluentRuleContract;
 use SanderMuller\FluentValidation\FluentRule;

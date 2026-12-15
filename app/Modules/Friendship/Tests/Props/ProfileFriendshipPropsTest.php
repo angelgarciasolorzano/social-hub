@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Friendship\Enums\FriendshipState;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 use function Pest\Laravel\actingAs;

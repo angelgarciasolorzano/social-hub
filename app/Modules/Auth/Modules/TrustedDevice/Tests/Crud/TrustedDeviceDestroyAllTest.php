@@ -7,11 +7,19 @@ use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use Illuminate\Support\Facades\Cache;
 
-it('redirects guests to the login page', function (): void {
-    $this->delete(route('user.trusted-devices.destroy-all'), [
-        'password' => 'password',
-        'terms' => true,
-    ])->assertRedirect(route('login'));
+it('returns 401 to guests without revoking trusted devices', function (): void {
+    $trustedDevice = createTrustedDevice();
+
+    $this->withHeader('Accept', 'application/json')
+        ->delete(route('user.trusted-devices.destroy-all'), [
+            'password' => 'password',
+            'terms' => true,
+        ])
+        ->assertUnauthorized();
+
+    $this->assertNotSoftDeleted($trustedDevice);
+
+    expect(TrustedDeviceEvent::query()->exists())->toBeFalse();
 });
 
 it('revokes every active device and records a RevokedAll event for each', function (): void {

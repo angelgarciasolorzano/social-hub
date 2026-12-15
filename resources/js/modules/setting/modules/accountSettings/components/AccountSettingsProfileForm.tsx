@@ -7,7 +7,7 @@ import { FileText, Globe, Languages, Mail, Phone, UserRound } from "lucide-react
 
 import type { AccountSettings } from "@/modules/setting/modules/accountSettings/types/accountSettings";
 
-import { update } from "@/shared/wayfinder/actions/App/User/Modules/AccountSettings/Controllers/AccountSettingsController";
+import { update } from "@/shared/wayfinder/actions/App/Modules/User/Modules/AccountSettings/Controllers/AccountSettingsController";
 
 import { InputError, LabelForm } from "@/shared/components/form";
 import { Button } from "@/shared/components/shadcn/ui/button";

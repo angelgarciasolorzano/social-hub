@@ -6,7 +6,7 @@ namespace App\Modules\Auth\Models;
 
 use App\Modules\Auth\Database\Factories\TrustedDeviceFactory;
 use App\Modules\Auth\Modules\TrustedDevice\Policies\TrustedDevicePolicy;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;

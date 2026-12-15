@@ -7,7 +7,7 @@ namespace App\Modules\Admin\Services;
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAdminEvent;
 use App\Modules\ActivityLog\Services\ActivityLogger;
 use App\Modules\Admin\Enums\AdminPermission;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;

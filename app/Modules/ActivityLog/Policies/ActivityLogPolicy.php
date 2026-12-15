@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\ActivityLog\Policies;
 
 use App\Modules\Admin\Enums\AdminPermission;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 /**
  * The activity log is read-only: administrators with the activity permissions can

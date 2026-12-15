@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Filament\Concerns\ConfirmsCurrentPassword;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Enums\PreferredLocale;
-use App\User\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 

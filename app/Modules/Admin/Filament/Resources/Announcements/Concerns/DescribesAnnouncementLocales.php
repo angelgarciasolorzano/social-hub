@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Announcements\Concerns;
 
+use App\Modules\User\Enums\PreferredLocale;
 use App\Support\Translation\TranslatedText;
-use App\User\Enums\PreferredLocale;
 
 /**
  * The languages an announcement is written in, as the form, the table and the infolist show them.

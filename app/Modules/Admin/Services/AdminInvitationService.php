@@ -9,7 +9,7 @@ use App\Modules\ActivityLog\Services\ActivityLogger;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Mail\AdminInvitationMail;
 use App\Modules\Admin\Models\AdminInvitation;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;

@@ -6,7 +6,7 @@ use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Resources\Posts\Widgets\PostsOverview;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Like\Models\Like;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;

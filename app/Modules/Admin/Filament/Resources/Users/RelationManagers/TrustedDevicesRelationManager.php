@@ -6,8 +6,8 @@ namespace App\Modules\Admin\Filament\Resources\Users\RelationManagers;
 
 use App\Modules\Admin\Filament\Resources\Users\Pages\ViewUser;
 use App\Modules\Auth\Models\TrustedDevice;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use Filament\Facades\Filament;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;

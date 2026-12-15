@@ -4,14 +4,23 @@ declare(strict_types=1);
 
 use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Illuminate\Support\Facades\Date;
 
-it('redirects guests to the login page', function (): void {
+it('returns 401 to guests without renewing a trusted device', function (): void {
     $trustedDevice = createTrustedDevice();
+    $originalExpiration = $trustedDevice->expires_at->toIso8601String();
 
-    $this->post(route('user.trusted-devices.renew', $trustedDevice))
-        ->assertRedirect(route('login'));
+    $this->withHeader('Accept', 'application/json')
+        ->post(route('user.trusted-devices.renew', $trustedDevice), ['otp_code' => '123456'])
+        ->assertUnauthorized();
+
+    expect($trustedDevice->refresh()->expires_at->toIso8601String())->toBe($originalExpiration)
+        ->and(TrustedDeviceEvent::query()
+            ->where('user_id', $trustedDevice->user_id)
+            ->where('action', TrustedDeviceAction::Renewed)
+            ->exists())
+        ->toBeFalse();
 });
 
 it('extends the expiration and records a Renewed event when the OTP is valid', function (): void {

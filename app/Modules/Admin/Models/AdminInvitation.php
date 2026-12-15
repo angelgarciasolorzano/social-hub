@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Models;
 
 use App\Modules\Admin\Database\Factories\AdminInvitationFactory;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;

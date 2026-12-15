@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use App\User\Database\Factories\UserFactory;
-use App\User\Enums\AccountStatus;
-use App\User\Models\User;
+use App\Modules\User\Database\Factories\UserFactory;
+use App\Modules\User\Enums\AccountStatus;
+use App\Modules\User\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;

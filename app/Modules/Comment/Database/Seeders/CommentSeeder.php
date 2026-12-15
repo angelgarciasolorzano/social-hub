@@ -6,9 +6,9 @@ namespace App\Modules\Comment\Database\Seeders;
 
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Post\Models\Post;
+use App\Modules\User\Models\User;
 use App\Support\Seeding\SkewedRandom;
 use App\Support\Seeding\WeightedRandom;
-use App\User\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;

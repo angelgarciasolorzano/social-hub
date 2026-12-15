@@ -12,7 +12,7 @@ use App\Modules\Admin\Filament\Widgets\RecentActivityTable;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Post\Database\Factories\PostFactory;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;

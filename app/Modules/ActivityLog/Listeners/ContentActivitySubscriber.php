@@ -10,7 +10,7 @@ use App\Modules\Comment\Events\CommentCreated;
 use App\Modules\Comment\Events\CommentDeleted;
 use App\Modules\Comment\Events\CommentUpdated;
 use App\Modules\Post\Events\PostCreated;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 final readonly class ContentActivitySubscriber
 {

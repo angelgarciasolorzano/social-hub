@@ -7,7 +7,7 @@ namespace App\Modules\ActivityLog\Database\Factories;
 use App\Modules\ActivityLog\Contracts\ActivityLogEvent;
 use App\Modules\ActivityLog\Enums\Events\ActivityLogContentEvent;
 use App\Modules\ActivityLog\Models\ActivityLog;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
 use Override;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Auth\Modules\Password\Events;
 
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 /**
  * Dispatched after an authenticated user changes their own password.

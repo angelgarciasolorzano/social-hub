@@ -7,7 +7,7 @@ use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Mail\AdminInvitationMail;
 use App\Modules\Admin\Models\AdminInvitation;
 use App\Modules\Admin\Services\AdminInvitationService;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Mail\PendingMail;
 use Illuminate\Support\Facades\Hash;

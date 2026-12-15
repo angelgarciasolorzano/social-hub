@@ -8,7 +8,7 @@ use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementType;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Fluent;

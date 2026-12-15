@@ -17,7 +17,7 @@ use App\Modules\Announcement\Enums\AnnouncementDisplay;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;

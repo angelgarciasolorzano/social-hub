@@ -7,7 +7,7 @@ namespace App\Modules\Friendship\Models;
 use App\Modules\Friendship\Database\Factories\FriendshipFactory;
 use App\Modules\Friendship\Enums\FriendshipStatus;
 use App\Modules\Friendship\Policies\FriendshipPolicy;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;

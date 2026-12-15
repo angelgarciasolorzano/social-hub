@@ -11,7 +11,7 @@ use App\Modules\Friendship\Events\FriendshipEnded;
 use App\Modules\Notification\Enums\NotificationType;
 use App\Modules\Notification\Notifications\FriendRequestAcceptedNotification;
 use App\Modules\Notification\Notifications\FriendRequestReceivedNotification;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 final readonly class FriendshipNotificationSubscriber
 {

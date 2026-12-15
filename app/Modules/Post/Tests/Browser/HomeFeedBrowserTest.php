@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Tests\TestCase;
 
 it('shows the posts of friends, adds the posts of a request accepted on the friends page and hides the posts of strangers', function (): void {

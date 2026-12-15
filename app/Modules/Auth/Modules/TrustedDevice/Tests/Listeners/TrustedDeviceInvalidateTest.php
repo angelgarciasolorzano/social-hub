@@ -6,7 +6,7 @@ use App\Modules\Auth\Models\TrustedDevice;
 use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use App\Modules\Auth\Modules\TrustedDevice\Services\TrustedDeviceDashboardCache;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;

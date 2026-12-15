@@ -9,7 +9,7 @@ use App\Modules\Comment\Models\Comment;
 use App\Modules\Like\Events\LikeToggled;
 use App\Modules\Like\Models\Like;
 use App\Modules\Post\Models\Post;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;

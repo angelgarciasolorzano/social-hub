@@ -14,7 +14,7 @@ use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementDismissal;
 use App\Modules\Announcement\Models\AnnouncementReview;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 
 final class AnnouncementTestData

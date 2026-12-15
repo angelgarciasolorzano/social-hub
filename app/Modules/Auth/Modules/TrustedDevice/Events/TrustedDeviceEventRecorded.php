@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Auth\Modules\TrustedDevice\Events;
 
 use App\Modules\Auth\Models\TrustedDeviceEvent;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 /**
  * Dispatched by TrustedDeviceEvent::record() inside the caller's transaction,

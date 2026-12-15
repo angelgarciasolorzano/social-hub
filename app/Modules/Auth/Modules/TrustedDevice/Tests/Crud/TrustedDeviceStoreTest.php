@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Modules\Auth\Models\TrustedDevice;
 use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
-use App\User\Enums\PreferredLocale;
-use App\User\Models\User;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Modules\User\Models\User;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
@@ -24,9 +24,16 @@ function storeTrustedDeviceAs(TestCase $testCase, User $user, array $data = []):
         ->post(route('user.trusted-devices.store'), $data);
 }
 
-it('redirects guests to the login page', function (): void {
-    $this->post(route('user.trusted-devices.store'))
-        ->assertRedirect(route('login'));
+it('returns 401 to guests without registering a trusted device', function (): void {
+    $this->withHeader('Accept', 'application/json')
+        ->post(route('user.trusted-devices.store'), [
+            'name' => 'Personal laptop',
+            'otp_code' => '123456',
+        ])
+        ->assertUnauthorized();
+
+    expect(TrustedDevice::query()->exists())->toBeFalse()
+        ->and(TrustedDeviceEvent::query()->exists())->toBeFalse();
 });
 
 it('rejects the registration without creating anything when two-factor is disabled or pending', function (bool $hasPendingSecret): void {

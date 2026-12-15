@@ -7,7 +7,7 @@ namespace App\Modules\Auth\Models;
 use App\Modules\Auth\Database\Factories\TrustedDeviceEventFactory;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use App\Modules\Auth\Modules\TrustedDevice\Events\TrustedDeviceEventRecorded;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;

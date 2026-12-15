@@ -9,7 +9,7 @@ use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
 use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\Widget;
 use Override;

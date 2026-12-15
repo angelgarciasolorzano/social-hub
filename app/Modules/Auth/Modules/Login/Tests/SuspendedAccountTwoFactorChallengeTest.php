@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\User\Enums\AccountStatus;
-use App\User\Models\User;
+use App\Modules\User\Enums\AccountStatus;
+use App\Modules\User\Models\User;
 
 const SUSPENDED_CHALLENGE_RECOVERY_CODE = 'suspended-recovery-code-0001';
 

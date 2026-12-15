@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Comment\Models\Comment;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;

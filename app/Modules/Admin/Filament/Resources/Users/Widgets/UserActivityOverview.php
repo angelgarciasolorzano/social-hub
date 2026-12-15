@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Resources\Users\Widgets;
 
 use App\Modules\Admin\Filament\Concerns\BuildsDailyActivityCharts;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;

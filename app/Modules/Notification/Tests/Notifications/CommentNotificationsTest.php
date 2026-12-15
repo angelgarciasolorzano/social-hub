@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Modules\Notification\Enums\NotificationType;
 use App\Modules\Notification\Notifications\CommentedOnPostNotification;
 use App\Modules\Notification\Notifications\RepliedToCommentNotification;
+use App\Modules\User\Enums\PreferredLocale;
 use App\Support\Translation\TranslatedText;
-use App\User\Enums\PreferredLocale;
 use Illuminate\Support\Facades\Notification;
 
 it('queues a comment-on-post notification through database and broadcast with a stable type', function (): void {

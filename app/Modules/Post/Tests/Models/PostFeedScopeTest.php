@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Post\Models\Post;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 /**
  * The ids of the posts in the home feed of the given user, oldest first.

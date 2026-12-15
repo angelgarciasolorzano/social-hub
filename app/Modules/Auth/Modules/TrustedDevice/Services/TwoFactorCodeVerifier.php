@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Auth\Modules\TrustedDevice\Services;
 
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Support\Facades\Log;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Fortify\Fortify;

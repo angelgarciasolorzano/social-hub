@@ -6,7 +6,7 @@ import { PiNutBold } from "react-icons/pi";
 
 import type { RouteDefinition } from "@/shared/wayfinder/wayfinder";
 
-import { edit as editAccountSettings } from "@/shared/wayfinder/actions/App/User/Modules/AccountSettings/Controllers/AccountSettingsController";
+import { edit as editAccountSettings } from "@/shared/wayfinder/actions/App/Modules/User/Modules/AccountSettings/Controllers/AccountSettingsController";
 
 import { home, logout } from "@/shared/wayfinder/routes";
 import { index } from "@/shared/wayfinder/routes/profile";

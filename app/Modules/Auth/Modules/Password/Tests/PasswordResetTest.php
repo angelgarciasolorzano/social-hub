@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Event;
@@ -142,6 +142,86 @@ it('rejects an invalid password reset token', function (): void {
     expect(Hash::check('password', $user->password))->toBeTrue()
         ->and($user->remember_token)->toBe($originalRememberToken)
         ->and($user->trustedDevices()->count())->toBe(2);
+
+    Event::assertNotDispatched(PasswordReset::class);
+});
+
+it('rejects an unknown reset email without mutating the token owner', function (): void {
+    Notification::fake();
+
+    $user = createUser();
+    $trustedDevice = createTrustedDevice($user);
+    $originalRememberToken = $user->remember_token;
+
+    Event::fake([PasswordReset::class]);
+
+    $this->post(route('password.email'), ['email' => $user->email]);
+
+    Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $resetPassword): true {
+        $testResponse = $this->post(route('password.store'), [
+            'token' => $resetPassword->token,
+            'email' => 'missing-account@example.com',
+            'password' => 'new-reset-password',
+            'password_confirmation' => 'new-reset-password',
+        ]);
+
+        $testResponse->assertSessionHasErrors([
+            'email' => translatedTextIn(PreferredLocale::ENGLISH, 'passwords.user'),
+        ]);
+
+        return true;
+    });
+
+    $this->assertNotSoftDeleted($trustedDevice);
+
+    $user->refresh();
+
+    expect(Hash::check('password', $user->password))->toBeTrue()
+        ->and($user->remember_token)->toBe($originalRememberToken)
+        ->and($user->trustedDevices()->count())->toBe(1);
+
+    Event::assertNotDispatched(PasswordReset::class);
+});
+
+it('rolls back the password reset when trusted device revocation fails', function (): void {
+    Notification::fake();
+
+    $user = createUser();
+    $trustedDevice = createTrustedDevice($user);
+    $originalRememberToken = $user->remember_token;
+
+    Event::fake([PasswordReset::class]);
+    TrustedDeviceEvent::creating(function (TrustedDeviceEvent $trustedDeviceEvent): never {
+        throw new RuntimeException('Trusted device audit could not be recorded.');
+    });
+
+    $this->post(route('password.email'), ['email' => $user->email]);
+
+    Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $resetPassword) use ($user): true {
+        $testResponse = $this->post(route('password.store'), [
+            'token' => $resetPassword->token,
+            'email' => $user->email,
+            'password' => 'new-reset-password',
+            'password_confirmation' => 'new-reset-password',
+        ]);
+
+        $testResponse->assertServerError();
+
+        return true;
+    });
+
+    $this->assertNotSoftDeleted($trustedDevice);
+
+    expect(TrustedDeviceEvent::query()
+        ->where('user_id', $user->id)
+        ->where('action', TrustedDeviceAction::RevokedAll)
+        ->count())->toBe(0);
+
+    $user->refresh();
+
+    expect(Hash::check('password', $user->password))->toBeTrue()
+        ->and($user->remember_token)->toBe($originalRememberToken)
+        ->and($user->trustedDevices()->count())->toBe(1);
 
     Event::assertNotDispatched(PasswordReset::class);
 });

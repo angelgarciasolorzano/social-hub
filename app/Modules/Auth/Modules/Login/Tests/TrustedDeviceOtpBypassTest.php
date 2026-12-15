@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Auth\Models\TrustedDevice;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Http\Request;
 
 const BYPASS_COOKIE_TOKEN = 'known-trusted-device-token';

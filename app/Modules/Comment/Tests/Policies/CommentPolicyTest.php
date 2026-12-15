@@ -8,7 +8,7 @@ use App\Modules\Admin\Models\Role;
 use App\Modules\Comment\Database\Factories\CommentFactory;
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Comment\Policies\CommentPolicy;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Support\Facades\Gate;
 
 /**

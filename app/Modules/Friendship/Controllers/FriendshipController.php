@@ -9,7 +9,7 @@ use App\Modules\Friendship\Enums\FriendshipOperationResult;
 use App\Modules\Friendship\Enums\FriendshipState;
 use App\Modules\Friendship\Models\Friendship;
 use App\Modules\Friendship\Services\FriendshipService;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Attributes\Controllers\Authorize;

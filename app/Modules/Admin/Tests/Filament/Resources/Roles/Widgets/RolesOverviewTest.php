@@ -9,7 +9,7 @@ use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Resources\Roles\Widgets\RolesOverview;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\WidgetStats;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Livewire\Livewire;

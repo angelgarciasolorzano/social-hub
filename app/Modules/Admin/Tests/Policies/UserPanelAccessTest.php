@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Database\Seeders\AdminAuthorizationSeeder;
 use App\Modules\Admin\Enums\AdminRole;
-use App\User\Database\Factories\UserFactory;
+use App\Modules\User\Database\Factories\UserFactory;
 use Filament\Panel;
 
 it('allows verified users with admin.access into the admin panel', function (): void {

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Auth\Modules\Login\Requests;
 
-use App\User\Enums\AccountStatus;
-use App\User\Models\User;
+use App\Modules\User\Enums\AccountStatus;
+use App\Modules\User\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;

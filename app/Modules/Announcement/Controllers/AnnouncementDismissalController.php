@@ -7,7 +7,7 @@ namespace App\Modules\Announcement\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementDismissal;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Attributes\Controllers\Authorize;

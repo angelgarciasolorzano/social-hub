@@ -9,8 +9,8 @@ use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Admin\Tests\Support\QueryLog;
-use App\User\Enums\AccountStatus;
-use App\User\Models\User;
+use App\Modules\User\Enums\AccountStatus;
+use App\Modules\User\Models\User;
 use Livewire\Features\SupportTesting\Testable;
 use Tests\TestCase;
 

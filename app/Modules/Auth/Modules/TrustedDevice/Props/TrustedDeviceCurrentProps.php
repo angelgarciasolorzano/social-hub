@@ -7,7 +7,7 @@ namespace App\Modules\Auth\Modules\TrustedDevice\Props;
 use App\Modules\Auth\Models\TrustedDevice;
 use App\Modules\Auth\Modules\TrustedDevice\Concerns\InfersDeviceMetadata;
 use App\Modules\Auth\Modules\TrustedDevice\Resources\TrustedDeviceResource;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use DeviceDetector\DeviceDetector;
 use Illuminate\Http\Request;

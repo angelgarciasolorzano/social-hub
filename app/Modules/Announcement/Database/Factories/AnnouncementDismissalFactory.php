@@ -6,7 +6,7 @@ namespace App\Modules\Announcement\Database\Factories;
 
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementDismissal;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Override;
 

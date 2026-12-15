@@ -8,7 +8,7 @@ use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceOperationResult;
 use App\Modules\Auth\Modules\TrustedDevice\Requests\TrustedDeviceStoreRequest;
 use App\Modules\Auth\Modules\TrustedDevice\Services\TrustedDeviceService;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use DeviceDetector\DeviceDetector;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;

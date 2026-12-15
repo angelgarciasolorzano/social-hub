@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use App\Modules\Friendship\Models\Friendship;
-use App\User\Enums\PreferredLocale;
-use App\User\Models\User;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Modules\User\Models\User;
 use Tests\TestCase;
 
 /**

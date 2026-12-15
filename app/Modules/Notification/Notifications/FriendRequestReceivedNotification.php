@@ -6,8 +6,8 @@ namespace App\Modules\Notification\Notifications;
 
 use App\Modules\Friendship\Models\Friendship;
 use App\Modules\Notification\Enums\NotificationType;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;

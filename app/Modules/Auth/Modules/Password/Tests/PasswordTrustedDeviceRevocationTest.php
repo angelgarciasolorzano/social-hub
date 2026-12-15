@@ -3,42 +3,57 @@
 declare(strict_types=1);
 
 use App\Modules\Auth\Models\TrustedDeviceEvent;
-use App\Modules\Auth\Modules\Password\Requests\PasswordRequest;
-use App\Modules\Auth\Modules\Password\Services\PasswordTrustedDeviceRevoker;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 use App\Modules\Auth\Modules\TrustedDevice\Services\TrustedDeviceDashboardCache;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 
-it('invalidates trusted device dashboard caches after the enclosing transaction commits', function (): void {
+it('invalidates trusted device dashboard caches after the password reset transaction commits', function (): void {
+    Notification::fake();
+
     $user = createUser();
-    createTrustedDevice($user);
+    $trustedDevice = createTrustedDevice($user);
 
     $trustedDeviceDashboardCache = resolve(TrustedDeviceDashboardCache::class);
     $userStatsCacheKey = trustedDeviceStatsCacheKey($user);
     $userActivityCacheKey = trustedDeviceRecentActivityCacheKey($user);
-    $passwordRequest = PasswordRequest::create('/setting/password', 'PUT');
 
     forgetTrustedDeviceDashboardCache($user);
 
     $trustedDeviceDashboardCache->stats($user);
-    $trustedDeviceDashboardCache->recentActivity($user, $passwordRequest);
+    $trustedDeviceDashboardCache->recentActivity($user, request());
 
-    DB::transaction(function () use (
-        $passwordRequest,
+    $this->post(route('password.email'), ['email' => $user->email]);
+
+    Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $resetPassword) use (
         $user,
         $userActivityCacheKey,
         $userStatsCacheKey,
-    ): void {
-        $revokedDevicesCount = resolve(PasswordTrustedDeviceRevoker::class)
-            ->revokeAll($user, $passwordRequest);
+    ): true {
+        DB::transaction(function () use ($resetPassword, $user, $userActivityCacheKey, $userStatsCacheKey): void {
+            $testResponse = $this->post(route('password.store'), [
+                'token' => $resetPassword->token,
+                'email' => $user->email,
+                'password' => 'new-reset-password',
+                'password_confirmation' => 'new-reset-password',
+            ]);
 
-        expect($revokedDevicesCount)->toBe(1)
-            ->and(Cache::has($userStatsCacheKey))->toBeTrue()
-            ->and(Cache::has($userActivityCacheKey))->toBeTrue();
+            $testResponse->assertSessionHasNoErrors()->assertRedirect(route('login'));
+
+            expect(Cache::has($userStatsCacheKey))->toBeTrue()
+                ->and(Cache::has($userActivityCacheKey))->toBeTrue();
+        });
+
+        return true;
     });
 
-    expect(Cache::has($userStatsCacheKey))->toBeFalse()
+    $this->assertSoftDeleted($trustedDevice);
+
+    expect(Hash::check('new-reset-password', $user->refresh()->password))->toBeTrue()
+        ->and(Cache::has($userStatsCacheKey))->toBeFalse()
         ->and(Cache::has($userActivityCacheKey))->toBeFalse();
 });
 

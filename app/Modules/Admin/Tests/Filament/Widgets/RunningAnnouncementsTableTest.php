@@ -11,7 +11,7 @@ use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Announcement\Database\Factories\AnnouncementFactory;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Models\Announcement;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Tables\Columns\Column;
 use Illuminate\Support\Facades\DB;

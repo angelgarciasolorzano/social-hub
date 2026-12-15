@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Announcement\Enums\AnnouncementCategory;
 use App\Modules\Announcement\Enums\AnnouncementType;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Inertia\Testing\AssertableInertia as Assert;
 
 it('has the same keys in Spanish and English', function (string $file): void {

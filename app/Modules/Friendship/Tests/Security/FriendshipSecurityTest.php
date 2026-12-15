@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Friendship\Models\Friendship;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 

@@ -6,8 +6,8 @@ namespace App\Modules\Friendship\Resources;
 
 use App\Modules\Friendship\Enums\FriendshipState;
 use App\Modules\Friendship\Models\Friendship;
-use App\User\Enums\UserImageType;
-use App\User\Models\User;
+use App\Modules\User\Enums\UserImageType;
+use App\Modules\User\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use LogicException;

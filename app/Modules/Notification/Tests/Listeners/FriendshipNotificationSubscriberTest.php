@@ -8,7 +8,7 @@ use App\Modules\Friendship\Services\FriendshipService;
 use App\Modules\Notification\Enums\NotificationType;
 use App\Modules\Notification\Notifications\FriendRequestAcceptedNotification;
 use App\Modules\Notification\Notifications\FriendRequestReceivedNotification;
-use App\User\Enums\AccountStatus;
+use App\Modules\User\Enums\AccountStatus;
 use Illuminate\Support\Facades\Notification;
 
 it('notifies only the receiver when a request is sent', function (): void {

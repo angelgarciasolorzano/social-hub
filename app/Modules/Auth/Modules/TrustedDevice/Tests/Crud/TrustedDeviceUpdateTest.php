@@ -5,11 +5,15 @@ declare(strict_types=1);
 use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
 
-it('redirects guests to the login page', function (): void {
+it('returns 401 to guests without renaming a trusted device', function (): void {
     $trustedDevice = createTrustedDevice();
+    $originalName = $trustedDevice->name;
 
-    $this->patch(route('user.trusted-devices.update', $trustedDevice), ['name' => 'New name'])
-        ->assertRedirect(route('login'));
+    $this->withHeader('Accept', 'application/json')
+        ->patch(route('user.trusted-devices.update', $trustedDevice), ['name' => 'New name'])
+        ->assertUnauthorized();
+
+    expect($trustedDevice->refresh()->name)->toBe($originalName);
 });
 
 it('renames the device and records a Renamed event', function (): void {

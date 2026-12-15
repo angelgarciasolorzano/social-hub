@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Tests\Support;
 
 use App\Modules\Admin\Enums\AdminRole;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 final class RegistrationDashboardTestData
 {

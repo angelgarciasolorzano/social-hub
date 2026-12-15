@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Comment\Events;
 
 use App\Modules\Comment\Models\Comment;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 /**
  * Dispatched after a user comments on a post or replies inside a thread.

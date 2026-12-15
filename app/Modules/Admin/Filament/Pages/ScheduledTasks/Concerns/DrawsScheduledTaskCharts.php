@@ -6,8 +6,8 @@ namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Concerns;
 
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskStatisticsOverview;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use Filament\Facades\Filament;
 use Livewire\Attributes\Locked;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;

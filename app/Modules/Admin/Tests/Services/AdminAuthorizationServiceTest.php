@@ -12,9 +12,9 @@ use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Exceptions\AdminAuthorizationException;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Admin\Services\AdminAuthorizationService;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Modules\User\Models\User;
 use App\Providers\AppServiceProvider;
-use App\User\Enums\PreferredLocale;
-use App\User\Models\User;
 use Spatie\Permission\Models\Permission;
 
 function adminAuthorizationService(): AdminAuthorizationService

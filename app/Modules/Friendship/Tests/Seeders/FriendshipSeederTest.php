@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Modules\Friendship\Database\Seeders\FriendshipSeeder;
 use App\Modules\Friendship\Models\FriendRequestDecline;
 use App\Modules\Friendship\Models\Friendship;
-use App\User\Database\Seeders\UserSeeder;
-use App\User\Models\User;
+use App\Modules\User\Database\Seeders\UserSeeder;
+use App\Modules\User\Models\User;
 use Tests\TestCase;
 
 /**

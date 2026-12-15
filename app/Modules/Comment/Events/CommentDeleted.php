@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Comment\Events;
 
 use App\Modules\Comment\Models\Comment;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 /**
  * Dispatched after the author deletes their comment. The comment is the in-memory

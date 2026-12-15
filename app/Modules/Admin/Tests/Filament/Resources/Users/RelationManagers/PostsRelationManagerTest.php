@@ -10,7 +10,7 @@ use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Post\Models\Post;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Contracts\HasTable;
 use Illuminate\Database\Events\QueryExecuted;

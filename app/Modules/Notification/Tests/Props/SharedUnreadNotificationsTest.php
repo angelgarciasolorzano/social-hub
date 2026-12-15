@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Notification\Enums\NotificationType;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Filament\Notifications\DatabaseNotification as FilamentDatabaseNotification;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;

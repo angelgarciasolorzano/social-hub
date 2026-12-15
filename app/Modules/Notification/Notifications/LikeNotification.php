@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Notification\Notifications;
 
 use App\Modules\Notification\Enums\NotificationType;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Notifications\Notification;
 
 final class LikeNotification extends Notification

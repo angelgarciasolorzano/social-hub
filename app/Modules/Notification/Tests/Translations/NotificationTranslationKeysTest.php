@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Notification\Enums\NotificationType;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 
 it('has the same keys in Spanish and English', function (string $file): void {
     $englishKeys = array_keys(translationFileTexts('en', $file));

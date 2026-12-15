@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Post\Database\Seeders;
 
 use App\Modules\Post\Database\Factories\PostFactory;
+use App\Modules\User\Models\User;
 use App\Support\Seeding\SkewedRandom;
-use App\User\Models\User;
 use Illuminate\Database\Seeder;
 
 class PostSeeder extends Seeder

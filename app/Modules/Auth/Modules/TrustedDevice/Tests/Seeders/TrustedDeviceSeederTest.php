@@ -6,8 +6,8 @@ use App\Modules\Auth\Database\Seeders\TrustedDeviceSeeder;
 use App\Modules\Auth\Models\TrustedDevice;
 use App\Modules\Auth\Models\TrustedDeviceEvent;
 use App\Modules\Auth\Modules\TrustedDevice\Enums\TrustedDeviceAction;
-use App\User\Database\Factories\UserFactory;
-use App\User\Models\User;
+use App\Modules\User\Database\Factories\UserFactory;
+use App\Modules\User\Models\User;
 use Illuminate\Support\Collection;
 use Tests\TestCase;
 

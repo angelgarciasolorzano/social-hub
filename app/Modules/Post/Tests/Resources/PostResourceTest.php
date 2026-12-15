@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Post\Models\Post;
 use App\Modules\Post\Resources\PostResource;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;

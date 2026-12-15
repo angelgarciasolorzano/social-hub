@@ -9,7 +9,7 @@ use App\Modules\Admin\Tests\Support\WidgetStats;
 use App\Modules\Announcement\Enums\AnnouncementAudience;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Tests\TestCase;
 

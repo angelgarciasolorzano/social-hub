@@ -6,7 +6,7 @@ namespace App\Modules\Admin\Tests\Support;
 
 use App\Modules\Admin\Database\Seeders\AdminAuthorizationSeeder;
 use App\Modules\Admin\Enums\AdminRole;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Filament\Facades\Filament;
 use Filament\Panel;
 use LogicException;

@@ -6,8 +6,8 @@ use App\Modules\Admin\Database\Factories\RoleFactory;
 use App\Modules\Admin\Database\Seeders\AdminAuthorizationSeeder;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Tests\Support\RolePermissionsEditor;
+use App\Modules\User\Enums\PreferredLocale;
 use App\Support\Translation\TranslatedText;
-use App\User\Enums\PreferredLocale;
 use Filament\Forms\Components\CheckboxList;
 use Illuminate\Contracts\Support\Htmlable;
 

@@ -7,7 +7,7 @@ use App\Modules\Friendship\Enums\FriendshipState;
 use App\Modules\Friendship\Enums\FriendshipStatus;
 use App\Modules\Friendship\Models\FriendRequestDecline;
 use App\Modules\Friendship\Models\Friendship;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Illuminate\Support\Facades\Route;
 
 /**

@@ -6,9 +6,9 @@ namespace App\Modules\ActivityLog\Listeners;
 
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAccountEvent;
 use App\Modules\ActivityLog\Services\ActivityLogger;
-use App\User\Events\AccountDeleted;
-use App\User\Events\AccountImageUpdated;
-use App\User\Events\AccountUpdated;
+use App\Modules\User\Events\AccountDeleted;
+use App\Modules\User\Events\AccountImageUpdated;
+use App\Modules\User\Events\AccountUpdated;
 
 final readonly class AccountActivitySubscriber
 {

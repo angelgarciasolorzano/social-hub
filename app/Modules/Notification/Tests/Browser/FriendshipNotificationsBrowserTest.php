@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Friendship\Models\Friendship;
 use App\Modules\Friendship\Services\FriendshipService;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Tests\TestCase;
 
 it('lists a received friend request in the history and links it to the received tab', function (): void {

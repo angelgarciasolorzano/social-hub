@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Friendship\Props;
 
 use App\Modules\Friendship\Enums\FriendshipState;
-use App\User\Enums\AccountStatus;
-use App\User\Models\User;
+use App\Modules\User\Enums\AccountStatus;
+use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Inertia\ProvidesInertiaProperties;
 use Inertia\RenderContext;

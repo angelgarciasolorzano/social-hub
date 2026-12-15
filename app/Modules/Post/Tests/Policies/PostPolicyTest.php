@@ -8,7 +8,7 @@ use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Post\Models\Post;
 use App\Modules\Post\Policies\PostPolicy;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Support\Facades\Gate;
 
 /**

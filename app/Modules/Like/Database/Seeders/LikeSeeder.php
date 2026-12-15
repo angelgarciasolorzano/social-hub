@@ -6,8 +6,8 @@ namespace App\Modules\Like\Database\Seeders;
 
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Like\Models\Like;
+use App\Modules\User\Models\User;
 use App\Support\Seeding\SkewedRandom;
-use App\User\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;

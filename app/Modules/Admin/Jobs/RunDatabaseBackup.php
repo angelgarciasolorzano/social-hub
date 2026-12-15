@@ -7,7 +7,7 @@ namespace App\Modules\Admin\Jobs;
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAdminEvent;
 use App\Modules\ActivityLog\Services\ActivityLogger;
 use App\Modules\Admin\Services\DashboardBackupSummaryCache;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\Timeout;

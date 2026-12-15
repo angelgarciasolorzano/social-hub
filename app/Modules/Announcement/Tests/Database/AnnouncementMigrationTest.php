@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;

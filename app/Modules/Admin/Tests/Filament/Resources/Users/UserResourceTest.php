@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Tests\TestCase;
 
 beforeEach(function (): void {

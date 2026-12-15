@@ -6,7 +6,7 @@ use App\Modules\Admin\Database\Seeders\AdminAuthorizationSeeder;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Friendship\Models\Friendship;
 use App\Modules\Friendship\Policies\FriendshipPolicy;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Support\Facades\Gate;
 
 /**

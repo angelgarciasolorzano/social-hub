@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Like\Database\Seeders\LikeSeeder;
 use App\Modules\Like\Models\Like;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Support\Collection;
 use Tests\TestCase;
 

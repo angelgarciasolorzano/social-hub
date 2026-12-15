@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Auth\Database\Factories;
 
 use App\Modules\Auth\Models\TrustedDevice;
+use App\Modules\User\Models\User;
 use App\Support\Seeding\WeightedRandom;
-use App\User\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\Factory;

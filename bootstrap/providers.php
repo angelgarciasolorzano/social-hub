@@ -13,10 +13,10 @@ use App\Modules\Home\Providers\HomeServiceProvider;
 use App\Modules\Like\Providers\LikeServiceProvider;
 use App\Modules\Notification\Providers\NotificationServiceProvider;
 use App\Modules\Post\Providers\PostServiceProvider;
+use App\Modules\User\Providers\UserServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\FortifyServiceProvider;
 use App\Providers\HorizonServiceProvider;
-use App\User\Providers\UserServiceProvider;
 
 return [
     AppServiceProvider::class,

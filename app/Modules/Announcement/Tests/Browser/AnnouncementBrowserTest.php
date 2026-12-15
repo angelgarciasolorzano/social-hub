@@ -7,7 +7,7 @@ use App\Modules\Announcement\Enums\AnnouncementType;
 use App\Modules\Announcement\Models\Announcement;
 use App\Modules\Announcement\Models\AnnouncementClick;
 use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Tests\TestCase;
 
 /**

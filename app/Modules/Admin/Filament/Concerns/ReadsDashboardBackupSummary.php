@@ -8,8 +8,8 @@ use App\Modules\Admin\Data\BackupListingData;
 use App\Modules\Admin\Data\DashboardBackupSummaryData;
 use App\Modules\Admin\Services\BackupManagementService;
 use App\Modules\Admin\Services\DashboardBackupSummaryCache;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 

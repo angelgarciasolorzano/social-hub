@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Listeners;
 
 use App\Modules\Admin\Providers\AdminServiceProvider;
-use App\User\Enums\PreferredLocale;
-use App\User\Models\User;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Modules\User\Models\User;
 use BezhanSalleh\LanguageSwitch\Events\LocaleChanged;
 use Filament\Facades\Filament;
 

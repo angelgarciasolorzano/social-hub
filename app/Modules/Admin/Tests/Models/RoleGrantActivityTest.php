@@ -6,7 +6,7 @@ use App\Modules\ActivityLog\Enums\Events\ActivityLogAdminEvent;
 use App\Modules\Admin\Database\Factories\RoleFactory;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Admin\Tests\Support\RoleActivity;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 

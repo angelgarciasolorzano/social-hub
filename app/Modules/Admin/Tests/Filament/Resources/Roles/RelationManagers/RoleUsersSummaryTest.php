@@ -9,8 +9,8 @@ use App\Modules\Admin\Filament\Resources\Roles\RelationManagers\RoleUsersRelatio
 use App\Modules\Admin\Filament\Resources\Roles\Tables\RoleUsersTable;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
-use App\User\Enums\AccountStatus;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\AccountStatus;
+use App\Modules\User\Enums\PreferredLocale;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;

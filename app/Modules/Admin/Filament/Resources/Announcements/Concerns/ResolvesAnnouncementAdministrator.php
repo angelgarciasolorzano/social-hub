@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Resources\Announcements\Concerns;
 
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use Filament\Facades\Filament;
 use LogicException;
 

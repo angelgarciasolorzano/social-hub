@@ -15,11 +15,11 @@ Domain modules live in `app/Modules/<Module>/` (namespace `App\Modules\<Module>\
 | The domain's controllers, models, requests, resources, routes and tests                | `app/Providers/`, `app/Http/` (middleware, base controller), `app/Events/`, `app/Console/Commands/`, `app/Support/` |
 | The module's own providers (`<Module>ServiceProvider`, `<Module>RouteServiceProvider`) | Listeners, policies and services shared by several modules                                                         |
 
-**Migration status:** the migration is incremental. **Auth** moved to `app/Modules/Auth/` in SOC-90; **Post**, **Comment**, **Like** and **Friendship** live in `app/Modules/Post/`, `app/Modules/Comment/`, `app/Modules/Like/` and `app/Modules/Friendship/` (Friendship rebuilt in SOC-83), and **ActivityLog**, **Announcement** and **Notification** were born there (SOC-54, SOC-61 and SOC-68); **Admin** lives in `app/Modules/Admin/` as a system module, not a standard CRUD domain. **Home** moved to `app/Modules/Home/` in SOC-102; **User** remains under `app/User/` (the _old architecture_). The submodules described in section 3 (`app/<Domain>/Modules/<Feature>/`) also belong to the old architecture: do not confuse them with the top-level `app/Modules/` folder. PHPStan's `parameters.configDirectories` includes `app/Modules/Auth/config`.
+**Current module map:** Auth, User, Home, Post, Comment, Like, Friendship, Announcement, Notification, ActivityLog and Admin live under `app/Modules/<Domain>/` (`app/Modules/User/`, `app/Modules/Home/`, etc.). Admin is a system module rather than a standard CRUD domain. Friendship was rebuilt in SOC-83; Home moved in SOC-102 and User in SOC-103. Feature submodules live beneath their parent module as `app/Modules/<Domain>/Modules/<Feature>/`; see section 3. PHPStan's `parameters.configDirectories` includes `app/Modules/Auth/config`.
 
 **Global code (SOC-42):** not everything in the root of `app/` is a domain waiting to be migrated. Code that serves several domains or the framework and has no models, routes or business logic of its own goes outside `app/Modules/`: Artisan commands in `app/Console/Commands/` (auto-discovered, no provider needed), global providers and middleware, and shared classes with no domain in `app/Support/`. `MediaLibrary` is the example: it is an integration with `spatie/laravel-medialibrary` that Post and User use, so its path generator lives in `app/Support/MediaLibrary/`, its command in `app/Console/Commands/MediaLibraryCleanFoldersCommand.php` and its tests in `tests/Feature/MediaLibrary/`. `app/Support/` is a base folder explicitly approved in SOC-42; any other new base folder needs approval, as `AGENTS.md` says. Destructive commands use `Prohibitable` and are prohibited in production from `AppServiceProvider::boot()`. Tests for global code live in `tests/Feature/<Area>/`; tests that touch the filesystem redirect `storage_path()` / `public_path()` with `useStoragePath()` / `usePublicPath()` to a temporary directory.
 
-**Frontend and Wayfinder:** the controller's namespace decides the path of the generated actions. Auth's actions are imported from `@/shared/wayfinder/actions/App/Modules/Auth/…`; other migrated modules use `@/shared/wayfinder/actions/App/Modules/<Module>/Controllers/<Controller>`, while an old-architecture module uses `@/shared/wayfinder/actions/App/<Domain>/…`. The folder is gitignored: after moving a module, regenerate with `php artisan wayfinder:generate --with-form --path=resources/js/shared/wayfinder` and update the imports.
+**Frontend and Wayfinder:** the controller's namespace decides the path of generated actions. Current domain modules, including User and Home, use `@/shared/wayfinder/actions/App/Modules/<Domain>/…`. The folder is gitignored: after changing a controller or route, regenerate with `php artisan wayfinder:generate --with-form --path=resources/js/shared/wayfinder` and update the imports.
 
 ## 1. Naming convention
 
@@ -54,6 +54,8 @@ app/Modules/<Module>/
 ├── Requests/
 │   ├── {Module}StoreRequest.php
 │   └── {Module}UpdateRequest.php
+├── Actions/                            ← application use cases, when needed
+├── Services/                           ← cohesive reusable domain capabilities, when needed
 ├── Resources/
 │   └── {Module}Resource.php
 ├── Data/
@@ -80,16 +82,13 @@ app/Modules/<Module>/
 
 A module with its own migrations registers them with `loadMigrationsFrom()` in its service provider. Migrations moved from the global `database/migrations/` keep their original file name, so a database that already ran them does not run them again; published third-party package migrations stay in `database/migrations/`.
 
-## 3. Submodules (old architecture)
+## 3. Feature submodules
 
-> This section describes the `app/<Domain>/Modules/<Feature>/` layout of the old architecture, which User still uses. Any Auth submodule examples here describe its pre-SOC-90 layout; current Auth lives in `app/Modules/Auth/` under the `App\Modules\Auth\…` namespace.
+When a domain has **several independent areas** that deserve their own space, group each feature under `app/Modules/<Domain>/Modules/<Feature>/`. Current examples include User's `AccountSettings`, `AccountStatus` and `TwoFactor`, and Auth's `Email`, `Login`, `Password`, `Register` and `TrustedDevice` features.
 
-When a module has **several independent areas** that deserve their own space, it is split. Examples in the project:
+Each submodule owns its feature-side code (controllers, requests, actions, services, listeners, resources, concerns, enums and tests as applicable), but **does not duplicate providers, models, routes, migrations or factories**. Those remain at the parent module so the feature shares its domain wiring and infrastructure. For example, `User` stays in `app/Modules/User/Models/`, its database infrastructure in `app/Modules/User/Database/`, and feature routes are included by `app/Modules/User/routes/`.
 
-- `app/User/` → `Profile/`, `Preferences/`, `Modules/AccountSettings/`, `Modules/AccountStatus/`, `Modules/TwoFactor/`
-- Historical before SOC-90: Auth's `Email/`, `Login/`, `Password/`, `Register/` and `TrustedDevice/` submodules now live under `app/Modules/Auth/Modules/`.
-
-How Auth and User split their features (TrustedDevice, the 2FA settings, AccountSettings, AccountStatus, the password change owned by Auth) is described in [Auth](modules/auth.md) and [User](modules/user.md). User's initial migrations stay in the root `database/migrations/`; Auth's module migrations live under `app/Modules/Auth/Database/Migrations/`.
+How User and Auth split their features (account settings, account status, 2FA, password flows and trusted devices) is described in [User](modules/user.md) and [Auth](modules/auth.md). The initial Laravel migrations remain in `database/migrations/`; module-owned migrations live beneath each module's `Database/Migrations/`.
 
 ### When to split
 
@@ -102,19 +101,18 @@ How Auth and User split their features (TrustedDevice, the 2FA settings, Account
 ### Structure of a submodule
 
 ```
-app/<Module>/<Submodule>/
+app/Modules/<Domain>/Modules/<Feature>/
+├── Actions/                          ← use cases owned by this feature
 ├── Controllers/
-│   └── <Submodule>Controller.php
-├── Services/                         ← shared business logic of the feature
-│   └── <Submodule>Service.php
-└── Requests/                          ← only when there is specific validation
-    └── <Submodule>Request.php
+├── Requests/                         ← feature-specific validation
+├── Services/                         ← reusable domain capabilities
+└── Tests/
 ```
 
-**Important:** submodules have NO providers of their own. Routes are centralized in `app/<Module>/routes/` with one file per submodule:
+**Important:** submodules have NO providers of their own. Routes are centralized in `app/Modules/<Domain>/routes/` with one file per submodule:
 
 ```
-app/User/routes/
+app/Modules/User/routes/
 ├── routes.php        ← loads the includes
 ├── preference.php
 ├── profile.php
@@ -124,13 +122,14 @@ app/User/routes/
 
 ### The `Modules/<Feature>/` convention (introduced in SOC-14)
 
-When a feature **inside a module grows enough to deserve its own namespace**, it is extracted under `app/<Module>/Modules/<Feature>/`. The current old-architecture example is `app/User/Modules/TwoFactor/`; Auth's corresponding feature path is now `app/Modules/Auth/Modules/TrustedDevice/`.
+When a feature **inside a module grows enough to deserve its own namespace**, it is extracted under `app/Modules/<Domain>/Modules/<Feature>/`, for example `app/Modules/User/Modules/TwoFactor/` or `app/Modules/Auth/Modules/TrustedDevice/`.
 
 **What the submodule DOES have** (it mirrors the feature side of the parent module):
 
 ```
-app/<Module>/Modules/<Feature>/
+app/Modules/<Domain>/Modules/<Feature>/
 ├── Concerns/        ← local traits / helpers (e.g. HasPasswordConfirmation.php)
+├── Actions/         ← named application use cases
 ├── Controllers/     ← the feature's controllers
 ├── Listeners/       ← Fortify / domain event listeners scoped to the feature
 ├── Data/            ← typed filters and structures that are not models
@@ -143,17 +142,19 @@ app/<Module>/Modules/<Feature>/
 
 - `Providers/` — the `<Module>ServiceProvider` and `<Module>RouteServiceProvider` already cover the feature.
 - `Models/` — the Eloquent model lives in the parent so its relations (`User::trustedDevices()`) stay with the rest of the domain.
-- `routes/` — registered through the parent module's `<Module>RouteServiceProvider` with one file per concern (for example, `UserRouteServiceProvider` for User).
+- `routes/` — registered through the parent module's `<Domain>RouteServiceProvider` with one file per concern (for example, `app/Modules/User/routes/security.php`).
 - `Database/Migrations/`, `Database/Factories/` and `Database/Seeders/` — migrations and factories are registered through `<Module>ServiceProvider::loadMigrationsFrom`; seeders are called from `DatabaseSeeder`.
 - `config/` — the module's configuration lives in the parent.
 
-**Rule of thumb for extracting a submodule**: the feature has its own event listeners **or** 3+ controllers/requests of its own. Below that, keep it in the matching concern of the parent module. Historical note: SOC-32 established Email, Login and Register as Auth submodules in the old architecture; since SOC-90, these features live under `app/Modules/Auth/Modules/{Email,Login,Register}/` with their tests co-located.
+**Rule of thumb for extracting a submodule**: the feature has its own event listeners **or** 3+ controllers/requests of its own. Below that, keep it in the matching concern of the parent module.
 
 ## 4. What each file is responsible for
 
 | Kind                       | What it does                                                                     |
 | -------------------------- | -------------------------------------------------------------------------------- |
-| **Controller**             | Orchestrates HTTP: receives the Request → calls the model/service → returns a Response |
+| **Controller**             | Orchestrates HTTP: receives and authorizes the Request → calls an action or service → returns a Response |
+| **Action**                 | Runs one application use case; commonly invokable and responsible for its operation's orchestration and transaction |
+| **Service**                | Exposes a cohesive domain capability reused across actions, controllers, listeners or other callers |
 | **Model**                  | Domain entity + Eloquent relations                                                |
 | **Request**                | Validates user input (FormRequest with FluentRule)                                |
 | **Resource**               | Turns a model into the JSON the client sees                                       |
@@ -161,12 +162,13 @@ app/<Module>/Modules/<Feature>/
 | **Factory**                | Builds fake instances for tests/seeders                                           |
 | **Seeder**                 | Fills the database with initial data                                              |
 | **Policy**                 | Authorization rules (who can do what)                                             |
-| **Service**                | Complex business logic that does not fit in a controller                          |
 | **Console Command**        | Artisan operations: batch, maintenance (global: `app/Console/Commands/`)          |
 | **Service Provider**       | Registers bindings in Laravel's container                                         |
 | **Route Service Provider** | Loads the module's routes under the `web` middleware                              |
 
-> 💡 If an action does not fit in a controller (many cases, complex rules, several transactions) → create a **Service**. If an authorization rule is reusable → create a **Policy**.
+Actions and Services complement each other. Use an Action to name and run a particular use case; use a Service to keep reusable domain behavior together. An Action can call a Service when it needs that shared capability, while a complex but cohesive reusable workflow can remain in the Service. Do not create a one-call wrapper Service or replace every Service with an Action by default.
+
+> 💡 Put a named application use case in an **Action**, even when it coordinates several steps or a transaction. Keep a **Service** for cohesive domain behavior reused by multiple callers or operations. Use a **Policy** for reusable authorization rules.
 
 ### Data and Resources
 
@@ -179,8 +181,6 @@ app/<Module>/Modules/<Feature>/
 New tests live next to the module that owns the behavior:
 
 - A module on the new architecture: `app/Modules/<Domain>/Tests/`, plus the system module's `app/Modules/Admin/Tests/`.
-- A domain module on the old architecture: `app/<Domain>/Tests/`.
-- A submodule feature (old architecture): `app/<Domain>/Modules/<Feature>/Tests/`.
 - Keep `tests/` for cross-module/infrastructure tests and existing tests not yet migrated; do not add new module-specific tests there.
 
 Inside each `Tests/`, group by responsibility:
@@ -194,7 +194,7 @@ Inside each `Tests/`, group by responsibility:
 - `Requests/` for FormRequest validation rules and messages.
 - `Resources/` for Resource serialization.
 - `Security/` for security and robustness regressions: rate limiting, input normalization, nesting limits and query counts.
-- `Browser/` for browser-driven tests of JavaScript behavior that feature tests cannot reach. Keep them under the owning module's `Tests/Browser/`: `app/Modules/<Domain>/Tests/Browser/`, `app/<Domain>/Tests/Browser/` or `app/<Domain>/Modules/<Feature>/Tests/Browser/` for the old submodule layout.
+- `Browser/` for browser-driven tests of JavaScript behavior that feature tests cannot reach. Keep them under the owning module's `Tests/Browser/`: `app/Modules/<Domain>/Tests/Browser/` or `app/Modules/<Domain>/Modules/<Feature>/Tests/Browser/`.
 
 Create a new folder (for example `Services/`) only when there is code of that kind to test. When you add a new modular test folder, register it in `phpunit.xml` and configure its base case and shared traits in `tests/Pest.php`. The test infrastructure (parallel runs, shared helpers) is described in [infrastructure.md](infrastructure.md#test-infrastructure).
 
@@ -228,12 +228,12 @@ Follow this checklist in order:
 
 9. **Define the routes** in `app/Modules/{Module}/routes/routes.php`.
 
-10. **Create the tests next to the code they cover:** `app/Modules/{Module}/Tests/` for module tests (old architecture: `app/{Module}/Tests/` or `app/{Module}/Modules/{Feature}/Tests/` for a submodule). Register the folder in `phpunit.xml` and `tests/Pest.php` so Pest discovers it with the right configuration.
+10. **Create the tests next to the code they cover:** `app/Modules/{Module}/Tests/` for module tests or `app/Modules/{Module}/Modules/{Feature}/Tests/` for a feature submodule. Register the folder in `phpunit.xml` and `tests/Pest.php` so Pest discovers it with the right configuration.
 
 ## 6. Additional conventions
 
 - Every PHP file starts with `declare(strict_types=1);`.
-- PSR-4 namespaces: `App\Modules\{Module}\{Type}` (old architecture: `App\{Module}\{Type}`).
+- PSR-4 namespaces: `App\Modules\{Module}\{Type}`.
 - When a model or its schema changes, review and update its factory so it covers the persisted fields with realistic data or an explicit `null`; omit only the fields Eloquent manages (primary key and timestamps).
 - Eloquent relations declare their generics in PHPDoc: `@return HasMany<Post, $this>`.
 - Models with `HasFactory` declare the generic: `/** @use HasFactory<{Module}Factory> */`.
