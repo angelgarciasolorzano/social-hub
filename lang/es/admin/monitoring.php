@@ -6,7 +6,8 @@ declare(strict_types=1);
  * Texts of the monitoring pages of the admin panel: the health page of the laravel-health plugin, with the
  * fixed summaries and messages the checks store in English (keyed by `Str::slug($text, '_')`), and
  * the scheduled tasks page with its overview cards, table, statuses, run history, "run now" action and
- * empty state.
+ * empty state, and the queue page with its overview cards, queues, chart, failed jobs, their retry and discard
+ * actions and the failed job detail.
  */
 return [
     'navigation_group' => 'Administración',
@@ -188,6 +189,7 @@ return [
             'activity_log_purge' => 'Limpieza del registro de actividad',
             'backup_monitor' => 'Revisión de los respaldos',
             'database_backup' => 'Respaldo de la base de datos',
+            'failed_jobs_prune' => 'Limpieza de trabajos fallidos',
             'health_summarize_daily' => 'Resumen diario de los checks de salud',
             'horizon_snapshot' => 'Métricas de Horizon',
             'monitoring_history_prune' => 'Limpieza del historial de monitoreo',
@@ -296,6 +298,7 @@ return [
                 'activity_log_purge' => 'Borra las entradas del registro de actividad más antiguas que el periodo de retención, para que el registro no crezca sin límite.',
                 'backup_monitor' => 'Revisa que el último respaldo exista, sea reciente y no pese demasiado, y envía un aviso cuando algo anda mal.',
                 'database_backup' => 'Hace una copia de la base de datos y la guarda en los discos de respaldo.',
+                'failed_jobs_prune' => 'Borra los trabajos fallidos de la cola de hace más de 30 días, para que la tabla de fallidos no crezca sin límite.',
                 'health_summarize_daily' => 'Resume los resultados de ayer de los checks de salud, para que las tendencias de cada check pasen de los 7 días de historial.',
                 'horizon_snapshot' => 'Guarda una foto de las métricas de la cola, para que Horizon pueda dibujar sus gráficas.',
                 'monitoring_history_prune' => 'Borra los resultados viejos de los checks de salud y las ejecuciones viejas de las tareas programadas.',
@@ -390,6 +393,146 @@ return [
         'empty_state' => [
             'heading' => 'No hay tareas programadas monitoreadas',
             'description' => 'Ejecuta php artisan schedule-monitor:sync para registrar las tareas programadas.',
+        ],
+    ],
+
+    'queue' => [
+        'title' => 'Cola',
+        'navigation_label' => 'Cola',
+        'date_format' => 'j M Y, H:i:s',
+        'open_horizon' => 'Abrir Horizon',
+        'unknown_job' => 'Trabajo desconocido',
+        'not_allowed' => 'No tienes permiso para reintentar ni descartar trabajos fallidos.',
+        'seconds' => ':seconds s',
+        'minutes' => ':minutes min :seconds s',
+        'whole_minutes' => ':minutes min',
+        'statuses' => [
+            'running' => 'Activo',
+            'paused' => 'En pausa',
+            'inactive' => 'Inactivo',
+            'unavailable' => 'No disponible',
+        ],
+        'unavailable' => [
+            'heading' => 'Horizon no está disponible',
+            'description' => 'No se pudieron leer las métricas de la cola desde Redis. Los trabajos fallidos siguen al día.',
+        ],
+        'overview' => [
+            'heading' => 'Resumen',
+            'description' => 'El estado de la cola en este momento.',
+            'status' => [
+                'title' => 'Horizon',
+                'caption' => 'Estado de sus supervisores',
+            ],
+            'pending' => [
+                'title' => 'Trabajos pendientes',
+                'caption' => 'En todas las colas',
+                'queues' => '{0} Ninguna cola|{1} :count cola|[2,*] :count colas',
+            ],
+            'wait' => [
+                'title' => 'Espera más larga',
+                'caption' => 'En la cola :queue',
+                'none' => 'Ningún trabajo esperando',
+                'over_limit' => 'Pasa su límite de :seconds s',
+                'within_limit' => 'Dentro de su límite',
+            ],
+            'throughput' => [
+                'title' => 'Trabajos por minuto',
+                'caption' => 'Desde la última instantánea',
+                'footer' => 'Horizon guarda una instantánea cada cinco minutos',
+            ],
+            'failed' => [
+                'title' => 'Trabajos fallidos',
+                'caption' => 'En las últimas 24 horas',
+                'none' => 'Sin fallos',
+                'some' => '{1} :count trabajo falló|[2,*] :count trabajos fallaron',
+            ],
+        ],
+        'workload' => [
+            'heading' => 'Colas',
+            'description' => 'Los trabajos que esperan en cada cola y cuánto espera un trabajo nuevo.',
+            'columns' => [
+                'name' => 'Cola',
+                'pending' => 'Pendientes',
+                'wait' => 'Espera',
+                'processes' => 'Procesos',
+                'wait_limit' => 'Límite de espera',
+            ],
+            'no_limit' => 'Sin límite',
+            'empty_heading' => 'No hay colas',
+            'empty_description' => 'Horizon no está trabajando ninguna cola en este momento.',
+        ],
+        'throughput_chart' => [
+            'heading' => 'Trabajos por minuto',
+            'description' => 'Según las instantáneas que Horizon guarda cada cinco minutos.',
+            'dataset' => 'Trabajos por minuto',
+            'empty' => 'Todavía no hay instantáneas.',
+        ],
+        'failed_jobs' => [
+            'heading' => 'Trabajos fallidos',
+            'description' => 'Los trabajos que fallaron, del más nuevo al más viejo. Quedan aquí hasta que se reintentan, se descartan o se podan a los 30 días.',
+            'columns' => [
+                'job' => 'Trabajo',
+                'queue' => 'Cola',
+                'connection' => 'Conexión',
+                'failed_at' => 'Falló',
+                'exception' => 'Error',
+            ],
+            'filters' => [
+                'queue' => 'Cola',
+                'job' => 'Trabajo',
+                'period' => 'Período',
+                'periods' => [
+                    'day' => 'Últimas 24 horas',
+                    'week' => 'Últimos 7 días',
+                    'all' => 'Todos',
+                ],
+            ],
+            'empty_heading' => 'No hay trabajos fallidos',
+            'empty_description' => 'Los trabajos que fallen aparecerán aquí.',
+        ],
+        'retry' => [
+            'action' => 'Reintentar',
+            'bulk_action' => 'Reintentar seleccionados',
+            'confirmation_heading' => '¿Reintentar :job?',
+            'bulk_confirmation_heading' => '¿Reintentar los trabajos seleccionados?',
+            'confirmation_description' => 'El trabajo vuelve a su cola y sale de esta lista. Si vuelve a fallar, aparece como un fallo nuevo.',
+            'confirm' => 'Reintentar',
+            'done' => '{0} No se reintentó ningún trabajo: ya no existen.|{1} Se reintentó :count trabajo.|[2,*] Se reintentaron :count trabajos.',
+        ],
+        'forget' => [
+            'action' => 'Descartar',
+            'bulk_action' => 'Descartar seleccionados',
+            'confirmation_heading' => '¿Descartar :job?',
+            'bulk_confirmation_heading' => '¿Descartar los trabajos seleccionados?',
+            'confirmation_description' => 'El fallo se borra y el trabajo no vuelve a correr. No se puede deshacer.',
+            'confirm' => 'Descartar',
+            'done' => '{0} No se descartó ningún trabajo: ya no existen.|{1} Se descartó :count trabajo.|[2,*] Se descartaron :count trabajos.',
+        ],
+        'detail' => [
+            'title' => ':job',
+            'breadcrumb' => 'Trabajo fallido',
+            'back' => 'Volver a la cola',
+            'job_heading' => 'Trabajo',
+            'error_heading' => 'Error',
+            'fields' => [
+                'uuid' => 'ID',
+                'job' => 'Trabajo',
+                'handler' => 'Manejador',
+                'queue' => 'Cola',
+                'connection' => 'Conexión',
+                'attempts' => 'Intentos',
+                'max_tries' => 'Intentos máximos',
+                'max_exceptions' => 'Excepciones máximas',
+                'timeout' => 'Tiempo límite',
+                'backoff' => 'Espera entre intentos',
+                'retry_until' => 'Reintentar hasta',
+                'pushed_at' => 'Encolado',
+                'failed_at' => 'Falló',
+            ],
+            'not_set' => 'Sin definir',
+            'message' => 'Mensaje',
+            'trace' => 'Traza',
+            'payload_notice' => 'Los datos del trabajo no se muestran porque pueden contener datos personales o secretos.',
         ],
     ],
 ];

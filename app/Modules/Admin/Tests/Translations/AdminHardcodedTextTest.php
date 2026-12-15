@@ -35,6 +35,7 @@ const ADMIN_TRANSLATED_PATHS = [
     'app/Modules/Admin/Filament/Widgets',
     'app/Modules/Admin/Filament/Pages/ScheduledTasks',
     'app/Modules/Admin/Filament/Pages/Health',
+    'app/Modules/Admin/Filament/Pages/Queue',
     'app/Modules/Admin/Filament/Resources/Users',
     'app/Modules/Admin/Filament/Resources/ActivityLogs',
     'app/Modules/Admin/Filament/Resources/Announcements',
@@ -50,6 +51,7 @@ const ADMIN_TRANSLATED_PATHS = [
     'app/Modules/Admin/UI/Views/filament/widgets',
     'app/Modules/Admin/UI/Views/filament/backups',
     'app/Modules/Admin/UI/Views/filament/roles',
+    'app/Modules/Admin/UI/Views/filament/queue',
 ];
 
 /**

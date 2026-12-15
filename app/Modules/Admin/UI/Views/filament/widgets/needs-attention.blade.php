@@ -10,6 +10,7 @@
     $backups = $sections['backups'];
     $healthChecks = $sections['healthChecks'];
     $scheduledTasks = $sections['scheduledTasks'];
+    $queue = $sections['queue'];
 @endphp
 
 <x-filament-widgets::widget>
@@ -18,7 +19,7 @@
 
         <x-slot name="description">{{ __('admin/dashboard.needs_attention.description') }}</x-slot>
 
-        @if ($announcements === null && $suspensions === null && $backups === null && $healthChecks === null && $scheduledTasks === null)
+        @if ($announcements === null && $suspensions === null && $backups === null && $healthChecks === null && $scheduledTasks === null && $queue === null)
             <div class="flex flex-col items-center gap-2 py-6 text-center">
                 <x-filament::icon icon="heroicon-o-check-circle" class="text-success-500 size-8" aria-hidden="true" />
 
@@ -207,6 +208,61 @@
                                 icon-position="after"
                             >
                                 {{ __('admin/dashboard.needs_attention.scheduled_tasks.action') }}
+                            </x-filament::link>
+                        </div>
+                    </section>
+                @endif
+
+                @if ($queue !== null)
+                    <section class="flex gap-3 py-3 first:pt-0 last:pb-0">
+                        <div @class([
+                            'flex size-9 shrink-0 items-center justify-center rounded-full',
+                            'bg-danger-50 text-danger-600 dark:bg-danger-400/10 dark:text-danger-400' => $queue['failed'] > 0 || $queue['status'] === 'inactive',
+                            'bg-warning-50 text-warning-600 dark:bg-warning-400/10 dark:text-warning-400' => $queue['failed'] === 0 && $queue['status'] !== 'inactive',
+                        ])>
+                            <x-filament::icon icon="heroicon-o-queue-list" class="size-5" aria-hidden="true" />
+                        </div>
+
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
+                                {{ __('admin/dashboard.needs_attention.queue.heading') }}
+                            </h3>
+
+                            @if ($queue['failed'] > 0)
+                                <p class="text-danger-600 dark:text-danger-400 text-sm">
+                                    {{ trans_choice('admin/dashboard.needs_attention.queue.failed', $queue['failed']) }}
+                                </p>
+                            @endif
+
+                            @if ($queue['status'] === 'inactive')
+                                <p class="text-danger-600 dark:text-danger-400 text-sm">
+                                    {{ __('admin/dashboard.needs_attention.queue.inactive') }}
+                                </p>
+                            @elseif ($queue['status'] === 'paused')
+                                <p class="text-warning-600 dark:text-warning-400 text-sm">
+                                    {{ __('admin/dashboard.needs_attention.queue.paused') }}
+                                </p>
+                            @endif
+
+                            @if ($queue['longWait'] !== null)
+                                <p class="text-warning-600 dark:text-warning-400 text-sm">
+                                    {{ __('admin/dashboard.needs_attention.queue.long_wait', $queue['longWait']) }}
+                                </p>
+                            @endif
+
+                            @if ($queue['unavailable'])
+                                <p class="text-warning-600 dark:text-warning-400 text-sm">
+                                    {{ __('admin/dashboard.needs_attention.queue.unavailable') }}
+                                </p>
+                            @endif
+
+                            <x-filament::link
+                                :href="$queue['url']"
+                                size="sm"
+                                icon="heroicon-m-arrow-right"
+                                icon-position="after"
+                            >
+                                {{ __('admin/dashboard.needs_attention.queue.action') }}
                             </x-filament::link>
                         </div>
                     </section>

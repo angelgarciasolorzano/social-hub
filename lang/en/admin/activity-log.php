@@ -148,6 +148,8 @@ return [
             'backup_created' => 'Backup Created',
             'backup_downloaded' => 'Backup Downloaded',
             'scheduled_task_run_manually' => 'Scheduled Task Run Manually',
+            'failed_job_retried' => 'Failed Job Retried',
+            'failed_job_forgotten' => 'Failed Job Discarded',
             'account_suspended' => 'Account Suspended',
             'account_reactivated' => 'Account Reactivated',
             'announcement_created' => 'Announcement Created',

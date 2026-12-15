@@ -170,6 +170,15 @@ return [
             'failed' => '{1} :count task failed on its last run|[2,*] :count tasks failed on their last run',
             'action' => 'Open scheduled tasks',
         ],
+        'queue' => [
+            'heading' => 'Queue',
+            'failed' => '{1} :count job failed in the last 24 hours|[2,*] :count jobs failed in the last 24 hours',
+            'long_wait' => 'The :queue queue waits :seconds s, over its limit of :limit s',
+            'inactive' => 'Horizon is not running',
+            'paused' => 'Horizon is paused',
+            'unavailable' => 'The queue status could not be loaded',
+            'action' => 'Open queue',
+        ],
     ],
 
     'system_health' => [

@@ -170,6 +170,15 @@ return [
             'failed' => '{1} :count tarea falló en su última ejecución|[2,*] :count tareas fallaron en su última ejecución',
             'action' => 'Abrir tareas programadas',
         ],
+        'queue' => [
+            'heading' => 'Cola',
+            'failed' => '{1} :count trabajo falló en las últimas 24 horas|[2,*] :count trabajos fallaron en las últimas 24 horas',
+            'long_wait' => 'La cola :queue espera :seconds s, más que su límite de :limit s',
+            'inactive' => 'Horizon no está corriendo',
+            'paused' => 'Horizon está en pausa',
+            'unavailable' => 'No se pudo cargar el estado de la cola',
+            'action' => 'Abrir cola',
+        ],
     ],
 
     'system_health' => [

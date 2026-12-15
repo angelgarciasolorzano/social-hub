@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Widgets;
 
+use App\Modules\Admin\Data\QueueMetricsData;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
 use App\Modules\Admin\Filament\Concerns\ReadsDashboardBackupSummary;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
 use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
+use App\Modules\Admin\Filament\Pages\Queue\QueueMonitor;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
 use App\Modules\Admin\Filament\Resources\Announcements\Widgets\AnnouncementsOverview;
 use App\Modules\Admin\Filament\Resources\Users\UserResource;
+use App\Modules\Admin\Services\QueueMetrics;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
 use App\Modules\Announcement\Models\Announcement;
@@ -29,8 +32,9 @@ use Throwable;
 
 /**
  * What is waiting for an administrator: announcements to review, accounts suspended in the last days, backup
- * problems, health checks with a warning or a failure in their latest run and late or failed scheduled tasks. Each
- * section has its own permission, and a section with nothing pending is not shown.
+ * problems, health checks with a warning or a failure in their latest run, late or failed scheduled tasks and queue
+ * problems (failed jobs in the last day, a queue waiting over its limit, Horizon paused, inactive or unreachable).
+ * Each section has its own permission, and a section with nothing pending is not shown.
  */
 class NeedsAttentionWidget extends Widget
 {
@@ -67,6 +71,7 @@ class NeedsAttentionWidget extends Widget
      *     backups: array{problems: list<string>, unavailable: bool, url: string}|null,
      *     healthChecks: array{failed: int, warning: int, url: string}|null,
      *     scheduledTasks: array{late: int, failed: int, url: string}|null,
+     *     queue: array{failed: int, longWait: array{queue: string, seconds: int, limit: int}|null, status: string|null, unavailable: bool, url: string}|null,
      * }
      */
     public function getSections(): array
@@ -74,7 +79,7 @@ class NeedsAttentionWidget extends Widget
         $authenticatedUser = auth('admin')->user();
 
         if (! $authenticatedUser instanceof User) {
-            return ['announcements' => null, 'suspensions' => null, 'backups' => null, 'healthChecks' => null, 'scheduledTasks' => null];
+            return ['announcements' => null, 'suspensions' => null, 'backups' => null, 'healthChecks' => null, 'scheduledTasks' => null, 'queue' => null];
         }
 
         $canSeeMonitoring = self::canSeeMonitoring($authenticatedUser);
@@ -85,6 +90,7 @@ class NeedsAttentionWidget extends Widget
             'backups' => self::canSeeBackups($authenticatedUser) ? $this->backupsSection($authenticatedUser) : null,
             'healthChecks' => $canSeeMonitoring ? $this->healthChecksSection() : null,
             'scheduledTasks' => $canSeeMonitoring ? $this->scheduledTasksSection() : null,
+            'queue' => $canSeeMonitoring ? $this->queueSection() : null,
         ];
     }
 
@@ -235,5 +241,40 @@ class NeedsAttentionWidget extends Widget
         }
 
         return [...$problemTaskCounts, 'url' => ScheduledTasks::getUrl(panel: 'admin')];
+    }
+
+    /**
+     * The queue's problems: the jobs that failed in the last day, the queue that waits the longest when it is over
+     * its limit, and Horizon when it is paused, inactive or its Redis does not answer; null when there is none.
+     *
+     * @return array{failed: int, longWait: array{queue: string, seconds: int, limit: int}|null, status: string|null, unavailable: bool, url: string}|null
+     */
+    private function queueSection(): ?array
+    {
+        $queueMetricsData = resolve(QueueMetrics::class)->current();
+
+        $longWait = null;
+
+        foreach ($queueMetricsData->queues as $queue) {
+            if ($queue['exceedsWaitLimit'] && $queue['waitLimitSeconds'] !== null && ($longWait === null || $queue['waitSeconds'] > $longWait['seconds'])) {
+                $longWait = ['queue' => $queue['name'], 'seconds' => $queue['waitSeconds'], 'limit' => $queue['waitLimitSeconds']];
+            }
+        }
+
+        $status = \in_array($queueMetricsData->status, [QueueMetricsData::STATUS_PAUSED, QueueMetricsData::STATUS_INACTIVE], true)
+            ? $queueMetricsData->status
+            : null;
+
+        if ($queueMetricsData->failedJobsInLastDay === 0 && $longWait === null && $status === null && $queueMetricsData->available) {
+            return null;
+        }
+
+        return [
+            'failed' => $queueMetricsData->failedJobsInLastDay,
+            'longWait' => $longWait,
+            'status' => $status,
+            'unavailable' => ! $queueMetricsData->available,
+            'url' => QueueMonitor::getUrl(panel: 'admin'),
+        ];
     }
 }

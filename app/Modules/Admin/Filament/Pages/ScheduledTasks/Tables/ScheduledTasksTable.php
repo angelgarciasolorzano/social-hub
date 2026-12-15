@@ -68,6 +68,7 @@ class ScheduledTasksTable
         'horizon_snapshot' => Heroicon::OutlinedChartBar,
         'activity_log_purge' => Heroicon::OutlinedTrash,
         'monitoring_history_prune' => Heroicon::OutlinedTrash,
+        'failed_jobs_prune' => Heroicon::OutlinedTrash,
         'trusted_devices_purge' => Heroicon::OutlinedTrash,
     ];
 
