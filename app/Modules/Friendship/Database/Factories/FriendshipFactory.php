@@ -6,7 +6,7 @@ namespace App\Modules\Friendship\Database\Factories;
 
 use App\Modules\Friendship\Enums\FriendshipStatus;
 use App\Modules\Friendship\Models\Friendship;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Override;
 

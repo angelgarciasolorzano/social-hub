@@ -6,7 +6,7 @@ namespace App\Modules\Friendship\Policies;
 
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Friendship\Models\Friendship;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 final class FriendshipPolicy
 {

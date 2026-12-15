@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Friendship\Database\Factories;
 
 use App\Modules\Friendship\Models\FriendRequestDecline;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Override;
 

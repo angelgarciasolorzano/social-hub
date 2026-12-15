@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Friendship\Events;
 
 use App\Modules\Friendship\Enums\FriendshipOperationResult;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use InvalidArgumentException;
 
 /**

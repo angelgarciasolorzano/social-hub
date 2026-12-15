@@ -7,10 +7,10 @@ namespace App\Modules\Friendship\Database\Seeders;
 use App\Modules\Friendship\Enums\FriendshipStatus;
 use App\Modules\Friendship\Models\FriendRequestDecline;
 use App\Modules\Friendship\Models\Friendship;
+use App\Modules\User\Database\Seeders\UserSeeder;
+use App\Modules\User\Models\User;
 use App\Support\Seeding\SkewedRandom;
 use App\Support\Seeding\WeightedRandom;
-use App\User\Database\Seeders\UserSeeder;
-use App\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 
