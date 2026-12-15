@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Illuminate\Support\Facades\Hash;
 
 it('does not expose a standalone password settings page', function (): void {

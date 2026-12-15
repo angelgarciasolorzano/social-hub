@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\User\Enums\PreferredLocale;
-use App\User\Models\User;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Modules\User\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;

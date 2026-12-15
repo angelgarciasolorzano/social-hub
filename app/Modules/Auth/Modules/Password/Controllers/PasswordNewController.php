@@ -7,7 +7,7 @@ namespace App\Modules\Auth\Modules\Password\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Auth\Modules\Password\Requests\PasswordNewRequest;
 use App\Modules\Auth\Modules\Password\Services\PasswordTrustedDeviceRevoker;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

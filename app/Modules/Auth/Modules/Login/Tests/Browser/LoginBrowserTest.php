@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 
 it('renders the login form in a browser', function (): void {
     visit(route('login', absolute: false))

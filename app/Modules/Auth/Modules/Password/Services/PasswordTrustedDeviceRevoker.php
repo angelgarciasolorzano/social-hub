@@ -7,7 +7,7 @@ namespace App\Modules\Auth\Modules\Password\Services;
 use App\Modules\Auth\Modules\Password\Requests\PasswordNewRequest;
 use App\Modules\Auth\Modules\Password\Requests\PasswordRequest;
 use App\Modules\Auth\Modules\TrustedDevice\Services\TrustedDeviceService;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 final readonly class PasswordTrustedDeviceRevoker
 {

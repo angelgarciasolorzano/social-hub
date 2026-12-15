@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Auth\Modules\Email\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\RedirectResponse;
 
