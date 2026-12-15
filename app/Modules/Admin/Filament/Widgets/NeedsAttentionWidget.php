@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Filament\Widgets;
 
 use App\Modules\Admin\Data\QueueMetricsData;
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
 use App\Modules\Admin\Filament\Concerns\ReadsDashboardBackupSummary;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
@@ -14,7 +15,10 @@ use App\Modules\Admin\Filament\Pages\Queue\QueueMonitor;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
 use App\Modules\Admin\Filament\Resources\Announcements\Widgets\AnnouncementsOverview;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Tables\MonitoringIncidentsTable;
 use App\Modules\Admin\Filament\Resources\Users\UserResource;
+use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Services\QueueMetrics;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\Announcement\Enums\AnnouncementReviewAction;
@@ -32,7 +36,7 @@ use Throwable;
 
 /**
  * What is waiting for an administrator: announcements to review, accounts suspended in the last days, backup
- * problems, health checks with a warning or a failure in their latest run, late or failed scheduled tasks and queue
+ * problems, unresolved monitoring incidents, health checks with a warning or a failure in their latest run, late or failed scheduled tasks and queue
  * problems (failed jobs in the last day, a queue waiting over its limit, Horizon paused, inactive or unreachable).
  * Each section has its own permission, and a section with nothing pending is not shown.
  */
@@ -44,6 +48,8 @@ class NeedsAttentionWidget extends Widget
     private const int SUSPENSION_DAYS = 7;
 
     private const int SUSPENSION_LIMIT = 5;
+
+    private const int INCIDENT_LIMIT = 5;
 
     #[Override]
     protected string $view = 'admin::filament.widgets.needs-attention';
@@ -69,6 +75,7 @@ class NeedsAttentionWidget extends Widget
      *     announcements: array{pending: int, overdue: int, url: string|null}|null,
      *     suspensions: list<array{name: string, suspendedAt: CarbonImmutable|null, url: string|null}>|null,
      *     backups: array{problems: list<string>, unavailable: bool, url: string}|null,
+     *     incidents: array{unresolved: int, incidents: list<array{target: string, severity: string, severityColor: string, since: string, reviewer: string|null, url: string}>, url: string}|null,
      *     healthChecks: array{failed: int, warning: int, url: string}|null,
      *     scheduledTasks: array{late: int, failed: int, url: string}|null,
      *     queue: array{failed: int, longWait: array{queue: string, seconds: int, limit: int}|null, status: string|null, unavailable: bool, url: string}|null,
@@ -79,7 +86,7 @@ class NeedsAttentionWidget extends Widget
         $authenticatedUser = auth('admin')->user();
 
         if (! $authenticatedUser instanceof User) {
-            return ['announcements' => null, 'suspensions' => null, 'backups' => null, 'healthChecks' => null, 'scheduledTasks' => null, 'queue' => null];
+            return ['announcements' => null, 'suspensions' => null, 'backups' => null, 'incidents' => null, 'healthChecks' => null, 'scheduledTasks' => null, 'queue' => null];
         }
 
         $canSeeMonitoring = self::canSeeMonitoring($authenticatedUser);
@@ -88,6 +95,7 @@ class NeedsAttentionWidget extends Widget
             'announcements' => self::canReviewAnnouncements($authenticatedUser) ? $this->announcementsToReview() : null,
             'suspensions' => self::canSeeSuspensions($authenticatedUser) ? $this->recentSuspensions() : null,
             'backups' => self::canSeeBackups($authenticatedUser) ? $this->backupsSection($authenticatedUser) : null,
+            'incidents' => $canSeeMonitoring ? $this->incidentsSection() : null,
             'healthChecks' => $canSeeMonitoring ? $this->healthChecksSection() : null,
             'scheduledTasks' => $canSeeMonitoring ? $this->scheduledTasksSection() : null,
             'queue' => $canSeeMonitoring ? $this->queueSection() : null,
@@ -204,6 +212,43 @@ class NeedsAttentionWidget extends Widget
         }
 
         return $problems === [] ? null : ['problems' => $problems, 'unavailable' => false, 'url' => $backupsUrl];
+    }
+
+    /**
+     * How many incidents nobody resolved and the first ones, the critical ones before and then the newest, with who
+     * reviews each one; null when there is none.
+     *
+     * @return array{unresolved: int, incidents: list<array{target: string, severity: string, severityColor: string, since: string, reviewer: string|null, url: string}>, url: string}|null
+     */
+    private function incidentsSection(): ?array
+    {
+        $unresolvedCount = MonitoringIncident::query()->unresolved()->count();
+
+        if ($unresolvedCount === 0) {
+            return null;
+        }
+
+        $incidents = MonitoringIncident::query()
+            ->unresolved()
+            ->with('acknowledgedBy')
+            ->orderByRaw('severity = ? desc', [MonitoringSeverity::Critical->value])
+            ->latest('opened_at')
+            ->latest('id')
+            ->limit(self::INCIDENT_LIMIT)
+            ->get();
+
+        return [
+            'unresolved' => $unresolvedCount,
+            'incidents' => array_values(array_map(static fn (MonitoringIncident $monitoringIncident): array => [
+                'target' => $monitoringIncident->targetLabel(),
+                'severity' => $monitoringIncident->severity->label(),
+                'severityColor' => MonitoringIncidentsTable::severityColor($monitoringIncident->severity),
+                'since' => $monitoringIncident->opened_at->diffForHumans(),
+                'reviewer' => MonitoringIncidentsTable::reviewerLabel($monitoringIncident),
+                'url' => MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident], panel: 'admin'),
+            ], $incidents->all())),
+            'url' => MonitoringIncidentResource::getUrl('index', panel: 'admin'),
+        ];
     }
 
     /**

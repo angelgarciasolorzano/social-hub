@@ -154,6 +154,7 @@ final readonly class QueueMetrics
 
     /**
      * Each queue Horizon works with its pending jobs, wait, processes and wait limit.
+     * Horizon declares the wait as an integer but rounds it to a float, so it is converted here.
      *
      * @return list<array{name: string, pending: int, waitSeconds: int, processes: int, waitLimitSeconds: int|null, exceedsWaitLimit: bool}>
      */
@@ -163,7 +164,7 @@ final readonly class QueueMetrics
 
         foreach ($this->workloadRepository->get() as $workload) {
             $name = $workload['name'];
-            $waitSeconds = $workload['wait'];
+            $waitSeconds = (int) round($workload['wait']);
             $waitLimitSeconds = $this->waitLimitSeconds($name);
 
             $queues[] = [
