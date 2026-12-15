@@ -10,7 +10,9 @@ use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\User\Models\User;
+use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterval;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -108,6 +110,29 @@ class MonitoringIncident extends Model
     public function durationInSeconds(): int
     {
         return (int) $this->opened_at->diffInSeconds($this->resolved_at ?? CarbonImmutable::now(), absolute: true);
+    }
+
+    /**
+     * How long it lasted, or lasts so far, in the current language and with its two largest units.
+     */
+    public function durationLabel(): string
+    {
+        return CarbonInterval::seconds($this->durationInSeconds())
+            ->cascade()
+            ->locale(app()->getLocale())
+            ->forHumans(['parts' => 2]);
+    }
+
+    /**
+     * The translated name of what is affected, with its subject when it has one.
+     */
+    public function targetLabel(): string
+    {
+        $targetLabel = $this->target_type->targetLabel($this->target_key);
+
+        return $this->subject === null
+            ? $targetLabel
+            : TranslatedText::of('admin/monitoring.incidents.target_with_subject', ['target' => $targetLabel, 'subject' => $this->subject]);
     }
 
     /**

@@ -498,7 +498,7 @@ Recurso `MonitoringIncidentResource` (`/admin/monitoring-incidents`) en el grupo
 
 ### TASK-021: Detalle del incidente
 
-`Pages/ViewMonitoringIncident` con `Schemas/MonitoringIncidentInfolist`: estado, gravedad, inicio, fin, duración, quién lo tomó y quién lo resolvió, el último mensaje (escapado), si sigue fallando tras resolverse a mano, la línea de tiempo y un enlace al detalle del check o de la tarea. Las dos acciones van en el encabezado. La fila de la lista abre esta página.
+`Pages/ViewMonitoringIncident` con `Schemas/MonitoringIncidentInfolist`: estado, gravedad, inicio, fin, duración, quién lo tomó y quién lo resolvió, el último mensaje (escapado), si sigue fallando tras resolverse a mano, la línea de tiempo y un enlace al detalle del check o de la tarea. Las dos acciones van en el encabezado. La fila de la lista abre esta página. El enlace del aviso (TASK-012), que hasta entonces abre el check o la tarea, pasa a abrir esta página.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
