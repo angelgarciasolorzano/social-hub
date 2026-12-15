@@ -20,6 +20,8 @@ it('reads the job name, the queue and the first line of the error', function ():
 });
 
 it('only keeps the jobs that failed since the given moment', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00'));
+
     /** @var FailedJobFactory $failedJobFactory */
     $failedJobFactory = FailedJob::factory();
     $recentFailedJob = $failedJobFactory->forJob(RunDatabaseBackup::class)->createOne(['failed_at' => CarbonImmutable::now()->subHours(3)]);
@@ -28,7 +30,7 @@ it('only keeps the jobs that failed since the given moment', function (): void {
     $failedJobUuids = FailedJob::query()->failedSince(CarbonImmutable::now()->subDay())->pluck('uuid')->all();
 
     expect($failedJobUuids)->toBe([$recentFailedJob->uuid])
-        ->and($recentFailedJob->failed_at->toDateTimeString())->toBe(CarbonImmutable::now()->subHours(3)->toDateTimeString());
+        ->and($recentFailedJob->failed_at->toDateTimeString())->toBe('2026-12-10 09:00:00');
 });
 
 it('has no job name when the payload does not say', function (string $payload): void {
