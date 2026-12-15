@@ -7,7 +7,7 @@ namespace App\Modules\Comment\Props;
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Comment\Resources\CommentResource;
 use App\Modules\Post\Models\Post;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Comment\Props\CommentThreadProps;
 use App\Modules\Post\Models\Post;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;

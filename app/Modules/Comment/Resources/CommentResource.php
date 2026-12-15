@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Comment\Resources;
 
 use App\Modules\Comment\Models\Comment;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Override;

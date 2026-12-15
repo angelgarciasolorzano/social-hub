@@ -6,7 +6,7 @@ use App\Modules\Comment\Database\Factories\CommentFactory;
 use App\Modules\Comment\Enums\CommentType;
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Post\Models\Post;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 it('creates a valid comment on a new post by default', function (): void {
     $comment = createComment();

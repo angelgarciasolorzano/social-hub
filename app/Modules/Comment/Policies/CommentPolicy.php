@@ -6,7 +6,7 @@ namespace App\Modules\Comment\Policies;
 
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Comment\Models\Comment;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 /**
  * Authors change their own comments in the application; the Admin panel only reads them,
