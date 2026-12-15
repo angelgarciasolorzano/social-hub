@@ -648,7 +648,7 @@ return [
             ],
         ],
         'anomalies' => [
-            'slow_task' => 'La última ejecución tardó :runtime, y el promedio es :average.',
+            'slow_task' => 'La última ejecución tardó :runtime, y suele tardar :usual.',
             'table_growth' => 'La tabla :table creció :current MB en los últimos 7 días, y :previous MB en los 7 anteriores.',
         ],
         'target' => [

@@ -388,7 +388,7 @@ Cinco casos en `ActivityLogAdminEvent`: `MonitoringIncidentAcknowledged`, `Monit
 
 ### TASK-016: Detección de anomalías
 
-`Services/MonitoringAnomalyDetector::detect(): list<MonitoringStateData>`. Tarea lenta: su última ejecución programada tardó más de 3 veces su promedio de 30 días y al menos 30 segundos más, con 5 ejecuciones previas como mínimo; las manuales no cuentan. Tabla que crece: en los últimos 7 días creció más del doble que en los 7 anteriores y al menos 10 MB, según `HealthCheckTrends::series()` a 15 días. Los límites vienen de la configuración (TASK-002). Sin datos suficientes devuelve `unknown`.
+`Services/MonitoringAnomalyDetector::detect(): list<MonitoringStateData>`. Tarea lenta: su última ejecución programada tardó más de 3 veces la mediana de las anteriores en 30 días (la mediana casi no cambia con unas pocas lentas, así que una tarea que sigue lenta no pasa pronto por normal) y al menos 30 segundos más, con 5 ejecuciones previas como mínimo; las manuales no cuentan. Tabla que crece: en los últimos 7 días creció más del doble que en los 7 anteriores y al menos 10 MB, según `HealthCheckTrends::series()` a 15 días. Los límites vienen de la configuración (TASK-002). Sin datos suficientes devuelve `unknown`.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
 
@@ -401,7 +401,7 @@ Cinco casos en `ActivityLogAdminEvent`: `MonitoringIncidentAcknowledged`, `Monit
 
 **Acceptance Criteria:**
 
-- Una tarea con promedio de 20 s que tarda 90 s es anomalía, y deja de serlo tras una ejecución normal.
+- Una tarea que suele tardar 20 s y tarda 90 s es anomalía, y deja de serlo tras una ejecución normal.
 - Una tabla que creció 10 MB una semana y 40 MB la siguiente es anomalía, con el nombre de la tabla en `subject`.
 - Borde: pasar de 0,1 s a 0,5 s no es anomalía; con menos de 5 ejecuciones o de 15 días de datos, `unknown`.
 

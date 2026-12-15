@@ -77,11 +77,12 @@ return [
         'runs_to_recover' => 2,
 
         /*
-        | A scheduled task is slow when its last run took `slow_task_factor`
-        | times its average and at least `slow_task_minimum_extra_seconds` more,
-        | with that many earlier runs to compare with. A table grows too fast
-        | when it grew `table_growth_factor` times what it grew the week before
-        | and at least `table_growth_minimum_mb`.
+        | A scheduled task is slow when its last run took more than
+        | `slow_task_factor` times what it usually takes (the median of its
+        | earlier runs) and at least `slow_task_minimum_extra_seconds` more,
+        | with `slow_task_minimum_runs` earlier runs to compare with. A table
+        | grows too fast when it grew more than `table_growth_factor` times what
+        | it grew the week before and at least `table_growth_minimum_mb`.
         */
         'anomalies' => [
             'slow_task_factor' => 3,
