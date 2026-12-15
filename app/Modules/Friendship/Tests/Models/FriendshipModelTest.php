@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Modules\Friendship\Database\Factories\FriendRequestDeclineFactory;
 use App\Modules\Friendship\Models\FriendRequestDecline;
 use App\Modules\Friendship\Models\Friendship;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 

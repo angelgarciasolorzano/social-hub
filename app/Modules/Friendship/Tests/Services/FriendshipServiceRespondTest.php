@@ -9,7 +9,7 @@ use App\Modules\Friendship\Events\FriendshipEnded;
 use App\Modules\Friendship\Models\FriendRequestDecline;
 use App\Modules\Friendship\Models\Friendship;
 use App\Modules\Friendship\Services\FriendshipService;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;

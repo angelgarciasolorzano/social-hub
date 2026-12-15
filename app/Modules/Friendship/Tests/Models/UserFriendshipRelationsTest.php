@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Support\Facades\DB;
 
 it('lists the accepted friends whoever sent the request', function (): void {

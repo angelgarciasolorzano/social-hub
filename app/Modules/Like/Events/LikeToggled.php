@@ -6,7 +6,7 @@ namespace App\Modules\Like\Events;
 
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Post\Models\Post;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 /**
  * Dispatched when a user adds or removes their like; `liked` is the resulting state.

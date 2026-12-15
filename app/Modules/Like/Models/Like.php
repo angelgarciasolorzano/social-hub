@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Like\Models;
 
 use App\Modules\Like\Database\Factories\LikeFactory;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;

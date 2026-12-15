@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Friendship\Enums\FriendshipListSort;
 use App\Modules\Friendship\Requests\FriendshipIndexRequest;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use SanderMuller\FluentValidation\Testing\FluentRulesTester;
 
 it('accepts :dataset as the sort', function (?string $submittedSort): void {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Friendship\Models\Friendship;
 use App\Modules\Friendship\Queries\MutualFriendsQuery;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 /**
  * The mutual friends of the viewer and `$otherUser`, counted from the user's own row.
