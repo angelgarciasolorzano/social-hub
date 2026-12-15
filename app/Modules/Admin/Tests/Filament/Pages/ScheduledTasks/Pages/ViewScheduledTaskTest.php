@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Services\DashboardBackupSummaryCache;
+use App\Modules\Admin\Services\MonitoringTargetSettings;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Artisan;
@@ -207,4 +210,38 @@ it('says a job keeps no output', function (): void {
 
     Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask()->id])
         ->assertDontSeeText('This task does not keep its output.');
+});
+
+it('silences one task and changes its severity, still showing it is late, without touching the others', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $monitoredScheduledTask = viewScheduledTaskPageTask(['name' => 'database-backup', 'type' => 'job']);
+    $otherTask = viewScheduledTaskPageTask(['name' => 'backup:monitor']);
+
+    $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) $monitoredScheduledTask->id])
+        ->assertSeeText(['Critical', 'Default']);
+    $testable->__call('callAction', ['silenceNotices', ['until' => '2026-12-11 12:00:00', 'reason' => 'Storage migration']]);
+    $testable->__call('callAction', ['changeSeverity', ['severity' => 'warning']]);
+
+    $testable
+        ->assertSeeText(['Late', 'Silenced until Dec 11, 2026 12:00 UTC', 'Storage migration', 'Warning'])
+        ->assertDontSeeText('Critical');
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) $otherTask->id])
+        ->assertDontSeeText('Silenced until')
+        ->__call('assertActionVisible', ['silenceNotices']);
+
+    expect(resolve(MonitoringTargetSettings::class)->isSilenced(MonitoringTargetType::ScheduledTask, 'database-backup'))->toBeTrue()
+        ->and(resolve(MonitoringTargetSettings::class)->isSilenced(MonitoringTargetType::ScheduledTask, 'backup:monitor'))->toBeFalse();
+});
+
+it('shows a reader the silence of the task without actions', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    MonitoringFactories::target()->forTarget(MonitoringTargetType::ScheduledTask, 'activity-log:purge')->silenced()->createOne();
+
+    $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask()->id])
+        ->assertSeeText(['Silenced until', 'Planned maintenance']);
+
+    foreach (['silenceNotices', 'unsilenceNotices', 'changeSeverity'] as $action) {
+        $testable->__call('assertActionHidden', [$action]);
+    }
 });
