@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Enums\MonitoringIncidentKind;
+use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\User\Enums\PreferredLocale;
@@ -33,17 +35,18 @@ it('ranks a critical severity above a warning, and both above none', function ()
         ->and(MonitoringSeverity::Warning->isHigherThan(null))->toBeTrue();
 });
 
-it('names the severities and the target types in the current language', function (PreferredLocale $preferredLocale): void {
+it('names every case in the current language', function (PreferredLocale $preferredLocale): void {
     app()->setLocale($preferredLocale->value);
 
-    foreach (MonitoringSeverity::cases() as $monitoringSeverity) {
-        expect($monitoringSeverity->label())
-            ->toBe(translatedTextIn($preferredLocale, 'admin/monitoring.incidents.severities.'.$monitoringSeverity->value));
-    }
-
-    foreach (MonitoringTargetType::cases() as $monitoringTargetType) {
-        expect($monitoringTargetType->label())
-            ->toBe(translatedTextIn($preferredLocale, 'admin/monitoring.incidents.target_types.'.$monitoringTargetType->value));
+    foreach ([
+        'severities' => MonitoringSeverity::cases(),
+        'target_types' => MonitoringTargetType::cases(),
+        'statuses' => MonitoringIncidentStatus::cases(),
+        'kinds' => MonitoringIncidentKind::cases(),
+    ] as $group => $cases) {
+        foreach ($cases as $case) {
+            expect($case->label())->toBe(translatedTextIn($preferredLocale, "admin/monitoring.incidents.{$group}.{$case->value}"));
+        }
     }
 })->with([PreferredLocale::ENGLISH, PreferredLocale::SPANISH]);
 
