@@ -9,6 +9,7 @@ use App\Modules\Admin\Checks\ScheduledTasksCheck;
 use App\Modules\Admin\Console\Commands\AdminBootstrapCommand;
 use App\Modules\Admin\Console\Commands\AdminRolePermissionsCommand;
 use App\Modules\Admin\Console\Commands\AdminUserRoleCommand;
+use App\Modules\Admin\Console\Commands\DetectMonitoringAnomaliesCommand;
 use App\Modules\Admin\Console\Commands\SummarizeHealthChecksCommand;
 use App\Modules\Admin\Console\Commands\SyncMonitoringIncidentsCommand;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
@@ -102,6 +103,7 @@ class AdminServiceProvider extends ServiceProvider
                 AdminBootstrapCommand::class,
                 AdminRolePermissionsCommand::class,
                 AdminUserRoleCommand::class,
+                DetectMonitoringAnomaliesCommand::class,
                 SummarizeHealthChecksCommand::class,
                 SyncMonitoringIncidentsCommand::class,
             ]);
@@ -225,7 +227,8 @@ class AdminServiceProvider extends ServiceProvider
     /**
      * Run the health checks every minute, after their heartbeats so the schedule check reads this
      * minute's heartbeat, and sync the incidents right after them so they see this minute's results. Also
-     * snapshot Horizon's metrics, summarize yesterday's health checks, prune the monitoring history, the old
+     * snapshot Horizon's metrics, look for anomalies every hour (reading the growth of the tables every minute would
+     * be expensive), summarize yesterday's health checks, prune the monitoring history, the old
      * incidents and the failed queue jobs older than `FAILED_JOBS_RETENTION_HOURS`. The summary runs before the prune, so the day it reads is still whole in the 7 days of history, and
      * its rows are pruned with the rest after `HealthCheckDailySummary::RETENTION_DAYS`. The every-minute commands
      * are left out of the schedule monitor's log; the others keep their output in it, which the run history of the
@@ -252,6 +255,11 @@ class AdminServiceProvider extends ServiceProvider
 
         Schedule::command(SnapshotCommand::class)
             ->everyFiveMinutes()
+            ->storeOutputInDb();
+
+        Schedule::command(DetectMonitoringAnomaliesCommand::class)
+            ->hourlyAt(10)
+            ->withoutOverlapping()
             ->storeOutputInDb();
 
         Schedule::command(SummarizeHealthChecksCommand::class)
