@@ -9,6 +9,7 @@ use App\Modules\Admin\Enums\MonitoringIncidentKind;
 use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
+use App\Modules\Admin\Policies\MonitoringIncidentPolicy;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
@@ -16,6 +17,7 @@ use Carbon\CarbonInterval;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -59,6 +61,7 @@ use Override;
  * @mixin IdeHelperMonitoringIncident
  */
 #[UseFactory(MonitoringIncidentFactory::class)]
+#[UsePolicy(MonitoringIncidentPolicy::class)]
 #[Fillable([
     'target_type',
     'target_key',
