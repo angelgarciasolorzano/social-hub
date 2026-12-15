@@ -2,28 +2,20 @@
 
 declare(strict_types=1);
 
-use App\Modules\Admin\Database\Factories\MonitoringTargetFactory;
 use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Models\MonitoringTarget;
+use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
-
-function monitoringTargetFactory(): MonitoringTargetFactory
-{
-    /** @var MonitoringTargetFactory $monitoringTargetFactory */
-    $monitoringTargetFactory = MonitoringTarget::factory();
-
-    return $monitoringTargetFactory;
-}
 
 beforeEach(function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-12-16 12:00:00'));
 });
 
 it('stores the severity and the silence of a scheduled task', function (): void {
-    monitoringTargetFactory()
+    MonitoringFactories::target()
         ->forTarget(MonitoringTargetType::ScheduledTask, 'database-backup')
         ->silenced(CarbonImmutable::parse('2026-12-17 08:00:00'))
         ->createOne(['severity' => MonitoringSeverity::Critical]);
@@ -38,7 +30,7 @@ it('stores the severity and the silence of a scheduled task', function (): void 
 });
 
 it('is silenced only while its date is in the future', function (?string $silencedUntil, bool $isSilenced): void {
-    $monitoringTarget = monitoringTargetFactory()->makeOne([
+    $monitoringTarget = MonitoringFactories::target()->makeOne([
         'silenced_until' => $silencedUntil === null ? null : CarbonImmutable::parse($silencedUntil),
     ]);
 
@@ -52,16 +44,16 @@ it('is silenced only while its date is in the future', function (?string $silenc
 ]);
 
 it('keeps one row per health check or scheduled task', function (): void {
-    monitoringTargetFactory()->forTarget(MonitoringTargetType::HealthCheck, 'Redis')->createOne();
-    monitoringTargetFactory()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->createOne();
-    monitoringTargetFactory()->forTarget(MonitoringTargetType::ScheduledTask, 'Redis')->createOne();
+    MonitoringFactories::target()->forTarget(MonitoringTargetType::HealthCheck, 'Redis')->createOne();
+    MonitoringFactories::target()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->createOne();
+    MonitoringFactories::target()->forTarget(MonitoringTargetType::ScheduledTask, 'Redis')->createOne();
 
-    expect(fn (): MonitoringTarget => monitoringTargetFactory()->forTarget(MonitoringTargetType::HealthCheck, 'Redis')->createOne())
+    expect(fn (): MonitoringTarget => MonitoringFactories::target()->forTarget(MonitoringTargetType::HealthCheck, 'Redis')->createOne())
         ->toThrow(UniqueConstraintViolationException::class);
 });
 
 it('stays silenced when the account that silenced it is deleted', function (): void {
-    $monitoringTarget = monitoringTargetFactory()->silenced()->createOne();
+    $monitoringTarget = MonitoringFactories::target()->silenced()->createOne();
 
     User::query()->findOrFail($monitoringTarget->silenced_by_user_id)->forceDelete();
     $monitoringTarget->refresh();

@@ -15,10 +15,12 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Override;
 
 /**
@@ -50,6 +52,7 @@ use Override;
  * @property CarbonImmutable|null $updated_at
  * @property-read User|null $acknowledgedBy
  * @property-read User|null $resolvedBy
+ * @property-read Collection<int, MonitoringIncidentEvent> $events
  *
  * @mixin IdeHelperMonitoringIncident
  */
@@ -133,6 +136,16 @@ class MonitoringIncident extends Model
     public function resolvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'resolved_by_user_id');
+    }
+
+    /**
+     * Get the entries of its timeline, oldest first.
+     *
+     * @return HasMany<MonitoringIncidentEvent, $this>
+     */
+    public function events(): HasMany
+    {
+        return $this->hasMany(MonitoringIncidentEvent::class)->orderBy('id');
     }
 
     /**
