@@ -7,7 +7,7 @@ use App\Modules\Admin\Database\Seeders\AdminAuthorizationSeeder;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Models\Role;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Artisan;

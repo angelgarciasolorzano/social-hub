@@ -8,8 +8,8 @@ use App\Modules\Admin\Database\Seeders\AdminCustomRoleSeeder;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Models\Role;
-use App\User\Database\Seeders\UserSeeder;
-use App\User\Models\User;
+use App\Modules\User\Database\Seeders\UserSeeder;
+use App\Modules\User\Models\User;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 

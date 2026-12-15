@@ -6,7 +6,7 @@ namespace App\Modules\Admin\Policies;
 
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Models\Role;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 /**
  * Admin roles in the panel. Administrators with the roles permissions list and open them; the roles

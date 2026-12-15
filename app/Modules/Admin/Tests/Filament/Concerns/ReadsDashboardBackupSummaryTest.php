@@ -9,7 +9,7 @@ use App\Modules\Admin\Filament\Concerns\ReadsDashboardBackupSummary;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Services\DashboardBackupSummaryCache;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;

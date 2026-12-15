@@ -8,7 +8,7 @@ use App\Modules\ActivityLog\Enums\Events\ActivityLogAdminEvent;
 use App\Modules\ActivityLog\Services\ActivityLogger;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Models\FailedJob;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Artisan;
