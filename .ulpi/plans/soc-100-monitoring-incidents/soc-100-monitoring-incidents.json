@@ -470,7 +470,7 @@
    "acceptanceCriteria": [
     "Diez pasadas seguidas con el mismo fallo dejan un solo incidente, con su inicio original.",
     "De advertencia a fallo, el incidente sube a la gravedad del objetivo y agrega `escalated`; al recuperarse queda resuelto con su duración.",
-    "Borde: uno resuelto a mano no se abre otra vez mientras siga el fallo; tras recuperarse, un fallo nuevo abre otro.",
+    "Borde: uno resuelto a mano no se abre otra vez mientras siga el fallo, salvo que suba de gravedad; tras recuperarse, un fallo nuevo abre otro.",
     "Borde: `unknown` no abre ni cierra, y dos procesos a la vez no crean dos incidentes del mismo objetivo."
    ],
    "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Services/MonitoringIncidentTrackerTest.php",

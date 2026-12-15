@@ -28,7 +28,7 @@ use Override;
  *
  * `resolved_at` is when it stopped being open, on its own or by an administrator; `recovered_at` is when the problem
  * went away. They differ when someone resolves an incident whose target still fails: it keeps its `active_key`, so
- * the same problem opens no other incident until it recovers. `subject` is the table of a growth anomaly.
+ * the same problem opens no other incident until it recovers; if it gets worse before, this one opens again. `subject` is the table of a growth anomaly.
  * `notified_severity` and `resolution_notified_at` are what was already announced.
  *
  * @property int $id

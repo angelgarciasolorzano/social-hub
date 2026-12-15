@@ -50,7 +50,7 @@ final readonly class MonitoringIncidentManager
 
     /**
      * Resolve an incident nobody resolved yet. Returns whether it changed. It keeps its `active_key`, so the same
-     * problem opens no other incident until its target recovers.
+     * problem opens no other incident until its target recovers; if it gets worse before, this one opens again.
      *
      * @throws AuthorizationException when the administrator may not run checks
      */
