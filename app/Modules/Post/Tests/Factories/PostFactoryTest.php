@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Post\Database\Factories\PostFactory;
 use App\Modules\Post\Models\Post;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Storage;
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Notification\Enums\NotificationType;
 use App\Modules\Notification\Props\NotificationProps;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Filament\Notifications\DatabaseNotification as FilamentDatabaseNotification;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;

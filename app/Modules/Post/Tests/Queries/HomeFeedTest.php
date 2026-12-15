@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\User\Enums\PreferredLocale;
-use App\User\Models\User;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Modules\User\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;

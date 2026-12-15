@@ -6,7 +6,7 @@ namespace App\Modules\Post\Policies;
 
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Post\Models\Post;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 /**
  * Posts are read-only in the Admin panel: administrators with the posts permissions can

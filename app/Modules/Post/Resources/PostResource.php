@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Post\Resources;
 
 use App\Modules\Post\Models\Post;
-use App\User\Enums\UserImageType;
-use App\User\Models\User;
+use App\Modules\User\Enums\UserImageType;
+use App\Modules\User\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Override;

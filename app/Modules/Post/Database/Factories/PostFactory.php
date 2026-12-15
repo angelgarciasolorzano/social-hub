@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Post\Database\Factories;
 
 use App\Modules\Post\Models\Post;
+use App\Modules\User\Database\Factories\UserFactory;
+use App\Modules\User\Models\User;
 use App\Support\Seeding\WeightedRandom;
-use App\User\Database\Factories\UserFactory;
-use App\User\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Override;
 

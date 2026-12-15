@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Modules\Notification\Enums\NotificationType;
 use App\Modules\Notification\Notifications\LikeNotification;
 use App\Modules\Notification\Services\LikeNotificationGroupService;
-use App\User\Enums\PreferredLocale;
-use App\User\Models\User;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Modules\User\Models\User;
 use Illuminate\Support\Facades\Lang;
 
 it('groups distinct actors into one unread notification for each destination', function (): void {
