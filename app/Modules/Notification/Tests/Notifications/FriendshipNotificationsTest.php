@@ -7,8 +7,8 @@ use App\Modules\Notification\Enums\NotificationType;
 use App\Modules\Notification\Notifications\FriendRequestAcceptedNotification;
 use App\Modules\Notification\Notifications\FriendRequestReceivedNotification;
 use App\Modules\Notification\Resources\NotificationResource;
-use App\User\Enums\AccountStatus;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\AccountStatus;
+use App\Modules\User\Enums\PreferredLocale;
 use Illuminate\Support\Facades\Notification;
 
 it('queues both friendship notifications through database and broadcast after the commit', function (): void {

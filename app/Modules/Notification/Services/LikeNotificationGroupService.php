@@ -9,7 +9,7 @@ use App\Modules\Comment\Models\Comment;
 use App\Modules\Notification\Enums\NotificationType;
 use App\Modules\Notification\Notifications\LikeNotification;
 use App\Modules\Post\Models\Post;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

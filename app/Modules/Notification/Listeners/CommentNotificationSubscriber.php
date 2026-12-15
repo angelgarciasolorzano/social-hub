@@ -10,7 +10,7 @@ use App\Modules\Comment\Models\Comment;
 use App\Modules\Notification\Notifications\CommentedOnPostNotification;
 use App\Modules\Notification\Notifications\RepliedToCommentNotification;
 use App\Modules\Post\Models\Post;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 final readonly class CommentNotificationSubscriber
 {

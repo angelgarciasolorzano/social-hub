@@ -6,7 +6,7 @@ namespace App\Modules\Notification\Listeners;
 
 use App\Modules\Like\Events\LikeToggled;
 use App\Modules\Notification\Services\LikeNotificationGroupService;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 final readonly class LikeNotificationSubscriber
 {

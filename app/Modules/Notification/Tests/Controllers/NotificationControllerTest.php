@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Notification\Enums\NotificationType;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Notifications\DatabaseNotification as FilamentDatabaseNotification;
 use Illuminate\Notifications\DatabaseNotification;
