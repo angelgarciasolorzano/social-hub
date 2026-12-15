@@ -5,10 +5,10 @@ declare(strict_types=1);
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueWorkloadTable;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\FilamentTableRecords;
+use App\Modules\Admin\Tests\Support\HorizonRepositories;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Exceptions;
-use Laravel\Horizon\Contracts\MasterSupervisorRepository;
-use Laravel\Horizon\Contracts\MetricsRepository;
-use Laravel\Horizon\Contracts\WorkloadRepository;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -20,9 +20,9 @@ use Tests\TestCase;
  */
 function queueWorkloadHorizon(array $workload): void
 {
-    test()->mock(MasterSupervisorRepository::class, fn (MockInterface $mock) => $mock->allows('all')->andReturn([(object) ['status' => 'running']]));
-    test()->mock(WorkloadRepository::class, fn (MockInterface $mock) => $mock->allows('get')->andReturn($workload));
-    test()->mock(MetricsRepository::class, fn (MockInterface $mock) => $mock->allows('jobsProcessedPerMinute')->andReturn(0.0));
+    HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andReturn([(object) ['status' => 'running']]));
+    HorizonRepositories::fakeWorkload(fn (MockInterface $mock) => $mock->allows('get')->andReturn($workload));
+    HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('jobsProcessedPerMinute')->andReturn(0.0));
 }
 
 beforeEach(function (): void {
@@ -43,7 +43,23 @@ it('shows one row per queue with its pending jobs, wait, processes and limit', f
     $testable = Livewire::test(QueueWorkloadTable::class)
         ->assertSeeText(['Queues', 'default', '12', '1 min 30 s', '1 min', 'silent', '5 s', 'No limit']);
 
-    expect(array_keys($testable->instance()->getTableRecords()->all()))->toBe(['default', 'silent']);
+    $records = FilamentTableRecords::table($testable)->getTableRecords();
+
+    throw_unless($records instanceof Collection, LogicException::class, 'The queues must not be paginated.');
+
+    expect($records->keys()->all())->toBe(['queue-0', 'queue-1']);
+});
+
+it('keeps two rows for queues of the same name on different connections', function (): void {
+    queueWorkloadHorizon([
+        ['name' => 'default', 'length' => 3, 'wait' => 10, 'processes' => 1],
+        ['name' => 'default', 'length' => 7, 'wait' => 20, 'processes' => 2],
+    ]);
+
+    $testable = Livewire::test(QueueWorkloadTable::class)
+        ->assertSeeText(['10 s', '20 s']);
+
+    expect(FilamentTableRecords::table($testable)->getTableRecords())->toHaveCount(2);
 });
 
 it('shows the empty state without queues', function (): void {
@@ -55,7 +71,7 @@ it('shows the empty state without queues', function (): void {
 
 it('says Horizon is not available when Redis does not answer', function (): void {
     Exceptions::fake();
-    test()->mock(MasterSupervisorRepository::class, fn (MockInterface $mock) => $mock->allows('all')->andThrow(new RedisException('Connection refused')));
+    HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andThrow(new RedisException('Connection refused')));
 
     Livewire::test(QueueWorkloadTable::class)
         ->assertSeeText(['Horizon is not available', 'The failed jobs are still up to date.']);

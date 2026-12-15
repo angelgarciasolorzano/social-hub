@@ -59,11 +59,10 @@ class ForgetFailedJobAction
             ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.queue.forget.confirm'))
             ->deselectRecordsAfterCompletion()
             ->action(static function (Collection $records): void {
-                self::handle($records
+                self::handle(array_values($records
                     ->filter(static fn (mixed $record): bool => $record instanceof FailedJob)
                     ->map(static fn (FailedJob $failedJob): string => $failedJob->uuid)
-                    ->values()
-                    ->all());
+                    ->all()));
             });
     }
 

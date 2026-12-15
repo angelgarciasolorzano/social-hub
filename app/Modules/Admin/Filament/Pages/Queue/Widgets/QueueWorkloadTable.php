@@ -52,7 +52,7 @@ class QueueWorkloadTable extends TableWidget
                 Heroicon::OutlinedQueueList,
             ))
             ->description(TranslatedText::of('admin/monitoring.queue.workload.description'))
-            ->records(fn (): array => array_column($this->queueMetrics()->queues, null, 'name'))
+            ->records(fn (): array => $this->workloadRecords())
             ->columns([
                 TextColumn::make('name')
                     ->label(TranslatedText::of('admin/monitoring.queue.workload.columns.name'))
@@ -82,6 +82,23 @@ class QueueWorkloadTable extends TableWidget
             ->emptyStateDescription(fn (): string => TranslatedText::of($this->queueMetrics()->available
                 ? 'admin/monitoring.queue.workload.empty_description'
                 : 'admin/monitoring.queue.unavailable.description'));
+    }
+
+    /**
+     * Horizon's queues keyed by their position, not by their name: Horizon's workload names a queue without its
+     * connection, so two connections with a queue of the same name are two rows.
+     *
+     * @return array<string, array{name: string, pending: int, waitSeconds: int, processes: int, waitLimitSeconds: int|null, exceedsWaitLimit: bool}>
+     */
+    private function workloadRecords(): array
+    {
+        $records = [];
+
+        foreach ($this->queueMetrics()->queues as $position => $queue) {
+            $records['queue-'.$position] = $queue;
+        }
+
+        return $records;
     }
 
     /**

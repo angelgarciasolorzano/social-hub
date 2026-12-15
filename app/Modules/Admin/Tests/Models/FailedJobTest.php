@@ -28,7 +28,7 @@ it('only keeps the jobs that failed since the given moment', function (): void {
     $failedJobUuids = FailedJob::query()->failedSince(CarbonImmutable::now()->subDay())->pluck('uuid')->all();
 
     expect($failedJobUuids)->toBe([$recentFailedJob->uuid])
-        ->and($recentFailedJob->failed_at)->toBeInstanceOf(CarbonImmutable::class);
+        ->and($recentFailedJob->failed_at->toDateTimeString())->toBe(CarbonImmutable::now()->subHours(3)->toDateTimeString());
 });
 
 it('has no job name when the payload does not say', function (string $payload): void {
@@ -36,8 +36,7 @@ it('has no job name when the payload does not say', function (string $payload): 
     $failedJobFactory = FailedJob::factory();
     $failedJob = $failedJobFactory->createOne(['payload' => $payload]);
 
-    expect($failedJob->jobName())->toBeNull()
-        ->and($failedJob->decodedPayload())->toBeArray();
+    expect($failedJob->jobName())->toBeNull();
 })->with([
     'not JSON' => ['{not json'],
     'not an object' => ['"a string"'],

@@ -9,6 +9,7 @@ use App\Modules\Admin\Filament\Pages\Queue\QueueMonitor;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Models\FailedJob;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\FakeQueue;
 use Carbon\CarbonImmutable;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -108,34 +109,34 @@ it('goes back to the queue after retrying the job', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
     $failedJob = failedJobWithSecrets();
 
-    Livewire::test(ViewFailedJob::class, ['job' => $failedJob->uuid])
-        ->callAction('retryFailedJob')
-        ->assertRedirect(QueueMonitor::getUrl());
+    $testable = Livewire::test(ViewFailedJob::class, ['job' => $failedJob->uuid]);
+    $testable->__call('callAction', ['retryFailedJob']);
+    $testable->assertRedirect(QueueMonitor::getUrl());
 
     Notification::assertNotified('1 job was retried.');
 
     expect(FailedJob::query()->count())->toBe(0)
-        ->and(Queue::rawPushes())->toHaveCount(1);
+        ->and(FakeQueue::rawPushedQueues())->toHaveCount(1);
 });
 
 it('goes back to the queue after discarding the job', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
     $failedJob = failedJobWithSecrets();
 
-    Livewire::test(ViewFailedJob::class, ['job' => $failedJob->uuid])
-        ->callAction('forgetFailedJob')
-        ->assertRedirect(QueueMonitor::getUrl());
+    $testable = Livewire::test(ViewFailedJob::class, ['job' => $failedJob->uuid]);
+    $testable->__call('callAction', ['forgetFailedJob']);
+    $testable->assertRedirect(QueueMonitor::getUrl());
 
     expect(FailedJob::query()->count())->toBe(0)
-        ->and(Queue::rawPushes())->toBeEmpty();
+        ->and(FakeQueue::rawPushedQueues())->toBeEmpty();
 });
 
 it('hides retry and discard from a monitoring reader', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
 
-    Livewire::test(ViewFailedJob::class, ['job' => failedJobWithSecrets()->uuid])
-        ->assertActionHidden('retryFailedJob')
-        ->assertActionHidden('forgetFailedJob');
+    $testable = Livewire::test(ViewFailedJob::class, ['job' => failedJobWithSecrets()->uuid]);
+    $testable->__call('assertActionHidden', ['retryFailedJob']);
+    $testable->__call('assertActionHidden', ['forgetFailedJob']);
 });
 
 it('refuses to point the page at another job from the browser', function (): void {

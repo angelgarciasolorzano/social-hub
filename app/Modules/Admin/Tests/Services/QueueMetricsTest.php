@@ -6,11 +6,9 @@ use App\Modules\Admin\Data\QueueMetricsData;
 use App\Modules\Admin\Database\Factories\FailedJobFactory;
 use App\Modules\Admin\Models\FailedJob;
 use App\Modules\Admin\Services\QueueMetrics;
+use App\Modules\Admin\Tests\Support\HorizonRepositories;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Exceptions;
-use Laravel\Horizon\Contracts\MasterSupervisorRepository;
-use Laravel\Horizon\Contracts\MetricsRepository;
-use Laravel\Horizon\Contracts\WorkloadRepository;
 use Mockery\MockInterface;
 
 /**
@@ -21,9 +19,9 @@ use Mockery\MockInterface;
  */
 function fakeHorizon(array $masterSupervisors, array $workload, float $jobsPerMinute = 0): void
 {
-    test()->mock(MasterSupervisorRepository::class, fn (MockInterface $mock) => $mock->allows('all')->andReturn($masterSupervisors));
-    test()->mock(WorkloadRepository::class, fn (MockInterface $mock) => $mock->allows('get')->andReturn($workload));
-    test()->mock(MetricsRepository::class, fn (MockInterface $mock) => $mock->allows('jobsProcessedPerMinute')->andReturn($jobsPerMinute));
+    HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andReturn($masterSupervisors));
+    HorizonRepositories::fakeWorkload(fn (MockInterface $mock) => $mock->allows('get')->andReturn($workload));
+    HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('jobsProcessedPerMinute')->andReturn($jobsPerMinute));
 }
 
 it('reads the status, the pending jobs and the queue that waits longer than its limit', function (): void {
@@ -57,12 +55,22 @@ it('uses 60 seconds for a queue without a limit and none for a limit of 0', func
 
     $queues = resolve(QueueMetrics::class)->current()->queues;
 
-    expect($queues[0])->waitLimitSeconds->toBe(60)->exceedsWaitLimit->toBeTrue()
-        ->and($queues[1])->waitLimitSeconds->toBeNull()->exceedsWaitLimit->toBeFalse();
+    expect($queues[0])->toMatchArray(['waitLimitSeconds' => 60, 'exceedsWaitLimit' => true])
+        ->and($queues[1])->toMatchArray(['waitLimitSeconds' => null, 'exceedsWaitLimit' => false]);
+});
+
+it('applies the strictest limit when several connections set one for a queue of the same name', function (): void {
+    config(['horizon.waits' => ['redis:default' => 300, 'redis-long:default' => 120, 'redis-other:default' => 0]]);
+    fakeHorizon([(object) ['status' => 'running']], [
+        ['name' => 'default', 'length' => 1, 'wait' => 150, 'processes' => 1],
+    ]);
+
+    expect(resolve(QueueMetrics::class)->current()->queues[0])
+        ->toMatchArray(['waitLimitSeconds' => 120, 'exceedsWaitLimit' => true]);
 });
 
 it('is paused when every master supervisor is paused and inactive without any', function (array $masterSupervisors, string $status): void {
-    fakeHorizon($masterSupervisors, []);
+    fakeHorizon(array_values(array_filter($masterSupervisors, is_object(...))), []);
 
     $queueMetricsData = resolve(QueueMetrics::class)->current();
 
@@ -87,7 +95,7 @@ it('only counts the jobs that failed in the last day', function (): void {
 
 it('still counts the failed jobs when Redis does not answer', function (): void {
     Exceptions::fake();
-    test()->mock(MasterSupervisorRepository::class, fn (MockInterface $mock) => $mock->allows('all')->andThrow(new RedisException('Connection refused')));
+    HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andThrow(new RedisException('Connection refused')));
     /** @var FailedJobFactory $failedJobFactory */
     $failedJobFactory = FailedJob::factory();
     $failedJobFactory->createOne();
@@ -104,7 +112,7 @@ it('still counts the failed jobs when Redis does not answer', function (): void 
 });
 
 it('adds up the snapshots of every queue into jobs per minute', function (): void {
-    test()->mock(MetricsRepository::class, function (MockInterface $mock): void {
+    HorizonRepositories::fakeMetrics(function (MockInterface $mock): void {
         $mock->allows('measuredQueues')->andReturn(['default', 'backups']);
         $mock->allows('snapshotsForQueue')->with('default')->andReturn([
             (object) ['throughput' => 50, 'time' => 1765702800],
@@ -127,7 +135,7 @@ it('adds up the snapshots of every queue into jobs per minute', function (): voi
 
 it('has no throughput series when Redis does not answer', function (): void {
     Exceptions::fake();
-    test()->mock(MetricsRepository::class, fn (MockInterface $mock) => $mock->allows('measuredQueues')->andThrow(new RedisException('Connection refused')));
+    HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('measuredQueues')->andThrow(new RedisException('Connection refused')));
 
     expect(resolve(QueueMetrics::class)->throughputSeries())
         ->toBeEmpty();

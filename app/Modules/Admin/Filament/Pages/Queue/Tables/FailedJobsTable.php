@@ -24,11 +24,6 @@ use Illuminate\Support\Str;
  */
 class FailedJobsTable
 {
-    /**
-     * The JSON path of the job's name in the payload.
-     */
-    private const string JOB_NAME_PATH = 'payload->displayName';
-
     private const int EXCEPTION_LIMIT = 120;
 
     /**
@@ -61,7 +56,7 @@ class FailedJobsTable
                     ->icon(Heroicon::OutlinedCube)
                     ->iconColor('gray')
                     ->weight('medium')
-                    ->searchable(query: static fn (Builder $query, string $search): Builder => $query->where(self::JOB_NAME_PATH, 'like', '%'.$search.'%')),
+                    ->searchable(query: static fn (Builder $query, string $search): Builder => self::searchJobName($query, $search)),
                 TextColumn::make('queue')
                     ->label(TranslatedText::of('admin/monitoring.queue.failed_jobs.columns.queue'))
                     ->badge()
@@ -90,9 +85,7 @@ class FailedJobsTable
                 SelectFilter::make('job')
                     ->label(TranslatedText::of('admin/monitoring.queue.failed_jobs.filters.job'))
                     ->options(static fn (): array => self::jobOptions())
-                    ->query(static fn (Builder $query, array $data): Builder => \is_string($data['value'] ?? null) && $data['value'] !== ''
-                        ? $query->where(self::JOB_NAME_PATH, $data['value'])
-                        : $query),
+                    ->query(static fn (Builder $query, array $data): Builder => self::filterByJob($query, $data['value'] ?? null)),
                 SelectFilter::make('period')
                     ->label(TranslatedText::of('admin/monitoring.queue.failed_jobs.filters.period'))
                     ->options(array_combine(
@@ -102,11 +95,7 @@ class FailedJobsTable
                             array_keys(self::PERIOD_HOURS),
                         ),
                     ))
-                    ->query(static function (Builder $query, array $data): Builder {
-                        $hours = self::PERIOD_HOURS[\is_string($data['value'] ?? null) ? $data['value'] : 'all'] ?? null;
-
-                        return $hours === null ? $query : $query->where('failed_at', '>=', CarbonImmutable::now()->subHours($hours));
-                    }),
+                    ->query(static fn (Builder $query, array $data): Builder => self::filterByPeriod($query, $data['value'] ?? null)),
             ])
             ->recordActions([
                 RetryFailedJobAction::make(),
@@ -163,16 +152,41 @@ class FailedJobsTable
      */
     private static function jobOptions(): array
     {
-        $jobNames = FailedJob::query()
-            ->select(self::JOB_NAME_PATH.' as job_name')
-            ->distinct()
-            ->toBase()
-            ->pluck('job_name')
-            ->filter(static fn (mixed $jobName): bool => \is_string($jobName) && $jobName !== '')
-            ->sort()
-            ->values()
-            ->all();
+        $jobNames = FailedJob::failedJobNames();
 
         return array_combine($jobNames, array_map(class_basename(...), $jobNames));
+    }
+
+    /**
+     * @param  Builder<FailedJob>  $query
+     * @return Builder<FailedJob>
+     */
+    private static function searchJobName(Builder $query, string $search): Builder
+    {
+        return $query->jobNameContains($search);
+    }
+
+    /**
+     * Keep the jobs of the selected class; every job when none is selected.
+     *
+     * @param  Builder<FailedJob>  $query
+     * @return Builder<FailedJob>
+     */
+    private static function filterByJob(Builder $query, mixed $jobName): Builder
+    {
+        return \is_string($jobName) && $jobName !== '' ? $query->namedJob($jobName) : $query;
+    }
+
+    /**
+     * Keep the jobs that failed in the selected period; every job for 'all' or any other value.
+     *
+     * @param  Builder<FailedJob>  $query
+     * @return Builder<FailedJob>
+     */
+    private static function filterByPeriod(Builder $query, mixed $period): Builder
+    {
+        $hours = \is_string($period) ? self::PERIOD_HOURS[$period] ?? null : null;
+
+        return $hours === null ? $query : $query->failedSince(CarbonImmutable::now()->subHours($hours));
     }
 }

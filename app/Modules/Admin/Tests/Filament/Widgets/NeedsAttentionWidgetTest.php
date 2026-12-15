@@ -16,6 +16,7 @@ use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Models\FailedJob;
 use App\Modules\Admin\Services\DashboardBackupSummaryCache;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\HorizonRepositories;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\User\Database\Factories\AccountStatusChangeFactory;
@@ -26,9 +27,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
-use Laravel\Horizon\Contracts\MasterSupervisorRepository;
-use Laravel\Horizon\Contracts\MetricsRepository;
-use Laravel\Horizon\Contracts\WorkloadRepository;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
@@ -128,13 +126,13 @@ function createNeedsAttentionTask(string $name, array $attributes = []): void
  */
 function needsAttentionHorizon(?string $status = 'running', array $waitsByQueue = ['default' => 0]): void
 {
-    test()->mock(MasterSupervisorRepository::class, fn (MockInterface $mock) => $mock->allows('all')->andReturn($status === null ? [] : [(object) ['status' => $status]]));
-    test()->mock(WorkloadRepository::class, fn (MockInterface $mock) => $mock->allows('get')->andReturn(array_map(
+    HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andReturn($status === null ? [] : [(object) ['status' => $status]]));
+    HorizonRepositories::fakeWorkload(fn (MockInterface $mock) => $mock->allows('get')->andReturn(array_map(
         static fn (string $queue, int $wait): array => ['name' => $queue, 'length' => 0, 'wait' => $wait, 'processes' => 1],
         array_keys($waitsByQueue),
         $waitsByQueue,
     )));
-    test()->mock(MetricsRepository::class, fn (MockInterface $mock) => $mock->allows('jobsProcessedPerMinute')->andReturn(0.0));
+    HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('jobsProcessedPerMinute')->andReturn(0.0));
 }
 
 /**
@@ -143,8 +141,11 @@ function needsAttentionHorizon(?string $status = 'running', array $waitsByQueue 
 function storeNeedsAttentionFailedJobs(int $count, int $hoursAgo = 1): void
 {
     /** @var FailedJobFactory $failedJobFactory */
-    $failedJobFactory = FailedJob::factory()->count($count);
-    $failedJobFactory->create(['failed_at' => CarbonImmutable::now()->subHours($hoursAgo)]);
+    $failedJobFactory = FailedJob::factory();
+
+    for ($created = 0; $created < $count; $created++) {
+        $failedJobFactory->createOne(['failed_at' => CarbonImmutable::now()->subHours($hoursAgo)]);
+    }
 }
 
 function storeFreshDashboardBackup(): void
@@ -398,7 +399,7 @@ it('says the queue status could not be loaded and keeps the failed jobs when Red
     $testCase = $this;
     actingAsNeedsAttentionAdministrator($testCase, AdminPermission::AdminMonitoringView);
     Exceptions::fake();
-    test()->mock(MasterSupervisorRepository::class, fn (MockInterface $mock) => $mock->allows('all')->andThrow(new RedisException('Connection refused')));
+    HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andThrow(new RedisException('Connection refused')));
     storeNeedsAttentionFailedJobs(1);
 
     Livewire::test(NeedsAttentionWidget::class)

@@ -5,9 +5,9 @@ declare(strict_types=1);
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueThroughputChart;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\HorizonRepositories;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\Exceptions;
-use Laravel\Horizon\Contracts\MetricsRepository;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -27,6 +27,7 @@ function queueThroughputChartData(): array
 
     throw_unless(is_array($chartData), LogicException::class, 'The chart must return its data.');
 
+    /** @var array<string, mixed> $chartData */
     return $chartData;
 }
 
@@ -40,7 +41,7 @@ beforeEach(function (): void {
 });
 
 it('draws one point per snapshot with its time and jobs per minute', function (): void {
-    test()->mock(MetricsRepository::class, function (MockInterface $mock): void {
+    HorizonRepositories::fakeMetrics(function (MockInterface $mock): void {
         $mock->allows('measuredQueues')->andReturn(['default']);
         $mock->allows('snapshotsForQueue')->with('default')->andReturn([
             (object) ['throughput' => 50, 'time' => 1765702800],
@@ -61,7 +62,7 @@ it('draws one point per snapshot with its time and jobs per minute', function ()
 });
 
 it('shows the empty state without snapshots', function (): void {
-    test()->mock(MetricsRepository::class, fn (MockInterface $mock) => $mock->allows('measuredQueues')->andReturn([]));
+    HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('measuredQueues')->andReturn([]));
 
     expect(queueThroughputChartData())
         ->toBeEmpty();
@@ -71,7 +72,7 @@ it('shows the empty state without snapshots', function (): void {
 
 it('shows the empty state when Redis does not answer', function (): void {
     Exceptions::fake();
-    test()->mock(MetricsRepository::class, fn (MockInterface $mock) => $mock->allows('measuredQueues')->andThrow(new RedisException('Connection refused')));
+    HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('measuredQueues')->andThrow(new RedisException('Connection refused')));
 
     expect(queueThroughputChartData())
         ->toBeEmpty();

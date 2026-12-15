@@ -7,10 +7,8 @@ use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueOverview;
 use App\Modules\Admin\Models\FailedJob;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\HorizonRepositories;
 use Illuminate\Support\Facades\Exceptions;
-use Laravel\Horizon\Contracts\MasterSupervisorRepository;
-use Laravel\Horizon\Contracts\MetricsRepository;
-use Laravel\Horizon\Contracts\WorkloadRepository;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -22,9 +20,9 @@ use Tests\TestCase;
  */
 function queueOverviewHorizon(array $workload, float $jobsPerMinute): void
 {
-    test()->mock(MasterSupervisorRepository::class, fn (MockInterface $mock) => $mock->allows('all')->andReturn([(object) ['status' => 'running']]));
-    test()->mock(WorkloadRepository::class, fn (MockInterface $mock) => $mock->allows('get')->andReturn($workload));
-    test()->mock(MetricsRepository::class, fn (MockInterface $mock) => $mock->allows('jobsProcessedPerMinute')->andReturn($jobsPerMinute));
+    HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andReturn([(object) ['status' => 'running']]));
+    HorizonRepositories::fakeWorkload(fn (MockInterface $mock) => $mock->allows('get')->andReturn($workload));
+    HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('jobsProcessedPerMinute')->andReturn($jobsPerMinute));
 }
 
 /**
@@ -86,7 +84,7 @@ it('keeps the wait and the failures neutral when nothing is wrong', function ():
 it('says Horizon is not available and still counts the failures when Redis does not answer', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
     Exceptions::fake();
-    test()->mock(MasterSupervisorRepository::class, fn (MockInterface $mock) => $mock->allows('all')->andThrow(new RedisException('Connection refused')));
+    HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andThrow(new RedisException('Connection refused')));
     /** @var FailedJobFactory $failedJobFactory */
     $failedJobFactory = FailedJob::factory();
     $failedJobFactory->createOne();

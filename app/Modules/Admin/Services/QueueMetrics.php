@@ -64,10 +64,13 @@ final readonly class QueueMetrics
             );
         }
 
-        $longestWait = array_reduce(
-            $queues,
-            static fn (?array $longest, array $queue): array => $longest === null || $queue['waitSeconds'] > $longest['waitSeconds'] ? $queue : $longest,
-        );
+        $longestWait = null;
+
+        foreach ($queues as $queue) {
+            if ($longestWait === null || $queue['waitSeconds'] > $longestWait['waitSeconds']) {
+                $longestWait = $queue;
+            }
+        }
 
         return new QueueMetricsData(
             available: true,
@@ -94,9 +97,20 @@ final readonly class QueueMetrics
             $throughputByTime = [];
 
             foreach ($this->metricsRepository->measuredQueues() as $queue) {
+                if (! \is_string($queue)) {
+                    continue;
+                }
+
                 foreach ($this->metricsRepository->snapshotsForQueue($queue) as $snapshot) {
-                    $time = (int) ($snapshot->time ?? 0);
-                    $throughputByTime[$time] = ($throughputByTime[$time] ?? 0) + (int) ($snapshot->throughput ?? 0);
+                    $snapshotFields = \is_object($snapshot) ? get_object_vars($snapshot) : [];
+                    $time = $snapshotFields['time'] ?? null;
+                    $throughput = $snapshotFields['throughput'] ?? null;
+
+                    if (! is_numeric($time) || ! is_numeric($throughput)) {
+                        continue;
+                    }
+
+                    $throughputByTime[(int) $time] = ($throughputByTime[(int) $time] ?? 0) + (int) $throughput;
                 }
             }
         } catch (Throwable $throwable) {
@@ -132,7 +146,8 @@ final readonly class QueueMetrics
             return QueueMetricsData::STATUS_INACTIVE;
         }
 
-        return array_all($masterSupervisors, static fn (object $masterSupervisor): bool => ($masterSupervisor->status ?? null) === 'paused')
+        return array_all($masterSupervisors, static fn (mixed $masterSupervisor): bool => \is_object($masterSupervisor)
+            && (get_object_vars($masterSupervisor)['status'] ?? null) === 'paused')
             ? QueueMetricsData::STATUS_PAUSED
             : QueueMetricsData::STATUS_RUNNING;
     }
@@ -147,15 +162,15 @@ final readonly class QueueMetrics
         $queues = [];
 
         foreach ($this->workloadRepository->get() as $workload) {
-            $name = (string) $workload['name'];
-            $waitSeconds = (int) $workload['wait'];
+            $name = $workload['name'];
+            $waitSeconds = $workload['wait'];
             $waitLimitSeconds = $this->waitLimitSeconds($name);
 
             $queues[] = [
                 'name' => $name,
-                'pending' => (int) $workload['length'],
+                'pending' => $workload['length'],
                 'waitSeconds' => $waitSeconds,
-                'processes' => (int) $workload['processes'],
+                'processes' => $workload['processes'],
                 'waitLimitSeconds' => $waitLimitSeconds,
                 'exceedsWaitLimit' => $waitLimitSeconds !== null && $waitSeconds > $waitLimitSeconds,
             ];
@@ -165,16 +180,26 @@ final readonly class QueueMetrics
     }
 
     /**
-     * The queue's wait limit from `horizon.waits`, whose keys are `<connection>:<queue>`; null when it is 0.
+     * The queue's wait limit from `horizon.waits`, whose keys are `<connection>:<queue>`. Horizon's workload names a
+     * queue without its connection, so when several connections set a limit for a queue of that name the strictest
+     * one applies; null when every limit set for it is 0, the default when none is set.
      */
     private function waitLimitSeconds(string $queue): ?int
     {
+        $limits = [];
+
         foreach (config()->array('horizon.waits') as $key => $limit) {
             if (\is_string($key) && str_ends_with($key, ':'.$queue) && is_numeric($limit)) {
-                return (int) $limit === 0 ? null : (int) $limit;
+                $limits[] = (int) $limit;
             }
         }
 
-        return self::DEFAULT_WAIT_LIMIT_SECONDS;
+        if ($limits === []) {
+            return self::DEFAULT_WAIT_LIMIT_SECONDS;
+        }
+
+        $enabledLimits = array_filter($limits, static fn (int $limit): bool => $limit > 0);
+
+        return $enabledLimits === [] ? null : min($enabledLimits);
     }
 }

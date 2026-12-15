@@ -40,6 +40,12 @@ class FailedJob extends Model
     use HasFactory;
 
     /**
+     * The job's class from the payload's `displayName`, in SQL, or null when the payload is not valid JSON: reading a
+     * path from text that is not JSON fails the whole query in MySQL, so the filters and the search check it first.
+     */
+    private const string JOB_NAME_SQL = "CASE WHEN JSON_VALID(payload) THEN JSON_UNQUOTE(JSON_EXTRACT(payload, '$.displayName')) END";
+
+    /**
      * The table Laravel stores the failed jobs in.
      */
     #[Override]
@@ -72,7 +78,9 @@ class FailedJob extends Model
      */
     public function exceptionMessage(): string
     {
-        return trim(strtok($this->exception, "\n") ?: '');
+        $firstLine = strtok($this->exception, "\n");
+
+        return $firstLine === false ? '' : trim($firstLine);
     }
 
     /**
@@ -88,7 +96,62 @@ class FailedJob extends Model
             return [];
         }
 
-        return \is_array($payload) ? $payload : [];
+        if (! \is_array($payload)) {
+            return [];
+        }
+
+        $decodedPayload = [];
+
+        foreach ($payload as $key => $value) {
+            if (\is_string($key)) {
+                $decodedPayload[$key] = $value;
+            }
+        }
+
+        return $decodedPayload;
+    }
+
+    /**
+     * The classes of the jobs that failed, as their payloads name them, sorted. A payload that is not valid JSON is
+     * left out.
+     *
+     * @return list<string>
+     */
+    public static function failedJobNames(): array
+    {
+        $jobNames = [];
+
+        foreach (self::query()->selectRaw(self::JOB_NAME_SQL.' as job_name')->distinct()->toBase()->pluck('job_name') as $jobName) {
+            if (\is_string($jobName) && $jobName !== '') {
+                $jobNames[] = $jobName;
+            }
+        }
+
+        sort($jobNames);
+
+        return $jobNames;
+    }
+
+    /**
+     * Only the jobs whose payload names the given class.
+     *
+     * @param  Builder<static>  $builder
+     */
+    #[Scope]
+    protected function namedJob(Builder $builder, string $jobName): void
+    {
+        $builder->whereRaw(self::JOB_NAME_SQL.' = ?', [$jobName]);
+    }
+
+    /**
+     * Only the jobs whose payload names a class that contains the given text.
+     *
+     * @param  Builder<static>  $builder
+     */
+    #[Scope]
+    protected function jobNameContains(Builder $builder, string $search): void
+    {
+        $builder->whereRaw(self::JOB_NAME_SQL.' like ?', ['%'.addcslashes($search, '%_\\').'%']);
     }
 
     /**

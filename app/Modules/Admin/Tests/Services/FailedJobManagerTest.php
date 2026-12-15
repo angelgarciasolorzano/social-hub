@@ -10,6 +10,7 @@ use App\Modules\Admin\Jobs\RunBackupCleanup;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Models\FailedJob;
 use App\Modules\Admin\Services\FailedJobManager;
+use App\Modules\Admin\Tests\Support\FakeQueue;
 use App\User\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Queue;
@@ -41,6 +42,22 @@ function storedFailedJob(string $jobClass, string $queue): FailedJob
     return $failedJobFactory->forJob($jobClass, $queue)->createOne();
 }
 
+/**
+ * Retry or discard the given failed jobs as the given administrator.
+ *
+ * @param  list<string>  $uuids
+ */
+function handleFailedJobs(string $action, User $user, array $uuids): int
+{
+    $failedJobManager = resolve(FailedJobManager::class);
+
+    return match ($action) {
+        'retry' => $failedJobManager->retry($user, $uuids),
+        'forget' => $failedJobManager->forget($user, $uuids),
+        default => throw new LogicException("Unknown action [{$action}]."),
+    };
+}
+
 it('pushes the retried jobs back onto their queues and audits each one', function (): void {
     $user = failedJobAdministrator(AdminRole::AdminMonitoringOperator);
     $failedJob = storedFailedJob(RunDatabaseBackup::class, 'backups');
@@ -51,7 +68,7 @@ it('pushes the retried jobs back onto their queues and audits each one', functio
 
     expect($retriedCount)->toBe(2)
         ->and(FailedJob::query()->pluck('uuid')->all())->toBe([$untouchedFailure->uuid])
-        ->and(collect(Queue::rawPushes())->pluck('queue')->sort()->values()->all())->toBe(['backups', 'default'])
+        ->and(FakeQueue::rawPushedQueues())->toEqualCanonicalizing(['backups', 'default'])
         ->and(Activity::query()->where('event', ActivityLogAdminEvent::FailedJobRetried->value)->where('causer_id', $user->id)->get()
             ->map(fn (Activity $activity): array => $activity->properties?->all() ?? [])->sortBy('queue')->values()->all())
         ->toEqual([
@@ -70,7 +87,7 @@ it('discards a failed job without running it again', function (): void {
 
     expect($forgottenCount)->toBe(1)
         ->and(FailedJob::query()->count())->toBe(0)
-        ->and(Queue::rawPushes())->toBeEmpty()
+        ->and(FakeQueue::rawPushedQueues())->toBeEmpty()
         ->and($activity)
         ->event->toBe(ActivityLogAdminEvent::FailedJobForgotten->value)
         ->log_name->toBe('admin')
@@ -82,9 +99,9 @@ it('refuses a monitoring reader and changes nothing', function (string $action):
     $user = failedJobAdministrator(AdminRole::AdminMonitoringReader);
     $failedJob = storedFailedJob(RunDatabaseBackup::class, 'backups');
 
-    expect(fn (): int => resolve(FailedJobManager::class)->{$action}($user, [$failedJob->uuid]))->toThrow(AuthorizationException::class)
+    expect(fn (): int => handleFailedJobs($action, $user, [$failedJob->uuid]))->toThrow(AuthorizationException::class)
         ->and(FailedJob::query()->count())->toBe(1)
-        ->and(Queue::rawPushes())->toBeEmpty()
+        ->and(FakeQueue::rawPushedQueues())->toBeEmpty()
         ->and(Activity::query()->count())->toBe(0);
 })->with(['retry', 'forget']);
 
@@ -92,7 +109,7 @@ it('skips a failed job that no longer exists without auditing it', function (str
     $user = failedJobAdministrator(AdminRole::AdminMonitoringOperator);
     $failedJob = storedFailedJob(RunDatabaseBackup::class, 'backups');
 
-    $handledCount = resolve(FailedJobManager::class)->{$action}($user, [$failedJob->uuid, 'b0a1c6b2-6f53-4a8e-9a43-1d2c3b4a5f60', $failedJob->uuid]);
+    $handledCount = handleFailedJobs($action, $user, [$failedJob->uuid, 'b0a1c6b2-6f53-4a8e-9a43-1d2c3b4a5f60', $failedJob->uuid]);
 
     expect($handledCount)->toBe(1)
         ->and(Activity::query()->count())->toBe(1);

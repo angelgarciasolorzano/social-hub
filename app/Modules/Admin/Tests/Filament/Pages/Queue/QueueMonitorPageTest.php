@@ -10,11 +10,10 @@ use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Models\FailedJob;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
+use App\Modules\Admin\Tests\Support\HorizonRepositories;
 use Carbon\CarbonImmutable;
+use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Support\Facades\Exceptions;
-use Laravel\Horizon\Contracts\MasterSupervisorRepository;
-use Laravel\Horizon\Contracts\MetricsRepository;
-use Laravel\Horizon\Contracts\WorkloadRepository;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -37,9 +36,9 @@ beforeEach(function (): void {
     $testCase = $this;
 
     AdminFilamentTestContext::configure($testCase);
-    test()->mock(MasterSupervisorRepository::class, fn (MockInterface $mock) => $mock->allows('all')->andReturn([(object) ['status' => 'running']]));
-    test()->mock(WorkloadRepository::class, fn (MockInterface $mock) => $mock->allows('get')->andReturn([['name' => 'default', 'length' => 4, 'wait' => 12, 'processes' => 2]]));
-    test()->mock(MetricsRepository::class, function (MockInterface $mock): void {
+    HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andReturn([(object) ['status' => 'running']]));
+    HorizonRepositories::fakeWorkload(fn (MockInterface $mock) => $mock->allows('get')->andReturn([['name' => 'default', 'length' => 4, 'wait' => 12, 'processes' => 2]]));
+    HorizonRepositories::fakeMetrics(function (MockInterface $mock): void {
         $mock->allows('jobsProcessedPerMinute')->andReturn(15.0);
         $mock->allows('measuredQueues')->andReturn([]);
     });
@@ -111,12 +110,40 @@ it('offers the queues and the jobs that failed as filter options', function (): 
     queuePageFailedJob(RunDatabaseBackup::class, 'default');
 
     $table = FilamentTableRecords::table(Livewire::test(QueueMonitor::class))->getTable();
+    $queueFilter = $table->getFilter('queue');
+    $jobFilter = $table->getFilter('job');
 
-    expect($table->getFilter('queue')?->getOptions())->toBe(['backups' => 'backups', 'default' => 'default'])
-        ->and($table->getFilter('job')?->getOptions())->toBe([
+    throw_unless($queueFilter instanceof SelectFilter && $jobFilter instanceof SelectFilter, LogicException::class, 'The queue and job filters must be select filters.');
+
+    expect($queueFilter->getOptions())->toBe(['backups' => 'backups', 'default' => 'default'])
+        ->and($jobFilter->getOptions())->toBe([
             RunBackupCleanup::class => 'RunBackupCleanup',
             RunDatabaseBackup::class => 'RunDatabaseBackup',
         ]);
+});
+
+it('keeps the job filter and the search working with a payload that is not JSON', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    $failedJob = queuePageFailedJob(RunDatabaseBackup::class, 'backups');
+    $brokenFailure = queuePageFailedJob(RunDatabaseBackup::class, 'default');
+    $brokenFailure->forceFill(['payload' => '{not json'])->save();
+
+    $testable = Livewire::test(QueueMonitor::class);
+    $jobFilter = FilamentTableRecords::table($testable)->getTable()->getFilter('job');
+
+    throw_unless($jobFilter instanceof SelectFilter, LogicException::class, 'The job filter must be a select filter.');
+
+    expect($jobFilter->getOptions())->toBe([RunDatabaseBackup::class => 'RunDatabaseBackup']);
+
+    $testable->__call('searchTable', ['DatabaseBackup']);
+
+    expect(FilamentTableRecords::shownKeys($testable, FailedJob::class))->toBe([FilamentTableRecords::recordKey($failedJob)]);
+
+    $testable->__call('searchTable', ['']);
+    $testable->__call('filterTable', ['job', RunDatabaseBackup::class]);
+
+    expect(FilamentTableRecords::shownKeys($testable, FailedJob::class))->toBe([FilamentTableRecords::recordKey($failedJob)]);
 });
 
 it('does not search inside the serialized job', function (): void {
@@ -145,9 +172,7 @@ it('offers Horizon only to the administrators its gate lets in', function (strin
 
     $testable = Livewire::test(QueueMonitor::class);
 
-    $visible
-        ? $testable->assertActionVisible('openHorizon')
-        : $testable->assertActionHidden('openHorizon');
+    $testable->__call($visible ? 'assertActionVisible' : 'assertActionHidden', ['openHorizon']);
 })->with([
     'allowed' => ['ops@example.com', true],
     'not allowed' => ['someone@example.com', false],
@@ -168,8 +193,8 @@ it('still lists the failed jobs when Redis does not answer', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
         ->saveAppAuthenticationSecret('filament-test-secret');
     Exceptions::fake();
-    test()->mock(MasterSupervisorRepository::class, fn (MockInterface $mock) => $mock->allows('all')->andThrow(new RedisException('Connection refused')));
-    test()->mock(MetricsRepository::class, fn (MockInterface $mock) => $mock->allows('measuredQueues')->andThrow(new RedisException('Connection refused')));
+    HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andThrow(new RedisException('Connection refused')));
+    HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('measuredQueues')->andThrow(new RedisException('Connection refused')));
 
     queuePageFailedJob(RunDatabaseBackup::class, 'backups');
 

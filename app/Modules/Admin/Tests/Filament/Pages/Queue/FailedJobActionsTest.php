@@ -9,6 +9,7 @@ use App\Modules\Admin\Filament\Pages\Queue\QueueMonitor;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Models\FailedJob;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\FakeQueue;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\Notification;
@@ -27,7 +28,13 @@ function failedBackups(int $count): array
     /** @var FailedJobFactory $failedJobFactory */
     $failedJobFactory = FailedJob::factory();
 
-    return array_values($failedJobFactory->forJob(RunDatabaseBackup::class, 'backups')->count($count)->create()->all());
+    $failedJobs = [];
+
+    for ($created = 0; $created < $count; $created++) {
+        $failedJobs[] = $failedJobFactory->forJob(RunDatabaseBackup::class, 'backups')->createOne();
+    }
+
+    return $failedJobs;
 }
 
 beforeEach(function (): void {
@@ -49,7 +56,7 @@ it('retries a failed job from its row', function (): void {
 
     expect(FilamentTableRecords::shownKeys($testable, FailedJob::class))
         ->toBeEmpty()
-        ->and(Queue::rawPushes())->toHaveCount(1)
+        ->and(FakeQueue::rawPushedQueues())->toHaveCount(1)
         ->and(Activity::query()->where('event', ActivityLogAdminEvent::FailedJobRetried->value)->count())->toBe(1);
 });
 
@@ -64,7 +71,7 @@ it('discards the selected failed jobs at once', function (): void {
     Notification::assertNotified('3 jobs were discarded.');
 
     expect(FailedJob::query()->count())->toBe(0)
-        ->and(Queue::rawPushes())->toBeEmpty()
+        ->and(FakeQueue::rawPushedQueues())->toBeEmpty()
         ->and(Activity::query()->where('event', ActivityLogAdminEvent::FailedJobForgotten->value)->count())->toBe(3);
 });
 
@@ -79,7 +86,7 @@ it('retries the selected failed jobs at once', function (): void {
     Notification::assertNotified('2 jobs were retried.');
 
     expect(FailedJob::query()->count())->toBe(0)
-        ->and(Queue::rawPushes())->toHaveCount(2);
+        ->and(FakeQueue::rawPushedQueues())->toHaveCount(2);
 });
 
 it('says no job was handled when the selected failures no longer exist', function (): void {

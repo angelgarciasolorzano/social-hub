@@ -20,12 +20,10 @@
             @foreach ($details as $detail)
                 <div class="min-w-0">
                     <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ $detail['label'] }}</dt>
-                    <dd
-                        @class([
-                            'mt-1 text-sm break-words text-gray-950 dark:text-white',
-                            'font-mono text-xs' => $detail['monospace'],
-                        ])
-                    >
+                    <dd @class([
+                        'mt-1 text-sm break-words text-gray-950 dark:text-white',
+                        'font-mono text-xs' => $detail['monospace'],
+                    ])>
                         {{ $detail['value'] }}
                     </dd>
                 </div>
@@ -38,8 +36,12 @@
 
         <div class="flex flex-col gap-4">
             <div>
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ __('admin/monitoring.queue.detail.message') }}</p>
-                <p class="text-danger-600 dark:text-danger-400 mt-1 font-mono text-sm break-words">{{ $error['message'] }}</p>
+                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
+                    {{ __('admin/monitoring.queue.detail.message') }}
+                </p>
+                <p class="text-danger-600 dark:text-danger-400 mt-1 font-mono text-sm break-words">
+                    {{ $error['message'] }}
+                </p>
             </div>
 
             <details class="group">
