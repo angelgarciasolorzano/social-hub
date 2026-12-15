@@ -7,8 +7,8 @@ namespace App\Modules\Admin\Filament\Concerns;
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAdminEvent;
 use App\Modules\ActivityLog\Models\ActivityLog;
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use Illuminate\Support\Str;
 
 /**

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Concerns;
 
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Filters\TernaryFilter;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Concerns;
 
-use App\User\Enums\AccountStatus;
+use App\Modules\User\Enums\AccountStatus;
 
 /**
  * Shared badge label, color and filter options for an account status, so the users

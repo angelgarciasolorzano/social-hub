@@ -6,8 +6,8 @@ namespace App\Modules\Admin\Filament\Pages\Backups\Widgets;
 
 use App\Modules\Admin\Data\BackupSummaryData;
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use App\User\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
