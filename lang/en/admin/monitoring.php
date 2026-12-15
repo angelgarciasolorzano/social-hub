@@ -603,7 +603,7 @@ return [
         'resolve' => [
             'action' => 'Resolve',
             'confirmation_heading' => 'Resolve the incident of :target?',
-            'confirmation_description' => 'If the problem is still there, no new incident opens until it recovers and fails again.',
+            'confirmation_description' => 'If the problem is still there, it is not announced again until it recovers and fails again, or gets worse.',
             'confirm' => 'Resolve',
             'done' => 'The incident was resolved.',
             'unchanged' => 'The incident was already resolved.',

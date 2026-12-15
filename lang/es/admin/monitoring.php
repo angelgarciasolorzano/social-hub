@@ -603,7 +603,7 @@ return [
         'resolve' => [
             'action' => 'Resolver',
             'confirmation_heading' => '¿Resolver el incidente de :target?',
-            'confirmation_description' => 'Si el problema sigue, no se abrirá otro incidente hasta que se recupere y vuelva a fallar.',
+            'confirmation_description' => 'Si el problema sigue ahí, no se volverá a avisar hasta que se recupere y falle otra vez, o hasta que empeore.',
             'confirm' => 'Resolver',
             'done' => 'El incidente quedó resuelto.',
             'unchanged' => 'El incidente ya estaba resuelto.',

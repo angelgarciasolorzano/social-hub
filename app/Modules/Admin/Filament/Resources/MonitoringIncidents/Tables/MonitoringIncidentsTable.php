@@ -8,6 +8,8 @@ use App\Modules\Admin\Enums\MonitoringIncidentKind;
 use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Actions\AcknowledgeIncidentAction;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Actions\ResolveIncidentAction;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Models\MonitoringTarget;
 use App\Support\Translation\TranslatedText;
@@ -106,6 +108,10 @@ class MonitoringIncidentsTable
                         ),
                     ))
                     ->query(static fn (Builder $query, array $data): Builder => self::filterByPeriod($query, $data['value'] ?? null)),
+            ])
+            ->recordActions([
+                AcknowledgeIncidentAction::make(),
+                ResolveIncidentAction::make(),
             ])
             ->toolbarActions([])
             ->paginated([10, 25, 50])
