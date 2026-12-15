@@ -5,7 +5,7 @@ import { useForm } from "@inertiajs/react";
 
 import { AlertTriangle, Trash2 } from "lucide-react";
 
-import { destroy as destroyUser } from "@/shared/wayfinder/actions/App/User/Controllers/UserController";
+import { destroy as destroyUser } from "@/shared/wayfinder/actions/App/Modules/User/Controllers/UserController";
 
 import { InputError, PasswordInput } from "@/shared/components/form";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/shadcn/ui/alert";

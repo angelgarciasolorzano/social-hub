@@ -5,8 +5,8 @@ import { Link, usePage } from "@inertiajs/react";
 import { BookOpen, Bot, Command, SquareTerminal } from "lucide-react";
 
 import HomeController from "@/shared/wayfinder/actions/App/Modules/Home/Controllers/HomeController";
-import { edit as editAccountSettings } from "@/shared/wayfinder/actions/App/User/Modules/AccountSettings/Controllers/AccountSettingsController";
-import { appearance } from "@/shared/wayfinder/actions/App/User/Preferences/Controllers/PreferenceController";
+import { edit as editAccountSettings } from "@/shared/wayfinder/actions/App/Modules/User/Modules/AccountSettings/Controllers/AccountSettingsController";
+import { appearance } from "@/shared/wayfinder/actions/App/Modules/User/Preferences/Controllers/PreferenceController";
 
 import { index as devicesIndex } from "@/shared/wayfinder/routes/setting/security/trusted-devices";
 import { index as indexTwoFactorAuthentication } from "@/shared/wayfinder/routes/setting/security/two-factor-authentication";

@@ -5,7 +5,7 @@ import { router } from "@inertiajs/react";
 
 import { toast } from "sonner";
 
-import { updateImage } from "@/shared/wayfinder/actions/App/User/Controllers/UserController";
+import { updateImage } from "@/shared/wayfinder/actions/App/Modules/User/Controllers/UserController";
 
 import type { UserImageType } from "../enums/userImageType";
 
