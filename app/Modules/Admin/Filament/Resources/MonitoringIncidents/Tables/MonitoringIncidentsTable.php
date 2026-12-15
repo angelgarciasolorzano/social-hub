@@ -14,6 +14,7 @@ use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Models\MonitoringTarget;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
+use Filament\Actions\ActionGroup;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -110,8 +111,10 @@ class MonitoringIncidentsTable
                     ->query(static fn (Builder $query, array $data): Builder => self::filterByPeriod($query, $data['value'] ?? null)),
             ])
             ->recordActions([
-                AcknowledgeIncidentAction::make(),
-                ResolveIncidentAction::make(),
+                ActionGroup::make([
+                    AcknowledgeIncidentAction::make(),
+                    ResolveIncidentAction::make(),
+                ]),
             ])
             ->toolbarActions([])
             ->paginated([10, 25, 50])
@@ -141,7 +144,7 @@ class MonitoringIncidentsTable
     /**
      * Who is reviewing the incident, or null when nobody took it.
      */
-    private static function reviewerLabel(MonitoringIncident $monitoringIncident): ?string
+    public static function reviewerLabel(MonitoringIncident $monitoringIncident): ?string
     {
         if ($monitoringIncident->acknowledged_at === null) {
             return null;

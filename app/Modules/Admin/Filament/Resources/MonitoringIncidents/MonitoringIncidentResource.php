@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Resources\MonitoringIncidents;
 
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ListMonitoringIncidents;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ViewMonitoringIncident;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Schemas\MonitoringIncidentInfolist;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Tables\MonitoringIncidentsTable;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Support\Translation\TranslatedText;
 use BackedEnum;
 use Filament\Resources\Pages\PageRegistration;
 use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Override;
@@ -51,6 +54,11 @@ class MonitoringIncidentResource extends Resource
         return TranslatedText::of('admin/monitoring.incidents.navigation_label');
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        return MonitoringIncidentInfolist::configure($schema);
+    }
+
     public static function table(Table $table): Table
     {
         return MonitoringIncidentsTable::configure($table);
@@ -63,6 +71,7 @@ class MonitoringIncidentResource extends Resource
     {
         return [
             'index' => ListMonitoringIncidents::route('/'),
+            'view' => ViewMonitoringIncident::route('/{record}'),
         ];
     }
 }

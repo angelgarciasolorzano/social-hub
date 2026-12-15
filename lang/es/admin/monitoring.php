@@ -634,7 +634,6 @@ return [
         ],
         'timeline' => [
             'heading' => 'Línea de tiempo',
-            'system' => 'Sistema',
             'events' => [
                 'opened' => 'Se abrió el incidente',
                 'escalated' => 'La gravedad subió a :severity',

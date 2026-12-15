@@ -634,7 +634,6 @@ return [
         ],
         'timeline' => [
             'heading' => 'Timeline',
-            'system' => 'System',
             'events' => [
                 'opened' => 'The incident opened',
                 'escalated' => 'The severity went up to :severity',

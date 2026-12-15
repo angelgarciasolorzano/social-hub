@@ -147,6 +147,16 @@ class MonitoringIncident extends Model
     }
 
     /**
+     * Whether an administrator resolved it, also one whose account no longer exists. One that resolves on its own
+     * is resolved and recovered at the same moment.
+     */
+    public function wasResolvedByHand(): bool
+    {
+        return $this->resolved_at !== null
+            && ($this->resolved_by_user_id !== null || $this->recovered_at?->equalTo($this->resolved_at) !== true);
+    }
+
+    /**
      * Get the administrator who is reviewing it, if the account still exists.
      *
      * @return BelongsTo<User, $this>

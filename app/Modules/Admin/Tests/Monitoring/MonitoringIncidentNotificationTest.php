@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Modules\Admin\Enums\MonitoringIncidentNotice;
 use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
-use App\Modules\Admin\Filament\Pages\Health\Pages\ViewHealthCheck;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Notifications\Monitoring\MonitoringIncidentNotification;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
@@ -69,10 +69,14 @@ it('says what was resolved, its severity and how long it lasted in both language
 it('renders the whole mail in the application language with a link to the panel', function (): void {
     app()->setLocale('es');
 
-    expect(incidentMailText(MonitoringFactories::incident()->createOne(), MonitoringIncidentNotice::Opened))
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+    $incidentUrl = MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident], panel: 'admin');
+
+    expect(incidentSlackText($monitoringIncident, MonitoringIncidentNotice::Opened))->toContain($incidentUrl)
+        ->and(incidentMailText($monitoringIncident, MonitoringIncidentNotice::Opened))
         ->toContain('Saludos,')
         ->toContain('Todos los derechos reservados.')
-        ->toContain(ViewHealthCheck::getUrl(['check' => 'Redis'], panel: 'admin'))
+        ->toContain($incidentUrl)
         ->not->toContain('<pre>')
         ->not->toContain('Regards,')
         ->not->toContain('All rights reserved.');
@@ -118,14 +122,13 @@ it('says when an incident resolved by hand still fails', function (): void {
         ->and(incidentMailText(resolvedRedisIncident(), MonitoringIncidentNotice::Resolved))->not->toContain('the problem is still there');
 });
 
-it('names the table of a growth anomaly and sends no link for a target that no longer exists', function (): void {
+it('names the table of a growth anomaly and a target that no longer exists', function (): void {
     $monitoringIncident = MonitoringFactories::incident()->anomaly('jobs')->createOne();
     $removedTask = MonitoringFactories::incident()->forTarget(MonitoringTargetType::ScheduledTask, 'old:task')->createOne();
     $mailMessage = new MonitoringIncidentNotification($removedTask, MonitoringIncidentNotice::Opened)->toMail();
 
     expect($monitoringIncident->targetLabel())->toEndWith(' · jobs')
         ->and($mailMessage->subject)->toContain('old:task')
-        ->and($mailMessage->actionUrl)->toBeNull()
         ->and((string) $mailMessage->render())->toContain('old:task');
 });
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Notifications\Monitoring;
 
 use App\Modules\Admin\Enums\MonitoringIncidentNotice;
-use App\Modules\Admin\Enums\MonitoringTargetType;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Support\Translation\TranslatedText;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -61,9 +61,7 @@ class MonitoringIncidentNotification extends Notification
 
         $mailMessage->line(TranslatedText::of('admin/monitoring.incidents.notifications.details_in_panel'));
 
-        $panelUrl = $this->panelUrl();
-
-        return $panelUrl === null ? $mailMessage : $mailMessage->action($this->actionLabel(), $panelUrl);
+        return $mailMessage->action($this->actionLabel(), $this->panelUrl());
     }
 
     /**
@@ -80,13 +78,9 @@ class MonitoringIncidentNotification extends Notification
         };
 
         return $slackMessage->attachment(function (SlackAttachment $slackAttachment): void {
-            $panelUrl = $this->panelUrl();
-
-            $slackAttachment->content($this->escapedForSlack(implode("\n", $this->facts())));
-
-            if ($panelUrl !== null) {
-                $slackAttachment->title($this->actionLabel(), $panelUrl);
-            }
+            $slackAttachment
+                ->title($this->actionLabel(), $this->panelUrl())
+                ->content($this->escapedForSlack(implode("\n", $this->facts())));
         });
     }
 
@@ -131,20 +125,14 @@ class MonitoringIncidentNotification extends Notification
         return $facts;
     }
 
-    /**
-     * The panel page of the check or task, or null when it no longer exists.
-     */
-    private function panelUrl(): ?string
+    private function panelUrl(): string
     {
-        return $this->monitoringIncident->target_type->detailUrl($this->monitoringIncident->target_key);
+        return MonitoringIncidentResource::getUrl('view', ['record' => $this->monitoringIncident], panel: 'admin');
     }
 
     private function actionLabel(): string
     {
-        return TranslatedText::of(match ($this->monitoringIncident->target_type) {
-            MonitoringTargetType::HealthCheck => 'admin/monitoring.incidents.detail.open_health_check',
-            MonitoringTargetType::ScheduledTask => 'admin/monitoring.incidents.detail.open_scheduled_task',
-        });
+        return TranslatedText::of('admin/monitoring.incidents.notifications.action');
     }
 
     /**
