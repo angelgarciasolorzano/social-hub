@@ -8,8 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **social-hub** is a Laravel 13 + React 19 SPA (Inertia v3) social-media application, with a Filament 5 admin panel and Spatie Permission. PHP 8.5, Pest, Tailwind v4, shadcn/ui, Laravel Reverb.
 
-- **Modules are moving to `app/Modules/<Domain>/` (SOC-38).** The migration is incremental: migrated modules live under `app/Modules/`, the others still live at `app/<Domain>/` (the *old architecture*) until their own task moves them. New domains always go under `app/Modules/`.
-- The old architecture also has **feature submodules** at `app/<Domain>/Modules/<Feature>/` (SOC-14, e.g. `app/User/Modules/TwoFactor/`). Don't confuse them with the top-level `app/Modules/`: a submodule owns its controllers, requests, services, listeners and tests, but providers, models, routes, migrations and factories stay shared at the parent.
+- **Domain modules live in `app/Modules/<Domain>/`** (namespace `App\Modules\<Domain>\…`); this includes Auth, User, Home, Post, Comment, Like, Friendship, Announcement, Notification, ActivityLog and Admin. New domains also go there.
+- **Feature submodules** live under their domain, at `app/Modules/<Domain>/Modules/<Feature>/` (for example User's `AccountSettings`, `AccountStatus` and `TwoFactor`, and Auth's `TrustedDevice`). A submodule owns its feature controllers, requests, actions, services, listeners and tests; providers, models, routes, migrations and factories stay shared at the parent.
 - **Global code is not a module (SOC-42):** `app/Providers/`, `app/Http/`, `app/Events/`, `app/Console/Commands/` (auto-discovered), `app/Support/` (shared classes of no domain), global listeners, policies and middleware. Any other new base folder needs approval.
 
 ### Module map
@@ -17,8 +17,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Module | Path | What it owns | Details |
 | --- | --- | --- | --- |
 | Auth | `app/Modules/Auth/` | Login, register, email verification, password reset (Fortify), the 2FA login challenge and trusted devices | [auth.md](docs/architecture/modules/auth.md) |
-| User | `app/User/` (old) | The `User` model, account settings, account status (suspension), 2FA settings, account events | [user.md](docs/architecture/modules/user.md) |
-| Home | `app/Home/` (old) | Landing and dashboard pages | — |
+| User | `app/Modules/User/` | The `User` model, profile, preferences, account settings, account status, 2FA settings and account events | [user.md](docs/architecture/modules/user.md) |
+| Home | `app/Modules/Home/` | Landing and home-feed page | [content.md](docs/architecture/modules/content.md) |
 | Post | `app/Modules/Post/` | Posts with an image (MediaLibrary), engagement counters, the home feed of own and friends' posts (`Post::visibleInFeedOf()`) | [content.md](docs/architecture/modules/content.md) |
 | Comment | `app/Modules/Comment/` | Polymorphic, single-level comment threads with mentions; edit and delete with tombstones | [content.md](docs/architecture/modules/content.md) |
 | Friendship | `app/Modules/Friendship/` | One row per pair of users, friend requests (JSON actions), cooldown after a decline, people search and a friends page of cards with infinite scroll, sort and shortcuts, the reusable friendship button, the profile's friendship data and the shared friend requests | [friendship.md](docs/architecture/modules/friendship.md) |

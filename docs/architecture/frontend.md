@@ -568,7 +568,7 @@ For Button, Alert, Badge, etc., use shadcn's predefined variants:
 
 - **Do not hardcode URLs.** Always use the generated Wayfinder functions:
   - `@/shared/wayfinder/routes/...` for named routes.
-  - `@/shared/wayfinder/actions/...` for controllers (migrated modules under `actions/App/Modules/<Domain>/…`, old-architecture domains under `actions/App/<Domain>/…`).
+  - `@/shared/wayfinder/actions/...` for controllers. Current domain modules, including User and Home, use `actions/App/Modules/<Domain>/…`; the `actions/App/<Domain>/…` form is historical.
 - **Do not edit** anything in `shared/wayfinder/`. The Vite plugin regenerates it.
 - For `POST/PUT/DELETE`, use the `.form()` helpers (CSRF included) or `useHttp()` (v3 standalone requests).
 - Where a 404 or 429 must not open Inertia's error modal, `onHttpException` / `onNetworkError` return `false` and the component shows its own message.

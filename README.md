@@ -66,3 +66,5 @@ La documentación técnica está en inglés:
 - [AGENTS.md](AGENTS.md) y [.ai/rules/](.ai/rules): reglas para agentes de IA.
 
 Los commits siguen [Conventional Commits](https://www.conventionalcommits.org) y los PR usan la [plantilla del repositorio](.github/PULL_REQUEST_TEMPLATE/pull_request_template.md). Si cambias la estructura de módulos o las convenciones, actualiza `CLAUDE.md` y el documento del módulo en el mismo PR.
+
+Los dominios Laravel se organizan en `app/Modules/<Domain>/`; por ejemplo, el módulo User y sus submódulos están en [`app/Modules/User/`](app/Modules/User/) y se describen en [su documento de arquitectura](docs/architecture/modules/user.md).
