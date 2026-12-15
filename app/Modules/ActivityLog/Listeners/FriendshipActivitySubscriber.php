@@ -10,7 +10,7 @@ use App\Modules\Friendship\Enums\FriendshipOperationResult;
 use App\Modules\Friendship\Events\FriendRequestAccepted;
 use App\Modules\Friendship\Events\FriendRequestSent;
 use App\Modules\Friendship\Events\FriendshipEnded;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 
 final readonly class FriendshipActivitySubscriber
 {

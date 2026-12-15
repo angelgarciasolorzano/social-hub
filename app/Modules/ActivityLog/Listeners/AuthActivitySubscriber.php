@@ -7,7 +7,7 @@ namespace App\Modules\ActivityLog\Listeners;
 use App\Modules\ActivityLog\Enums\Events\ActivityLogAuthEvent;
 use App\Modules\ActivityLog\Services\ActivityLogger;
 use App\Modules\Auth\Modules\Password\Events\PasswordUpdated;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Modules\Friendship\Enums\FriendshipOperationResult;
 use App\Modules\Friendship\Models\Friendship;
 use App\Modules\Friendship\Services\FriendshipService;
-use App\User\Enums\AccountStatus;
+use App\Modules\User\Enums\AccountStatus;
 use Spatie\Activitylog\Models\Activity;
 
 /**

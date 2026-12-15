@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\User\Enums\UserImageType;
+use App\Modules\User\Enums\UserImageType;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Models\Activity;
