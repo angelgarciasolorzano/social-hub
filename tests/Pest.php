@@ -84,6 +84,7 @@ pest()->group('browser')
     ->in(
         __DIR__.'/../app/Modules/Auth/Modules/Login/Tests/Browser/LoginBrowserTest.php',
         __DIR__.'/../app/Modules/*/Tests/Browser',
+        __DIR__.'/../app/Modules/*/Modules/*/Tests/Browser',
         __DIR__.'/../app/*/Tests/Browser',
         __DIR__.'/../app/*/Modules/*/Tests/Browser',
     );

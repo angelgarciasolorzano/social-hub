@@ -9,13 +9,13 @@ use Illuminate\Support\Facades\Date;
 
 it('returns 401 to guests without renewing a trusted device', function (): void {
     $trustedDevice = createTrustedDevice();
-    $originalExpiration = $trustedDevice->expires_at?->toIso8601String();
+    $originalExpiration = $trustedDevice->expires_at->toIso8601String();
 
     $this->withHeader('Accept', 'application/json')
         ->post(route('user.trusted-devices.renew', $trustedDevice), ['otp_code' => '123456'])
         ->assertUnauthorized();
 
-    expect($trustedDevice->refresh()->expires_at?->toIso8601String())->toBe($originalExpiration)
+    expect($trustedDevice->refresh()->expires_at->toIso8601String())->toBe($originalExpiration)
         ->and(TrustedDeviceEvent::query()
             ->where('user_id', $trustedDevice->user_id)
             ->where('action', TrustedDeviceAction::Renewed)

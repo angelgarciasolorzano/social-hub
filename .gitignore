@@ -36,6 +36,5 @@ yarn-error.log
 /_ide_helper_models.php
 /app/Modules/Post/Database/Seeders/Images/*
 /app/Modules/User/Database/Seeders/Images/*
-/app/User/Database/Seeders/Images/*
 /tests/Browser/Screenshots/
 /tests/Browser/Traces/

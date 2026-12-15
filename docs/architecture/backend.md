@@ -15,7 +15,7 @@ Domain modules live in `app/Modules/<Module>/` (namespace `App\Modules\<Module>\
 | The domain's controllers, models, requests, resources, routes and tests                | `app/Providers/`, `app/Http/` (middleware, base controller), `app/Events/`, `app/Console/Commands/`, `app/Support/` |
 | The module's own providers (`<Module>ServiceProvider`, `<Module>RouteServiceProvider`) | Listeners, policies and services shared by several modules                                                         |
 
-**Current module map:** Auth, User, Home, Post, Comment, Like, Friendship, Announcement, Notification, ActivityLog and Admin live under `app/Modules/<Domain>/` (`app/Modules/User/`, `app/Modules/Home/`, etc.). Admin is a system module rather than a standard CRUD domain. Friendship was rebuilt in SOC-83; Home moved in SOC-102 and User in SOC-103. The former `app/<Domain>/` domain layout is historical. Feature submodules now live beneath their parent module as `app/Modules/<Domain>/Modules/<Feature>/`; see section 3. PHPStan's `parameters.configDirectories` includes `app/Modules/Auth/config`.
+**Current module map:** Auth, User, Home, Post, Comment, Like, Friendship, Announcement, Notification, ActivityLog and Admin live under `app/Modules/<Domain>/` (`app/Modules/User/`, `app/Modules/Home/`, etc.). Admin is a system module rather than a standard CRUD domain. Friendship was rebuilt in SOC-83; Home moved in SOC-102 and User in SOC-103. Feature submodules live beneath their parent module as `app/Modules/<Domain>/Modules/<Feature>/`; see section 3. PHPStan's `parameters.configDirectories` includes `app/Modules/Auth/config`.
 
 **Global code (SOC-42):** not everything in the root of `app/` is a domain waiting to be migrated. Code that serves several domains or the framework and has no models, routes or business logic of its own goes outside `app/Modules/`: Artisan commands in `app/Console/Commands/` (auto-discovered, no provider needed), global providers and middleware, and shared classes with no domain in `app/Support/`. `MediaLibrary` is the example: it is an integration with `spatie/laravel-medialibrary` that Post and User use, so its path generator lives in `app/Support/MediaLibrary/`, its command in `app/Console/Commands/MediaLibraryCleanFoldersCommand.php` and its tests in `tests/Feature/MediaLibrary/`. `app/Support/` is a base folder explicitly approved in SOC-42; any other new base folder needs approval, as `AGENTS.md` says. Destructive commands use `Prohibitable` and are prohibited in production from `AppServiceProvider::boot()`. Tests for global code live in `tests/Feature/<Area>/`; tests that touch the filesystem redirect `storage_path()` / `public_path()` with `useStoragePath()` / `usePublicPath()` to a temporary directory.
 
@@ -84,7 +84,7 @@ A module with its own migrations registers them with `loadMigrationsFrom()` in i
 
 ## 3. Feature submodules
 
-When a domain has **several independent areas** that deserve their own space, group each feature under `app/Modules/<Domain>/Modules/<Feature>/`. Current examples include User's `AccountSettings`, `AccountStatus` and `TwoFactor`, and Auth's `Email`, `Login`, `Password`, `Register` and `TrustedDevice` features. The old `app/<Domain>/Modules/<Feature>/` form is historical; do not use it for current domain code.
+When a domain has **several independent areas** that deserve their own space, group each feature under `app/Modules/<Domain>/Modules/<Feature>/`. Current examples include User's `AccountSettings`, `AccountStatus` and `TwoFactor`, and Auth's `Email`, `Login`, `Password`, `Register` and `TrustedDevice` features.
 
 Each submodule owns its feature-side code (controllers, requests, actions, services, listeners, resources, concerns, enums and tests as applicable), but **does not duplicate providers, models, routes, migrations or factories**. Those remain at the parent module so the feature shares its domain wiring and infrastructure. For example, `User` stays in `app/Modules/User/Models/`, its database infrastructure in `app/Modules/User/Database/`, and feature routes are included by `app/Modules/User/routes/`.
 
@@ -181,8 +181,6 @@ Actions and Services complement each other. Use an Action to name and run a part
 New tests live next to the module that owns the behavior:
 
 - A module on the new architecture: `app/Modules/<Domain>/Tests/`, plus the system module's `app/Modules/Admin/Tests/`.
-- A domain module on the old architecture: `app/<Domain>/Tests/`.
-- A submodule feature (old architecture): `app/<Domain>/Modules/<Feature>/Tests/`.
 - Keep `tests/` for cross-module/infrastructure tests and existing tests not yet migrated; do not add new module-specific tests there.
 
 Inside each `Tests/`, group by responsibility:
@@ -196,7 +194,7 @@ Inside each `Tests/`, group by responsibility:
 - `Requests/` for FormRequest validation rules and messages.
 - `Resources/` for Resource serialization.
 - `Security/` for security and robustness regressions: rate limiting, input normalization, nesting limits and query counts.
-- `Browser/` for browser-driven tests of JavaScript behavior that feature tests cannot reach. Keep them under the owning module's `Tests/Browser/`: `app/Modules/<Domain>/Tests/Browser/`, `app/<Domain>/Tests/Browser/` or `app/<Domain>/Modules/<Feature>/Tests/Browser/` for the old submodule layout.
+- `Browser/` for browser-driven tests of JavaScript behavior that feature tests cannot reach. Keep them under the owning module's `Tests/Browser/`: `app/Modules/<Domain>/Tests/Browser/` or `app/Modules/<Domain>/Modules/<Feature>/Tests/Browser/`.
 
 Create a new folder (for example `Services/`) only when there is code of that kind to test. When you add a new modular test folder, register it in `phpunit.xml` and configure its base case and shared traits in `tests/Pest.php`. The test infrastructure (parallel runs, shared helpers) is described in [infrastructure.md](infrastructure.md#test-infrastructure).
 
@@ -230,12 +228,12 @@ Follow this checklist in order:
 
 9. **Define the routes** in `app/Modules/{Module}/routes/routes.php`.
 
-10. **Create the tests next to the code they cover:** `app/Modules/{Module}/Tests/` for module tests (old architecture: `app/{Module}/Tests/` or `app/{Module}/Modules/{Feature}/Tests/` for a submodule). Register the folder in `phpunit.xml` and `tests/Pest.php` so Pest discovers it with the right configuration.
+10. **Create the tests next to the code they cover:** `app/Modules/{Module}/Tests/` for module tests or `app/Modules/{Module}/Modules/{Feature}/Tests/` for a feature submodule. Register the folder in `phpunit.xml` and `tests/Pest.php` so Pest discovers it with the right configuration.
 
 ## 6. Additional conventions
 
 - Every PHP file starts with `declare(strict_types=1);`.
-- PSR-4 namespaces: `App\Modules\{Module}\{Type}` (old architecture: `App\{Module}\{Type}`).
+- PSR-4 namespaces: `App\Modules\{Module}\{Type}`.
 - When a model or its schema changes, review and update its factory so it covers the persisted fields with realistic data or an explicit `null`; omit only the fields Eloquent manages (primary key and timestamps).
 - Eloquent relations declare their generics in PHPDoc: `@return HasMany<Post, $this>`.
 - Models with `HasFactory` declare the generic: `/** @use HasFactory<{Module}Factory> */`.

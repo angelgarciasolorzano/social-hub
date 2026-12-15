@@ -234,7 +234,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 ## Testing
 
-- Place new module-specific tests under the owning module's `Tests/` directory (`app/Modules/{Domain}/Tests/` for modules migrated to the new architecture; `app/{Domain}/Tests/` or `app/{Domain}/Modules/{Feature}/Tests/` in the old architecture); reserve root `tests/` for cross-module, infrastructure, and existing tests.
+- Place new module-specific tests under `app/Modules/{Domain}/Tests/` or the owning feature submodule's `Tests/` directory (for example, `app/Modules/User/Modules/TwoFactor/Tests/`). Reserve root `tests/` for cross-module and infrastructure tests.
 - Register new module test directories in `phpunit.xml` and configure their Pest base case/shared traits in `tests/Pest.php` as needed.
 - For browser test placement, this project's module-owned `Tests/Browser/` paths and the locations configured in `tests/Pest.php` take precedence over the generic `tests/Browser` example in Laravel Boost's `testing-best-practices` skill. Put browser tests in the owning module's `Tests/Browser/` subdirectory so Pest assigns them to the `browser` group and applies the shared Vite setup; run them with `composer test:browser`.
 - When creating models for tests, use the factories for the models. Check if the factory has custom states that can be used before manually setting up the model.

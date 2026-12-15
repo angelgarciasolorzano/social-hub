@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Laravel\Fortify\Events;
 
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
  * PHPStan stub: Fortify's `RecoveryCodesGenerated` declares the $user
  * property with `@var \App\Models\User` (Laravel's default location). This
- * project uses `App\User\Models\User` (modular layout), so the original
+ * project uses `App\Modules\User\Models\User`, so the original
  * docblock makes PHPStan infer the property as an unknown class and
  * breaks method resolution inside listeners that intersect with this event.
  *

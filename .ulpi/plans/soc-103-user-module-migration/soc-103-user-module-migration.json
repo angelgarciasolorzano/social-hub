@@ -3164,7 +3164,7 @@
     ],
     "maxWriteScope": 20,
     "scopeLimitException": "Confirmada por el usuario solo para SOC-103.",
-    "implementationAuthorized": false,
-    "linearIssueMutated": false
+    "implementationAuthorized": true,
+    "linearIssueMutated": true
   }
 }
