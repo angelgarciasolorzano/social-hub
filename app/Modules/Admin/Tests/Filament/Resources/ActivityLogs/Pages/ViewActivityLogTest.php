@@ -13,8 +13,8 @@ use App\Modules\Admin\Filament\Resources\ActivityLogs\Pages\ViewActivityLog;
 use App\Modules\Admin\Filament\Resources\Roles\RoleResource;
 use App\Modules\Admin\Models\Role;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\User\Enums\PreferredLocale;
 use App\Support\Translation\TranslatedText;
-use App\User\Enums\PreferredLocale;
 use Livewire\Livewire;
 use Tests\TestCase;
 

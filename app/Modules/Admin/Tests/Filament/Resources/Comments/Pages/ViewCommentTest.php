@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Resources\Comments\CommentResource;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
 

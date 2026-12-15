@@ -7,7 +7,7 @@ use App\Modules\Admin\Filament\Resources\Comments\Pages\ViewComment;
 use App\Modules\Admin\Filament\Resources\Comments\Widgets\CommentActivityOverview;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Comment\Models\Comment;
-use App\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\PreferredLocale;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Livewire\Livewire;
