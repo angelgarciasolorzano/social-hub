@@ -6,7 +6,7 @@ use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Resources\Users\Pages\ListUsers;
 use App\Modules\Admin\Filament\Widgets\RegistrationSummaryWidget;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
-use App\User\Database\Factories\UserFactory;
+use App\Modules\User\Database\Factories\UserFactory;
 use Filament\Widgets\WidgetConfiguration;
 use Livewire\Livewire;
 use Tests\TestCase;
