@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
-use App\User\Enums\PreferredLocale;
-use App\User\Models\User;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Modules\User\Models\User;
 use BezhanSalleh\LanguageSwitch\Http\Livewire\LanguageSwitchComponent;
 use BezhanSalleh\LanguageSwitch\Http\Middleware\SwitchLanguageLocale;
 use Illuminate\Testing\TestResponse;

@@ -7,7 +7,7 @@ use App\Modules\Admin\Database\Seeders\AdminAuthorizationSeeder;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\Admin\Services\ScheduledTaskRunner;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Exceptions;

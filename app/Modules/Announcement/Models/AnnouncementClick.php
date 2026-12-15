@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Announcement\Models;
 
 use App\Modules\Announcement\Database\Factories\AnnouncementClickFactory;
-use App\User\Models\User;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;

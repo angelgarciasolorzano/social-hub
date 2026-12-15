@@ -2,7 +2,7 @@
 
 @use('App\Modules\Announcement\Enums\AnnouncementDisplay')
 @use('App\Modules\Announcement\Models\Announcement')
-@use('App\User\Enums\PreferredLocale')
+@use('App\Modules\User\Enums\PreferredLocale')
 @use('Illuminate\Support\Js')
 
 @php
