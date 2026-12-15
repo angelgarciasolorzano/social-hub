@@ -8,8 +8,10 @@ use App\Modules\Admin\Enums\MonitoringIncidentNotice;
 use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Notifications\Monitoring\MonitoringIncidentNotification;
+use App\Modules\Admin\Notifications\Monitoring\MonitoringUnavailableNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Notification;
 use RuntimeException;
@@ -24,6 +26,10 @@ use Throwable;
  */
 final readonly class MonitoringIncidentNotifier
 {
+    private const string UNAVAILABLE_CACHE_KEY = 'monitoring:unavailable-notice-sent';
+
+    private const int UNAVAILABLE_NOTICE_INTERVAL_IN_MINUTES = 60;
+
     public function __construct(
         private MonitoringTargetSettings $monitoringTargetSettings,
     ) {}
@@ -57,6 +63,23 @@ final readonly class MonitoringIncidentNotifier
     {
         if ($this->isEnabled()) {
             $this->send($monitoringIncident, MonitoringIncidentNotice::Acknowledged);
+        }
+    }
+
+    /**
+     * Announce, once an hour at most, that the monitoring cannot use the database. When it was sent is kept in a
+     * file, because the database is down and Redis may be down with it.
+     */
+    public function notifyUnavailable(): void
+    {
+        $repository = Cache::store('file');
+
+        if (! $this->isEnabled() || $repository->has(self::UNAVAILABLE_CACHE_KEY)) {
+            return;
+        }
+
+        if ($this->deliver(new MonitoringUnavailableNotification, 'the unavailable database')) {
+            $repository->put(self::UNAVAILABLE_CACHE_KEY, true, CarbonImmutable::now()->addMinutes(self::UNAVAILABLE_NOTICE_INTERVAL_IN_MINUTES));
         }
     }
 
@@ -119,8 +142,7 @@ final readonly class MonitoringIncidentNotifier
     }
 
     /**
-     * Send the notice through each channel of the incident's severity, one by one, so a channel that fails does not
-     * stop the other. Returns whether at least one sent it.
+     * Send the incident's notice unless its target is silenced. Returns whether at least one channel sent it.
      */
     private function send(MonitoringIncident $monitoringIncident, MonitoringIncidentNotice $monitoringIncidentNotice): bool
     {
@@ -128,17 +150,28 @@ final readonly class MonitoringIncidentNotifier
             return false;
         }
 
-        $monitoringIncidentNotification = new MonitoringIncidentNotification($monitoringIncident, $monitoringIncidentNotice);
-        $monitoringIncidentNotification->locale(Config::string('module.admin_monitoring.incidents.locale'));
+        return $this->deliver(
+            new MonitoringIncidentNotification($monitoringIncident, $monitoringIncidentNotice),
+            "the monitoring incident {$monitoringIncident->id}",
+        );
+    }
+
+    /**
+     * Send the notice through each of its channels, one by one, so a channel that fails does not stop the other.
+     * Returns whether at least one sent it.
+     */
+    private function deliver(MonitoringIncidentNotification|MonitoringUnavailableNotification $notification, string $about): bool
+    {
+        $notification->locale(Config::string('module.admin_monitoring.incidents.locale'));
 
         $wasSent = false;
 
-        foreach ($monitoringIncidentNotification->via() as $channel) {
+        foreach ($notification->via() as $channel) {
             try {
-                Notification::sendNow(resolve(Notifiable::class), $monitoringIncidentNotification, [$channel]);
+                Notification::sendNow(resolve(Notifiable::class), $notification, [$channel]);
                 $wasSent = true;
             } catch (Throwable $throwable) {
-                $this->reportFailure($monitoringIncident, $channel, $throwable);
+                $this->reportFailure($about, $channel, $throwable);
             }
         }
 
@@ -149,11 +182,11 @@ final readonly class MonitoringIncidentNotifier
      * Report a channel that failed without the Slack webhook's address, which is a secret and is part of the
      * original exception's message.
      */
-    private function reportFailure(MonitoringIncident $monitoringIncident, string $channel, Throwable $throwable): void
+    private function reportFailure(string $about, string $channel, Throwable $throwable): void
     {
         $webhookUrl = Config::string('health.notifications.slack.webhook_url');
         $reason = $webhookUrl === '' ? $throwable->getMessage() : str_replace($webhookUrl, '[webhook]', $throwable->getMessage());
 
-        report(new RuntimeException("The notice of the monitoring incident {$monitoringIncident->id} could not be sent by {$channel}: {$reason}"));
+        report(new RuntimeException("The notice of {$about} could not be sent by {$channel}: {$reason}"));
     }
 }

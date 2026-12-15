@@ -10,6 +10,7 @@ use App\Modules\Admin\Console\Commands\AdminBootstrapCommand;
 use App\Modules\Admin\Console\Commands\AdminRolePermissionsCommand;
 use App\Modules\Admin\Console\Commands\AdminUserRoleCommand;
 use App\Modules\Admin\Console\Commands\SummarizeHealthChecksCommand;
+use App\Modules\Admin\Console\Commands\SyncMonitoringIncidentsCommand;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Listeners\FailHealthRouteOnFailingChecks;
 use App\Modules\Admin\Listeners\LogBackupProblems;
@@ -101,6 +102,7 @@ class AdminServiceProvider extends ServiceProvider
                 AdminRolePermissionsCommand::class,
                 AdminUserRoleCommand::class,
                 SummarizeHealthChecksCommand::class,
+                SyncMonitoringIncidentsCommand::class,
             ]);
         }
 

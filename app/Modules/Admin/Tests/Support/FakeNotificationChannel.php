@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Tests\Support;
 
 use App\Modules\Admin\Notifications\Monitoring\MonitoringIncidentNotification;
+use App\Modules\Admin\Notifications\Monitoring\MonitoringUnavailableNotification;
 use Illuminate\Support\Facades\Notification;
 use RuntimeException;
 
 /**
- * Stands in for the mail or Slack channel: it keeps the incident notices it was given, with the language they were
+ * Stands in for the mail or Slack channel: it keeps the monitoring notices it was given, with the language they were
  * sent in, or fails like a channel that is down.
  */
 final class FakeNotificationChannel
@@ -33,12 +34,14 @@ final class FakeNotificationChannel
         return $fakeNotificationChannel;
     }
 
-    public function send(object $notifiable, MonitoringIncidentNotification $monitoringIncidentNotification): void
+    public function send(object $notifiable, MonitoringIncidentNotification|MonitoringUnavailableNotification $notification): void
     {
         throw_if($this->failure !== null, RuntimeException::class, $this->failure ?? '');
 
         $this->sent[] = [
-            'notice' => $monitoringIncidentNotification->monitoringIncidentNotice->value,
+            'notice' => $notification instanceof MonitoringIncidentNotification
+                ? $notification->monitoringIncidentNotice->value
+                : 'unavailable',
             'locale' => app()->getLocale(),
         ];
     }
