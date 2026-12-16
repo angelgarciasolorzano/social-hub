@@ -915,6 +915,8 @@ return [
             'page' => 'Página :page de :total',
             'no_data' => 'No hay datos de este período.',
             'not_available' => 'No disponible',
+            'chart_date_format' => 'j M',
+            'task_history_limit' => '{1} El historial de las tareas programadas solo guarda :count día, así que aquí solo se cuentan sus fallos.|[2,*] El historial de las tareas programadas solo guarda :count días, así que aquí solo se cuentan los fallos de esos días.',
             'sections' => [
                 'summary' => 'Resumen',
                 'system' => 'Versiones y entorno',

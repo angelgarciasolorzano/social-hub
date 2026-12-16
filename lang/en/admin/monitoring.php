@@ -915,6 +915,8 @@ return [
             'page' => 'Page :page of :total',
             'no_data' => 'There is no data for this period.',
             'not_available' => 'Not available',
+            'chart_date_format' => 'M j',
+            'task_history_limit' => '{1} The history of the scheduled tasks only keeps :count day, so only its failures are counted here.|[2,*] The history of the scheduled tasks only keeps :count days, so only the failures of those days are counted here.',
             'sections' => [
                 'summary' => 'Summary',
                 'system' => 'Versions and environment',
