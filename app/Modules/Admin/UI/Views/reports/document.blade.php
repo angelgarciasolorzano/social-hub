@@ -1,9 +1,9 @@
 <?php declare(strict_types=1); ?>
 
 {{--
-    A monitoring report as a PDF. $document is a ReportDocumentData, with every text ready to print, and
-    $reportChartGeometry measures its charts. The logo and the styles travel inside the document, so Chrome asks for
-    nothing over the network. The headings of a table repeat on each page and a row is never split in two.
+    A monitoring report as a PDF. $document is a ReportDocumentData, with every text ready to print. The
+    logo, the styles and the script of the charts travel inside the document, so Chrome asks for nothing over the
+    network. The headings of a table repeat on each page and a row is never split in two.
     A long name in the first column breaks anywhere before it squeezes the others.
 --}}
 
@@ -73,7 +73,7 @@
                 @endif
 
                 @foreach ($section->charts as $chart)
-                    @include('admin::reports.chart', ['chart' => $chart, 'drawing' => $reportChartGeometry->draw($chart)])
+                    @include('admin::reports.chart', ['chart' => $chart])
                 @endforeach
 
                 @foreach ($section->tables as $table)
@@ -101,5 +101,9 @@
             </section>
         @endforeach
     </main>
+
+    <script type="module">
+        {!! Vite::content('resources/js/reports/charts.ts') !!}
+    </script>
 </body>
 </html>

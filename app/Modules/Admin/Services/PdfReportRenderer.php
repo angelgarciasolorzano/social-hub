@@ -18,21 +18,22 @@ final readonly class PdfReportRenderer
 
     private const int HORIZONTAL_MARGIN = 15;
 
-    public function __construct(private ReportChartGeometry $reportChartGeometry) {}
+    /**
+     * How long to wait for the charts, in milliseconds. After it, the PDF is printed as it is.
+     */
+    private const int CHARTS_TIMEOUT = 10_000;
 
     /**
      * The content of the PDF, ready to be stored.
      */
     public function render(ReportDocumentData $reportDocumentData): string
     {
-        return Pdf::view('admin::reports.document', [
-            'document' => $reportDocumentData,
-            'reportChartGeometry' => $this->reportChartGeometry,
-        ])
+        return Pdf::view('admin::reports.document', ['document' => $reportDocumentData])
             ->headerView('admin::reports.header', ['document' => $reportDocumentData])
             ->footerView('admin::reports.footer', ['document' => $reportDocumentData])
             ->format(Format::A4)
             ->margins(self::VERTICAL_MARGIN, self::HORIZONTAL_MARGIN, self::VERTICAL_MARGIN, self::HORIZONTAL_MARGIN)
+            ->waitUntilReady('window.reportChartsReady', self::CHARTS_TIMEOUT)
             ->generatePdfContent();
     }
 }

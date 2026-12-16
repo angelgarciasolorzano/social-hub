@@ -18,6 +18,7 @@ export default defineConfig({
                 'resources/js/blatui/livewire.ts',
                 'resources/css/filament/admin/theme.css',
                 'resources/css/reports.css',
+                'resources/js/reports/charts.ts',
             ],
             refresh: true,
         }),

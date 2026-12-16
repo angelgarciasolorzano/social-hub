@@ -13,8 +13,6 @@ enum MonitoringReportFormat: string
 {
     case Pdf = 'pdf';
 
-    case Docx = 'docx';
-
     public function label(): string
     {
         return TranslatedText::of('admin/monitoring.reports.formats.'.$this->value);
@@ -29,7 +27,6 @@ enum MonitoringReportFormat: string
     {
         return match ($this) {
             self::Pdf => 'application/pdf',
-            self::Docx => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         };
     }
 }

@@ -25,7 +25,7 @@ use Override;
 use RuntimeException;
 
 /**
- * A PDF or Word report of the monitoring that an administrator asked for. Its file, on a private disk, exists only
+ * A PDF report of the monitoring that an administrator asked for. Its file, on a private disk, exists only
  * while it is ready: `disk`, `path`, `size` and `generated_at` are null before. `target_key` is the stored name of
  * the check or task it is about, or null when it covers everything.
  *

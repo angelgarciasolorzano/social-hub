@@ -7,7 +7,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The PDF and Word reports of the monitoring that administrators asked for (SOC-101).
+ * The PDF reports of the monitoring that administrators asked for (SOC-101).
  */
 return new class extends Migration
 {

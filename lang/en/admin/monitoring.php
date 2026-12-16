@@ -9,7 +9,7 @@ declare(strict_types=1);
  * empty state, and the queue page with its overview cards, queues, chart, failed jobs, their retry and discard
  * actions and the failed job detail, and the incidents with their list, detail, timeline, actions, the silence and
  * severity of each check or task, and their mail and Slack notices. Also the system page, the counters of the
- * navigation, the weekly summary and the reports with the PDF and Word documents.
+ * navigation, the weekly summary and the reports with their PDF document.
  */
 return [
     'navigation_group' => 'Administration',
@@ -839,7 +839,7 @@ return [
         'navigation_label' => 'Reports',
         'model_label' => 'report',
         'plural_model_label' => 'reports',
-        'description' => '{1} PDF and Word reports of the monitoring. Each file is deleted after :count day.|[2,*] PDF and Word reports of the monitoring. Each file is deleted after :count days.',
+        'description' => '{1} PDF reports of the monitoring. Each file is deleted after :count day.|[2,*] PDF reports of the monitoring. Each file is deleted after :count days.',
         'date_format' => 'M j, Y H:i',
         'types' => [
             'system' => 'System status',
@@ -849,7 +849,6 @@ return [
         ],
         'formats' => [
             'pdf' => 'PDF',
-            'docx' => 'Word',
         ],
         'statuses' => [
             'pending' => 'Generating',

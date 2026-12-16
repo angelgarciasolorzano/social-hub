@@ -38,7 +38,5 @@ it('asks for a target only in the reports of a task or a check', function (): vo
 
 it('knows the extension and the MIME type of each format', function (): void {
     expect(MonitoringReportFormat::Pdf->extension())->toBe('pdf')
-        ->and(MonitoringReportFormat::Pdf->mimeType())->toBe('application/pdf')
-        ->and(MonitoringReportFormat::Docx->extension())->toBe('docx')
-        ->and(MonitoringReportFormat::Docx->mimeType())->toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        ->and(MonitoringReportFormat::Pdf->mimeType())->toBe('application/pdf');
 });
