@@ -316,7 +316,7 @@ return [
                 'health_summarize_daily' => 'Resume los resultados de ayer de los checks de salud, para que las tendencias de cada check pasen de los 7 días de historial.',
                 'horizon_snapshot' => 'Guarda una foto de las métricas de la cola, para que Horizon pueda dibujar sus gráficas.',
                 'monitoring_detect_anomalies' => 'Busca cada hora tareas programadas mucho más lentas de lo normal y tablas que crecen mucho más rápido que la semana anterior, y abre un incidente por cada una.',
-                'monitoring_history_prune' => 'Borra los resultados viejos de los checks de salud y las ejecuciones viejas de las tareas programadas.',
+                'monitoring_history_prune' => 'Borra lo viejo del monitoreo: resultados y resúmenes de los checks de salud, ejecuciones de las tareas programadas, incidentes recuperados y reportes con sus archivos.',
                 'monitoring_send_weekly_digest' => 'Envía cada lunes por correo y Slack el resumen de la semana anterior: disponibilidad, incidentes, tareas con fallos, crecimiento de la base de datos y respaldos.',
                 'trusted_devices_purge' => 'Borra los dispositivos de confianza vencidos del inicio de sesión en dos pasos.',
                 'generic' => 'Una tarea del programador de la aplicación.',

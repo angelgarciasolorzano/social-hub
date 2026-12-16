@@ -316,7 +316,7 @@ return [
                 'health_summarize_daily' => 'Summarizes yesterday\'s health check results, so the growth trends of each check reach past the 7 days of history.',
                 'horizon_snapshot' => 'Saves a snapshot of the queue metrics, so Horizon can draw its charts.',
                 'monitoring_detect_anomalies' => 'Looks every hour for scheduled tasks much slower than usual and tables that grow much faster than the week before, and opens an incident for each one.',
-                'monitoring_history_prune' => 'Deletes the old results of the health checks and the old runs of the scheduled tasks.',
+                'monitoring_history_prune' => 'Deletes the old monitoring data: results and summaries of the health checks, runs of the scheduled tasks, recovered incidents, and reports with their files.',
                 'monitoring_send_weekly_digest' => 'Sends the summary of the previous week by mail and to Slack every Monday: availability, incidents, failed tasks, database growth and backups.',
                 'trusted_devices_purge' => 'Deletes the expired trusted devices of the two-step login.',
                 'generic' => 'A task of the application scheduler.',

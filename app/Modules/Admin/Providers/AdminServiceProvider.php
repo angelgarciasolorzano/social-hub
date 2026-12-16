@@ -20,6 +20,7 @@ use App\Modules\Admin\Listeners\StoreAdminPreferredLocale;
 use App\Modules\Admin\Listeners\TruncateScheduledTaskRunOutput;
 use App\Modules\Admin\Models\HealthCheckDailySummary;
 use App\Modules\Admin\Models\MonitoringIncident;
+use App\Modules\Admin\Models\MonitoringReport;
 use App\Modules\User\Enums\PreferredLocale;
 use App\Modules\User\Models\User;
 use BezhanSalleh\LanguageSwitch\Enums\Placement;
@@ -277,7 +278,7 @@ class AdminServiceProvider extends ServiceProvider
             ->storeOutputInDb();
 
         $event = Schedule::command('model:prune', [
-            '--model' => [HealthCheckResultHistoryItem::class, MonitoredScheduledTaskLogItem::class, HealthCheckDailySummary::class, MonitoringIncident::class],
+            '--model' => [HealthCheckResultHistoryItem::class, MonitoredScheduledTaskLogItem::class, HealthCheckDailySummary::class, MonitoringIncident::class, MonitoringReport::class],
         ])
             ->dailyAt('03:45');
 
