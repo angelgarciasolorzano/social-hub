@@ -12,6 +12,7 @@
         "php": "^8.5",
         "anousss007/blatui": "^1.36",
         "bezhansalleh/filament-language-switch": "^5.0",
+        "chrome-php/chrome": "^1.17",
         "filament/filament": "^5.12.1",
         "filament/spatie-laravel-media-library-plugin": "^5.12.1",
         "gehrisandro/tailwind-merge-laravel": "^1.4",
@@ -28,6 +29,7 @@
         "mallardduck/blade-lucide-icons": "^2.0",
         "matomo/device-detector": "^6.5",
         "nunomaduro/essentials": "^1.2.0",
+        "phpoffice/phpword": "^1.4",
         "sandermuller/laravel-fluent-validation": "^1.34.0",
         "shuvroroy/filament-spatie-laravel-health": "^3.5",
         "spatie/laravel-activitylog": "^5",
@@ -35,6 +37,7 @@
         "spatie/laravel-data": "^4.0",
         "spatie/laravel-health": "^1.42",
         "spatie/laravel-medialibrary": "^11.23.8",
+        "spatie/laravel-pdf": "^2.14",
         "spatie/laravel-permission": "^8.0",
         "spatie/laravel-schedule-monitor": "^4.3",
         "spatie/laravel-translatable": "^6.15"
