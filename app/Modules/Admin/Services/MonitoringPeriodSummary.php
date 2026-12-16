@@ -44,7 +44,7 @@ final readonly class MonitoringPeriodSummary
             firstDay: $startsAt,
             lastDay: $lastDay->startOfDay(),
             healthCheckAvailability: $this->healthCheckAvailability->percentages($firstDay, $lastDay),
-            incidents: $this->incidents($startsAt, $endsBefore),
+            incidents: $this->incidents($firstDay, $lastDay),
             taskFailures: $this->taskFailures($startsAt, $endsBefore),
             databaseSizes: $this->databaseSizes($startsAt, $endsBefore),
             newestBackupAt: $this->newestBackupAt(),
@@ -52,12 +52,16 @@ final readonly class MonitoringPeriodSummary
     }
 
     /**
-     * The incidents that were unresolved at some moment of the period, newest first, also the ones opened before it.
+     * The incidents that were unresolved at some moment between the two days, both included, newest first. The ones
+     * opened before count too.
      *
      * @return list<MonitoringIncident>
      */
-    private function incidents(CarbonImmutable $startsAt, CarbonImmutable $endsBefore): array
+    public function incidents(CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
     {
+        $startsAt = $firstDay->startOfDay();
+        $endsBefore = $lastDay->addDay()->startOfDay();
+
         return array_values(MonitoringIncident::query()
             ->where('opened_at', '<', $endsBefore)
             ->where(static function (Builder $builder) use ($startsAt): void {

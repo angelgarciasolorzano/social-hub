@@ -64,23 +64,15 @@ final readonly class SystemReportBuilder
         $latestSize = end($dailySizes);
 
         return new ReportSectionData($this->reportContent->text('sections.summary'), facts: [
-            $this->fact('fields.total_incidents', $this->reportContent->number(\count($incidents))),
-            $this->fact('fields.critical_incidents', $this->countIncidents($incidents, static fn (MonitoringIncident $monitoringIncident): bool => $monitoringIncident->severity === MonitoringSeverity::Critical)),
-            $this->fact('fields.unresolved_incidents', $this->countIncidents($incidents, static fn (MonitoringIncident $monitoringIncident): bool => $monitoringIncident->status !== MonitoringIncidentStatus::Resolved)),
-            $this->fact('sections.failed_tasks', $this->reportContent->number(\count($monitoringPeriodSummaryData->taskFailures))),
-            $this->fact('fields.database_size', $latestSize === false ? $this->reportContent->text('not_available') : $this->reportContent->gigabytes($latestSize)),
-            $this->fact('fields.newest_backup', $monitoringPeriodSummaryData->newestBackupAt instanceof CarbonImmutable
+            $this->reportContent->fact('fields.total_incidents', $this->reportContent->number(\count($incidents))),
+            $this->reportContent->fact('fields.critical_incidents', $this->countIncidents($incidents, static fn (MonitoringIncident $monitoringIncident): bool => $monitoringIncident->severity === MonitoringSeverity::Critical)),
+            $this->reportContent->fact('fields.unresolved_incidents', $this->countIncidents($incidents, static fn (MonitoringIncident $monitoringIncident): bool => $monitoringIncident->status !== MonitoringIncidentStatus::Resolved)),
+            $this->reportContent->fact('sections.failed_tasks', $this->reportContent->number(\count($monitoringPeriodSummaryData->taskFailures))),
+            $this->reportContent->fact('fields.database_size', $latestSize === false ? $this->reportContent->text('not_available') : $this->reportContent->gigabytes($latestSize)),
+            $this->reportContent->fact('fields.newest_backup', $monitoringPeriodSummaryData->newestBackupAt instanceof CarbonImmutable
                 ? $this->reportContent->dateTime($monitoringPeriodSummaryData->newestBackupAt)
                 : $this->reportContent->text('not_available')),
         ]);
-    }
-
-    /**
-     * @return array{label: string, value: string}
-     */
-    private function fact(string $textKey, string $value): array
-    {
-        return ['label' => $this->reportContent->text($textKey), 'value' => $value];
     }
 
     /**

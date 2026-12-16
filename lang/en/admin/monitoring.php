@@ -967,7 +967,7 @@ return [
             ],
             'charts' => [
                 'database_size' => 'Database size per day',
-                'incidents_per_day' => 'Incidents per day',
+                'incidents_per_day' => 'New incidents per day',
                 'runtime' => 'Duration of each run, in seconds',
                 'runs_per_day' => 'Runs per day',
                 'measurement' => ':measurement over time',

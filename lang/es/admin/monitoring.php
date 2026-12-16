@@ -967,7 +967,7 @@ return [
             ],
             'charts' => [
                 'database_size' => 'Tamaño de la base de datos por día',
-                'incidents_per_day' => 'Incidentes por día',
+                'incidents_per_day' => 'Incidentes nuevos por día',
                 'runtime' => 'Duración de cada ejecución, en segundos',
                 'runs_per_day' => 'Ejecuciones por día',
                 'measurement' => ':measurement en el tiempo',

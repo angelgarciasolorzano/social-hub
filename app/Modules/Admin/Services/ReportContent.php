@@ -9,12 +9,14 @@ use App\Modules\Admin\Data\ReportSectionData;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterval;
 use Illuminate\Support\Number;
 
 /**
  * What every monitoring report shares: its cover, its period, the table of incidents and how it writes dates and
  * numbers, always in the current language. No report carries the stored message of a check, a task or an incident.
  *
+ * @phpstan-import-type ReportFact from ReportSectionData
  * @phpstan-import-type ReportTable from ReportSectionData
  */
 final readonly class ReportContent
@@ -57,6 +59,16 @@ final readonly class ReportContent
     public function text(string $key, array $replace = []): string
     {
         return TranslatedText::of(self::TEXTS.$key, $replace);
+    }
+
+    /**
+     * A fact named with one of the fixed texts.
+     *
+     * @return ReportFact
+     */
+    public function fact(string $textKey, string $value): array
+    {
+        return ['label' => $this->text($textKey), 'value' => $value];
     }
 
     /**
@@ -112,6 +124,17 @@ final readonly class ReportContent
     public function gigabytes(float $gigabytes): string
     {
         return TranslatedText::of('admin/monitoring.health.detail.measurements.units.gb', ['value' => $this->number($gigabytes, 2)]);
+    }
+
+    /**
+     * A duration with its two largest units, as the incidents show theirs.
+     */
+    public function duration(int $seconds): string
+    {
+        return CarbonInterval::seconds($seconds)
+            ->cascade()
+            ->locale(app()->getLocale())
+            ->forHumans(['parts' => 2]);
     }
 
     /**
