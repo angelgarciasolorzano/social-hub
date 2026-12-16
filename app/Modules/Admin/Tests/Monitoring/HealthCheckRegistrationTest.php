@@ -273,3 +273,14 @@ it('prunes the failed queue jobs older than 30 days once a day, keeping its outp
         ->and(resolve(MonitoredScheduledTasks::class)->getMonitorName($failedJobsPruneEvent))->toBe('failed-jobs-prune')
         ->and(resolve(MonitoredScheduledTasks::class)->getStoreOutputInDb($failedJobsPruneEvent))->toBeTrue();
 });
+
+it('sends the weekly digest on Mondays at 08:00, keeping its output', function (): void {
+    $digestEvent = collect(Schedule::events())
+        ->first(fn (Event $event): bool => str_contains($event->command ?? '', 'monitoring:send-weekly-digest'));
+
+    throw_unless($digestEvent instanceof Event, LogicException::class, 'The weekly digest is not scheduled.');
+
+    expect($digestEvent->getExpression())->toBe('0 8 * * 1')
+        ->and($digestEvent->withoutOverlapping)->toBeTrue()
+        ->and(resolve(MonitoredScheduledTasks::class)->getStoreOutputInDb($digestEvent))->toBeTrue();
+});
