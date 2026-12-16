@@ -950,7 +950,7 @@ return [
                 'result' => 'Result',
                 'duration' => 'Duration',
                 'average_duration' => 'Average duration',
-                'slow_duration' => 'Slowest 5%: more than',
+                'slow_duration' => 'Slowest 5% (more than)',
                 'success_rate' => 'Success rate',
                 'runs' => 'Runs',
                 'finished' => 'Finished',

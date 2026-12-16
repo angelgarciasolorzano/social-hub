@@ -950,7 +950,7 @@ return [
                 'result' => 'Resultado',
                 'duration' => 'Duración',
                 'average_duration' => 'Duración promedio',
-                'slow_duration' => 'El 5 % más lento: más de',
+                'slow_duration' => 'El 5 % más lento (más de)',
                 'success_rate' => 'Tasa de éxito',
                 'runs' => 'Ejecuciones',
                 'finished' => 'Terminadas',

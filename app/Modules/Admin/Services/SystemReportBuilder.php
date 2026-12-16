@@ -61,14 +61,14 @@ final readonly class SystemReportBuilder
     {
         $incidents = $monitoringPeriodSummaryData->incidents;
         $dailySizes = $this->dailySizes($monitoringPeriodSummaryData);
-        $latestSize = end($dailySizes);
+        $latestSize = array_last($dailySizes);
 
         return new ReportSectionData($this->reportContent->text('sections.summary'), facts: [
             $this->reportContent->fact('fields.total_incidents', $this->reportContent->number(\count($incidents))),
             $this->reportContent->fact('fields.critical_incidents', $this->countIncidents($incidents, static fn (MonitoringIncident $monitoringIncident): bool => $monitoringIncident->severity === MonitoringSeverity::Critical)),
             $this->reportContent->fact('fields.unresolved_incidents', $this->countIncidents($incidents, static fn (MonitoringIncident $monitoringIncident): bool => $monitoringIncident->status !== MonitoringIncidentStatus::Resolved)),
             $this->reportContent->fact('sections.failed_tasks', $this->reportContent->number(\count($monitoringPeriodSummaryData->taskFailures))),
-            $this->reportContent->fact('fields.database_size', $latestSize === false ? $this->reportContent->text('not_available') : $this->reportContent->gigabytes($latestSize)),
+            $this->reportContent->fact('fields.database_size', $latestSize === null ? $this->reportContent->text('not_available') : $this->reportContent->gigabytes($latestSize)),
             $this->reportContent->fact('fields.newest_backup', $monitoringPeriodSummaryData->newestBackupAt instanceof CarbonImmutable
                 ? $this->reportContent->dateTime($monitoringPeriodSummaryData->newestBackupAt)
                 : $this->reportContent->text('not_available')),
