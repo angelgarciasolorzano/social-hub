@@ -158,8 +158,9 @@ return [
      * composer require chrome-php/chrome
      *
      * The startup timeout is in seconds and the others in milliseconds. The
-     * three add up to 40 seconds, less than the job that generates a report
-     * may take, so a Chrome that hangs fails with its own error.
+     * three add up to 40 seconds, and the wait for the charts to 45: less than
+     * the job that generates a report may take, so a Chrome that hangs fails
+     * with its own error.
      *
      * @see https://github.com/chrome-php/chrome
      */

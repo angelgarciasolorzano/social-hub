@@ -39,7 +39,7 @@ Todo va en un solo PR. Una tarea atómica a la vez; al terminar cada una se resu
 
 - Permisos: `admin.monitoring.view` para ver «Sistema», los contadores y los reportes, y para pedirlos y descargarlos. Borrar el de otra persona pide `admin.monitoring.runChecks`.
 - Escritura: solo `MonitoringReportManager` crea y borra reportes desde el panel; solo `MonitoringReportGenerator` guarda archivos; la poda borra el archivo con el registro.
-- Tiempos: los límites de Chrome suman 40 s, el trabajo 50 s, Horizon 60 s y `retry_after` 90 s. Ese orden no se puede invertir.
+- Tiempos: los límites de Chrome suman 40 s y con la espera de las gráficas 45 s, el trabajo 50 s, Horizon 60 s y `retry_after` 90 s. Ese orden no se puede invertir.
 - Archivos: disco privado, nombre con UUID y descarga siempre por la aplicación. Con varios servidores, el disco debe ser compartido.
 - Objetivo de un reporte: el nombre guardado del check o la tarea, nunca el traducido.
 - El resumen semanal usa los mismos destinos e interruptor que los incidentes (`HEALTH_NOTIFICATIONS_ENABLED`) y nunca lleva mensajes guardados ni correos de usuarios.
@@ -553,7 +553,7 @@ Vista `document` con portada (logo `public/logo.svg` incrustado, nombre de la ap
 
 ### TASK-024: Generar el PDF
 
-`PdfReportRenderer` recibe el documento y devuelve el archivo con `spatie/laravel-pdf`: A4, encabezado con el nombre de la app y el título, y pie con fecha y número de página. Espera hasta 10 s a que las gráficas estén dibujadas (`waitUntilReady()`).
+`PdfReportRenderer` recibe el documento y devuelve el archivo con `spatie/laravel-pdf`: A4, encabezado con el nombre de la app y el título, y pie con fecha y número de página. Espera hasta 5 s a que las gráficas estén dibujadas (`waitUntilReady()`).
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
@@ -841,7 +841,7 @@ Una prueba en `Tests/Browser/`, del grupo `browser` que ya compila Vite y no cor
 - El scheduler está detenido el lunes a las 08:00: ese resumen no sale.
 - No se ha compilado Vite: los PDF fallan al no encontrar la hoja de estilos ni el script de las gráficas. El despliegue ya compila los recursos antes.
 - chrome-php no funciona bien en PHP 8.5: se descubre en TASK-002, antes de construir encima.
-- Las gráficas no terminan en 10 s: el PDF sale sin ellas y sin error. TASK-034 comprueba con Chrome real que se dibujan.
+- Las gráficas no terminan en 5 s: el PDF sale sin ellas y sin error. TASK-034 comprueba con Chrome real que se dibujan.
 
 ## Ship Cut
 

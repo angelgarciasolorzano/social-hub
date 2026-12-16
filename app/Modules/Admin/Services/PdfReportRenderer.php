@@ -19,9 +19,10 @@ final readonly class PdfReportRenderer
     private const int HORIZONTAL_MARGIN = 15;
 
     /**
-     * How long to wait for the charts, in milliseconds. After it, the PDF is printed as it is.
+     * How long to wait for the charts, in milliseconds. After it, the PDF is printed as it is. With the limits of
+     * Chrome in `config/laravel-pdf.php` it adds up to less than the timeout of GenerateMonitoringReport.
      */
-    private const int CHARTS_TIMEOUT = 10_000;
+    private const int CHARTS_TIMEOUT = 5_000;
 
     /**
      * The content of the PDF, ready to be stored.

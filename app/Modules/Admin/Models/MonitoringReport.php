@@ -11,6 +11,7 @@ use App\Modules\Admin\Enums\MonitoringReportType;
 use App\Modules\Admin\Policies\MonitoringReportPolicy;
 use App\Modules\User\Enums\PreferredLocale;
 use App\Modules\User\Models\User;
+use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -82,6 +83,23 @@ class MonitoringReport extends Model
     public function requestedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requested_by_user_id');
+    }
+
+    /**
+     * What it is about, in the current language: its type, and its check or task when it has one.
+     */
+    public function name(): string
+    {
+        $monitoringTargetType = $this->type->targetType();
+
+        if ($monitoringTargetType === null || $this->target_key === null) {
+            return $this->type->label();
+        }
+
+        return TranslatedText::of('admin/monitoring.reports.document.report_title', [
+            'type' => $this->type->label(),
+            'target' => $monitoringTargetType->targetLabel($this->target_key),
+        ]);
     }
 
     /**
