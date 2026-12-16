@@ -111,6 +111,14 @@ final readonly class ReportContent
         return $date->translatedFormat($this->text('chart_date_format'));
     }
 
+    /**
+     * The day and the time as the axis of a chart shows them.
+     */
+    public function chartMoment(CarbonImmutable $moment): string
+    {
+        return $this->chartDay($moment).' '.$moment->format('H:i');
+    }
+
     public function number(float|int $number, int $maxPrecision = 0): string
     {
         return (string) Number::format($number, maxPrecision: $maxPrecision, locale: app()->getLocale());

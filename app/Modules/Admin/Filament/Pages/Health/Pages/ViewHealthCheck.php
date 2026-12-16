@@ -113,6 +113,16 @@ class ViewHealthCheck extends Page
         return Health::registeredChecks()->contains(static fn (Check $check): bool => $check->getName() === $checkName);
     }
 
+    /**
+     * What the check does in plain words, or a generic text for a check with none.
+     */
+    public static function checkDescription(string $checkName): string
+    {
+        $descriptionKey = 'admin/monitoring.health.detail.descriptions.'.Str::snake($checkName);
+
+        return TranslatedText::of(Lang::has($descriptionKey) ? $descriptionKey : 'admin/monitoring.health.detail.descriptions.generic');
+    }
+
     public function mount(string $check): void
     {
         abort_unless(self::isRegisteredCheck($check), 404);
@@ -148,7 +158,6 @@ class ViewHealthCheck extends Page
         $healthCheckHistory = resolve(HealthCheckHistory::class);
         $latest = $healthCheckHistory->latest($this->checkName);
         $statusSince = $healthCheckHistory->statusSince($this->checkName);
-        $descriptionKey = 'admin/monitoring.health.detail.descriptions.'.Str::snake($this->checkName);
         $lastRunAt = $latest instanceof HealthCheckResultHistoryItem ? CarbonImmutable::instance($latest->created_at) : null;
         $message = $latest instanceof HealthCheckResultHistoryItem ? HealthCheckResults::translatedText('messages', $latest->notification_message) : '';
         $summary = $latest instanceof HealthCheckResultHistoryItem ? HealthCheckResults::translatedText('summaries', $latest->short_summary) : '';
@@ -156,7 +165,7 @@ class ViewHealthCheck extends Page
         return [
             'name' => $this->checkName,
             'label' => $this->getTitle(),
-            'description' => TranslatedText::of(Lang::has($descriptionKey) ? $descriptionKey : 'admin/monitoring.health.detail.descriptions.generic'),
+            'description' => self::checkDescription($this->checkName),
             'status' => $latest?->status,
             'summary' => $summary === '' ? null : $summary,
             'message' => $message === '' ? null : $message,

@@ -245,7 +245,11 @@ it('describes the usual schedules in words and keeps any other cron expression',
     'every five minutes' => ['*/5 * * * *', 'Every 5 minutes'],
     'hourly' => ['15 * * * *', 'Every hour at minute 15'],
     'daily' => ['30 3 * * *', 'Daily at 03:30'],
-    'weekly' => ['0 4 * * 1', '0 4 * * 1'],
+    'weekly' => ['0 4 * * 1', 'Mondays at 04:00'],
+    'weekly on a Sunday written as 7' => ['0 4 * * 7', 'Sundays at 04:00'],
+    'several days a week' => ['0 4 * * 1-5', '0 4 * * 1-5'],
+    'every hour of a day' => ['0 * * * 1', '0 * * * 1'],
+    'monthly' => ['0 4 1 * *', '0 4 1 * *'],
 ]);
 
 it('registers the backup and the history prune under fixed names', function (): void {

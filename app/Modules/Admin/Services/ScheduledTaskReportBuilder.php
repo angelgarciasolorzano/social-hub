@@ -97,15 +97,10 @@ final readonly class ScheduledTaskReportBuilder
         return new ReportSectionData($title, charts: [new ReportChartData(
             title: $this->reportContent->text('charts.runtime'),
             type: ReportChartData::TYPE_LINE,
-            labels: array_map(fn (array $runtimePoint): string => $this->chartMoment(CarbonImmutable::parse($runtimePoint['at'])), $runtimePoints),
+            labels: array_map(fn (array $runtimePoint): string => $this->reportContent->chartMoment(CarbonImmutable::parse($runtimePoint['at'])), $runtimePoints),
             series: [['name' => $this->reportContent->text('fields.duration'), 'values' => array_column($runtimePoints, 'seconds')]],
             unit: 's',
         )]);
-    }
-
-    private function chartMoment(CarbonImmutable $moment): string
-    {
-        return $this->reportContent->chartDay($moment).' '.$moment->format('H:i');
     }
 
     /**

@@ -211,6 +211,15 @@ return [
             'every_minutes' => 'Cada :minutes minutos',
             'hourly_at' => 'Cada hora, al minuto :minute',
             'daily_at' => 'Diario a las :time',
+            'weekly_at' => [
+                '0' => 'Los domingos a las :time',
+                '1' => 'Los lunes a las :time',
+                '2' => 'Los martes a las :time',
+                '3' => 'Los miércoles a las :time',
+                '4' => 'Los jueves a las :time',
+                '5' => 'Los viernes a las :time',
+                '6' => 'Los sábados a las :time',
+            ],
         ],
         'statuses' => [
             'finished' => 'Terminada',

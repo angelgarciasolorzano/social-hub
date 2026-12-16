@@ -211,6 +211,15 @@ return [
             'every_minutes' => 'Every :minutes minutes',
             'hourly_at' => 'Every hour at minute :minute',
             'daily_at' => 'Daily at :time',
+            'weekly_at' => [
+                '0' => 'Sundays at :time',
+                '1' => 'Mondays at :time',
+                '2' => 'Tuesdays at :time',
+                '3' => 'Wednesdays at :time',
+                '4' => 'Thursdays at :time',
+                '5' => 'Fridays at :time',
+                '6' => 'Saturdays at :time',
+            ],
         ],
         'statuses' => [
             'finished' => 'Finished',
