@@ -4,7 +4,7 @@ Issue: [SOC-101](https://linear.app/social-hub-ang/issue/SOC-101/feature-add-a-s
 
 ## Overview
 
-El panel suma una página «Sistema» con versiones, entorno y drivers; contadores en el menú para Salud, Tareas programadas, Cola e Incidentes; y una página «Reportes». Cada lunes sale un resumen de la semana por correo y Slack. Los reportes del sistema, de una tarea, de un check o de los incidentes se piden en PDF o Word desde su página, se generan en la cola, avisan en la campana y se borran a los 30 días.
+El panel suma una página «Sistema» con versiones, entorno y drivers; contadores en el menú para Salud, Tareas programadas, Cola e Incidentes; y una página «Reportes». Cada lunes sale un resumen de la semana por correo y Slack. Los reportes del sistema, de una tarea, de un check o de los incidentes se piden en PDF desde su página, se generan en la cola, avisan en la campana y se borran a los 30 días.
 
 Todo va en un solo PR. Una tarea atómica a la vez; al terminar cada una se resumen cambios y validaciones y se pausa para revisión (.ai/rules/linear.md). Gates por tarea PHP: Pint en los archivos propios, Rector (clear-cache, dry, apply), PHPStan en todo el proyecto con código de salida 0 (sin las variables de agente, que cambian su salida) y la prueba de la tarea. Cada tarea toca como máximo 4 archivos: hasta 3 de código más su prueba, o los pares de idioma.
 
@@ -13,7 +13,7 @@ Todo va en un solo PR. Una tarea atómica a la vez; al terminar cada una se resu
 - Modo EXPANSION y revisión claude, elegidos por el usuario: todo SOC-101 más los contadores de «Cola» e «Incidentes». En un solo PR, pedido por el usuario.
 - PDF con `chrome-php/chrome` en vez de `spatie/browsershot`, elegido por el usuario: no necesita Node ni Puppeteer. Reemplaza la dependencia aprobada en Linear.
 - Página «Reportes» con historial y borrado a los 30 días, elegida por el usuario.
-- Propuesto en el plan: los dos formatos parten de un mismo documento de datos. Es lo que garantiza el criterio «mismo contenido».
+- Cambio del 2026-12-16, pedido por el usuario: solo PDF, con Chart.js para las gráficas. Se descartan Word (PHPWord) y el SVG propio por el costo de mantenerlos. BlatUI y los widgets de Filament no sirven: el primero copia su código al proyecto y los segundos necesitan Livewire.
 - Propuesto en el plan: los reportes no incluyen mensajes de error, salidas de comandos ni trazas, porque se comparten con gente que no entra al panel.
 - Propuesto en el plan: todos los reportes van por la cola, no solo los largos. Así hay un solo camino que probar y ninguna petición espera a Chrome.
 - Propuesto en el plan: el reporte de una tarea llega a 30 días, porque es lo que dura su historial; los demás, a 90.
@@ -25,11 +25,10 @@ Todo va en un solo PR. Una tarea atómica a la vez; al terminar cada una se resu
 - Rama `soc-101-feature-add-a-system-info-page-navigation-badges`, creada desde `main` con GitButler.
 - Chrome o Chromium en la máquina que procesa la cola. En local ya está instalado Google Chrome.
 - Horizon corriendo para generar reportes, y el scheduler para el resumen semanal y la poda.
-- Extensiones `gd`, `zip` y `dom` de PHP, que pide PHPWord. En local están; en CI se confirma con el PR.
 
 ## Non-Goals
 
-- Paperdoc, Browsershot, Gotenberg y Cloudflare. Cambiar de driver después es solo configuración.
+- Word y otros formatos editables. Paperdoc, Browsershot, Gotenberg y Cloudflare. Cambiar de driver después es solo configuración.
 - Reportes programados, enviados por correo o con enlaces públicos.
 - Plantillas o marca editables desde el panel.
 - Elegir el día, la hora o los destinatarios del resumen desde el panel.
@@ -79,7 +78,7 @@ Secciones nuevas en `lang/{en,es}/admin/monitoring.php`: `system_info` (menú, g
 
 ### TASK-002: Instalar las dependencias de los reportes y comprobarlas en PHP 8.5
 
-Instalar `spatie/laravel-pdf:^2.14`, `chrome-php/chrome` y `phpoffice/phpword:^1.4`. Publicar `config/laravel-pdf.php` con `chrome` como driver por defecto y límites que sumen menos que el del trabajo: arranque 10 s, carga 15 s y operación 15 s. Con un script en el scratchpad, fuera del repositorio, generar un PDF con pie y número de página y un `.docx` con una gráfica nativa, para confirmar antes de construir encima que las dos librerías funcionan en PHP 8.5.
+Instalar `spatie/laravel-pdf:^2.14` y `chrome-php/chrome`. (`phpoffice/phpword` se instaló al principio y se quitó al descartar Word.) Publicar `config/laravel-pdf.php` con `chrome` como driver por defecto y límites que sumen menos que el del trabajo: arranque 10 s, carga 15 s y operación 15 s. Con un script en el scratchpad, fuera del repositorio, generar un PDF con pie y número de página, para confirmar antes de construir encima que funcionan en PHP 8.5.
 
 **Type:** chore · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 
@@ -93,7 +92,7 @@ Instalar `spatie/laravel-pdf:^2.14`, `chrome-php/chrome` y `phpoffice/phpword:^1
 
 **Acceptance Criteria:**
 
-- El PDF y el `.docx` de prueba se abren y tienen el número de página y la gráfica.
+- El PDF de prueba se abre y tiene el número de página.
 - Borde: con una ruta de Chrome inválida, la excepción aparece dentro del límite de arranque y no deja procesos de Chrome abiertos.
 - Si una librería falla o lanza avisos de obsolescencia en PHP 8.5, se detiene la tarea y se consulta antes de seguir.
 
@@ -316,7 +315,7 @@ Mover a `MonitoringNoticeSender` lo que el resumen semanal también necesita: sa
 
 ### TASK-013: Documento neutral de un reporte
 
-Objetos de datos que describen un reporte sin saber de PDF ni de Word: `ReportDocumentData` (título, subtítulo, periodo, fecha, quién lo generó, secciones), `ReportSectionData` (título, texto, datos sueltos y tablas) y `ReportChartData` (líneas o barras, etiquetas, series y unidad). Los dos formatos parten de este documento, y por eso tienen el mismo contenido.
+Objetos de datos que describen un reporte sin saber del formato del archivo: `ReportDocumentData` (título, subtítulo, periodo, fecha, quién lo generó, secciones), `ReportSectionData` (título, texto, datos sueltos y tablas) y `ReportChartData` (líneas o barras, etiquetas, series y unidad). El contenido y el diseño del PDF quedan separados.
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 
@@ -338,7 +337,7 @@ Objetos de datos que describen un reporte sin saber de PDF ni de Word: `ReportDo
 
 ### TASK-014: Tipos, formatos y estados de un reporte
 
-Enums `MonitoringReportType` (`system`, `scheduled_task`, `health_check`, `incidents`), con los periodos que admite cada uno (7 y 30 días; 90 también, salvo las tareas, cuyo historial dura 30), `MonitoringReportFormat` (`pdf`, `docx`, con extensión y tipo MIME) y `MonitoringReportStatus` (`pending`, `ready`, `failed`), con sus textos.
+Enums `MonitoringReportType` (`system`, `scheduled_task`, `health_check`, `incidents`), con los periodos que admite cada uno (7 y 30 días; 90 también, salvo las tareas, cuyo historial dura 30), `MonitoringReportFormat` (solo `pdf`, con extensión y tipo MIME) y `MonitoringReportStatus` (`pending`, `ready`, `failed`), con sus textos.
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 
@@ -507,9 +506,9 @@ Tres eventos en `ActivityLogAdminEvent`: reporte pedido, descargado y borrado, c
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/HealthCheckReportBuilderTest.php`
 
-### TASK-022: Gráficas del PDF en SVG
+### TASK-022: Gráficas del PDF con Chart.js
 
-`ReportChartGeometry` convierte un `ReportChartData` en puntos, barras, ejes y etiquetas, y la vista `chart` los dibuja como SVG con leyenda. No usa JavaScript, así que Chrome no tiene que esperar nada.
+La vista `chart` deja los datos de un `ReportChartData` en un `<canvas>`, y `charts.ts` los dibuja con Chart.js, la misma biblioteca de las gráficas de Filament. Al terminar avisa con `window.reportChartsReady`, que `PdfReportRenderer` espera antes de imprimir. Reemplaza al SVG propio (`ReportChartGeometry`), que se borró para no mantenerlo.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
@@ -517,21 +516,22 @@ Tres eventos en `ActivityLogAdminEvent`: reporte pedido, descargado y borrado, c
 
 **writeScope:**
 
-- `app/Modules/Admin/Services/ReportChartGeometry.php`
+- `resources/js/reports/charts.ts`
 - `app/Modules/Admin/UI/Views/reports/chart.blade.php`
-- `app/Modules/Admin/Tests/Services/ReportChartGeometryTest.php`
+- `package.json`
+- `package-lock.json`
 
 **Acceptance Criteria:**
 
-- Los valores extremos caen dentro del área de dibujo y la escala empieza en cero.
-- Borde: un solo punto, o todos los valores en cero, no divide entre cero.
-- Las etiquetas se escapan en el SVG.
+- La escala empieza en cero, las barras se apilan y hay leyenda con dos o más series.
+- Los números salen en el idioma del reporte.
+- Borde: los textos se escapan en el atributo del `<canvas>`.
 
-**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/ReportChartGeometryTest.php`
+**validateCommand:** `npm run types && npm run build`
 
 ### TASK-023: Diseño del PDF
 
-Vista `document` con portada (logo `public/logo.svg` incrustado, nombre de la app, título, periodo, fecha y quién lo generó), secciones, datos, tablas y gráficas. Estilos con Tailwind en `resources/css/reports.css`, como entrada nueva de Vite, incrustados con `Vite::content()` para que el PDF no pida nada por red. Los encabezados de tabla se repiten en cada página y una fila no se parte.
+Vista `document` con portada (logo `public/logo.svg` incrustado, nombre de la app, título, periodo, fecha y quién lo generó), secciones, datos, tablas y gráficas. Estilos con Tailwind en `resources/css/reports.css`, como entrada nueva de Vite, incrustados con `Vite::content()`, igual que el script de las gráficas, para que el PDF no pida nada por red. Los encabezados de tabla se repiten en cada página y una fila no se parte.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
@@ -553,7 +553,7 @@ Vista `document` con portada (logo `public/logo.svg` incrustado, nombre de la ap
 
 ### TASK-024: Generar el PDF
 
-`PdfReportRenderer` recibe el documento y devuelve el archivo con `spatie/laravel-pdf`: A4, encabezado con el nombre de la app y el título, y pie con fecha y número de página.
+`PdfReportRenderer` recibe el documento y devuelve el archivo con `spatie/laravel-pdf`: A4, encabezado con el nombre de la app y el título, y pie con fecha y número de página. Espera hasta 10 s a que las gráficas estén dibujadas (`waitUntilReady()`).
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
@@ -573,35 +573,31 @@ Vista `document` con portada (logo `public/logo.svg` incrustado, nombre de la ap
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/PdfReportRendererTest.php`
 
-### TASK-025: Generar el Word
+### TASK-025: Descartada: generar el Word
 
-`WordReportRenderer` recibe el mismo documento y devuelve un `.docx` editable: portada con logo, estilos de título reales, encabezado, pie con número de página, tablas con encabezado repetido y gráficas nativas de Word. El logo es un PNG nuevo hecho a partir de `public/logo.svg`, porque PHPWord no admite SVG. Los archivos temporales se borran siempre.
+Descartada por el usuario el 2026-12-16: los reportes se exportan solo en PDF. PHPWord escribe gráficas que no cumplen el esquema de Word, y corregirlas pedía demasiado código propio. Se conserva el número para no cambiar el de las demás tareas.
 
-**Type:** feature · **Effort:** L · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+**Type:** chore · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P3 · **Review:** claude
 
 **Depends on:** TASK-002, TASK-013
 
 **writeScope:**
 
-- `app/Modules/Admin/Services/WordReportRenderer.php`
-- `public/logo.png`
-- `app/Modules/Admin/Tests/Services/WordReportRendererTest.php`
+
 
 **Acceptance Criteria:**
 
-- El `.docx` generado se vuelve a abrir con PHPWord y tiene los mismos títulos, tablas y número de gráficas que el documento.
-- Borde: `&`, `<` y acentos no corrompen el archivo.
-- Borde: si falla a la mitad no quedan archivos temporales.
+- No queda código, texto ni dependencia de Word en el proyecto.
 
-**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/WordReportRendererTest.php`
+**validateCommand:** `! grep -q phpoffice composer.json`
 
 ### TASK-026: Generador de reportes
 
-`MonitoringReportGenerator` elige el contenido según el tipo y el formato, lo genera en el idioma del reporte, guarda el archivo y actualiza el registro. El disco sale de una sección `reports` nueva en `config/monitoring.php` (`SOCIALHUB_REPORTS_DISK`, por defecto `local`, que es privado). El nombre del archivo lleva un UUID.
+`MonitoringReportGenerator` elige el contenido según el tipo, genera el PDF en el idioma del reporte, guarda el archivo y actualiza el registro. El disco sale de una sección `reports` nueva en `config/monitoring.php` (`SOCIALHUB_REPORTS_DISK`, por defecto `local`, que es privado). El nombre del archivo lleva un UUID.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
-**Depends on:** TASK-011, TASK-015, TASK-018, TASK-019, TASK-020, TASK-021, TASK-024, TASK-025
+**Depends on:** TASK-011, TASK-015, TASK-018, TASK-019, TASK-020, TASK-021, TASK-024
 
 **writeScope:**
 
@@ -611,9 +607,10 @@ Vista `document` con portada (logo `public/logo.svg` incrustado, nombre de la ap
 
 **Acceptance Criteria:**
 
-- Los cuatro tipos en los dos formatos dejan un archivo y el registro en `ready` con su tamaño.
+- Los cuatro tipos dejan un archivo PDF y el registro en `ready` con su tamaño.
 - Borde: si el check o la tarea ya no existe, lanza una excepción clara y no guarda nada.
 - El idioma anterior se restaura aunque falle.
+- Borde: si el reporte se borró mientras se generaba, su archivo no queda huérfano.
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/MonitoringReportGeneratorTest.php`
 
@@ -682,7 +679,7 @@ Sumar `MonitoringReport` al `model:prune` diario de las 03:45 que registra `Admi
 
 ### TASK-030: Acciones de exportar, descargar y borrar
 
-`RequestReportAction` pide formato y periodo en una ventana y recibe el tipo y el objetivo de la página que la usa; en «Reportes» también se elige el tipo. `DownloadReportAction` solo aparece con el reporte listo. `DeleteReportAction` pide confirmación. Las tres usan `MonitoringReportManager`.
+`RequestReportAction` pide el periodo en una ventana y recibe el tipo y el objetivo de la página que la usa; en «Reportes» también se elige el tipo. `DownloadReportAction` solo aparece con el reporte listo. `DeleteReportAction` pide confirmación. Las tres usan `MonitoringReportManager`.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
@@ -703,7 +700,7 @@ Sumar `MonitoringReport` al `model:prune` diario de las 03:45 que registra `Admi
 
 ### TASK-031: Página «Reportes»
 
-Recurso `MonitoringReportResource` (`/admin/monitoring-reports`) con la tabla: tipo y objetivo, formato, periodo, estado, tamaño, quién lo pidió, fecha y cuándo se borra, con filtros por tipo y estado. Se actualiza sola mientras haya pendientes. Usa las tres acciones.
+Recurso `MonitoringReportResource` (`/admin/monitoring-reports`) con la tabla: tipo y objetivo, periodo, estado, tamaño, quién lo pidió, fecha y cuándo se borra, con filtros por tipo y estado. Se actualiza sola mientras haya pendientes. Usa las tres acciones.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
@@ -771,7 +768,7 @@ Recurso `MonitoringReportResource` (`/admin/monitoring-reports`) con la tabla: t
 
 ### TASK-034: Prueba con Chrome de verdad y textos fijos
 
-Una prueba en `Tests/Browser/`, del grupo `browser` que ya compila Vite y no corre en el CI, genera un PDF real. Se marca como omitida, con su motivo, si no hay Chrome. `AdminHardcodedTextTest` pasa a revisar las páginas, acciones y vistas nuevas.
+Una prueba en `Tests/Browser/`, del grupo `browser` que ya compila Vite y no corre en el CI, genera un PDF real con una gráfica y comprueba que se dibujó, porque `laravel-pdf` imprime sin avisar si se agota la espera. Se marca como omitida, con su motivo, si no hay Chrome. `AdminHardcodedTextTest` pasa a revisar las páginas, acciones y vistas nuevas.
 
 **Type:** test · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
 
@@ -784,7 +781,7 @@ Una prueba en `Tests/Browser/`, del grupo `browser` que ya compila Vite y no cor
 
 **Acceptance Criteria:**
 
-- El PDF real tiene más de una página y empieza con `%PDF`.
+- El PDF real tiene más de una página, su gráfica dibujada y empieza con `%PDF`.
 - Borde: `composer test` no lanza Chrome.
 
 **validateCommand:** `npm run build && vendor/bin/pest app/Modules/Admin/Tests/Browser/MonitoringReportPdfTest.php && php artisan test --compact app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
@@ -806,7 +803,7 @@ Una prueba en `Tests/Browser/`, del grupo `browser` que ya compila Vite y no cor
 **Acceptance Criteria:**
 
 - Cada variable nueva está en `.env.example` y en la guía.
-- Borde: la guía dice qué pasa si falta Chrome: el PDF queda fallido y el Word sigue funcionando.
+- Borde: la guía dice qué pasa si falta Chrome: el reporte queda fallido y se puede pedir otra vez.
 
 **validateCommand:** `grep -q SOCIALHUB_REPORTS_DISK .env.example && grep -q LARAVEL_PDF_CHROME_BINARY docs/development/environment.md`
 
@@ -835,15 +832,16 @@ Una prueba en `Tests/Browser/`, del grupo `browser` que ya compila Vite y no cor
 
 ## Failure Modes
 
-- Falta Chrome o no arranca: el PDF queda en «Fallido», la excepción se reporta y quien lo pidió recibe un aviso. El Word sigue funcionando.
+- Falta Chrome o no arranca: el PDF queda en «Fallido», la excepción se reporta y quien lo pidió recibe un aviso.
 - El trabajo agota su tiempo: `failOnTimeout` lo marca como fallido. Aparece en «Cola» y se puede pedir otra vez.
 - La cola está detenida: el reporte queda pendiente y la página lo muestra; a los 30 días se borra. Los tres pendientes por persona evitan que se acumulen.
 - El proceso muere sin aviso, por ejemplo por memoria: el reporte queda pendiente y se puede borrar a mano.
 - La web y la cola están en servidores distintos con disco local: la descarga dice que el archivo no está. Se corrige con un disco compartido.
 - Fallan el correo y Slack el lunes: el comando termina con error, la tarea queda fallida y abre un incidente. El resumen no se reenvía solo.
 - El scheduler está detenido el lunes a las 08:00: ese resumen no sale.
-- No se ha compilado Vite: los PDF fallan al no encontrar la hoja de estilos. El despliegue ya compila los recursos antes.
-- PHPWord o chrome-php no funcionan bien en PHP 8.5: se descubre en TASK-002, antes de construir encima.
+- No se ha compilado Vite: los PDF fallan al no encontrar la hoja de estilos ni el script de las gráficas. El despliegue ya compila los recursos antes.
+- chrome-php no funciona bien en PHP 8.5: se descubre en TASK-002, antes de construir encima.
+- Las gráficas no terminan en 10 s: el PDF sale sin ellas y sin error. TASK-034 comprueba con Chrome real que se dibujan.
 
 ## Ship Cut
 
@@ -859,7 +857,7 @@ Una prueba en `Tests/Browser/`, del grupo `browser` que ya compila Vite y no cor
 - Contadores: TASK-005 a TASK-007.
 - Resumen semanal: TASK-008 a TASK-012.
 - Contenido de los reportes: TASK-018 a TASK-021.
-- PDF y Word: TASK-022, TASK-024, TASK-025 y, con Chrome real, TASK-034.
+- PDF: TASK-022, TASK-024 y, con Chrome real, TASK-034.
 - Ciclo de un reporte: TASK-015 y TASK-026 a TASK-029.
 - Permisos y auditoría: TASK-016, TASK-017 y TASK-028.
 - Panel: TASK-031 a TASK-033.
@@ -967,8 +965,7 @@ Una prueba en `Tests/Browser/`, del grupo `browser` que ya compila Vite y no cor
     "TASK-019",
     "TASK-020",
     "TASK-021",
-    "TASK-024",
-    "TASK-025"
+    "TASK-024"
   ],
   "TASK-027": [
     "TASK-026"
