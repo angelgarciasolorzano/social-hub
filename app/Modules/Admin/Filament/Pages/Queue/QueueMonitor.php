@@ -9,6 +9,7 @@ use App\Modules\Admin\Filament\Pages\Queue\Tables\FailedJobsTable;
 use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueOverview;
 use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueThroughputChart;
 use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueWorkloadTable;
+use App\Modules\Admin\Services\MonitoringNavigationCounts;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use BackedEnum;
@@ -58,6 +59,31 @@ class QueueMonitor extends Page implements HasTable
     public static function getNavigationLabel(): string
     {
         return TranslatedText::of('admin/monitoring.queue.navigation_label');
+    }
+
+    /**
+     * How many jobs failed in the last 24 hours, or nothing when none did.
+     */
+    #[Override]
+    public static function getNavigationBadge(): ?string
+    {
+        $count = resolve(MonitoringNavigationCounts::class)->failedJobs();
+
+        return $count === null ? null : (string) $count;
+    }
+
+    #[Override]
+    public static function getNavigationBadgeColor(): string
+    {
+        return 'danger';
+    }
+
+    #[Override]
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        $count = resolve(MonitoringNavigationCounts::class)->failedJobs();
+
+        return $count === null ? null : trans_choice('admin/monitoring.navigation_badges.queue', $count);
     }
 
     public static function canAccess(): bool

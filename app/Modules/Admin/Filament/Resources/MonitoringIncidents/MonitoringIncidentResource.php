@@ -9,6 +9,7 @@ use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ViewMonitorin
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Schemas\MonitoringIncidentInfolist;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Tables\MonitoringIncidentsTable;
 use App\Modules\Admin\Models\MonitoringIncident;
+use App\Modules\Admin\Services\MonitoringNavigationCounts;
 use App\Support\Translation\TranslatedText;
 use BackedEnum;
 use Filament\Resources\Pages\PageRegistration;
@@ -52,6 +53,36 @@ class MonitoringIncidentResource extends Resource
     public static function getNavigationLabel(): string
     {
         return TranslatedText::of('admin/monitoring.incidents.navigation_label');
+    }
+
+    /**
+     * How many incidents are unresolved, or nothing when none is.
+     */
+    #[Override]
+    public static function getNavigationBadge(): ?string
+    {
+        $unresolvedIncidents = resolve(MonitoringNavigationCounts::class)->unresolvedIncidents();
+
+        return $unresolvedIncidents === null ? null : (string) $unresolvedIncidents['count'];
+    }
+
+    /**
+     * The color of the highest severity among the unresolved incidents.
+     */
+    #[Override]
+    public static function getNavigationBadgeColor(): ?string
+    {
+        $unresolvedIncidents = resolve(MonitoringNavigationCounts::class)->unresolvedIncidents();
+
+        return $unresolvedIncidents === null ? null : MonitoringIncidentsTable::severityColor($unresolvedIncidents['severity']);
+    }
+
+    #[Override]
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        $unresolvedIncidents = resolve(MonitoringNavigationCounts::class)->unresolvedIncidents();
+
+        return $unresolvedIncidents === null ? null : trans_choice('admin/monitoring.navigation_badges.incidents', $unresolvedIncidents['count']);
     }
 
     public static function infolist(Schema $schema): Schema
