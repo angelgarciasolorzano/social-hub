@@ -61,6 +61,7 @@ return [
             'the_youngest_backup_was_too_old' => 'The latest backup is too old.',
             'the_oldest_backup_was_too_young' => 'The oldest backup is too recent.',
             'backups_are_not_large_enough' => 'The backups are smaller than expected.',
+            'the_backup_disk_could_not_be_read' => 'The backup disk could not be read.',
             'configs_are_not_cached' => 'The configuration is not cached.',
             'routes_are_not_cached' => 'The routes are not cached.',
             'the_events_are_not_cached' => 'The events are not cached.',

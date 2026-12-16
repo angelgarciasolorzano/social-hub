@@ -61,6 +61,7 @@ return [
             'the_youngest_backup_was_too_old' => 'El respaldo más reciente es demasiado antiguo.',
             'the_oldest_backup_was_too_young' => 'El respaldo más antiguo es demasiado reciente.',
             'backups_are_not_large_enough' => 'Los respaldos son más pequeños de lo esperado.',
+            'the_backup_disk_could_not_be_read' => 'No se pudo leer el disco de respaldos.',
             'configs_are_not_cached' => 'La configuración no está en caché.',
             'routes_are_not_cached' => 'Las rutas no están en caché.',
             'the_events_are_not_cached' => 'Los eventos no están en caché.',
