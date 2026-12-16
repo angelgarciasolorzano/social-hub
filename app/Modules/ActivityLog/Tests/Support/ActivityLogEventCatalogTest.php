@@ -34,6 +34,26 @@ it('labels a stored event with its readable name', function (): void {
         ->and(ActivityLogEventCatalog::label(ActivityLogTrustedDeviceEvent::Reactivated->value))->toBe('Trusted Device Reactivated');
 });
 
+it('catalogs the monitoring incident events in both languages', function (
+    ActivityLogAdminEvent $activityLogAdminEvent,
+    string $storedValue,
+    string $englishLabel,
+    string $spanishLabel,
+): void {
+    expect(ActivityLogEventCatalog::find($storedValue))->toBe($activityLogAdminEvent)
+        ->and(ActivityLogEventCatalog::label($storedValue))->toBe($englishLabel);
+
+    app()->setLocale('es');
+
+    expect(ActivityLogEventCatalog::label($storedValue))->toBe($spanishLabel);
+})->with([
+    [ActivityLogAdminEvent::MonitoringIncidentAcknowledged, 'admin.monitoring_incident_acknowledged', 'Monitoring Incident Acknowledged', 'Incidente de monitoreo tomado'],
+    [ActivityLogAdminEvent::MonitoringIncidentResolved, 'admin.monitoring_incident_resolved', 'Monitoring Incident Resolved', 'Incidente de monitoreo resuelto'],
+    [ActivityLogAdminEvent::MonitoringTargetSilenced, 'admin.monitoring_target_silenced', 'Monitoring Notices Silenced', 'Avisos de monitoreo silenciados'],
+    [ActivityLogAdminEvent::MonitoringTargetUnsilenced, 'admin.monitoring_target_unsilenced', 'Monitoring Notices Resumed', 'Avisos de monitoreo reactivados'],
+    [ActivityLogAdminEvent::MonitoringSeverityChanged, 'admin.monitoring_severity_changed', 'Monitoring Severity Changed', 'Gravedad de monitoreo cambiada'],
+]);
+
 it('falls back to the raw value for an event that is no longer cataloged', function (): void {
     expect(ActivityLogEventCatalog::label('legacy.unknown'))->toBe('legacy.unknown');
 });

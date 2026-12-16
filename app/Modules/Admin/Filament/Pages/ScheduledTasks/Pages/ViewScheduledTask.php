@@ -6,6 +6,8 @@ namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages;
 
 use App\Modules\Admin\Checks\ScheduledTasksCheck;
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Enums\MonitoringTargetType;
+use App\Modules\Admin\Filament\Concerns\ManagesMonitoringTarget;
 use App\Modules\Admin\Filament\Concerns\ReadsDashboardBackupSummary;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
 use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
@@ -22,6 +24,7 @@ use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Panel;
@@ -52,13 +55,14 @@ use Throwable;
  * @phpstan-type RelatedHealth array{url: string}
  * @phpstan-type RelatedSection array{backups: RelatedBackups|null, health: RelatedHealth|null}
  *
- * Read-only page of one scheduled task, at `/admin/scheduled-tasks/{task}`: what it does, its status, schedule,
+ * Page of one scheduled task, at `/admin/scheduled-tasks/{task}`: what it does, its status, schedule,
  * grace time and next runs, then its indicator cards, its duration and runs-per-day charts and its full run history,
- * with 'Run now' in the header and links to the related pages. It is reached from the scheduled tasks table, not from the navigation. The task id is
+ * with 'Run now' and the severity and silence of its incident notices in the header, and links to the related pages. It is reached from the scheduled tasks table, not from the navigation. The task id is
  * locked and the task is read again on every request, so a request cannot swap it for another one.
  */
 class ViewScheduledTask extends Page
 {
+    use ManagesMonitoringTarget;
     use ReadsDashboardBackupSummary;
 
     /**
@@ -79,6 +83,11 @@ class ViewScheduledTask extends Page
 
     #[Locked]
     public int $taskId;
+
+    /**
+     * The stored name of the task, read once per request.
+     */
+    private ?string $taskName = null;
 
     #[Override]
     public static function getRoutePath(Panel $panel): string
@@ -191,16 +200,30 @@ class ViewScheduledTask extends Page
     }
 
     /**
-     * 'Run now' for the task of the page, with the same rules as in the table.
+     * 'Run now' for the task of the page, with the same rules as in the table, and the menu of its severity and
+     * notices.
      *
-     * @return list<Action>
+     * @return list<Action|ActionGroup>
      */
     #[Override]
     protected function getHeaderActions(): array
     {
         return [
             RunScheduledTaskNowAction::make()->record(fn (): MonitoredScheduledTask => $this->task()),
+            $this->monitoringTargetActions(),
         ];
+    }
+
+    #[Override]
+    protected function monitoringTargetType(): MonitoringTargetType
+    {
+        return MonitoringTargetType::ScheduledTask;
+    }
+
+    #[Override]
+    protected function monitoringTargetKey(): ?string
+    {
+        return $this->taskName ??= $this->task()->name;
     }
 
     /**

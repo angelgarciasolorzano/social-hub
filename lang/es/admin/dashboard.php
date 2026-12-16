@@ -158,6 +158,14 @@ return [
             'unavailable' => 'No se pudo cargar el estado de los respaldos',
             'action' => 'Abrir respaldos',
         ],
+        'incidents' => [
+            'heading' => 'Incidentes',
+            'unresolved' => '{1} :count incidente sin resolver|[2,*] :count incidentes sin resolver',
+            'since' => 'Desde :time',
+            'reviewed_by' => 'Lo revisa :name',
+            'nobody' => 'Nadie lo está revisando',
+            'action' => 'Abrir incidentes',
+        ],
         'health_checks' => [
             'heading' => 'Chequeos de salud',
             'failed' => '{1} :count chequeo falló|[2,*] :count chequeos fallaron',

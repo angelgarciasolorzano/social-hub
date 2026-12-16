@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Enums\MonitoringIncidentStatus;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ListMonitoringIncidents;
+use App\Modules\Admin\Models\MonitoringIncident;
+use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\FakeNotificationChannel;
+use App\Modules\Admin\Tests\Support\MonitoringFactories;
+use Filament\Actions\Testing\TestAction;
+use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Exceptions;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+beforeEach(function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+
+    AdminFilamentTestContext::configure($testCase);
+
+    config()->set('health.notifications.enabled', true);
+    config()->set('module.admin_monitoring.incidents.channels', ['critical' => ['mail', 'slack'], 'warning' => ['mail']]);
+
+    $this->mailChannel = FakeNotificationChannel::replace('mail');
+    $this->slackChannel = FakeNotificationChannel::replace('slack');
+});
+
+/**
+ * Run the action on the incident's row.
+ */
+function callIncidentAction(string $action, MonitoringIncident $monitoringIncident): void
+{
+    Livewire::test(ListMonitoringIncidents::class)
+        ->__call('callAction', [TestAction::make($action)->table($monitoringIncident)]);
+
+    $monitoringIncident->refresh();
+}
+
+it('takes a critical incident, shows who did and announces it', function (): void {
+    $user = AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    callIncidentAction('acknowledgeIncident', $monitoringIncident);
+
+    Notification::assertNotified('You are now reviewing this incident.');
+
+    expect($monitoringIncident->status)->toBe(MonitoringIncidentStatus::Acknowledged)
+        ->and($monitoringIncident->acknowledged_by_user_id)->toBe($user->id)
+        ->and($this->mailChannel->notices())->toBe(['acknowledged'])
+        ->and($this->slackChannel->notices())->toBe(['acknowledged']);
+
+    Livewire::test(ListMonitoringIncidents::class)->assertSee($user->name);
+});
+
+it('keeps the incident taken when its notice fails', function (): void {
+    Exceptions::fake();
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $this->mailChannel->failure = 'Connection refused';
+    $this->slackChannel->failure = 'Connection refused';
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    callIncidentAction('acknowledgeIncident', $monitoringIncident);
+
+    Notification::assertNotified('You are now reviewing this incident.');
+
+    expect($monitoringIncident->status)->toBe(MonitoringIncidentStatus::Acknowledged);
+});
+
+it('resolves an incident, also one under review, without sending a notice itself', function (bool $isAcknowledged): void {
+    $user = AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $monitoringIncidentFactory = MonitoringFactories::incident();
+    $monitoringIncident = ($isAcknowledged ? $monitoringIncidentFactory->acknowledged() : $monitoringIncidentFactory)->createOne();
+
+    callIncidentAction('resolveIncident', $monitoringIncident);
+
+    Notification::assertNotified('The incident was resolved.');
+
+    expect($monitoringIncident->status)->toBe(MonitoringIncidentStatus::Resolved)
+        ->and($monitoringIncident->resolved_by_user_id)->toBe($user->id)
+        ->and($this->mailChannel->notices())
+        ->toBeEmpty();
+})->with(['open' => false, 'under review' => true]);
+
+it('offers each action only while it makes sense and to who may use it', function (AdminRole $adminRole, string $state, array $visibleActions): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, $adminRole);
+    $monitoringIncidentFactory = MonitoringFactories::incident();
+    $monitoringIncident = match ($state) {
+        'acknowledged' => $monitoringIncidentFactory->acknowledged()->createOne(),
+        'resolved' => $monitoringIncidentFactory->resolvedByHand()->createOne(),
+        default => $monitoringIncidentFactory->createOne(),
+    };
+
+    $testable = Livewire::test(ListMonitoringIncidents::class);
+
+    foreach (['acknowledgeIncident', 'resolveIncident'] as $action) {
+        $testable->__call(
+            in_array($action, $visibleActions, true) ? 'assertActionVisible' : 'assertActionHidden',
+            [TestAction::make($action)->table($monitoringIncident)],
+        );
+    }
+})->with([
+    'operator, open' => [AdminRole::AdminMonitoringOperator, 'open', ['acknowledgeIncident', 'resolveIncident']],
+    'operator, under review' => [AdminRole::AdminMonitoringOperator, 'acknowledged', ['resolveIncident']],
+    'operator, resolved' => [AdminRole::AdminMonitoringOperator, 'resolved', []],
+    'reader, open' => [AdminRole::AdminMonitoringReader, 'open', []],
+]);

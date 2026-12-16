@@ -4,13 +4,14 @@
     The detail page of one health check. The header comes ready from ViewHealthCheck::header(): the check's
     name, what it does, its status and since when, its last run and message. The measurements against their
     limits come from ViewHealthCheck::measurements() and the links from ViewHealthCheck::related(); the cards,
-    chart and timeline are footer widgets. The icon and the status badge are the Health page's own.
+    chart and timeline are footer widgets. The severity and silence come from ManagesMonitoringTarget. The icon and the status badge are the Health page's own.
 --}}
 
 @php
     $header = $this->header();
     $measurements = $this->measurements();
     $related = $this->related();
+    $targetSettings = $this->monitoringTargetSettings();
 @endphp
 
 <x-filament-panels::page>
@@ -82,6 +83,10 @@
             @endif
         </div>
     </x-filament::section>
+
+    @if ($targetSettings !== null)
+        @include('admin::filament.monitoring.target-settings', ['settings' => $targetSettings])
+    @endif
 
     @if ($measurements !== [])
         <x-filament::section icon="heroicon-o-scale" icon-color="gray" compact>

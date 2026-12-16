@@ -38,6 +38,15 @@ it('counts the whole history as the current streak when the status never changed
     expect(resolve(HealthCheckHistory::class)->statusSince('Redis')?->toDateTimeString())->toBe('2026-12-14 10:00:00');
 });
 
+it('reads since when the check has any of several statuses', function (): void {
+    storeHourlyHealthRuns('Redis', ['failed', 'ok', 'warning', 'failed', 'crashed']);
+
+    $healthCheckHistory = resolve(HealthCheckHistory::class);
+
+    expect($healthCheckHistory->streakSince('Redis', ['failed', 'crashed', 'warning'])?->toDateTimeString())->toBe('2026-12-14 10:00:00')
+        ->and($healthCheckHistory->streakSince('Redis', ['ok']))->toBeNull();
+});
+
 it('gives the share of OK runs in the window, without skipped runs or older ones', function (): void {
     storeHealthHistoryRun('Redis', 'failed', [], '2026-12-13 10:00:00');
     storeHourlyHealthRuns('Redis', [...array_fill(0, 18, 'ok'), ...array_fill(0, 6, 'failed')]);

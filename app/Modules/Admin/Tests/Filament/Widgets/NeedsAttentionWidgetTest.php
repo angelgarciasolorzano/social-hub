@@ -5,11 +5,14 @@ declare(strict_types=1);
 use App\Modules\Admin\Database\Factories\FailedJobFactory;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Enums\MonitoringSeverity;
+use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
 use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
 use App\Modules\Admin\Filament\Pages\Queue\QueueMonitor;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Filament\Resources\Announcements\AnnouncementResource;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Admin\Filament\Widgets\NeedsAttentionWidget;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
@@ -17,6 +20,7 @@ use App\Modules\Admin\Models\FailedJob;
 use App\Modules\Admin\Services\DashboardBackupSummaryCache;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\HorizonRepositories;
+use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use App\Modules\Announcement\Enums\AnnouncementStatus;
 use App\Modules\Announcement\Tests\Support\AnnouncementTestData;
 use App\Modules\User\Database\Factories\AccountStatusChangeFactory;
@@ -345,6 +349,7 @@ it('hides the monitoring sections and runs none of their queries without admin.m
     actingAsNeedsAttentionAdministrator($testCase, AdminPermission::AdminUsersViewAny);
     storeNeedsAttentionHealthRun(['failed']);
     createNeedsAttentionTask('backup:clean', ['last_failed_at' => CarbonImmutable::now()->setTime(3, 2)]);
+    MonitoringFactories::incident()->createOne();
 
     DB::flushQueryLog();
     DB::enableQueryLog();
@@ -355,7 +360,8 @@ it('hides the monitoring sections and runs none of their queries without admin.m
         array_column(DB::getQueryLog(), 'query'),
         static fn (string $query): bool => str_contains($query, 'health_check_result_history_items')
             || str_contains($query, 'monitored_scheduled_task')
-            || str_contains($query, 'failed_jobs'),
+            || str_contains($query, 'failed_jobs')
+            || str_contains($query, 'monitoring_incidents'),
     );
 
     $testable->assertDontSeeText('Health checks')
@@ -433,4 +439,51 @@ it('shows the queue section in Spanish', function (): void {
         ->assertSeeText('3 trabajos fallaron en las últimas 24 horas')
         ->assertSeeText('Horizon no está corriendo')
         ->assertSeeText('Abrir cola');
+});
+
+it('counts the unresolved incidents and shows the first five, critical ones first, with who reviews them', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    actingAsNeedsAttentionAdministrator($testCase, AdminPermission::AdminMonitoringView);
+
+    foreach (range(1, 5) as $hoursAgo) {
+        MonitoringFactories::incident()
+            ->forTarget(MonitoringTargetType::ScheduledTask, "warning-task-{$hoursAgo}")
+            ->createOne(['severity' => MonitoringSeverity::Warning, 'opened_at' => CarbonImmutable::now()->subHours($hoursAgo)]);
+    }
+
+    $monitoringIncident = MonitoringFactories::incident()
+        ->forTarget(MonitoringTargetType::ScheduledTask, 'critical-task-old')
+        ->createOne(['opened_at' => CarbonImmutable::now()->subDays(2)]);
+    MonitoringFactories::incident()
+        ->forTarget(MonitoringTargetType::ScheduledTask, 'critical-task-new')
+        ->acknowledged()
+        ->createOne([
+            'opened_at' => CarbonImmutable::now()->subDay(),
+            'acknowledged_by_user_id' => createUserNamed('Ana López')->id,
+        ]);
+
+    Livewire::test(NeedsAttentionWidget::class)
+        ->assertSeeText('7 unresolved incidents')
+        ->assertSeeTextInOrder([
+            'critical-task-new', 'Since 1 day ago', 'Reviewed by Ana López',
+            'critical-task-old', 'Since 2 days ago', 'Nobody is reviewing it',
+            'warning-task-1', 'warning-task-2', 'warning-task-3',
+        ])
+        ->assertDontSeeText('warning-task-4')
+        ->assertDontSeeText('warning-task-5')
+        ->assertSeeHtml(MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident], panel: 'admin'))
+        ->assertSeeHtml('href="'.MonitoringIncidentResource::getUrl('index', panel: 'admin').'"');
+});
+
+it('leaves out the resolved incidents, also one resolved by hand that still fails', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    actingAsNeedsAttentionAdministrator($testCase, AdminPermission::AdminMonitoringView);
+    MonitoringFactories::incident()->resolved()->createOne();
+    MonitoringFactories::incident()->resolvedByHand()->createOne();
+
+    Livewire::test(NeedsAttentionWidget::class)
+        ->assertSeeText('Nothing pending')
+        ->assertDontSeeText('Open incidents');
 });

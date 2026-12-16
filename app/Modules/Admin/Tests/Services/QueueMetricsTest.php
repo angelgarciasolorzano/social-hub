@@ -15,7 +15,7 @@ use Mockery\MockInterface;
  * Fake Horizon's repositories with the given master supervisors, workload and jobs per minute.
  *
  * @param  list<object>  $masterSupervisors
- * @param  list<array{name: string, length: int, wait: int, processes: int}>  $workload
+ * @param  list<array{name: string, length: int, wait: int|float, processes: int}>  $workload
  */
 function fakeHorizon(array $masterSupervisors, array $workload, float $jobsPerMinute = 0): void
 {
@@ -44,6 +44,17 @@ it('reads the status, the pending jobs and the queue that waits longer than its 
         ->and($queueMetricsData->queues[0])->toBe(['name' => 'default', 'pending' => 12, 'waitSeconds' => 90, 'processes' => 3, 'waitLimitSeconds' => 60, 'exceedsWaitLimit' => true])
         ->and($queueMetricsData->queues[1]['exceedsWaitLimit'])->toBeFalse()
         ->and($queueMetricsData->hasLongWait())->toBeTrue();
+});
+
+it('reads the wait of a queue with pending jobs, which Horizon gives as a float', function (): void {
+    fakeHorizon([(object) ['status' => 'running']], [
+        ['name' => 'default', 'length' => 3, 'wait' => 12.0, 'processes' => 1],
+    ]);
+
+    $queueMetricsData = resolve(QueueMetrics::class)->current();
+
+    expect($queueMetricsData->longestWaitSeconds)->toBe(12)
+        ->and($queueMetricsData->queues[0]['waitSeconds'])->toBe(12);
 });
 
 it('uses 60 seconds for a queue without a limit and none for a limit of 0', function (): void {

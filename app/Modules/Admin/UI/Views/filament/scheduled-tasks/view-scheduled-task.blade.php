@@ -4,11 +4,13 @@
     The detail page of one scheduled task. The header comes ready from ViewScheduledTask::header(): the
     task's name, what it does, its status, schedule, cron expression, timezone, grace time and next runs. The
     related section comes from ViewScheduledTask::related(); the cards, charts and history are footer widgets.
+    The severity and silence come from ManagesMonitoringTarget.
 --}}
 
 @php
     $header = $this->header();
     $related = $this->related();
+    $targetSettings = $this->monitoringTargetSettings();
 @endphp
 
 <x-filament-panels::page>
@@ -102,6 +104,10 @@
             @endif
         </div>
     </x-filament::section>
+
+    @if ($targetSettings !== null)
+        @include('admin::filament.monitoring.target-settings', ['settings' => $targetSettings])
+    @endif
 
     @if ($related['backups'] !== null || $related['health'] !== null)
         <x-filament::section icon="heroicon-o-link" icon-color="gray" compact>

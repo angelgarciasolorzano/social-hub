@@ -8,6 +8,7 @@
     $announcements = $sections['announcements'];
     $suspensions = $sections['suspensions'];
     $backups = $sections['backups'];
+    $incidents = $sections['incidents'];
     $healthChecks = $sections['healthChecks'];
     $scheduledTasks = $sections['scheduledTasks'];
     $queue = $sections['queue'];
@@ -19,7 +20,7 @@
 
         <x-slot name="description">{{ __('admin/dashboard.needs_attention.description') }}</x-slot>
 
-        @if ($announcements === null && $suspensions === null && $backups === null && $healthChecks === null && $scheduledTasks === null && $queue === null)
+        @if ($announcements === null && $suspensions === null && $backups === null && $incidents === null && $healthChecks === null && $scheduledTasks === null && $queue === null)
             <div class="flex flex-col items-center gap-2 py-6 text-center">
                 <x-filament::icon icon="heroicon-o-check-circle" class="text-success-500 size-8" aria-hidden="true" />
 
@@ -130,6 +131,63 @@
                                 icon-position="after"
                             >
                                 {{ __('admin/dashboard.needs_attention.backups.action') }}
+                            </x-filament::link>
+                        </div>
+                    </section>
+                @endif
+
+                @if ($incidents !== null)
+                    <section class="flex gap-3 py-3 first:pt-0 last:pb-0">
+                        <div class="bg-danger-50 text-danger-600 dark:bg-danger-400/10 dark:text-danger-400 flex size-9 shrink-0 items-center justify-center rounded-full">
+                            <x-filament::icon
+                                icon="heroicon-o-exclamation-triangle"
+                                class="size-5"
+                                aria-hidden="true"
+                            />
+                        </div>
+
+                        <div class="min-w-0 flex-1 space-y-2">
+                            <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
+                                {{ __('admin/dashboard.needs_attention.incidents.heading') }}
+                            </h3>
+
+                            <p class="text-danger-600 dark:text-danger-400 text-sm">
+                                {{ trans_choice('admin/dashboard.needs_attention.incidents.unresolved', $incidents['unresolved']) }}
+                            </p>
+
+                            <ul class="space-y-2">
+                                @foreach ($incidents['incidents'] as $incident)
+                                    <li class="text-sm">
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="min-w-0 flex-1">
+                                                <x-filament::link :href="$incident['url']" size="sm">
+                                                    {{ $incident['target'] }}
+                                                </x-filament::link>
+                                            </div>
+
+                                            <x-filament::badge
+                                                :color="$incident['severityColor']"
+                                                size="sm"
+                                                class="shrink-0"
+                                            >
+                                                {{ $incident['severity'] }}
+                                            </x-filament::badge>
+                                        </div>
+
+                                        <p class="text-gray-500 dark:text-gray-400">
+                                            {{ __('admin/dashboard.needs_attention.incidents.since', ['time' => $incident['since']]) }} · {{ $incident['reviewer'] === null ? __('admin/dashboard.needs_attention.incidents.nobody') : __('admin/dashboard.needs_attention.incidents.reviewed_by', ['name' => $incident['reviewer']]) }}
+                                        </p>
+                                    </li>
+                                @endforeach
+                            </ul>
+
+                            <x-filament::link
+                                :href="$incidents['url']"
+                                size="sm"
+                                icon="heroicon-m-arrow-right"
+                                icon-position="after"
+                            >
+                                {{ __('admin/dashboard.needs_attention.incidents.action') }}
                             </x-filament::link>
                         </div>
                     </section>

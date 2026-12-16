@@ -45,14 +45,12 @@ return [
         'enabled' => env('HEALTH_NOTIFICATIONS_ENABLED', false),
 
         /*
-         * A failing check is sent by mail when `HEALTH_TO_ADDRESS` has a value and to Slack when
-         * `HEALTH_SLACK_WEBHOOK_URL` has one; with neither, nothing is sent.
+         * The package sends nothing by itself: a failing check opens a monitoring incident, and
+         * `MonitoringIncidentNotifier` sends its notices to the addresses below. The class stays
+         * here because `health:check` reads the first one of this list.
          */
         'notifications' => [
-            CheckFailedNotification::class => array_keys(array_filter([
-                'mail' => filled(env('HEALTH_TO_ADDRESS')),
-                'slack' => filled(env('HEALTH_SLACK_WEBHOOK_URL')),
-            ])),
+            CheckFailedNotification::class => [],
         ],
 
         /*

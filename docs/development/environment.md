@@ -82,11 +82,12 @@ The panel side (Health and Scheduled tasks pages, roles and permissions) is desc
 ### Health checks
 
 - `health:check` runs every minute from the scheduler (in development, the `scheduler` process of `composer run dev`; in production, cron or `schedule:work`), with the schedule and queue heartbeats, and stores its results in `health_check_result_history_items` (7 days). `/up` answers 500 when a check of the last run failed or crashed.
-- Notices of failing checks (warnings are not sent), each channel at most once an hour:
-  - `HEALTH_NOTIFICATIONS_ENABLED` — `true` turns the notices on; off by default.
+- A health check or scheduled task with a problem opens an incident in the panel (see [Monitoring incidents](#monitoring-incidents)). The notices are sent per incident, not per failing run; the package's own notices are off:
+  - `HEALTH_NOTIFICATIONS_ENABLED` — `true` turns the notices on; off by default. The incidents are recorded either way.
   - `HEALTH_TO_ADDRESS` — with a value, the notices are mailed to it.
   - `HEALTH_SLACK_WEBHOOK_URL` — with a value, the notices are posted to that Slack incoming webhook.
   - Only the channels with a value are used; with neither, nothing is sent even when the notices are on.
+  - The severity decides the channels: critical incidents go by mail and to Slack, warnings only by mail. With Slack as the only channel, warnings are recorded and shown in the panel but nobody is notified.
 - The checks' limits can be overridden per environment (defaults in `app/Modules/Admin/config/monitoring.php`):
   - `SOCIALHUB_HEALTH_DISK_WARNING_PERCENTAGE` / `SOCIALHUB_HEALTH_DISK_FAILURE_PERCENTAGE` — used disk space that warns and fails (default `70` and `90`).
   - `SOCIALHUB_HEALTH_REDIS_MEMORY_WARNING_MB` / `SOCIALHUB_HEALTH_REDIS_MEMORY_FAILURE_MB` — Redis memory that warns and fails (default `256` and `512`).
@@ -95,6 +96,14 @@ The panel side (Health and Scheduled tasks pages, roles and permissions) is desc
   - `SOCIALHUB_HEALTH_BACKUP_MAX_AGE_HOURS` — hours the newest database backup stays fresh (default `26`).
   - `SOCIALHUB_HEALTH_BACKUP_CHECK_CACHE_MINUTES` — minutes the backups check keeps its result before it lists the backup disk again (default `60`), so the every-minute health run does not read S3 every minute.
 - The backups check reads the `backups` disk of [Database backups](#database-backups): without its `BACKUP_S3_*` variables (as usual in local development) it fails, because it finds no backups.
+
+### Monitoring incidents
+
+- `monitoring:sync-incidents` runs every minute after `health:check`: it opens and closes the incidents and sends their notices, without the queue. `monitoring:detect-anomalies` runs every hour and opens incidents for unusually slow tasks and tables that grow too fast. Both need the scheduler running.
+- An incident sends one notice when it opens and one when it is resolved, plus one if it gets worse and one when an administrator starts reviewing it. A notice that no channel could send is tried again the next minute, except the one of the review. A check or task silenced in the panel sends none until its silence ends.
+- The notices use the language of `APP_LOCALE`, and their links need a correct `APP_URL`.
+- While the database does not respond no incident can be recorded; a fixed notice goes to the channels of the critical incidents instead, at most one per hour.
+- Which checks and tasks are critical by default, the number of runs that open or close an incident and the anomaly limits are in `app/Modules/Admin/config/monitoring.php`, not in environment variables. An administrator can change the severity of each check or task in the panel.
 
 ### Scheduled tasks
 

@@ -1,7 +1,8 @@
 {
   "notPath": [
     "app/Modules/Admin/UI/Views/email/adminInvitation.blade.php",
-    "app/Modules/Admin/UI/Views/email/backupProblem.blade.php"
+    "app/Modules/Admin/UI/Views/email/backupProblem.blade.php",
+    "app/Modules/Admin/UI/Views/email/monitoringIncident.blade.php"
   ],
   "rules": {
     "Pint/laravel_blade": true
