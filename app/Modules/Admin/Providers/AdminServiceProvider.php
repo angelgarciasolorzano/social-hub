@@ -27,7 +27,6 @@ use BezhanSalleh\LanguageSwitch\Enums\PlacementMode;
 use BezhanSalleh\LanguageSwitch\Events\LocaleChanged;
 use BezhanSalleh\LanguageSwitch\Http\Middleware\SwitchLanguageLocale;
 use BezhanSalleh\LanguageSwitch\LanguageSwitch;
-use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Support\Facades\Config;
@@ -272,7 +271,8 @@ class AdminServiceProvider extends ServiceProvider
             ->storeOutputInDb();
 
         Schedule::command(SendWeeklyMonitoringDigestCommand::class)
-            ->weeklyOn(CarbonImmutable::MONDAY, '08:00')
+            ->mondays()
+            ->at('08:00')
             ->withoutOverlapping()
             ->storeOutputInDb();
 
