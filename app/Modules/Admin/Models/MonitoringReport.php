@@ -8,11 +8,13 @@ use App\Modules\Admin\Database\Factories\MonitoringReportFactory;
 use App\Modules\Admin\Enums\MonitoringReportFormat;
 use App\Modules\Admin\Enums\MonitoringReportStatus;
 use App\Modules\Admin\Enums\MonitoringReportType;
+use App\Modules\Admin\Policies\MonitoringReportPolicy;
 use App\Modules\User\Enums\PreferredLocale;
 use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -46,6 +48,7 @@ use RuntimeException;
  * @mixin IdeHelperMonitoringReport
  */
 #[UseFactory(MonitoringReportFactory::class)]
+#[UsePolicy(MonitoringReportPolicy::class)]
 #[Fillable([
     'type',
     'format',
