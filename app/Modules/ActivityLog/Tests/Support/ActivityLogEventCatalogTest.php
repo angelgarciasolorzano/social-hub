@@ -34,7 +34,7 @@ it('labels a stored event with its readable name', function (): void {
         ->and(ActivityLogEventCatalog::label(ActivityLogTrustedDeviceEvent::Reactivated->value))->toBe('Trusted Device Reactivated');
 });
 
-it('catalogs the monitoring incident events in both languages', function (
+it('catalogs the monitoring events in both languages', function (
     ActivityLogAdminEvent $activityLogAdminEvent,
     string $storedValue,
     string $englishLabel,
@@ -52,6 +52,9 @@ it('catalogs the monitoring incident events in both languages', function (
     [ActivityLogAdminEvent::MonitoringTargetSilenced, 'admin.monitoring_target_silenced', 'Monitoring Notices Silenced', 'Avisos de monitoreo silenciados'],
     [ActivityLogAdminEvent::MonitoringTargetUnsilenced, 'admin.monitoring_target_unsilenced', 'Monitoring Notices Resumed', 'Avisos de monitoreo reactivados'],
     [ActivityLogAdminEvent::MonitoringSeverityChanged, 'admin.monitoring_severity_changed', 'Monitoring Severity Changed', 'Gravedad de monitoreo cambiada'],
+    [ActivityLogAdminEvent::MonitoringReportRequested, 'admin.monitoring_report_requested', 'Monitoring Report Requested', 'Reporte de monitoreo pedido'],
+    [ActivityLogAdminEvent::MonitoringReportDownloaded, 'admin.monitoring_report_downloaded', 'Monitoring Report Downloaded', 'Reporte de monitoreo descargado'],
+    [ActivityLogAdminEvent::MonitoringReportDeleted, 'admin.monitoring_report_deleted', 'Monitoring Report Deleted', 'Reporte de monitoreo eliminado'],
 ]);
 
 it('falls back to the raw value for an event that is no longer cataloged', function (): void {
