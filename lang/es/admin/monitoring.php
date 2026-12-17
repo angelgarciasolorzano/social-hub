@@ -881,7 +881,6 @@ return [
             'type' => 'Reporte',
             'health_check' => 'Check de salud',
             'scheduled_task' => 'Tarea programada',
-            'format' => 'Formato',
             'period' => 'Período',
             'confirm' => 'Exportar',
             'done' => 'El reporte se está generando.',
@@ -897,6 +896,7 @@ return [
             'confirmation_description' => 'También se borra su archivo y no se puede recuperar.',
             'confirm' => 'Borrar',
             'done' => 'El reporte se borró.',
+            'failed' => 'No se pudo borrar el archivo. El reporte sigue aquí; inténtalo otra vez.',
         ],
         'rejections' => [
             'not_allowed' => 'No tienes permiso para hacer esto con los reportes.',

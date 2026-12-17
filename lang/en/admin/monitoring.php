@@ -881,7 +881,6 @@ return [
             'type' => 'Report',
             'health_check' => 'Health check',
             'scheduled_task' => 'Scheduled task',
-            'format' => 'Format',
             'period' => 'Period',
             'confirm' => 'Export',
             'done' => 'The report is being generated.',
@@ -897,6 +896,7 @@ return [
             'confirmation_description' => 'Its file is deleted too and cannot be recovered.',
             'confirm' => 'Delete',
             'done' => 'The report was deleted.',
+            'failed' => 'The file could not be deleted. The report is still here; try again.',
         ],
         'rejections' => [
             'not_allowed' => 'You may not do this with the reports.',
