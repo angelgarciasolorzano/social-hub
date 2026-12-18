@@ -31,7 +31,9 @@
                                     @if ($row['tone'] === SystemInformationData::TONE_NEUTRAL)
                                         {{ $row['value'] }}
                                     @else
-                                        <x-filament::badge :color="$row['tone']"> {{ $row['value'] }} </x-filament::badge>
+                                        <x-filament::badge :color="$row['tone']">
+                                            {{ $row['value'] }}
+                                        </x-filament::badge>
                                     @endif
                                 </dd>
                             </div>
