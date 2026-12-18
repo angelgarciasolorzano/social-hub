@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages;
 
 use App\Modules\Admin\Checks\ScheduledTasksCheck;
+use App\Modules\Admin\Data\ScheduledTaskRunSlotData;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\MonitoringReportType;
 use App\Modules\Admin\Enums\MonitoringTargetType;
+use App\Modules\Admin\Enums\ScheduledTaskRunSlotStatus;
 use App\Modules\Admin\Filament\Concerns\ManagesMonitoringTarget;
 use App\Modules\Admin\Filament\Concerns\ReadsDashboardBackupSummary;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
@@ -23,6 +25,7 @@ use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksOvervi
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskStatisticsOverview;
 use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\RequestReportAction;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
+use App\Modules\Admin\Services\ScheduledTaskRunSlots;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
@@ -44,7 +47,7 @@ use Throwable;
  * @phpstan-type NextRun array{at: string, ago: string}
  * @phpstan-type TaskHeader array{
  *     icon: Heroicon,
- *     storedName: string|null,
+ *     storedName: string,
  *     description: string,
  *     status: array{label: string, icon: Heroicon, tone: string},
  *     schedule: string,
@@ -54,12 +57,13 @@ use Throwable;
  *     nextRuns: list<NextRun>,
  *     keepsNoOutput: bool,
  * }
+ * @phpstan-type RecentRun array{date: string, result: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}}
  * @phpstan-type RelatedBackups array{url: string, lastBackup: string|null, unavailable: bool}
  * @phpstan-type TaskProblem array{title: string, since: string|null, detail: string, link: array{label: string, url: string}}
  *
  * Page of one scheduled task, at `/admin/scheduled-tasks/{task}`: its status, what it does and,
- * when it is late or failed, its problem with 'Run now' next to it; then its schedule and next runs, its indicator
- * cards, its duration and runs-per-day charts and its full run history. It is reached from the scheduled tasks table, not from the navigation. The task id is
+ * when it is late or failed, its problem with 'Run now' next to it; then its last due times with their
+ * result, its next runs, its technical details (folded), its indicator cards, its duration and runs-per-day charts and its full run history. It is reached from the scheduled tasks table, not from the navigation. The task id is
  * locked and the task is read again on every request, so a request cannot swap it for another one.
  */
 class ViewScheduledTask extends Page
@@ -148,14 +152,13 @@ class ViewScheduledTask extends Page
     {
         $monitoredScheduledTask = $this->task();
         $scheduledTaskMonitor = resolve(ScheduledTaskMonitor::class);
-        $label = ScheduledTasksTable::taskLabel($monitoredScheduledTask);
         $status = $scheduledTaskMonitor->status($monitoredScheduledTask);
         $dateFormat = TranslatedText::of('admin/scheduled-tasks.date_format');
         $timezone = $monitoredScheduledTask->timezone;
 
         return [
             'icon' => ScheduledTasksTable::taskIcon($monitoredScheduledTask),
-            'storedName' => $label === $monitoredScheduledTask->name ? null : $monitoredScheduledTask->name,
+            'storedName' => $monitoredScheduledTask->name,
             'description' => ScheduledTasksTable::taskDescription($monitoredScheduledTask),
             'status' => [
                 'label' => TranslatedText::of("admin/scheduled-tasks.statuses.{$status}"),
@@ -178,6 +181,27 @@ class ViewScheduledTask extends Page
             ),
             'keepsNoOutput' => $monitoredScheduledTask->type === 'job',
         ];
+    }
+
+    /**
+     * The last times the task was due, oldest first, with what happened to each one. Empty when the history says
+     * nothing about any of them, such as for a task that was just registered.
+     *
+     * @return list<RecentRun>
+     */
+    public function recentRuns(): array
+    {
+        $slots = resolve(ScheduledTaskRunSlots::class)->lastSlots($this->task());
+        $dateFormat = TranslatedText::of('admin/scheduled-tasks.date_format');
+
+        if (array_all($slots, static fn (ScheduledTaskRunSlotData $slot): bool => $slot->status === ScheduledTaskRunSlotStatus::NoData)) {
+            return [];
+        }
+
+        return array_map(static fn (ScheduledTaskRunSlotData $slot): array => [
+            'date' => CarbonImmutable::parse($slot->dueAt)->translatedFormat($dateFormat),
+            'result' => ['label' => $slot->status->label(), 'icon' => $slot->status->icon(), 'tone' => $slot->status->tone()],
+        ], $slots);
     }
 
     /**

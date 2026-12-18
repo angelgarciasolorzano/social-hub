@@ -71,7 +71,9 @@ it('shows the header of the task to a monitoring reader', function (): void {
         ->assertOk()
         ->assertSeeText([
             'Activity log cleanup',
-            'Registered as: activity-log:purge',
+            'Technical details',
+            'Registered as',
+            'activity-log:purge',
             'Deletes the activity log entries older than the retention period',
             'Finished',
             'Daily at 03:00',
@@ -91,8 +93,7 @@ it('describes an unknown task with the generic text and its stored name', functi
 
     $this->get(viewScheduledTaskPageUrl($monitoredScheduledTask))
         ->assertOk()
-        ->assertSeeText(['reports:send', 'A task of the application scheduler.', '1 minute', 'No upcoming runs: its schedule is not valid.'])
-        ->assertDontSeeText('Registered as');
+        ->assertSeeText(['reports:send', 'A task of the application scheduler.', '1 minute', 'No upcoming runs: its schedule is not valid.', 'Not scheduled', 'There are no runs to show yet.']);
 });
 
 it('forbids the page without the monitoring view', function (): void {
@@ -233,6 +234,38 @@ it('tells since when the task fails, its last error and its incident, without re
         ->assertDontSeeText('There is an active incident.');
 
     expect(substr_count($testable->html(), MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident])))->toBe(1);
+});
+
+it('marks in the strip the runs that failed and the ones that did not happen', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoredScheduledTask = viewScheduledTaskPageTask(['last_started_at' => CarbonImmutable::parse('2026-12-10 03:00:00'), 'last_finished_at' => CarbonImmutable::parse('2026-12-10 03:00:05')]);
+
+    foreach (['2026-12-08' => 'failed', '2026-12-10' => 'finished'] as $day => $result) {
+        foreach (['starting', $result] as $type) {
+            MonitoredScheduledTaskLogItem::query()->create([
+                'monitored_scheduled_task_id' => $monitoredScheduledTask->id,
+                'type' => $type,
+                'meta' => [],
+                'created_at' => CarbonImmutable::parse($day.' 03:00:01'),
+            ]);
+        }
+    }
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) $monitoredScheduledTask->id])
+        ->assertSeeText([
+            'The last 30 scheduled runs, the newest last.',
+            'Dec 8, 2026 03:00: Failed',
+            'Dec 9, 2026 03:00: Did not run',
+            'Dec 10, 2026 03:00: Finished',
+        ]);
+});
+
+it('shows an empty strip for a task that was just registered', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask(['created_at' => CarbonImmutable::now()])->id])
+        ->assertSeeText('There are no runs to show yet.')
+        ->assertDontSeeText('No data');
 });
 
 it('tells when a late task was due', function (): void {

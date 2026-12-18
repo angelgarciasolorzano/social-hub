@@ -135,7 +135,6 @@ return [
         'back' => 'Volver a tareas programadas',
         'header' => [
             'stored_name' => 'Registrada como',
-            'schedule' => 'Horario',
             'cron_expression' => 'Expresión cron',
             'timezone' => 'Zona horaria',
             'grace_time' => 'Tolerancia',

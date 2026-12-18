@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Enums;
 
 use App\Support\Translation\TranslatedText;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * What happened at a time a scheduled task was due. `Missed` is a grace time that ended without a start or a skip and
@@ -30,5 +31,34 @@ enum ScheduledTaskRunSlotStatus: string
     public function label(): string
     {
         return TranslatedText::of('admin/monitoring.components.run_strip.results.'.$this->value);
+    }
+
+    /**
+     * The icon of the status, each with a shape of its own so the marks do not depend on the color.
+     */
+    public function icon(): Heroicon
+    {
+        return match ($this) {
+            self::Finished => Heroicon::CheckCircle,
+            self::Failed => Heroicon::XCircle,
+            self::Missed => Heroicon::ExclamationTriangle,
+            self::Skipped => Heroicon::MinusCircle,
+            self::Running => Heroicon::ArrowPath,
+            self::Pending => Heroicon::Clock,
+            self::NoData => Heroicon::QuestionMarkCircle,
+        };
+    }
+
+    /**
+     * @return 'success'|'danger'|'warning'|'gray'
+     */
+    public function tone(): string
+    {
+        return match ($this) {
+            self::Finished => 'success',
+            self::Failed => 'danger',
+            self::Missed => 'warning',
+            default => 'gray',
+        };
     }
 }

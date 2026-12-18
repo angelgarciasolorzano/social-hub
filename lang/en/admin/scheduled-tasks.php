@@ -135,7 +135,6 @@ return [
         'back' => 'Back to scheduled tasks',
         'header' => [
             'stored_name' => 'Registered as',
-            'schedule' => 'Schedule',
             'cron_expression' => 'Cron expression',
             'timezone' => 'Timezone',
             'grace_time' => 'Grace time',

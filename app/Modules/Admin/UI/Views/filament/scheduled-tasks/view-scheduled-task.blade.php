@@ -3,14 +3,16 @@
 {{--
     The detail page of one scheduled task. The status, what the task does and its problem go in one header; the data
     comes ready from ViewScheduledTask::header(), problem() and backups(). The incident of the problem is linked next
-    to it, so the notices under the header only show the other ones. The severity and silence come from
-    ManagesMonitoringTarget, and the cards, charts and history are footer widgets.
+    to it, so the notices under the header only show the other ones. The last due times come from recentRuns(), and
+    what only matters to a developer is folded at the end. The severity and silence come from ManagesMonitoringTarget,
+    and the cards, charts and history are footer widgets.
 --}}
 
 @php
     $header = $this->header();
     $problem = $this->problem();
     $backups = $this->backups();
+    $recentRuns = $this->recentRuns();
     $targetSettings = $this->monitoringTargetSettings();
     $problemIncident = null;
 
@@ -27,12 +29,6 @@
         :description="$header['description']"
         :problem="$problem"
     >
-        @if ($header['storedName'] !== null)
-            <p class="font-mono text-xs wrap-anywhere text-gray-500 dark:text-gray-400">
-                {{ __('admin/scheduled-tasks.detail.header.stored_name') }}: {{ $header['storedName'] }}
-            </p>
-        @endif
-
         @if ($backups !== null)
             <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600 dark:text-gray-300">
                 <span>
@@ -69,68 +65,71 @@
     @endif
 
     <x-filament::section>
-        <div class="flex flex-col gap-6">
-            <div class="grid gap-6 lg:grid-cols-3">
-                <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-2">
-                    <div>
-                        <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                            {{ __('admin/scheduled-tasks.detail.header.schedule') }}
-                        </dt>
-                        <dd class="mt-1 text-sm text-gray-950 dark:text-white">{{ $header['schedule'] }}</dd>
-                    </div>
+        <x-slot name="heading">{{ __('admin/scheduled-tasks.detail.recent_runs.heading') }}</x-slot>
 
-                    <div>
-                        <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                            {{ __('admin/scheduled-tasks.detail.header.cron_expression') }}
-                        </dt>
-                        <dd class="mt-1 font-mono text-sm text-gray-950 dark:text-white">
-                            {{ $header['cronExpression'] }}
-                        </dd>
-                    </div>
+        @if ($recentRuns !== [])
+            <x-slot name="description">
+                {{ trans_choice('admin/scheduled-tasks.detail.recent_runs.description', count($recentRuns)) }}
+            </x-slot>
+        @endif
 
-                    <div>
-                        <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                            {{ __('admin/scheduled-tasks.detail.header.timezone') }}
-                        </dt>
-                        <dd class="mt-1 text-sm text-gray-950 dark:text-white">{{ $header['timezone'] }}</dd>
-                    </div>
+        <x-admin::monitoring.run-strip :runs="$recentRuns" />
+    </x-filament::section>
 
-                    <div>
-                        <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                            {{ __('admin/scheduled-tasks.detail.header.grace_time') }}
-                        </dt>
-                        <dd class="mt-1 text-sm text-gray-950 dark:text-white">{{ $header['graceTime'] }}</dd>
-                    </div>
-                </dl>
+    <x-filament::section>
+        <x-slot name="heading">{{ __('admin/scheduled-tasks.detail.header.next_runs') }}</x-slot>
 
-                <div>
-                    <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                        {{ __('admin/scheduled-tasks.detail.header.next_runs') }}
-                    </p>
+        <x-slot name="description">
+            {{ $header['nextRuns'] === [] ? __('admin/scheduled-tasks.detail.header.no_next_runs') : $header['schedule'] }}
+        </x-slot>
 
-                    @if ($header['nextRuns'] === [])
-                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                            {{ __('admin/scheduled-tasks.detail.header.no_next_runs') }}
-                        </p>
-                    @else
-                        <ol class="mt-1 flex flex-col gap-1">
-                            @foreach ($header['nextRuns'] as $nextRun)
-                                <li class="flex items-baseline justify-between gap-3 text-sm">
-                                    <span class="text-gray-950 dark:text-white">{{ $nextRun['at'] }}</span>
-                                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ $nextRun['ago'] }}</span>
-                                </li>
-                            @endforeach
-                        </ol>
-                    @endif
-                </div>
+        <x-admin::monitoring.next-runs :runs="$header['nextRuns']" />
+    </x-filament::section>
+
+    <x-filament::section collapsible collapsed>
+        <x-slot name="heading">{{ __('admin/scheduled-tasks.detail.technical.heading') }}</x-slot>
+
+        <x-slot name="description">{{ __('admin/scheduled-tasks.detail.technical.description') }}</x-slot>
+
+        <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="min-w-0">
+                <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
+                    {{ __('admin/scheduled-tasks.detail.header.stored_name') }}
+                </dt>
+                <dd class="mt-1 font-mono text-sm wrap-anywhere text-gray-950 dark:text-white">
+                    {{ $header['storedName'] }}
+                </dd>
             </div>
 
-            @if ($header['keepsNoOutput'])
-                <p class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                    <x-filament::icon icon="heroicon-o-command-line" class="size-4 shrink-0" aria-hidden="true" />
-                    {{ __('admin/scheduled-tasks.detail.output.not_stored') }}
-                </p>
-            @endif
-        </div>
+            <div class="min-w-0">
+                <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
+                    {{ __('admin/scheduled-tasks.detail.header.cron_expression') }}
+                </dt>
+                <dd class="mt-1 font-mono text-sm wrap-anywhere text-gray-950 dark:text-white">
+                    {{ $header['cronExpression'] }}
+                </dd>
+            </div>
+
+            <div class="min-w-0">
+                <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
+                    {{ __('admin/scheduled-tasks.detail.header.timezone') }}
+                </dt>
+                <dd class="mt-1 text-sm wrap-anywhere text-gray-950 dark:text-white">{{ $header['timezone'] }}</dd>
+            </div>
+
+            <div class="min-w-0">
+                <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
+                    {{ __('admin/scheduled-tasks.detail.header.grace_time') }}
+                </dt>
+                <dd class="mt-1 text-sm wrap-anywhere text-gray-950 dark:text-white">{{ $header['graceTime'] }}</dd>
+            </div>
+        </dl>
+
+        @if ($header['keepsNoOutput'])
+            <p class="mt-4 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                <x-filament::icon icon="heroicon-o-command-line" class="size-4 shrink-0" aria-hidden="true" />
+                {{ __('admin/scheduled-tasks.detail.output.not_stored') }}
+            </p>
+        @endif
     </x-filament::section>
 </x-filament-panels::page>

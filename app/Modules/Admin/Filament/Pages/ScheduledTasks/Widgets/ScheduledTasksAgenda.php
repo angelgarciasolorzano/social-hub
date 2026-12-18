@@ -212,22 +212,8 @@ class ScheduledTasksAgenda extends Widget
         return [
             'key' => $scheduledTaskRunSlotStatus->value ?? 'upcoming',
             'label' => $scheduledTaskRunSlotStatus?->label() ?? TranslatedText::of('admin/scheduled-tasks.agenda.upcoming'),
-            'icon' => match ($scheduledTaskRunSlotStatus) {
-                ScheduledTaskRunSlotStatus::Finished => Heroicon::CheckCircle,
-                ScheduledTaskRunSlotStatus::Failed => Heroicon::XCircle,
-                ScheduledTaskRunSlotStatus::Missed => Heroicon::ExclamationTriangle,
-                ScheduledTaskRunSlotStatus::Skipped => Heroicon::MinusCircle,
-                ScheduledTaskRunSlotStatus::Running => Heroicon::ArrowPath,
-                ScheduledTaskRunSlotStatus::Pending => Heroicon::Clock,
-                ScheduledTaskRunSlotStatus::NoData => Heroicon::QuestionMarkCircle,
-                null => null,
-            },
-            'tone' => match ($scheduledTaskRunSlotStatus) {
-                ScheduledTaskRunSlotStatus::Finished => 'success',
-                ScheduledTaskRunSlotStatus::Failed => 'danger',
-                ScheduledTaskRunSlotStatus::Missed => 'warning',
-                default => 'gray',
-            },
+            'icon' => $scheduledTaskRunSlotStatus?->icon(),
+            'tone' => $scheduledTaskRunSlotStatus?->tone() ?? 'gray',
         ];
     }
 
