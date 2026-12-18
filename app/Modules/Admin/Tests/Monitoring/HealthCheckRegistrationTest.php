@@ -215,7 +215,7 @@ it('snapshots the Horizon metrics every five minutes', function (): void {
     expect(scheduledMonitoringEvents('horizon:snapshot'))->toBe(['*/5 * * * *']);
 });
 
-it('prunes the health and scheduled task history, the health summaries and the old incidents once a day', function (): void {
+it('prunes the health and scheduled task history, the health summaries, the old incidents and the old reports once a day', function (): void {
     $pruneEvent = collect(Schedule::events())
         ->first(fn (Event $event): bool => str_contains($event->command ?? '', 'model:prune'));
 
@@ -223,7 +223,8 @@ it('prunes the health and scheduled task history, the health summaries and the o
         ->and($pruneEvent?->command)->toContain('HealthCheckResultHistoryItem')
         ->toContain('MonitoredScheduledTaskLogItem')
         ->toContain('HealthCheckDailySummary')
-        ->toContain('MonitoringIncident');
+        ->toContain('MonitoringIncident')
+        ->toContain('MonitoringReport');
 });
 
 it('summarizes the health checks once a day before the history is pruned, keeping its output', function (): void {
@@ -272,4 +273,15 @@ it('prunes the failed queue jobs older than 30 days once a day, keeping its outp
         ->and($failedJobsPruneEvent->command)->toContain('--hours=720')
         ->and(resolve(MonitoredScheduledTasks::class)->getMonitorName($failedJobsPruneEvent))->toBe('failed-jobs-prune')
         ->and(resolve(MonitoredScheduledTasks::class)->getStoreOutputInDb($failedJobsPruneEvent))->toBeTrue();
+});
+
+it('sends the weekly digest on Mondays at 08:00, keeping its output', function (): void {
+    $digestEvent = collect(Schedule::events())
+        ->first(fn (Event $event): bool => str_contains($event->command ?? '', 'monitoring:send-weekly-digest'));
+
+    throw_unless($digestEvent instanceof Event, LogicException::class, 'The weekly digest is not scheduled.');
+
+    expect($digestEvent->getExpression())->toBe('0 8 * * 1')
+        ->and($digestEvent->withoutOverlapping)->toBeTrue()
+        ->and(resolve(MonitoredScheduledTasks::class)->getStoreOutputInDb($digestEvent))->toBeTrue();
 });

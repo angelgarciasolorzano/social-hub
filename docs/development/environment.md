@@ -105,6 +105,23 @@ The panel side (Health and Scheduled tasks pages, roles and permissions) is desc
 - While the database does not respond no incident can be recorded; a fixed notice goes to the channels of the critical incidents instead, at most one per hour.
 - Which checks and tasks are critical by default, the number of runs that open or close an incident and the anomaly limits are in `app/Modules/Admin/config/monitoring.php`, not in environment variables. An administrator can change the severity of each check or task in the panel.
 
+### Weekly digest
+
+- `monitoring:send-weekly-digest` runs on Mondays at 08:00 UTC and sends the summary of the previous week, Monday to Sunday, to every channel with a value (`HEALTH_TO_ADDRESS`, `HEALTH_SLACK_WEBHOOK_URL`), in the language of `APP_LOCALE`.
+- It has no variables of its own. With `HEALTH_NOTIFICATIONS_ENABLED=false` or without channels it sends nothing, which is not a failure. When every channel fails the command fails, so the panel opens an incident for its task.
+
+### Monitoring reports
+
+The reports an administrator exports from the panel are PDF files that the queue prints with Chrome.
+
+- **Chrome or Chromium must be installed on the servers that process the queue** (Horizon); the web servers do not need it, and neither needs Node.js at run time. Without it, or when it cannot start, the report stays as failed, the administrator gets a notice in the panel and can ask for it again once it is fixed; nothing else in the application depends on it.
+- The styles and the charts of the reports come from the Vite build: run `npm run build` on every deploy, also on the servers that process the queue.
+- `SOCIALHUB_REPORTS_DISK` — the disk of the files (default `local`, `storage/app/private`). It must be private, because the files are only downloaded through the panel. When the web and the queue run on different servers, or the server's disk does not survive a deploy, use a disk they share, such as a private S3 bucket. A report remembers its disk, so after a change keep the old one configured until its reports are pruned (30 days).
+- `LARAVEL_PDF_CHROME_BINARY` — the path of Chrome. Without the variable, the usual place of each system is used. Leave it out instead of empty: an empty value is taken as the path and every report fails.
+- `LARAVEL_PDF_CHROME_NO_SANDBOX` — `true` only where Chrome cannot use its sandbox, as in a container that runs as root (default `false`).
+- `LARAVEL_PDF_CHROME_STARTUP_TIMEOUT` (seconds, default `10`), `LARAVEL_PDF_CHROME_TIMEOUT` and `LARAVEL_PDF_CHROME_OPERATION_TIMEOUT` (milliseconds, default `15000` each) — how long to wait for Chrome to start, to load the report and to print it. With the 5 seconds for the charts they must add up to less than the 50 seconds of the job, which is below Horizon's `timeout` (60) and `REDIS_QUEUE_RETRY_AFTER` (90).
+- `composer test` never starts Chrome; `composer test:browser` prints a real report and skips that test when Chrome is missing.
+
 ### Scheduled tasks
 
 - `spatie/laravel-schedule-monitor` records every run of the scheduled tasks. Run `php artisan schedule-monitor:sync` on every deploy, after the migrations, so new or changed tasks are registered; the panel's Scheduled tasks page explains it when the list is empty.

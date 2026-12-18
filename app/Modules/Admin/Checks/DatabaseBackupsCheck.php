@@ -7,6 +7,7 @@ namespace App\Modules\Admin\Checks;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\FilesystemException;
 use Override;
 use Spatie\Health\Checks\Checks\BackupsCheck;
 use Spatie\Health\Checks\Result;
@@ -20,8 +21,9 @@ use Spatie\Health\Enums\Status;
  *
  * The health checks run every minute, but this one lists the backup disk (S3 in production) at most once per
  * `rememberResultForMinutes()`: in between it returns the stored result. It is not skipped instead, because a
- * skipped check is stored as `skipped` in every batch and the panel would hide the backups' real status. A run
- * that throws is not stored, so a disk that cannot be reached is tried again on the next run.
+ * skipped check is stored as `skipped` in every batch and the panel would hide the backups' real status. When the
+ * disk cannot be read, the check fails with `UNREADABLE_DISK_MESSAGE`, reports the exception and does not keep that
+ * result, so the next run tries again. The message names neither the server nor the bucket: they are in the report.
  *
  * Besides the package's `meta`, it stores when the newest backup was made (`NEWEST_BACKUP_AT_META_KEY`, ISO 8601)
  * and its age in hours when the check listed the disk (`NEWEST_BACKUP_AGE_META_KEY`), which the check's detail page
@@ -51,6 +53,11 @@ class DatabaseBackupsCheck extends BackupsCheck
      * The `meta` key of the newest backup's age in hours, with one decimal.
      */
     public const string NEWEST_BACKUP_AGE_META_KEY = 'newest_backup_age_hours';
+
+    /**
+     * The stored message when the backup disk cannot be read; the panel translates it.
+     */
+    public const string UNREADABLE_DISK_MESSAGE = 'The backup disk could not be read';
 
     /**
      * The disk and the folder of the backups, read from the backup configuration when the check runs.
@@ -86,12 +93,18 @@ class DatabaseBackupsCheck extends BackupsCheck
     #[Override]
     public function run(): Result
     {
-        /** @var StoredResult $storedResult */
-        $storedResult = Cache::remember(
-            self::RESULT_CACHE_KEY,
-            CarbonImmutable::now()->addMinutes($this->resultCacheMinutes),
-            fn (): array => $this->storedResult($this->checkBackupDisk()),
-        );
+        try {
+            /** @var StoredResult $storedResult */
+            $storedResult = Cache::remember(
+                self::RESULT_CACHE_KEY,
+                CarbonImmutable::now()->addMinutes($this->resultCacheMinutes),
+                fn (): array => $this->storedResult($this->checkBackupDisk()),
+            );
+        } catch (FilesystemException $filesystemException) {
+            report($filesystemException);
+
+            return Result::make()->failed(self::UNREADABLE_DISK_MESSAGE);
+        }
 
         return new Result(
             Status::from($storedResult['status']),

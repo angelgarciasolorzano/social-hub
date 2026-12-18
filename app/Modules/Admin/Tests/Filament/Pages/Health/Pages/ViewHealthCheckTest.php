@@ -7,6 +7,8 @@ use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Pages\Health\Pages\ViewHealthCheck;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
+use App\Modules\Admin\Jobs\GenerateMonitoringReport;
+use App\Modules\Admin\Models\MonitoringReport;
 use App\Modules\Admin\Models\MonitoringTarget;
 use App\Modules\Admin\Services\MonitoringTargetSettings;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
@@ -14,6 +16,7 @@ use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Spatie\Health\Commands\RunHealthChecksCommand;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
@@ -234,5 +237,34 @@ it('has no notices settings on the scheduled tasks check, since each task has it
 
     foreach (['silenceNotices', 'unsilenceNotices', 'changeSeverity'] as $action) {
         $testable->__call('assertActionHidden', [$action]);
+    }
+});
+
+it('exports the report of its check by its stored name', function (string $checkName): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    Queue::fake();
+
+    $testable = Livewire::test(ViewHealthCheck::class, ['check' => $checkName]);
+    $testable->__call('mountAction', ['requestReport']);
+    $testable
+        ->set('mountedActions.0.data.period_days', 90)
+        ->call('callMountedAction')
+        ->assertSet('mountedActions', []);
+
+    expect(MonitoringReport::query()->sole()->toArray())->toMatchArray([
+        'type' => 'health_check',
+        'target_key' => $checkName,
+        'period_days' => 90,
+    ]);
+    Queue::assertPushed(GenerateMonitoringReport::class, 1);
+})->with(['UsedDiskSpace', 'without notices settings' => 'ScheduledTasks']);
+
+it('keeps run the checks and the notices menu next to the export', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+
+    $testable = Livewire::test(ViewHealthCheck::class, ['check' => 'Redis']);
+
+    foreach (['runChecks', 'requestReport', 'silenceNotices', 'changeSeverity'] as $action) {
+        $testable->__call('assertActionVisible', [$action]);
     }
 });

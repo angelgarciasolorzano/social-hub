@@ -7,6 +7,7 @@ namespace App\Modules\Admin\Filament\Pages\Health\Pages;
 use App\Modules\Admin\Checks\ScheduledTasksCheck;
 use App\Modules\Admin\Data\HealthCheckMeasurementData;
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Enums\MonitoringReportType;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Concerns\ManagesMonitoringTarget;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
@@ -15,6 +16,7 @@ use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckOverview;
 use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckStatusTimeline;
 use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckTrendChart;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
+use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\RequestReportAction;
 use App\Modules\Admin\Services\HealthCheckHistory;
 use App\Modules\Admin\Services\HealthCheckMeasurements;
 use App\Modules\User\Models\User;
@@ -113,6 +115,16 @@ class ViewHealthCheck extends Page
         return Health::registeredChecks()->contains(static fn (Check $check): bool => $check->getName() === $checkName);
     }
 
+    /**
+     * What the check does in plain words, or a generic text for a check with none.
+     */
+    public static function checkDescription(string $checkName): string
+    {
+        $descriptionKey = 'admin/monitoring.health.detail.descriptions.'.Str::snake($checkName);
+
+        return TranslatedText::of(Lang::has($descriptionKey) ? $descriptionKey : 'admin/monitoring.health.detail.descriptions.generic');
+    }
+
     public function mount(string $check): void
     {
         abort_unless(self::isRegisteredCheck($check), 404);
@@ -148,7 +160,6 @@ class ViewHealthCheck extends Page
         $healthCheckHistory = resolve(HealthCheckHistory::class);
         $latest = $healthCheckHistory->latest($this->checkName);
         $statusSince = $healthCheckHistory->statusSince($this->checkName);
-        $descriptionKey = 'admin/monitoring.health.detail.descriptions.'.Str::snake($this->checkName);
         $lastRunAt = $latest instanceof HealthCheckResultHistoryItem ? CarbonImmutable::instance($latest->created_at) : null;
         $message = $latest instanceof HealthCheckResultHistoryItem ? HealthCheckResults::translatedText('messages', $latest->notification_message) : '';
         $summary = $latest instanceof HealthCheckResultHistoryItem ? HealthCheckResults::translatedText('summaries', $latest->short_summary) : '';
@@ -156,7 +167,7 @@ class ViewHealthCheck extends Page
         return [
             'name' => $this->checkName,
             'label' => $this->getTitle(),
-            'description' => TranslatedText::of(Lang::has($descriptionKey) ? $descriptionKey : 'admin/monitoring.health.detail.descriptions.generic'),
+            'description' => self::checkDescription($this->checkName),
             'status' => $latest?->status,
             'summary' => $summary === '' ? null : $summary,
             'message' => $message === '' ? null : $message,
@@ -251,7 +262,7 @@ class ViewHealthCheck extends Page
 
     /**
      * 'Run the checks', which runs every health check now, like the button of the Health page, for an administrator
-     * who may run them, and the menu of its severity and notices.
+     * who may run them, 'Export' for the report of this check, and the menu of its severity and notices.
      *
      * @return list<Action|ActionGroup>
      */
@@ -276,6 +287,7 @@ class ViewHealthCheck extends Page
                         ->success()
                         ->send();
                 }),
+            RequestReportAction::make(MonitoringReportType::HealthCheck, $this->checkName),
             $this->monitoringTargetActions(),
         ];
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\Health;
 
+use App\Modules\Admin\Services\MonitoringNavigationCounts;
 use App\Support\Translation\TranslatedText;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
@@ -23,6 +24,31 @@ class HealthCheckResults extends PluginHealthCheckResults
 {
     #[Override]
     protected string $view = 'admin::filament.health.health-check-results';
+
+    /**
+     * How many checks failed in the latest run, or nothing when none did.
+     */
+    #[Override]
+    public static function getNavigationBadge(): ?string
+    {
+        $count = resolve(MonitoringNavigationCounts::class)->failingHealthChecks();
+
+        return $count === null ? null : (string) $count;
+    }
+
+    #[Override]
+    public static function getNavigationBadgeColor(): string
+    {
+        return 'danger';
+    }
+
+    #[Override]
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        $count = resolve(MonitoringNavigationCounts::class)->failingHealthChecks();
+
+        return $count === null ? null : trans_choice('admin/monitoring.navigation_badges.health', $count);
+    }
 
     /**
      * @return array<string, mixed>

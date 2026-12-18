@@ -1,0 +1,17 @@
+/*
+ * The styles of the PDF reports. The document carries them inside, so they only have what its views use, and the
+ * fonts are the ones of the machine that writes the PDF: nothing is asked for over the network.
+ */
+@import "tailwindcss" source(none);
+
+@source "../../app/Modules/Admin/UI/Views/reports";
+
+@theme {
+  --font-sans: "Helvetica Neue", Helvetica, Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
+}
+
+@layer base {
+  html {
+    print-color-adjust: exact;
+  }
+}

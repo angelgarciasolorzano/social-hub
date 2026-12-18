@@ -7,6 +7,7 @@ namespace App\Modules\Admin\Filament\Pages\ScheduledTasks;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksOverview;
+use App\Modules\Admin\Services\MonitoringNavigationCounts;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use BackedEnum;
@@ -49,6 +50,31 @@ class ScheduledTasks extends Page implements HasTable
     public static function getNavigationLabel(): string
     {
         return TranslatedText::of('admin/monitoring.scheduled_tasks.navigation_label');
+    }
+
+    /**
+     * How many tasks are late or failed, or nothing when none is.
+     */
+    #[Override]
+    public static function getNavigationBadge(): ?string
+    {
+        $count = resolve(MonitoringNavigationCounts::class)->problemScheduledTasks();
+
+        return $count === null ? null : (string) $count;
+    }
+
+    #[Override]
+    public static function getNavigationBadgeColor(): string
+    {
+        return 'danger';
+    }
+
+    #[Override]
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        $count = resolve(MonitoringNavigationCounts::class)->problemScheduledTasks();
+
+        return $count === null ? null : trans_choice('admin/monitoring.navigation_badges.scheduled_tasks', $count);
     }
 
     public static function canAccess(): bool

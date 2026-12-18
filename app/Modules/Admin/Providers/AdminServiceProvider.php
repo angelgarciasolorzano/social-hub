@@ -10,6 +10,7 @@ use App\Modules\Admin\Console\Commands\AdminBootstrapCommand;
 use App\Modules\Admin\Console\Commands\AdminRolePermissionsCommand;
 use App\Modules\Admin\Console\Commands\AdminUserRoleCommand;
 use App\Modules\Admin\Console\Commands\DetectMonitoringAnomaliesCommand;
+use App\Modules\Admin\Console\Commands\SendWeeklyMonitoringDigestCommand;
 use App\Modules\Admin\Console\Commands\SummarizeHealthChecksCommand;
 use App\Modules\Admin\Console\Commands\SyncMonitoringIncidentsCommand;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
@@ -19,6 +20,7 @@ use App\Modules\Admin\Listeners\StoreAdminPreferredLocale;
 use App\Modules\Admin\Listeners\TruncateScheduledTaskRunOutput;
 use App\Modules\Admin\Models\HealthCheckDailySummary;
 use App\Modules\Admin\Models\MonitoringIncident;
+use App\Modules\Admin\Models\MonitoringReport;
 use App\Modules\User\Enums\PreferredLocale;
 use App\Modules\User\Models\User;
 use BezhanSalleh\LanguageSwitch\Enums\Placement;
@@ -104,6 +106,7 @@ class AdminServiceProvider extends ServiceProvider
                 AdminRolePermissionsCommand::class,
                 AdminUserRoleCommand::class,
                 DetectMonitoringAnomaliesCommand::class,
+                SendWeeklyMonitoringDigestCommand::class,
                 SummarizeHealthChecksCommand::class,
                 SyncMonitoringIncidentsCommand::class,
             ]);
@@ -230,7 +233,8 @@ class AdminServiceProvider extends ServiceProvider
      * snapshot Horizon's metrics, look for anomalies every hour (reading the growth of the tables every minute would
      * be expensive), summarize yesterday's health checks, prune the monitoring history, the old
      * incidents and the failed queue jobs older than `FAILED_JOBS_RETENTION_HOURS`. The summary runs before the prune, so the day it reads is still whole in the 7 days of history, and
-     * its rows are pruned with the rest after `HealthCheckDailySummary::RETENTION_DAYS`. The every-minute commands
+     * its rows are pruned with the rest after `HealthCheckDailySummary::RETENTION_DAYS`. The weekly digest goes out on
+     * Mondays, after the summary of Sunday was made. The every-minute commands
      * are left out of the schedule monitor's log; the others keep their output in it, which the run history of the
      * task's page shows.
      */
@@ -267,8 +271,14 @@ class AdminServiceProvider extends ServiceProvider
             ->withoutOverlapping()
             ->storeOutputInDb();
 
+        Schedule::command(SendWeeklyMonitoringDigestCommand::class)
+            ->mondays()
+            ->at('08:00')
+            ->withoutOverlapping()
+            ->storeOutputInDb();
+
         $event = Schedule::command('model:prune', [
-            '--model' => [HealthCheckResultHistoryItem::class, MonitoredScheduledTaskLogItem::class, HealthCheckDailySummary::class, MonitoringIncident::class],
+            '--model' => [HealthCheckResultHistoryItem::class, MonitoredScheduledTaskLogItem::class, HealthCheckDailySummary::class, MonitoringIncident::class, MonitoringReport::class],
         ])
             ->dailyAt('03:45');
 

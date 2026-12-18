@@ -111,7 +111,7 @@ it('renders the whole mail, salutation and footer included, in the application l
 
     expect($renderedMail)
         ->toContain('Problema con los respaldos</h1>')
-        ->not->toContain('<pre>')
+        ->not->toContain('<pre')
         ->toContain('Saludos,')
         ->toContain('Si el botón «Abrir respaldos» no funciona')
         ->toContain('Todos los derechos reservados.')

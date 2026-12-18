@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Tests\Support;
 
 use App\Modules\Admin\Notifications\Monitoring\MonitoringIncidentNotification;
 use App\Modules\Admin\Notifications\Monitoring\MonitoringUnavailableNotification;
+use App\Modules\Admin\Notifications\Monitoring\WeeklyMonitoringDigestNotification;
 use Illuminate\Support\Facades\Notification;
 use RuntimeException;
 
@@ -34,14 +35,16 @@ final class FakeNotificationChannel
         return $fakeNotificationChannel;
     }
 
-    public function send(object $notifiable, MonitoringIncidentNotification|MonitoringUnavailableNotification $notification): void
+    public function send(object $notifiable, MonitoringIncidentNotification|MonitoringUnavailableNotification|WeeklyMonitoringDigestNotification $notification): void
     {
         throw_if($this->failure !== null, RuntimeException::class, $this->failure ?? '');
 
         $this->sent[] = [
-            'notice' => $notification instanceof MonitoringIncidentNotification
-                ? $notification->monitoringIncidentNotice->value
-                : 'unavailable',
+            'notice' => match (true) {
+                $notification instanceof MonitoringIncidentNotification => $notification->monitoringIncidentNotice->value,
+                $notification instanceof WeeklyMonitoringDigestNotification => 'weekly digest',
+                default => 'unavailable',
+            },
             'locale' => app()->getLocale(),
         ];
     }

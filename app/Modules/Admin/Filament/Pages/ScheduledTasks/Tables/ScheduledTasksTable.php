@@ -225,18 +225,28 @@ class ScheduledTasksTable
     }
 
     /**
-     * The cron expression in words for the usual schedules (every minute, every few minutes, hourly and
-     * daily), or the expression itself for any other.
+     * The cron expression in words for the usual schedules (every minute, every few minutes, hourly, daily
+     * and one day a week), or the expression itself for any other.
      */
     public static function schedule(string $cronExpression): string
     {
         $fields = preg_split('/\s+/', trim($cronExpression));
 
-        if ($fields === false || \count($fields) !== 5 || \array_slice($fields, 2) !== ['*', '*', '*']) {
+        if ($fields === false || \count($fields) !== 5 || \array_slice($fields, 2, 2) !== ['*', '*']) {
             return $cronExpression;
         }
 
         [$minute, $hour] = $fields;
+        $weekday = $fields[4];
+
+        if ($weekday !== '*') {
+            return preg_match('/^[0-7]$/', $weekday) === 1 && ctype_digit($minute) && ctype_digit($hour)
+                ? TranslatedText::of(
+                    'admin/monitoring.scheduled_tasks.schedules.weekly_at.'.((int) $weekday % 7),
+                    ['time' => \sprintf('%02d:%02d', (int) $hour, (int) $minute)],
+                )
+                : $cronExpression;
+        }
 
         return match (true) {
             $minute === '*' && $hour === '*' => TranslatedText::of('admin/monitoring.scheduled_tasks.schedules.every_minute'),

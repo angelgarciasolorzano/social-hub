@@ -77,7 +77,7 @@ it('renders the whole mail in the application language with a link to the panel'
         ->toContain('Saludos,')
         ->toContain('Todos los derechos reservados.')
         ->toContain($incidentUrl)
-        ->not->toContain('<pre>')
+        ->not->toContain('<pre')
         ->not->toContain('Regards,')
         ->not->toContain('All rights reserved.');
 });

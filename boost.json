@@ -13,7 +13,8 @@
         "spatie/laravel-medialibrary",
         "fruitcake/laravel-debugbar",
         "filament/filament",
-        "spatie/laravel-permission"
+        "spatie/laravel-permission",
+        "spatie/laravel-pdf"
     ],
     "sail": false,
     "skills": [
@@ -34,6 +35,7 @@
         "fluent-validation-migrate-messages",
         "fluent-validation-optimize",
         "medialibrary-development",
+        "laravel-pdf",
         "laravel-permission-development",
         "debug-using-debugbar",
         "social-hub-conventions"

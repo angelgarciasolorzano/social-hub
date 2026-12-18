@@ -92,4 +92,37 @@ return [
             'table_growth_minimum_mb' => 10,
         ],
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Weekly digest
+    |--------------------------------------------------------------------------
+    |
+    | The channels of the weekly summary of the monitoring, each one only when
+    | its address (`HEALTH_TO_ADDRESS`, `HEALTH_SLACK_WEBHOOK_URL`) has a value.
+    | Its language is the one of the incident notices.
+    |
+    */
+
+    'digest' => [
+        'channels' => array_keys(array_filter([
+            'mail' => filled(env('HEALTH_TO_ADDRESS')),
+            'slack' => filled(env('HEALTH_SLACK_WEBHOOK_URL')),
+        ])),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Monitoring reports
+    |--------------------------------------------------------------------------
+    |
+    | The disk of the PDF reports. It must be private, since they are only
+    | downloaded through the panel, and shared when the web and the queue run
+    | on different servers.
+    |
+    */
+
+    'reports' => [
+        'disk' => env('SOCIALHUB_REPORTS_DISK', 'local'),
+    ],
 ];

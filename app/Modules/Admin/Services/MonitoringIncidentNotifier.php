@@ -12,17 +12,12 @@ use App\Modules\Admin\Notifications\Monitoring\MonitoringUnavailableNotification
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Config;
-use Illuminate\Support\Facades\Notification;
-use RuntimeException;
-use Spatie\Health\Notifications\Notifiable;
-use Throwable;
 
 /**
- * Sends the notices of the monitoring incidents by mail and to Slack, to the addresses of `config/health.php` and
- * only while `HEALTH_NOTIFICATIONS_ENABLED` is on. What was already announced is stored in each incident, so a
- * notice is sent once: it counts as sent when at least one channel sent it, and is tried again on the next pass
- * when none did. A silenced target sends nothing until its silence ends.
+ * Decides which notices of the monitoring incidents to send, and sends them through MonitoringNoticeSender while
+ * the notices are on. What was already announced is stored in each incident, so a notice is sent once: it counts as
+ * sent when at least one channel sent it, and is tried again on the next pass when none did. A silenced target sends
+ * nothing until its silence ends.
  */
 final readonly class MonitoringIncidentNotifier
 {
@@ -32,6 +27,7 @@ final readonly class MonitoringIncidentNotifier
 
     public function __construct(
         private MonitoringTargetSettings $monitoringTargetSettings,
+        private MonitoringNoticeSender $monitoringNoticeSender,
     ) {}
 
     /**
@@ -40,7 +36,7 @@ final readonly class MonitoringIncidentNotifier
      */
     public function notifyPending(): void
     {
-        if (! $this->isEnabled()) {
+        if (! $this->monitoringNoticeSender->isEnabled()) {
             return;
         }
 
@@ -61,7 +57,7 @@ final readonly class MonitoringIncidentNotifier
      */
     public function notifyAcknowledged(MonitoringIncident $monitoringIncident): void
     {
-        if ($this->isEnabled()) {
+        if ($this->monitoringNoticeSender->isEnabled()) {
             $this->send($monitoringIncident, MonitoringIncidentNotice::Acknowledged);
         }
     }
@@ -74,18 +70,15 @@ final readonly class MonitoringIncidentNotifier
     {
         $repository = Cache::store('file');
 
-        if (! $this->isEnabled() || $repository->has(self::UNAVAILABLE_CACHE_KEY)) {
+        if (! $this->monitoringNoticeSender->isEnabled() || $repository->has(self::UNAVAILABLE_CACHE_KEY)) {
             return;
         }
 
-        if ($this->deliver(new MonitoringUnavailableNotification, 'the unavailable database')) {
+        $monitoringUnavailableNotification = new MonitoringUnavailableNotification;
+
+        if ($this->monitoringNoticeSender->send($monitoringUnavailableNotification, $monitoringUnavailableNotification->via(), 'the unavailable database')) {
             $repository->put(self::UNAVAILABLE_CACHE_KEY, true, CarbonImmutable::now()->addMinutes(self::UNAVAILABLE_NOTICE_INTERVAL_IN_MINUTES));
         }
-    }
-
-    private function isEnabled(): bool
-    {
-        return Config::boolean('health.notifications.enabled');
     }
 
     /**
@@ -150,43 +143,12 @@ final readonly class MonitoringIncidentNotifier
             return false;
         }
 
-        return $this->deliver(
-            new MonitoringIncidentNotification($monitoringIncident, $monitoringIncidentNotice),
+        $monitoringIncidentNotification = new MonitoringIncidentNotification($monitoringIncident, $monitoringIncidentNotice);
+
+        return $this->monitoringNoticeSender->send(
+            $monitoringIncidentNotification,
+            $monitoringIncidentNotification->via(),
             "the monitoring incident {$monitoringIncident->id}",
         );
-    }
-
-    /**
-     * Send the notice through each of its channels, one by one, so a channel that fails does not stop the other.
-     * Returns whether at least one sent it.
-     */
-    private function deliver(MonitoringIncidentNotification|MonitoringUnavailableNotification $notification, string $about): bool
-    {
-        $notification->locale(Config::string('module.admin_monitoring.incidents.locale'));
-
-        $wasSent = false;
-
-        foreach ($notification->via() as $channel) {
-            try {
-                Notification::sendNow(resolve(Notifiable::class), $notification, [$channel]);
-                $wasSent = true;
-            } catch (Throwable $throwable) {
-                $this->reportFailure($about, $channel, $throwable);
-            }
-        }
-
-        return $wasSent;
-    }
-
-    /**
-     * Report a channel that failed without the Slack webhook's address, which is a secret and is part of the
-     * original exception's message.
-     */
-    private function reportFailure(string $about, string $channel, Throwable $throwable): void
-    {
-        $webhookUrl = Config::string('health.notifications.slack.webhook_url');
-        $reason = $webhookUrl === '' ? $throwable->getMessage() : str_replace($webhookUrl, '[webhook]', $throwable->getMessage());
-
-        report(new RuntimeException("The notice of {$about} could not be sent by {$channel}: {$reason}"));
     }
 }
