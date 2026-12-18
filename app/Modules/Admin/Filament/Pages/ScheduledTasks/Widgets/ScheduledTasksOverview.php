@@ -37,7 +37,7 @@ class ScheduledTasksOverview extends Widget
      *
      * @var array<value-of<ScheduledTaskMonitor::STATUSES>, array{icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}>
      */
-    private const array STATUS_STYLES = [
+    public const array STATUS_STYLES = [
         ScheduledTaskMonitor::STATUS_FAILED => ['icon' => Heroicon::OutlinedXCircle, 'tone' => 'danger'],
         ScheduledTaskMonitor::STATUS_LATE => ['icon' => Heroicon::OutlinedClock, 'tone' => 'warning'],
         ScheduledTaskMonitor::STATUS_RUNNING => ['icon' => Heroicon::OutlinedArrowPath, 'tone' => 'gray'],

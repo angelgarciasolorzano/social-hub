@@ -135,8 +135,6 @@ return [
         'back' => 'Back to scheduled tasks',
         'header' => [
             'stored_name' => 'Registered as',
-            'what_it_does' => 'What it does',
-            'status' => 'Status',
             'schedule' => 'Schedule',
             'cron_expression' => 'Cron expression',
             'timezone' => 'Timezone',
@@ -251,14 +249,10 @@ return [
             'close' => 'Close',
         ],
         'related' => [
-            'heading' => 'Related',
             'backups' => 'Backups',
             'last_backup' => 'Last backup: :date',
             'no_backup' => 'There is no backup yet.',
             'open_backups' => 'Open backups',
-            'health' => 'Health',
-            'health_flagged' => 'The scheduled tasks health check is reporting this task.',
-            'open_health' => 'Open health',
         ],
     ],
     'empty_state' => [

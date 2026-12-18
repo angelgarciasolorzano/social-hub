@@ -383,9 +383,9 @@ class ScheduledTasksTable
     }
 
     /**
-     * The message of the task's last failed run, cut to a tooltip's length, or null when the log has none.
+     * The message of the task's last failed run, cut to a readable length, or null when the log has none.
      */
-    private static function lastFailureMessage(MonitoredScheduledTask $monitoredScheduledTask): ?string
+    public static function lastFailureMessage(MonitoredScheduledTask $monitoredScheduledTask): ?string
     {
         $lastFailure = MonitoredScheduledTaskLogItem::query()
             ->where('monitored_scheduled_task_id', $monitoredScheduledTask->id)

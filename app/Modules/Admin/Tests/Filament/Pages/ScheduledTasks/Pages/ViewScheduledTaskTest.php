@@ -166,7 +166,7 @@ it('links the backup tasks to Backups with the date of the last backup', functio
     storeBackupArchive((new RunDatabaseBackup)->filename, 'backup', CarbonImmutable::parse('2026-12-10 03:00:00', 'UTC'));
 
     Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask(['name' => $name])->id])
-        ->assertSeeText(['Related', 'Backups', 'Last backup: Dec 10, 2026 03:00', 'Open backups']);
+        ->assertSeeText(['Last backup: Dec 10, 2026 03:00', 'Open backups']);
 })->with(['database-backup', 'backup:monitor']);
 
 it('leaves out the backups link on other tasks and without the backups view', function (): void {
@@ -197,14 +197,50 @@ it('points to the health check only while the task is late or failed', function 
     $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask($attributes)->id]);
 
     $isFlagged
-        ? $testable->assertSeeText(['The scheduled tasks health check is reporting this task.', 'Open health'])
+        ? $testable->assertSeeText('Open its health check')
             ->assertSeeHtml('href="'.url('/admin/health/ScheduledTasks').'"')
-        : $testable->assertDontSeeText('Open health');
+        : $testable->assertDontSeeText('Open its health check')->assertDontSeeHtml('aria-label="Active problem"');
 })->with([
     'late' => [[], true],
     'failed' => [['last_started_at' => CarbonImmutable::parse('2026-12-10 03:00:00'), 'last_failed_at' => CarbonImmutable::parse('2026-12-10 03:00:05')], true],
+    'never ran' => [['created_at' => CarbonImmutable::parse('2026-12-10 11:00:00')], false],
     'finished' => [['last_started_at' => CarbonImmutable::parse('2026-12-10 03:00:00'), 'last_finished_at' => CarbonImmutable::parse('2026-12-10 03:00:05')], false],
 ]);
+
+it('tells since when the task fails, its last error and its incident, without repeating them', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoredScheduledTask = viewScheduledTaskPageTask([
+        'last_started_at' => CarbonImmutable::parse('2026-12-10 03:00:00'),
+        'last_failed_at' => CarbonImmutable::parse('2026-12-10 03:00:05'),
+    ]);
+
+    foreach ([['finished', '2026-12-08', null], ['failed', '2026-12-09', 'An older error'], ['failed', '2026-12-10', 'Disk is <b>full</b>']] as [$type, $day, $message]) {
+        MonitoredScheduledTaskLogItem::query()->create([
+            'monitored_scheduled_task_id' => $monitoredScheduledTask->id,
+            'type' => $type,
+            'meta' => ['failure_message' => $message],
+            'created_at' => CarbonImmutable::parse($day.' 03:00:05'),
+        ]);
+    }
+
+    $monitoringIncident = MonitoringFactories::incident()
+        ->forTarget(MonitoringTargetType::ScheduledTask, 'activity-log:purge')
+        ->createOne();
+
+    $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) $monitoredScheduledTask->id])
+        ->assertSeeText(['The last run failed', 'Since Dec 9, 2026 03:00 (1 day ago)', 'Open incident'])
+        ->assertSeeHtml('Disk is &lt;b&gt;full&lt;/b&gt;')
+        ->assertDontSeeText('There is an active incident.');
+
+    expect(substr_count($testable->html(), MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident])))->toBe(1);
+});
+
+it('tells when a late task was due', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask()->id])
+        ->assertSeeText(['It did not run on time', 'It was due on Dec 10, 2026 03:00 (9 hours ago)']);
+});
 
 it('says a job keeps no output', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
@@ -240,6 +276,10 @@ it('silences one task and changes its severity, still showing it is late, withou
 
 it('shows the active incident and the silence of the task together', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoredScheduledTask = viewScheduledTaskPageTask([
+        'last_started_at' => CarbonImmutable::parse('2026-12-10 03:00:00'),
+        'last_finished_at' => CarbonImmutable::parse('2026-12-10 03:00:05'),
+    ]);
     MonitoringFactories::target()
         ->forTarget(MonitoringTargetType::ScheduledTask, 'activity-log:purge')
         ->silenced()
@@ -248,7 +288,7 @@ it('shows the active incident and the silence of the task together', function ()
         ->forTarget(MonitoringTargetType::ScheduledTask, 'activity-log:purge')
         ->createOne();
 
-    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask()->id])
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) $monitoredScheduledTask->id])
         ->assertSeeText(['There is an active incident.', 'Notices silenced until', 'Reason: Planned maintenance', 'Silenced by a deleted account'])
         ->assertSeeHtml(MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident]));
 });

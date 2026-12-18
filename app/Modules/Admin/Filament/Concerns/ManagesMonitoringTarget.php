@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Concerns;
 
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Enums\MonitoringIncidentKind;
 use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
@@ -32,7 +33,7 @@ use Illuminate\Support\Facades\Config;
  * of them (`admin::filament.monitoring.target-settings`) and the actions to change them, only for an administrator
  * who may run the monitoring checks. `MonitoringTargetSettings` checks the permission again and audits each change.
  *
- * @phpstan-type ActiveIncident array{url: string, label: string}
+ * @phpstan-type ActiveIncident array{url: string, label: string, isFailure: bool}
  * @phpstan-type TargetSettings array{
  *     severity: string,
  *     severityColor: string,
@@ -91,6 +92,7 @@ trait ManagesMonitoringTarget
                     'label' => $monitoringIncident->subject === null
                         ? $monitoringIncident->kind->label()
                         : TranslatedText::of('admin/incidents.target_with_subject', ['target' => $monitoringIncident->kind->label(), 'subject' => $monitoringIncident->subject]),
+                    'isFailure' => $monitoringIncident->kind === MonitoringIncidentKind::Failure,
                 ])
                 ->all()),
         ];

@@ -135,8 +135,6 @@ return [
         'back' => 'Volver a tareas programadas',
         'header' => [
             'stored_name' => 'Registrada como',
-            'what_it_does' => 'Qué hace',
-            'status' => 'Estado',
             'schedule' => 'Horario',
             'cron_expression' => 'Expresión cron',
             'timezone' => 'Zona horaria',
@@ -251,14 +249,10 @@ return [
             'close' => 'Cerrar',
         ],
         'related' => [
-            'heading' => 'Relacionado',
             'backups' => 'Respaldos',
             'last_backup' => 'Último respaldo: :date',
             'no_backup' => 'Todavía no hay respaldos.',
             'open_backups' => 'Abrir respaldos',
-            'health' => 'Salud',
-            'health_flagged' => 'La comprobación de salud de tareas programadas está marcando esta tarea.',
-            'open_health' => 'Abrir salud',
         ],
     ],
     'empty_state' => [

@@ -19,6 +19,7 @@ use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRunsChart;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRunsTable;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRuntimeChart;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksOverview;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskStatisticsOverview;
 use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\RequestReportAction;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
@@ -32,20 +33,20 @@ use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\WidgetConfiguration;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Locked;
 use Override;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
 use Throwable;
 
 /**
  * @phpstan-type NextRun array{at: string, ago: string}
  * @phpstan-type TaskHeader array{
- *     label: string,
  *     icon: Heroicon,
  *     storedName: string|null,
  *     description: string,
- *     status: string,
- *     statusColor: string,
+ *     status: array{label: string, icon: Heroicon, tone: string},
  *     schedule: string,
  *     cronExpression: string,
  *     timezone: string,
@@ -54,12 +55,11 @@ use Throwable;
  *     keepsNoOutput: bool,
  * }
  * @phpstan-type RelatedBackups array{url: string, lastBackup: string|null, unavailable: bool}
- * @phpstan-type RelatedHealth array{url: string}
- * @phpstan-type RelatedSection array{backups: RelatedBackups|null, health: RelatedHealth|null}
+ * @phpstan-type TaskProblem array{title: string, since: string|null, detail: string, link: array{label: string, url: string}}
  *
- * Page of one scheduled task, at `/admin/scheduled-tasks/{task}`: what it does, its status, schedule,
- * grace time and next runs, then its indicator cards, its duration and runs-per-day charts and its full run history,
- * with 'Run now' and the severity and silence of its incident notices in the header, and links to the related pages. It is reached from the scheduled tasks table, not from the navigation. The task id is
+ * Page of one scheduled task, at `/admin/scheduled-tasks/{task}`: its status, what it does and,
+ * when it is late or failed, its problem with 'Run now' next to it; then its schedule and next runs, its indicator
+ * cards, its duration and runs-per-day charts and its full run history. It is reached from the scheduled tasks table, not from the navigation. The task id is
  * locked and the task is read again on every request, so a request cannot swap it for another one.
  */
 class ViewScheduledTask extends Page
@@ -154,12 +154,13 @@ class ViewScheduledTask extends Page
         $timezone = $monitoredScheduledTask->timezone;
 
         return [
-            'label' => $label,
             'icon' => ScheduledTasksTable::taskIcon($monitoredScheduledTask),
             'storedName' => $label === $monitoredScheduledTask->name ? null : $monitoredScheduledTask->name,
             'description' => ScheduledTasksTable::taskDescription($monitoredScheduledTask),
-            'status' => TranslatedText::of("admin/scheduled-tasks.statuses.{$status}"),
-            'statusColor' => ScheduledTasksTable::statusColor($status),
+            'status' => [
+                'label' => TranslatedText::of("admin/scheduled-tasks.statuses.{$status}"),
+                ...ScheduledTasksOverview::STATUS_STYLES[$status],
+            ],
             'schedule' => ScheduledTasksTable::schedule($monitoredScheduledTask->cron_expression),
             'cronExpression' => $monitoredScheduledTask->cron_expression,
             'timezone' => \is_string($timezone) && $timezone !== '' ? $timezone : config('app.timezone'),
@@ -180,30 +181,60 @@ class ViewScheduledTask extends Page
     }
 
     /**
-     * The links to the related pages: Backups with the date of the last backup on the two backup tasks, when the
-     * administrator may see backups, and the scheduled tasks check's detail page when the task is late or failed, since
-     * that check is reporting it then. A backup storage that cannot be read shows as unavailable instead of failing the page.
+     * Why the task needs attention, or null when it is neither late nor failed: since when it fails with its last
+     * error, or when it was due, and the scheduled tasks check that is reporting it.
      *
-     * @return RelatedSection
+     * @return TaskProblem|null
      */
-    public function related(): array
+    public function problem(): ?array
     {
         $monitoredScheduledTask = $this->task();
-        $status = resolve(ScheduledTaskMonitor::class)->status($monitoredScheduledTask);
+        $scheduledTaskMonitor = resolve(ScheduledTaskMonitor::class);
+        $link = ['label' => TranslatedText::of('admin/scheduled-tasks.detail.problem.open_check'), 'url' => $this->scheduledTasksCheckUrl()];
 
-        return [
-            'backups' => \in_array($monitoredScheduledTask->name, self::BACKUP_TASKS, true) && BackupManagement::canAccess()
-                ? $this->relatedBackups()
-                : null,
-            'health' => \in_array($status, [ScheduledTaskMonitor::STATUS_LATE, ScheduledTaskMonitor::STATUS_FAILED], true)
-                ? ['url' => $this->scheduledTasksCheckUrl()]
-                : null,
-        ];
+        return match ($scheduledTaskMonitor->status($monitoredScheduledTask)) {
+            ScheduledTaskMonitor::STATUS_FAILED => [
+                'title' => TranslatedText::of('admin/scheduled-tasks.detail.problem.failed'),
+                'since' => $this->dateWithAge($this->failingSince($monitoredScheduledTask)),
+                'detail' => ScheduledTasksTable::lastFailureMessage($monitoredScheduledTask)
+                    ?? TranslatedText::of('admin/scheduled-tasks.detail.problem.no_message'),
+                'link' => $link,
+            ],
+            ScheduledTaskMonitor::STATUS_LATE => [
+                'title' => TranslatedText::of('admin/scheduled-tasks.detail.problem.late'),
+                'since' => null,
+                'detail' => TranslatedText::of('admin/scheduled-tasks.detail.problem.due_at', [
+                    'date' => (string) $this->dateWithAge($scheduledTaskMonitor->previousDueAt($monitoredScheduledTask)),
+                ]),
+                'link' => $link,
+            ],
+            default => null,
+        };
     }
 
     /**
-     * 'Run now' for the task of the page, with the same rules as in the table, 'Export' for its report, and the menu
-     * of its severity and notices.
+     * The link to Backups with the date of the last backup, on the two backup tasks and when the administrator may see
+     * backups. A backup storage that cannot be read shows as unavailable instead of failing the page.
+     *
+     * @return RelatedBackups|null
+     */
+    public function backups(): ?array
+    {
+        return \in_array($this->task()->name, self::BACKUP_TASKS, true) && BackupManagement::canAccess()
+            ? $this->relatedBackups()
+            : null;
+    }
+
+    /**
+     * 'Run now' for the task of the page, with the same rules as in the table. The view puts it next to the problem.
+     */
+    public function runNowAction(): Action
+    {
+        return RunScheduledTaskNowAction::make()->record(fn (): MonitoredScheduledTask => $this->task());
+    }
+
+    /**
+     * 'Export' for the report of the task, and the menu of its severity and notices.
      *
      * @return list<Action|ActionGroup>
      */
@@ -211,7 +242,6 @@ class ViewScheduledTask extends Page
     protected function getHeaderActions(): array
     {
         return [
-            RunScheduledTaskNowAction::make()->record(fn (): MonitoredScheduledTask => $this->task()),
             RequestReportAction::make(MonitoringReportType::ScheduledTask, $this->monitoringTargetKey()),
             $this->monitoringTargetActions(),
         ];
@@ -251,6 +281,34 @@ class ViewScheduledTask extends Page
     public function getFooterWidgetsColumns(): int|array
     {
         return ['md' => 2];
+    }
+
+    /**
+     * When the task started failing: its first failed run after the last one that finished, or its last failure when
+     * the history does not reach that far.
+     */
+    private function failingSince(MonitoredScheduledTask $monitoredScheduledTask): ?CarbonImmutable
+    {
+        $lastFinishedId = MonitoredScheduledTaskLogItem::query()
+            ->where('monitored_scheduled_task_id', $monitoredScheduledTask->id)
+            ->where('type', MonitoredScheduledTaskLogItem::TYPE_FINISHED)
+            ->max('id');
+
+        $firstFailure = MonitoredScheduledTaskLogItem::query()
+            ->where('monitored_scheduled_task_id', $monitoredScheduledTask->id)
+            ->where('type', MonitoredScheduledTaskLogItem::TYPE_FAILED)
+            ->when($lastFinishedId !== null, static fn (Builder $query): Builder => $query->where('id', '>', $lastFinishedId))
+            ->oldest('id')
+            ->first();
+
+        return ($firstFailure->created_at ?? $monitoredScheduledTask->last_failed_at)?->toImmutable();
+    }
+
+    private function dateWithAge(?CarbonImmutable $date): ?string
+    {
+        return $date instanceof CarbonImmutable
+            ? $date->translatedFormat(TranslatedText::of('admin/scheduled-tasks.date_format')).' ('.$date->diffForHumans().')'
+            : null;
     }
 
     /**
