@@ -83,6 +83,8 @@ final class ScheduledTaskMonitor
     /**
      * The status of the task: running while its last start has no end, late when it missed its last due run, and
      * otherwise the result of its last run (failed, skipped or finished), or never ran.
+     *
+     * @return value-of<self::STATUSES>
      */
     public function status(MonitoredScheduledTask $monitoredScheduledTask): string
     {
@@ -266,12 +268,11 @@ final class ScheduledTaskMonitor
      */
     public function problemTaskCounts(): array
     {
-        $statuses = MonitoredScheduledTask::query()->get()
-            ->map(fn (MonitoredScheduledTask $monitoredScheduledTask): string => $this->status($monitoredScheduledTask));
+        $statusCounts = $this->statusCounts(MonitoredScheduledTask::query()->get());
 
         return [
-            'late' => $statuses->filter(static fn (string $status): bool => $status === self::STATUS_LATE)->count(),
-            'failed' => $statuses->filter(static fn (string $status): bool => $status === self::STATUS_FAILED)->count(),
+            'late' => $statusCounts[self::STATUS_LATE],
+            'failed' => $statusCounts[self::STATUS_FAILED],
         ];
     }
 
@@ -305,6 +306,7 @@ final class ScheduledTaskMonitor
 
         return new ScheduledTasksSummaryData(
             monitoredCount: $monitoredScheduledTasks->count(),
+            statusCounts: $this->statusCounts($monitoredScheduledTasks),
             neverRanCount: $monitoredScheduledTasks->whereNull('last_started_at')->count(),
             runsInLastDay: MonitoredScheduledTaskLogItem::query()
                 ->whereIn('type', self::RUN_RESULT_TYPES)
@@ -318,6 +320,24 @@ final class ScheduledTaskMonitor
             nextTaskName: $nextTask?->name,
             nextRunAt: $nextRunAt?->toIso8601String(),
         );
+    }
+
+    /**
+     * How many of the given tasks are in each status, in the order of `STATUSES` and with zero for a status without
+     * tasks.
+     *
+     * @param  Collection<int, MonitoredScheduledTask>  $monitoredScheduledTasks
+     * @return array<value-of<self::STATUSES>, int>
+     */
+    private function statusCounts(Collection $monitoredScheduledTasks): array
+    {
+        $statusCounts = array_fill_keys(self::STATUSES, 0);
+
+        foreach ($monitoredScheduledTasks as $monitoredScheduledTask) {
+            $statusCounts[$this->status($monitoredScheduledTask)]++;
+        }
+
+        return $statusCounts;
     }
 
     /**

@@ -229,6 +229,27 @@ it('sums up the runs, failures, late tasks and the next task', function (): void
         ->and($summary->nextRunAt)->toBe('2026-12-10T04:05:00+00:00');
 });
 
+it('counts every task in exactly one status, with the problems first', function (): void {
+    $finishedRun = ['last_started_at' => now()->setTime(3, 30), 'last_finished_at' => now()->setTime(3, 30, 5)];
+    monitoredTask($finishedRun);
+    monitoredTask(['name' => 'model:prune', ...$finishedRun]);
+    monitoredTask(['name' => 'backup:run', 'last_started_at' => now()->setTime(3, 30), 'last_failed_at' => now()->setTime(3, 30, 5)]);
+    monitoredTask(['name' => 'backup:clean', 'last_started_at' => now()->subDay()->setTime(3, 30), 'last_finished_at' => now()->subDay()->setTime(3, 30, 5)]);
+    monitoredTask(['name' => 'backup:monitor', 'last_started_at' => now()->setTime(3, 30)]);
+    monitoredTask(['name' => 'queue:prune', 'created_at' => now()->subMinutes(10)]);
+
+    $summary = scheduledTaskMonitor()->summary();
+
+    expect($summary->statusCounts)->toBe([
+        ScheduledTaskMonitor::STATUS_FAILED => 1,
+        ScheduledTaskMonitor::STATUS_LATE => 1,
+        ScheduledTaskMonitor::STATUS_RUNNING => 1,
+        ScheduledTaskMonitor::STATUS_SKIPPED => 0,
+        ScheduledTaskMonitor::STATUS_FINISHED => 2,
+        ScheduledTaskMonitor::STATUS_NEVER_RAN => 1,
+    ])->and(array_sum($summary->statusCounts))->toBe($summary->monitoredCount);
+});
+
 it('sums up with the same number of queries whatever the number of tasks', function (): void {
     $queryCountFor = function (): int {
         DB::flushQueryLog();
@@ -254,6 +275,7 @@ it('counts no tasks, runs or next task when nothing is monitored', function (): 
     $summary = scheduledTaskMonitor()->summary();
 
     expect($summary->monitoredCount)->toBe(0)
+        ->and($summary->statusCounts)->toBe(array_fill_keys(ScheduledTaskMonitor::STATUSES, 0))
         ->and($summary->runsTrend)->toBe(array_fill(0, 7, 0.0))
         ->and($summary->nextTaskName)->toBeNull()
         ->and($summary->nextRunAt)->toBeNull();
