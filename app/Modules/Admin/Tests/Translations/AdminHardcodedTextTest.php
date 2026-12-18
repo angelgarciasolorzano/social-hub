@@ -36,6 +36,7 @@ const ADMIN_TRANSLATED_PATHS = [
     'app/Modules/Admin/Filament/Pages/ScheduledTasks',
     'app/Modules/Admin/Filament/Pages/Health',
     'app/Modules/Admin/Filament/Pages/Queue',
+    'app/Modules/Admin/Filament/Pages/SystemInfo',
     'app/Modules/Admin/Filament/Resources/Users',
     'app/Modules/Admin/Filament/Resources/ActivityLogs',
     'app/Modules/Admin/Filament/Resources/Announcements',
@@ -43,6 +44,7 @@ const ADMIN_TRANSLATED_PATHS = [
     'app/Modules/Admin/Filament/Resources/Comments',
     'app/Modules/Admin/Filament/Resources/Roles',
     'app/Modules/Admin/Filament/Resources/MonitoringIncidents',
+    'app/Modules/Admin/Filament/Resources/MonitoringReports',
     'app/Modules/Admin/Filament/Pages/Backups',
     'app/Modules/Admin/Filament/Concerns/ConfirmsCurrentPassword.php',
     'app/Modules/Admin/Filament/Concerns/DescribesActivityLogParties.php',
@@ -55,6 +57,8 @@ const ADMIN_TRANSLATED_PATHS = [
     'app/Modules/Admin/UI/Views/filament/roles',
     'app/Modules/Admin/UI/Views/filament/queue',
     'app/Modules/Admin/UI/Views/filament/monitoring',
+    'app/Modules/Admin/UI/Views/filament/system-info',
+    'app/Modules/Admin/UI/Views/reports',
 ];
 
 /**
