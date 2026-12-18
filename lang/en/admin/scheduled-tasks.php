@@ -78,6 +78,20 @@ return [
     'duration_minutes' => ':minutes min :seconds s',
     'filters' => [
         'status' => 'Status',
+        'type' => 'Type',
+        'frequency' => 'Frequency',
+        'last_run' => 'Last run',
+        'last_run_periods' => [
+            'last_24_hours' => 'In the last 24 hours',
+            'last_7_days' => 'In the last 7 days',
+            'older' => 'More than 7 days ago',
+            'never' => 'Never',
+        ],
+    ],
+    'frequencies' => [
+        'several_times_a_day' => 'Several times a day',
+        'daily' => 'Once a day',
+        'less_than_daily' => 'Not every day',
     ],
     'overview' => [
         'heading' => 'Overview',
@@ -279,6 +293,10 @@ return [
             'no_backup' => 'There is no backup yet.',
             'open_backups' => 'Open backups',
         ],
+    ],
+    'no_matches' => [
+        'heading' => 'No task matches',
+        'description' => 'Change or remove the filters or the search to see other tasks.',
     ],
     'empty_state' => [
         'heading' => 'No monitored scheduled tasks',

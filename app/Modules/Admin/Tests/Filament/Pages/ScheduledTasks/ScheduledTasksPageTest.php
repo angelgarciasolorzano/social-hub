@@ -16,6 +16,7 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
@@ -256,6 +257,52 @@ it('shows when each task runs next', function (): void {
         ->assertDontSeeHtml('0 3 * * *');
 });
 
+it('filters the tasks by type, frequency and last run', function (string $filter, string $value, array $expectedNames): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    $now = CarbonImmutable::now();
+    monitoredScheduledTask('database-backup', $now->subHours(5))->forceFill(['type' => 'job'])->save();
+    monitoredScheduledTask('horizon:snapshot', $now->subDays(3))->forceFill(['cron_expression' => '*/5 * * * *'])->save();
+    monitoredScheduledTask('reports:weekly', $now->subDays(10))->forceFill(['cron_expression' => '0 8 * * 1'])->save();
+    monitoredScheduledTask('activity-log:purge');
+
+    $testable = Livewire::test(ScheduledTasks::class);
+    $testable->__call('filterTable', [$filter, $value]);
+
+    $shownNames = MonitoredScheduledTask::query()
+        ->whereKey(FilamentTableRecords::shownKeys($testable, MonitoredScheduledTask::class))
+        ->orderBy('name')
+        ->pluck('name')
+        ->all();
+
+    expect($shownNames)->toBe($expectedNames);
+})->with([
+    'type' => ['type', 'job', ['database-backup']],
+    'several times a day' => ['frequency', 'several_times_a_day', ['horizon:snapshot']],
+    'once a day' => ['frequency', 'daily', ['activity-log:purge', 'database-backup']],
+    'not every day' => ['frequency', 'less_than_daily', ['reports:weekly']],
+    'ran in the last 24 hours' => ['last_run', 'last_24_hours', ['database-backup']],
+    'ran in the last 7 days' => ['last_run', 'last_7_days', ['database-backup', 'horizon:snapshot']],
+    'ran longer ago' => ['last_run', 'older', ['reports:weekly']],
+    'never ran' => ['last_run', 'never', ['activity-log:purge']],
+    'an unknown frequency in the address' => ['frequency', 'unknown', ['activity-log:purge', 'database-backup', 'horizon:snapshot', 'reports:weekly']],
+]);
+
+it('offers only the types in use and says when no task matches the filters', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    monitoredScheduledTask('activity-log:purge');
+
+    $testable = Livewire::test(ScheduledTasks::class);
+    $typeFilter = FilamentTableRecords::table($testable)->getTable()->getFilter('type');
+
+    throw_unless($typeFilter instanceof SelectFilter, LogicException::class, 'The scheduled tasks table must have a type filter.');
+
+    expect($typeFilter->getOptions())->toBe(['command' => 'Command']);
+
+    $testable->__call('filterTable', ['last_run', 'last_24_hours']);
+    $testable->assertSeeText('No task matches')->assertDontSeeText('No monitored scheduled tasks');
+});
+
 it('says under the status why a task failed or is late, and nothing for a healthy one', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
     app()->setLocale('es');
@@ -338,11 +385,14 @@ it('names the tasks and their schedule in the panel language and hides their typ
         'grace_time_in_minutes' => 5,
     ]);
 
-    Livewire::test(ScheduledTasks::class)
-        ->assertSeeText(['Respaldo de la base de datos', 'Diario a las 01:00'])
-        ->assertDontSeeText('Job')
-        ->__call('toggleAllTableColumns', [])
-        ->assertSeeText('Job');
+    $testable = Livewire::test(ScheduledTasks::class)->assertSeeText(['Respaldo de la base de datos', 'Diario a las 01:00']);
+    $isTypeShown = static fn (): bool => \array_key_exists('type', FilamentTableRecords::table($testable)->getTable()->getVisibleColumns());
+
+    expect($isTypeShown())->toBeFalse();
+
+    $testable->__call('toggleAllTableColumns', []);
+
+    expect($isTypeShown())->toBeTrue();
 });
 
 it('translates the task names from the command or job and keeps unknown ones', function (string $name, string $type, string $expectedLabel): void {

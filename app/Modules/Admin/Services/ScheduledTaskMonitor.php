@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Services;
 
 use App\Modules\Admin\Data\ScheduledTasksSummaryData;
+use App\Modules\Admin\Enums\ScheduledTaskFrequency;
 use Carbon\CarbonImmutable;
 use Cron\CronExpression;
 use DateTimeInterface;
@@ -267,6 +268,30 @@ final class ScheduledTaskMonitor
             $this->toApplicationTime(...),
             $cronExpression->getMultipleRunDates($count, CarbonImmutable::now(), true, true, $this->timezone($monitoredScheduledTask)),
         )));
+    }
+
+    /**
+     * How often the task is due, counted over the seven days from today, or null when its cron expression is not
+     * valid.
+     */
+    public function frequency(MonitoredScheduledTask $monitoredScheduledTask): ?ScheduledTaskFrequency
+    {
+        if (! $this->cronExpression($monitoredScheduledTask) instanceof CronExpression) {
+            return null;
+        }
+
+        $startsAt = CarbonImmutable::today();
+        $endsAt = $startsAt->addWeek();
+        $dueTimesInAWeek = \count(array_filter(
+            $this->dueTimesFrom($monitoredScheduledTask, $startsAt, CarbonImmutable::DAYS_PER_WEEK + 1),
+            static fn (CarbonImmutable $dueAt): bool => $dueAt->lessThan($endsAt),
+        ));
+
+        return match (true) {
+            $dueTimesInAWeek > CarbonImmutable::DAYS_PER_WEEK => ScheduledTaskFrequency::SeveralTimesADay,
+            $dueTimesInAWeek === CarbonImmutable::DAYS_PER_WEEK => ScheduledTaskFrequency::Daily,
+            default => ScheduledTaskFrequency::LessThanDaily,
+        };
     }
 
     /**

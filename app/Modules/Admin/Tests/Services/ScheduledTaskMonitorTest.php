@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Enums\ScheduledTaskFrequency;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +52,18 @@ function scheduledTaskMonitor(): ScheduledTaskMonitor
 {
     return resolve(ScheduledTaskMonitor::class);
 }
+
+it('tells how often a task is due from its schedule', function (string $cronExpression, ?ScheduledTaskFrequency $scheduledTaskFrequency): void {
+    expect(scheduledTaskMonitor()->frequency(monitoredTask(['cron_expression' => $cronExpression])))->toBe($scheduledTaskFrequency);
+})->with([
+    'every five minutes' => ['*/5 * * * *', ScheduledTaskFrequency::SeveralTimesADay],
+    'twice a day' => ['0 2,14 * * *', ScheduledTaskFrequency::SeveralTimesADay],
+    'daily, due at this very minute' => ['0 4 * * *', ScheduledTaskFrequency::Daily],
+    'working days' => ['0 3 * * 1-5', ScheduledTaskFrequency::LessThanDaily],
+    'weekly' => ['0 8 * * 1', ScheduledTaskFrequency::LessThanDaily],
+    'once a year' => ['0 0 1 1 *', ScheduledTaskFrequency::LessThanDaily],
+    'not valid' => ['not a schedule', null],
+]);
 
 it('marks a task as late once its due run and grace time are over without a start', function (): void {
     $monitoredScheduledTask = monitoredTask([

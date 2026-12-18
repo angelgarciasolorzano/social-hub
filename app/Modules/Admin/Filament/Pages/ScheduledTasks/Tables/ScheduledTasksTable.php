@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables;
 
+use App\Modules\Admin\Enums\ScheduledTaskFrequency;
 use App\Modules\Admin\Filament\Concerns\FormatsLocalizedNumbers;
 use App\Modules\Admin\Filament\Concerns\HasDashboardHeadingIcon;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Actions\RunScheduledTaskNowAction;
@@ -13,7 +14,9 @@ use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\Admin\Services\ScheduledTaskRunner;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
+use Closure;
 use Filament\Actions\Action;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
@@ -49,6 +52,13 @@ class ScheduledTasksTable
     use HasDashboardHeadingIcon;
 
     private const int FAILURE_MESSAGE_LIMIT = 300;
+
+    /**
+     * The periods of the last run filter.
+     *
+     * @var list<string>
+     */
+    private const array LAST_RUN_PERIODS = ['last_24_hours', 'last_7_days', 'older', 'never'];
 
     /**
      * The most characters of the error shown under a failed status; the tooltip has the rest.
@@ -207,7 +217,37 @@ class ScheduledTasksTable
                     ->query(static fn (Builder $query, array $data): Builder => \is_string($data['value'] ?? null) && $data['value'] !== ''
                         ? $query->whereKey(self::taskIdsWithStatus($scheduledTaskMonitor, $data['value']))
                         : $query),
+                SelectFilter::make('type')
+                    ->label(TranslatedText::of('admin/scheduled-tasks.filters.type'))
+                    ->options(self::typesInUse(...)),
+                SelectFilter::make('frequency')
+                    ->label(TranslatedText::of('admin/scheduled-tasks.filters.frequency'))
+                    ->options(array_combine(
+                        array_column(ScheduledTaskFrequency::cases(), 'value'),
+                        array_map(static fn (ScheduledTaskFrequency $scheduledTaskFrequency): string => $scheduledTaskFrequency->label(), ScheduledTaskFrequency::cases()),
+                    ))
+                    ->query(static function (Builder $query, array $data) use ($scheduledTaskMonitor): Builder {
+                        $scheduledTaskFrequency = \is_string($data['value'] ?? null) ? ScheduledTaskFrequency::tryFrom($data['value']) : null;
+
+                        return $scheduledTaskFrequency instanceof ScheduledTaskFrequency
+                            ? $query->whereKey(self::taskIdsWhere(
+                                static fn (MonitoredScheduledTask $monitoredScheduledTask): bool => $scheduledTaskMonitor->frequency($monitoredScheduledTask) === $scheduledTaskFrequency,
+                            ))
+                            : $query;
+                    }),
+                SelectFilter::make('last_run')
+                    ->label(TranslatedText::of('admin/scheduled-tasks.filters.last_run'))
+                    ->options(array_combine(
+                        self::LAST_RUN_PERIODS,
+                        array_map(
+                            static fn (string $period): string => TranslatedText::of("admin/scheduled-tasks.filters.last_run_periods.{$period}"),
+                            self::LAST_RUN_PERIODS,
+                        ),
+                    ))
+                    ->query(static fn (Builder $query, array $data): Builder => self::filterByLastRun($query, $data['value'] ?? null)),
             ])
+            ->filtersFormColumns(['sm' => 2])
+            ->filtersFormWidth(Width::Large)
             ->recordActions([
                 self::historyAction($scheduledTaskMonitor)
                     ->iconButton()
@@ -218,8 +258,8 @@ class ScheduledTasksTable
             ])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25)
-            ->emptyStateHeading(TranslatedText::of('admin/scheduled-tasks.empty_state.heading'))
-            ->emptyStateDescription(TranslatedText::of('admin/scheduled-tasks.empty_state.description'));
+            ->emptyStateHeading(static fn (): string => TranslatedText::of('admin/scheduled-tasks.'.self::emptyStateKey().'.heading'))
+            ->emptyStateDescription(static fn (): string => TranslatedText::of('admin/scheduled-tasks.'.self::emptyStateKey().'.description'));
     }
 
     /**
@@ -508,13 +548,69 @@ class ScheduledTasksTable
      */
     private static function taskIdsWithStatus(ScheduledTaskMonitor $scheduledTaskMonitor, string $status): array
     {
+        return self::taskIdsWhere(
+            static fn (MonitoredScheduledTask $monitoredScheduledTask): bool => $scheduledTaskMonitor->status($monitoredScheduledTask) === $status,
+        );
+    }
+
+    /**
+     * The ids of the tasks that meet the given condition.
+     *
+     * @param  Closure(MonitoredScheduledTask): bool  $condition
+     * @return list<int>
+     */
+    private static function taskIdsWhere(Closure $condition): array
+    {
         $taskIds = MonitoredScheduledTask::query()
             ->get()
-            ->filter(static fn (MonitoredScheduledTask $monitoredScheduledTask): bool => $scheduledTaskMonitor->status($monitoredScheduledTask) === $status)
+            ->filter($condition)
             ->map(static fn (MonitoredScheduledTask $monitoredScheduledTask): int => $monitoredScheduledTask->id)
             ->all();
 
         return array_values($taskIds);
+    }
+
+    /**
+     * Keep the tasks whose last run started in the given period of `LAST_RUN_PERIODS`, or every task for any other.
+     *
+     * @param  Builder<MonitoredScheduledTask>  $query
+     * @return Builder<MonitoredScheduledTask>
+     */
+    private static function filterByLastRun(Builder $query, mixed $period): Builder
+    {
+        return match ($period) {
+            'last_24_hours' => $query->where('last_started_at', '>=', now()->subDay()),
+            'last_7_days' => $query->where('last_started_at', '>=', now()->subWeek()),
+            'older' => $query->where('last_started_at', '<', now()->subWeek()),
+            'never' => $query->whereNull('last_started_at'),
+            default => $query,
+        };
+    }
+
+    /**
+     * The types of the monitored tasks with their names, so the filter never offers a type without tasks.
+     *
+     * @return array<string, string>
+     */
+    private static function typesInUse(): array
+    {
+        $types = [];
+
+        foreach (MonitoredScheduledTask::query()->distinct()->orderBy('type')->pluck('type') as $type) {
+            if (\is_string($type) && $type !== '') {
+                $types[$type] = self::translationOrFallback("admin/scheduled-tasks.types.{$type}", $type);
+            }
+        }
+
+        return $types;
+    }
+
+    /**
+     * The texts of the empty table: how to register the tasks when there is none, or that no task matches otherwise.
+     */
+    private static function emptyStateKey(): string
+    {
+        return MonitoredScheduledTask::query()->exists() ? 'no_matches' : 'empty_state';
     }
 
     private static function translationOrFallback(string $translationKey, string $fallback): string

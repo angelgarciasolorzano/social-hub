@@ -78,6 +78,20 @@ return [
     'duration_minutes' => ':minutes min :seconds s',
     'filters' => [
         'status' => 'Estado',
+        'type' => 'Tipo',
+        'frequency' => 'Frecuencia',
+        'last_run' => 'Última ejecución',
+        'last_run_periods' => [
+            'last_24_hours' => 'En las últimas 24 horas',
+            'last_7_days' => 'En los últimos 7 días',
+            'older' => 'Hace más de 7 días',
+            'never' => 'Nunca',
+        ],
+    ],
+    'frequencies' => [
+        'several_times_a_day' => 'Varias veces al día',
+        'daily' => 'Una vez al día',
+        'less_than_daily' => 'No todos los días',
     ],
     'overview' => [
         'heading' => 'Resumen',
@@ -279,6 +293,10 @@ return [
             'no_backup' => 'Todavía no hay respaldos.',
             'open_backups' => 'Abrir respaldos',
         ],
+    ],
+    'no_matches' => [
+        'heading' => 'Ninguna tarea coincide',
+        'description' => 'Cambia o quita los filtros o la búsqueda para ver otras tareas.',
     ],
     'empty_state' => [
         'heading' => 'No hay tareas programadas monitoreadas',
