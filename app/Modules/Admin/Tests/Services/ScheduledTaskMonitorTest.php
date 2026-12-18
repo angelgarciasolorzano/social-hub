@@ -218,13 +218,13 @@ it('sums up the runs, failures, late tasks and the next task', function (): void
     $summary = scheduledTaskMonitor()->summary();
 
     expect($summary->monitoredCount)->toBe(3)
-        ->and($summary->neverRanCount)->toBe(1)
+        ->and($summary->statusCounts[ScheduledTaskMonitor::STATUS_NEVER_RAN])->toBe(1)
         ->and($summary->runsInLastDay)->toBe(2)
         ->and($summary->runsTrend)->toBe([0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 2.0])
         ->and($summary->failuresInLastWeek)->toBe(2)
         ->and($summary->failedTaskCount)->toBe(2)
         ->and($summary->failuresTrend)->toBe([0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0])
-        ->and($summary->lateCount)->toBe(1)
+        ->and($summary->statusCounts[ScheduledTaskMonitor::STATUS_LATE])->toBe(1)
         ->and($summary->nextTaskName)->toBe('horizon:snapshot')
         ->and($summary->nextRunAt)->toBe('2026-12-10T04:05:00+00:00');
 });

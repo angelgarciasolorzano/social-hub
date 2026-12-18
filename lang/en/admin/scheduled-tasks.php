@@ -72,36 +72,20 @@ return [
     ],
     'overview' => [
         'heading' => 'Overview',
-        'description' => 'How the scheduled tasks ran in the last days.',
         'trend' => 'Trend of the last 7 days',
+        'monitored' => '{0} No monitored tasks|{1} :count monitored task|[2,*] :count monitored tasks',
+        'statuses' => [
+            'failed' => 'Failed',
+            'late' => 'Late',
+            'running' => 'Running',
+            'skipped' => 'Skipped',
+            'finished' => 'Finished',
+            'never_ran' => 'Never ran',
+        ],
+        'next_task' => 'Next: :task, :time (:date)',
         'runs_in_last_day' => '{0} No runs in the last 24 hours|{1} :count run in the last 24 hours|[2,*] :count runs in the last 24 hours',
-        'failures_in_last_week' => '{0} No failures in the last 7 days|{1} :count failure in the last 7 days|[2,*] :count failures in the last 7 days',
-        'next_task' => 'Next: :task, :time',
-        'monitored' => [
-            'title' => 'Monitored tasks',
-            'caption' => 'Registered with schedule-monitor:sync',
-            'never_ran' => '{0} All have run at least once|{1} :count has never run|[2,*] :count have never run',
-        ],
-        'runs' => [
-            'title' => 'Runs',
-            'caption' => 'In the last 24 hours',
-        ],
-        'failures' => [
-            'title' => 'Failures',
-            'caption' => 'In the last 7 days',
-            'none' => 'No failures',
-            'some' => '{1} :count task failed|[2,*] :count tasks failed',
-        ],
-        'late' => [
-            'title' => 'Late',
-            'caption' => 'Missed their last run',
-            'none' => 'All on time',
-            'some' => 'Review the tasks marked as late',
-        ],
-        'next' => [
-            'title' => 'Next task',
-            'none' => 'No upcoming task',
-        ],
+        'failures_in_last_week' => '{0} No failures in the last 7 days|{1} :count failure in the last 7 days|[2,*] :count failures in the last 7 days (:tasks)',
+        'failed_tasks' => '{1} :count task|[0,*] :count tasks',
     ],
     'agenda' => [
         'heading' => 'Today',

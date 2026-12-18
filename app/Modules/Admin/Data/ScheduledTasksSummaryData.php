@@ -21,13 +21,11 @@ final class ScheduledTasksSummaryData extends Data
     public function __construct(
         public int $monitoredCount,
         public array $statusCounts,
-        public int $neverRanCount,
         public int $runsInLastDay,
         public array $runsTrend,
         public int $failuresInLastWeek,
         public int $failedTaskCount,
         public array $failuresTrend,
-        public int $lateCount,
         public ?string $nextTaskName,
         public ?string $nextRunAt,
     ) {}

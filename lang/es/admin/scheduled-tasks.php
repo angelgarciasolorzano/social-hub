@@ -72,36 +72,20 @@ return [
     ],
     'overview' => [
         'heading' => 'Resumen',
-        'description' => 'Cómo se ejecutaron las tareas programadas en los últimos días.',
         'trend' => 'Tendencia de los últimos 7 días',
+        'monitored' => '{0} Ninguna tarea monitoreada|{1} :count tarea monitoreada|[2,*] :count tareas monitoreadas',
+        'statuses' => [
+            'failed' => '{1} Fallida|[0,*] Fallidas',
+            'late' => '{1} Atrasada|[0,*] Atrasadas',
+            'running' => 'En ejecución',
+            'skipped' => '{1} Omitida|[0,*] Omitidas',
+            'finished' => '{1} Terminada|[0,*] Terminadas',
+            'never_ran' => 'Sin ejecuciones',
+        ],
+        'next_task' => 'Próxima: :task, :time (:date)',
         'runs_in_last_day' => '{0} Sin ejecuciones en las últimas 24 horas|{1} :count ejecución en las últimas 24 horas|[2,*] :count ejecuciones en las últimas 24 horas',
-        'failures_in_last_week' => '{0} Sin fallos en los últimos 7 días|{1} :count fallo en los últimos 7 días|[2,*] :count fallos en los últimos 7 días',
-        'next_task' => 'Próxima: :task, :time',
-        'monitored' => [
-            'title' => 'Tareas monitoreadas',
-            'caption' => 'Registradas con schedule-monitor:sync',
-            'never_ran' => '{0} Todas se ejecutaron al menos una vez|{1} :count nunca se ejecutó|[2,*] :count nunca se ejecutaron',
-        ],
-        'runs' => [
-            'title' => 'Ejecuciones',
-            'caption' => 'En las últimas 24 horas',
-        ],
-        'failures' => [
-            'title' => 'Fallos',
-            'caption' => 'En los últimos 7 días',
-            'none' => 'Sin fallos',
-            'some' => '{1} :count tarea falló|[2,*] :count tareas fallaron',
-        ],
-        'late' => [
-            'title' => 'Atrasadas',
-            'caption' => 'No se ejecutaron a su hora',
-            'none' => 'Todas a tiempo',
-            'some' => 'Revisa las tareas marcadas como atrasadas',
-        ],
-        'next' => [
-            'title' => 'Próxima tarea',
-            'none' => 'No hay tareas próximas',
-        ],
+        'failures_in_last_week' => '{0} Sin fallos en los últimos 7 días|{1} :count fallo en los últimos 7 días|[2,*] :count fallos en los últimos 7 días (:tasks)',
+        'failed_tasks' => '{1} :count tarea|[0,*] :count tareas',
     ],
     'agenda' => [
         'heading' => 'Hoy',

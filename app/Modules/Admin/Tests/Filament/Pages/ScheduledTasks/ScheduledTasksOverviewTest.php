@@ -47,22 +47,16 @@ function overviewRunLog(MonitoredScheduledTask $monitoredScheduledTask, string $
 }
 
 /**
- * The cards of the overview, keyed by card.
+ * The facts under the statuses, keyed by fact.
  *
- * @return array<string, array{key: string, label: string, icon: Heroicon, value: string, caption: string, url: string|null, trend: list<float>|null, trendPoints: string|null, footer: array{text: string, tone: 'success'|'danger'|'warning'|'gray', icon: Heroicon|null}, actionLabel: string|null}>
+ * @return array<string, array{key: string, text: string, icon: Heroicon, tone: 'danger'|'gray', trendPoints: string|null}>
  */
-function overviewCards(): array
+function overviewFacts(): array
 {
-    $cards = [];
-
-    foreach ((new ScheduledTasksOverview)->getIndicators() as $indicator) {
-        $cards[$indicator['key']] = $indicator;
-    }
-
-    return $cards;
+    return array_column((new ScheduledTasksOverview)->getSummary()['facts'], null, 'key');
 }
 
-it('shows the five cards with the summary of the scheduled tasks in the panel language', function (): void {
+it('shows the number of tasks in each status and the facts in the panel language', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
     app()->setLocale('es');
 
@@ -70,51 +64,62 @@ it('shows the five cards with the summary of the scheduled tasks in the panel la
     $monitoredScheduledTask = overviewTask('activity-log:purge', $now->setTime(3, 0));
     $backupMonitor = overviewTask('backup:monitor', $now->setTime(3, 0));
     overviewTask('horizon:snapshot', $now->setTime(11, 55), '*/5 * * * *');
+    overviewTask('backup:run');
     overviewRunLog($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, $now->setTime(3, 0, 5));
+    overviewRunLog($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, $now->subDay()->setTime(3, 0, 5));
     overviewRunLog($backupMonitor, MonitoredScheduledTaskLogItem::TYPE_FAILED, $now->setTime(3, 0, 5));
 
-    $cards = overviewCards();
+    $summary = (new ScheduledTasksOverview)->getSummary();
 
-    expect(array_keys($cards))->toBe(['monitored', 'runs', 'failures', 'late', 'next'])
-        ->and($cards['monitored']['value'])->toBe('3')
-        ->and($cards['runs']['value'])->toBe('2')
-        ->and($cards['runs']['trendPoints'])->toBeString()
-        ->and($cards['failures']['value'])->toBe('1')
-        ->and($cards['late']['value'])->toBe('0')
-        ->and($cards['next']['caption'])->toBe('Métricas de Horizon');
+    expect(array_column($summary['statuses'], 'count', 'key'))->toBe([
+        'failed' => 0,
+        'late' => 1,
+        'running' => 0,
+        'skipped' => 0,
+        'finished' => 3,
+        'never_ran' => 0,
+    ])->and(array_column($summary['facts'], 'key'))->toBe(['next_task', 'runs', 'failures']);
 
-    Livewire::test(ScheduledTasksOverview::class)
-        ->assertSeeText(['Tareas monitoreadas', 'Ejecuciones', 'Fallos', 'Atrasadas', 'Próxima tarea', '1 tarea falló', 'Todas a tiempo']);
+    Livewire::test(ScheduledTasksOverview::class)->assertSeeText([
+        '4 tareas monitoreadas',
+        'Fallidas',
+        'Atrasada',
+        'Terminadas',
+        'Próxima: Métricas de Horizon, en 5 minutos (10 dic. 2026, 12:05)',
+        '2 ejecuciones en las últimas 24 horas',
+        '2 fallos en los últimos 7 días (2 tareas)',
+    ]);
 });
 
-it('keeps failures and late tasks neutral at zero and colors them when there is one', function (): void {
+it('colors the failures and draws the trends only when there is something to show', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
 
     $now = CarbonImmutable::now();
     $monitoredScheduledTask = overviewTask('activity-log:purge', $now->setTime(3, 0));
 
-    $calmCards = overviewCards();
+    $calmFacts = overviewFacts();
 
-    overviewTask('backup:monitor');
     overviewRunLog($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, $now->setTime(3, 0, 5));
 
-    $alertCards = overviewCards();
+    $alertFacts = overviewFacts();
 
-    expect($calmCards['failures']['footer']['tone'])->toBe('gray')
-        ->and($calmCards['late']['footer']['tone'])->toBe('gray')
-        ->and($alertCards['failures']['footer']['tone'])->toBe('danger')
-        ->and($alertCards['late']['footer']['tone'])->toBe('warning')
-        ->and($alertCards['late']['value'])->toBe('1');
+    expect($calmFacts['failures']['tone'])->toBe('gray')
+        ->and($calmFacts['failures']['trendPoints'])->toBeNull()
+        ->and($calmFacts['runs']['trendPoints'])->toBeNull()
+        ->and($alertFacts['failures']['tone'])->toBe('danger')
+        ->and($alertFacts['failures']['trendPoints'])->toBeString()
+        ->and($alertFacts['runs']['trendPoints'])->toBeString();
 });
 
-it('shows zeros and no next task when no task is monitored', function (): void {
+it('shows a message and no next task when no task is monitored', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
 
-    $cards = overviewCards();
+    expect(overviewFacts())
+        ->toBeEmpty();
 
-    expect($cards['monitored']['value'])->toBe('0')
-        ->and($cards['next']['value'])->toBe('—')
-        ->and($cards['next']['caption'])->toBe('No upcoming task');
+    Livewire::test(ScheduledTasksOverview::class)
+        ->assertSeeText(['No monitored tasks', 'There is nothing to summarize yet.'])
+        ->assertDontSeeText('Next:');
 });
 
 it('is only shown to administrators who can view the monitoring', function (): void {

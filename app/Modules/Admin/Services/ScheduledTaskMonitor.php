@@ -307,7 +307,6 @@ final class ScheduledTaskMonitor
         return new ScheduledTasksSummaryData(
             monitoredCount: $monitoredScheduledTasks->count(),
             statusCounts: $this->statusCounts($monitoredScheduledTasks),
-            neverRanCount: $monitoredScheduledTasks->whereNull('last_started_at')->count(),
             runsInLastDay: MonitoredScheduledTaskLogItem::query()
                 ->whereIn('type', self::RUN_RESULT_TYPES)
                 ->where('created_at', '>=', $now->subDay())
@@ -316,7 +315,6 @@ final class ScheduledTaskMonitor
             failuresInLastWeek: (clone $builder)->count(),
             failedTaskCount: $builder->distinct()->count('monitored_scheduled_task_id'),
             failuresTrend: $this->trend($dailyCounts, $trendStartsAt, [MonitoredScheduledTaskLogItem::TYPE_FAILED]),
-            lateCount: $monitoredScheduledTasks->filter(fn (MonitoredScheduledTask $monitoredScheduledTask): bool => $this->isLate($monitoredScheduledTask))->count(),
             nextTaskName: $nextTask?->name,
             nextRunAt: $nextRunAt?->toIso8601String(),
         );
