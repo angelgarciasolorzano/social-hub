@@ -7,6 +7,7 @@ namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets;
 use App\Modules\Admin\Data\ScheduledTaskPeriodStatisticsData;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Concerns\DrawsTrendLines;
+use App\Modules\Admin\Filament\Concerns\FormatsLocalizedNumbers;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
 use App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget;
 use App\Modules\Admin\Services\ScheduledTaskStatistics;
@@ -16,17 +17,16 @@ use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
-use Illuminate\Support\Facades\App;
-use Illuminate\Support\Number;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Reactive;
 use Override;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 
 /**
- * The indicator cards of one scheduled task's detail page, in the dashboard's style, over the last 7 or 30 days:
- * the success rate, the average and slow-run duration, the memory, the runs with their failures and the last
- * failure. Every figure comes from `ScheduledTaskStatistics`; a period without runs shows '—'. The task id is
- * locked and the task is read again on every request.
+ * The indicator cards of one scheduled task's detail page, in the dashboard's style, over the last 7 or 30 days
+ * (the page chooses the period and passes it in `days`): the success rate, the average and slow-run duration, the
+ * memory, the runs with their failures and the last failure. Every figure comes from `ScheduledTaskStatistics`; a
+ * period without runs shows '—'. The task id is locked and the task is read again on every request.
  *
  * @phpstan-import-type Indicator from KeyIndicatorsWidget
  * @phpstan-import-type IndicatorFooter from KeyIndicatorsWidget
@@ -34,9 +34,10 @@ use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 class ScheduledTaskStatisticsOverview extends Widget
 {
     use DrawsTrendLines;
+    use FormatsLocalizedNumbers;
 
     /**
-     * The periods the switch offers, in days; the first one is the default.
+     * The periods the page offers, in days; the first one is the default.
      *
      * @var list<int>
      */
@@ -54,6 +55,7 @@ class ScheduledTaskStatisticsOverview extends Widget
     #[Locked]
     public int $taskId;
 
+    #[Reactive]
     public int $days = self::PERIODS[0];
 
     #[Override]
@@ -66,24 +68,11 @@ class ScheduledTaskStatisticsOverview extends Widget
     }
 
     /**
-     * The chosen period, or the default one when the request asked for any other.
+     * The chosen period, or the default one when the page passes any other.
      */
     public function period(): int
     {
         return \in_array($this->days, self::PERIODS, true) ? $this->days : self::PERIODS[0];
-    }
-
-    /**
-     * The switch's options: each period in days with its label.
-     *
-     * @return array<int, string>
-     */
-    public function periodOptions(): array
-    {
-        return array_combine(self::PERIODS, array_map(
-            static fn (int $days): string => TranslatedText::of("admin/scheduled-tasks.detail.periods.last_{$days}_days"),
-            self::PERIODS,
-        ));
     }
 
     /**
@@ -97,7 +86,7 @@ class ScheduledTaskStatisticsOverview extends Widget
         $scheduledTaskStatistics = resolve(ScheduledTaskStatistics::class);
         $days = $this->period();
         $scheduledTaskPeriodStatisticsData = $scheduledTaskStatistics->forPeriod($monitoredScheduledTask, $days);
-        $periodLabel = $this->periodOptions()[$days];
+        $periodLabel = TranslatedText::of("admin/scheduled-tasks.detail.periods.last_{$days}_days");
 
         $runsTrend = array_map(
             static fn (array $dailyRunCount): float => (float) ($dailyRunCount['finished'] + $dailyRunCount['failed']),
@@ -122,17 +111,15 @@ class ScheduledTaskStatisticsOverview extends Widget
             return $this->emptyIndicator('success_rate', Heroicon::OutlinedCheckBadge, $periodLabel);
         }
 
-        $percentage = Number::percentage($statistics->successRate, maxPrecision: 1, locale: App::getLocale());
-
         return $this->indicator(
             key: 'success_rate',
             icon: Heroicon::OutlinedCheckBadge,
-            value: \is_string($percentage) ? $percentage : $statistics->successRate.'%',
+            value: self::formattedPercentage($statistics->successRate),
             caption: $periodLabel,
             footer: [
                 'text' => TranslatedText::of('admin/scheduled-tasks.detail.statistics.success_rate.caption', [
-                    'finished' => $this->number($statistics->runs - $statistics->failures),
-                    'runs' => $this->number($statistics->runs),
+                    'finished' => self::formattedNumber($statistics->runs - $statistics->failures),
+                    'runs' => self::formattedNumber($statistics->runs),
                 ]),
                 'tone' => $statistics->failures > 0 ? 'danger' : 'success',
                 'icon' => $statistics->failures > 0 ? Heroicon::OutlinedExclamationTriangle : Heroicon::OutlinedCheckCircle,
@@ -176,11 +163,11 @@ class ScheduledTaskStatisticsOverview extends Widget
         return $this->indicator(
             key: 'memory',
             icon: Heroicon::OutlinedCpuChip,
-            value: Number::fileSize($statistics->averageMemoryInBytes, maxPrecision: 1),
+            value: self::formattedFileSize($statistics->averageMemoryInBytes),
             caption: $periodLabel,
             footer: [
                 'text' => TranslatedText::of('admin/scheduled-tasks.detail.statistics.memory.caption', [
-                    'max' => Number::fileSize($statistics->maxMemoryInBytes, maxPrecision: 1),
+                    'max' => self::formattedFileSize($statistics->maxMemoryInBytes),
                 ]),
                 'tone' => 'gray',
                 'icon' => Heroicon::OutlinedArrowTrendingUp,
@@ -199,11 +186,11 @@ class ScheduledTaskStatisticsOverview extends Widget
         return $this->indicator(
             key: 'runs',
             icon: Heroicon::OutlinedPlayCircle,
-            value: $this->number($statistics->runs),
+            value: self::formattedNumber($statistics->runs),
             caption: $periodLabel,
             footer: [
                 'text' => trans_choice('admin/scheduled-tasks.detail.statistics.runs.caption', $statistics->failures, [
-                    'count' => $this->number($statistics->failures),
+                    'count' => self::formattedNumber($statistics->failures),
                 ]),
                 'tone' => $hasFailures ? 'danger' : 'gray',
                 'icon' => $hasFailures ? Heroicon::OutlinedXCircle : Heroicon::OutlinedCheckCircle,
@@ -289,12 +276,5 @@ class ScheduledTaskStatisticsOverview extends Widget
             'footer' => $footer,
             'actionLabel' => null,
         ];
-    }
-
-    private function number(int $count): string
-    {
-        $formattedCount = Number::format($count, locale: App::getLocale());
-
-        return \is_string($formattedCount) ? $formattedCount : (string) $count;
     }
 }
