@@ -92,7 +92,7 @@ it('shows the scheduled tasks page and its navigation to a monitoring reader', f
         ->assertSeeText('Scheduled tasks');
 });
 
-it('shows the overview above the table to a monitoring reader', function (): void {
+it('shows the summary, the agenda of today and the table, in that order', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
         ->saveAppAuthenticationSecret('filament-test-secret');
 
@@ -100,7 +100,8 @@ it('shows the overview above the table to a monitoring reader', function (): voi
 
     $this->get(ScheduledTasks::getUrl(isAbsolute: false))
         ->assertOk()
-        ->assertSeeInOrder(['1 monitored task', 'Late', 'Next: Activity log cleanup', 'No runs in the last 24 hours']);
+        ->assertSeeInOrder(['1 monitored task', 'Late', 'Next: Activity log cleanup', 'No runs in the last 24 hours'])
+        ->assertSeeInOrder(['Overview', 'What ran, what did not run and what comes next, in the application time.', 'Schedule']);
 });
 
 it('shows the empty overview and the empty table when no task is monitored', function (): void {

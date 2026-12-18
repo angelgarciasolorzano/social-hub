@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Filament\Pages\ScheduledTasks;
 
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksAgenda;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksOverview;
 use App\Modules\Admin\Services\MonitoringNavigationCounts;
 use App\Modules\User\Models\User;
@@ -21,8 +22,8 @@ use Filament\Widgets\Widget;
 use Override;
 
 /**
- * Read-only list of the scheduled tasks that spatie/laravel-schedule-monitor registered, under the overview
- * cards: the status, next run and last duration of each task, filterable by status.
+ * Read-only list of the scheduled tasks that spatie/laravel-schedule-monitor registered, under the summary
+ * and today's agenda: the status, next run and last duration of each task, filterable by status.
  */
 class ScheduledTasks extends Page implements HasTable
 {
@@ -86,7 +87,7 @@ class ScheduledTasks extends Page implements HasTable
     }
 
     /**
-     * The overview cards, full width above the table.
+     * The summary and today's agenda, full width above the table.
      *
      * @return array<class-string<Widget>>
      */
@@ -95,6 +96,7 @@ class ScheduledTasks extends Page implements HasTable
     {
         return [
             ScheduledTasksOverview::class,
+            ScheduledTasksAgenda::class,
         ];
     }
 
