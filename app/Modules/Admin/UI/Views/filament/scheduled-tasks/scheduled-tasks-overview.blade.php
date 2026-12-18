@@ -8,7 +8,7 @@
 @endphp
 
 <x-filament-widgets::widget wire:poll.60s>
-    <x-filament::section>
+    <x-filament::section icon="heroicon-o-clock" icon-color="primary">
         <x-slot name="heading">{{ __('admin/scheduled-tasks.overview.heading') }}</x-slot>
 
         <x-slot name="description">{{ $summary['description'] }}</x-slot>

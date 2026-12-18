@@ -64,6 +64,10 @@ return [
         'late' => 'Late',
         'skipped' => 'Skipped',
     ],
+    'status_reasons' => [
+        'late_today' => 'Was due at :time',
+        'late' => 'Was due on :date',
+    ],
     'never_scheduled' => 'Not scheduled',
     'duration_seconds' => ':seconds s',
     'duration_minutes' => ':minutes min :seconds s',
@@ -73,7 +77,7 @@ return [
     'overview' => [
         'heading' => 'Overview',
         'trend' => 'Trend of the last 7 days',
-        'monitored' => '{0} No monitored tasks|{1} :count monitored task|[2,*] :count monitored tasks',
+        'monitored' => '{0} No monitored tasks|{1} :count monitored task: how its last run ended, whether it needs attention and what comes next. Updated every minute.|[2,*] :count monitored tasks: how the last run of each one ended, which ones need attention and what comes next. Updated every minute.',
         'statuses' => [
             'failed' => 'Failed',
             'late' => 'Late',

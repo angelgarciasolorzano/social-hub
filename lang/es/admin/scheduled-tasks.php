@@ -64,6 +64,10 @@ return [
         'late' => 'Atrasada',
         'skipped' => 'Omitida',
     ],
+    'status_reasons' => [
+        'late_today' => 'Debía ejecutarse a las :time',
+        'late' => 'Debía ejecutarse el :date',
+    ],
     'never_scheduled' => 'Sin programar',
     'duration_seconds' => ':seconds s',
     'duration_minutes' => ':minutes min :seconds s',
@@ -73,7 +77,7 @@ return [
     'overview' => [
         'heading' => 'Resumen',
         'trend' => 'Tendencia de los últimos 7 días',
-        'monitored' => '{0} Ninguna tarea monitoreada|{1} :count tarea monitoreada|[2,*] :count tareas monitoreadas',
+        'monitored' => '{0} Ninguna tarea monitoreada|{1} :count tarea monitoreada: cómo terminó su última ejecución, si necesita atención y qué sigue. Se actualiza cada minuto.|[2,*] :count tareas monitoreadas: cómo terminó la última ejecución de cada una, cuáles necesitan atención y qué sigue. Se actualiza cada minuto.',
         'statuses' => [
             'failed' => '{1} Fallida|[0,*] Fallidas',
             'late' => '{1} Atrasada|[0,*] Atrasadas',

@@ -7,9 +7,11 @@ namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables;
 use App\Modules\Admin\Filament\Concerns\FormatsLocalizedNumbers;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Actions\RunScheduledTaskNowAction;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksOverview;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\Admin\Services\ScheduledTaskRunner;
 use App\Support\Translation\TranslatedText;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -45,6 +47,11 @@ class ScheduledTasksTable
     use FormatsLocalizedNumbers;
 
     private const int FAILURE_MESSAGE_LIMIT = 300;
+
+    /**
+     * The most characters of the error shown under a failed status; the tooltip has the rest.
+     */
+    private const int FAILURE_REASON_LIMIT = 80;
 
     /**
      * The badge color of each status: late runs stand out in amber, a skipped or never-run task stays neutral.
@@ -96,6 +103,9 @@ class ScheduledTasksTable
         /** @var array<int, float>|null $runtimesOfShownTasks */
         $runtimesOfShownTasks = null;
 
+        /** @var array<int, string>|null $failuresOfShownTasks */
+        $failuresOfShownTasks = null;
+
         return $table
             ->query(MonitoredScheduledTask::query())
             ->defaultSort(static fn (Builder $query): Builder => self::problemsFirst($query, $scheduledTaskMonitor))
@@ -103,13 +113,8 @@ class ScheduledTasksTable
             ->columns([
                 TextColumn::make('name')
                     ->label(TranslatedText::of('admin/scheduled-tasks.columns.name'))
-                    ->icon(static fn (MonitoredScheduledTask $monitoredScheduledTask): Heroicon => self::taskIcon($monitoredScheduledTask))
-                    ->iconColor('gray')
                     ->weight('medium')
                     ->formatStateUsing(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => self::taskLabel($monitoredScheduledTask))
-                    ->description(static fn (MonitoredScheduledTask $monitoredScheduledTask): ?string => self::taskLabel($monitoredScheduledTask) === $monitoredScheduledTask->name
-                        ? null
-                        : Str::limit($monitoredScheduledTask->name, 60))
                     ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => $monitoredScheduledTask->name)
                     ->wrap()
                     ->searchable()
@@ -120,9 +125,29 @@ class ScheduledTasksTable
                     ->state(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => $scheduledTaskMonitor->status($monitoredScheduledTask))
                     ->formatStateUsing(static fn (string $state): string => TranslatedText::of("admin/scheduled-tasks.statuses.{$state}"))
                     ->color(static fn (string $state): string => self::statusColor($state))
-                    ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask, string $state): ?string => $state === ScheduledTaskMonitor::STATUS_FAILED
-                        ? self::lastFailureMessage($monitoredScheduledTask)
-                        : null),
+                    ->icon(static fn (string $state): ?Heroicon => ScheduledTasksOverview::STATUS_STYLES[$state]['icon'] ?? null)
+                    ->description(static function (MonitoredScheduledTask $monitoredScheduledTask, HasTable $livewire) use ($scheduledTaskMonitor, &$failuresOfShownTasks): ?string {
+                        return match ($scheduledTaskMonitor->status($monitoredScheduledTask)) {
+                            ScheduledTaskMonitor::STATUS_FAILED => Str::limit(
+                                ($failuresOfShownTasks ??= self::lastFailureMessages(self::shownTasks($livewire)))[$monitoredScheduledTask->id]
+                                    ?? TranslatedText::of('admin/scheduled-tasks.detail.problem.no_message'),
+                                self::FAILURE_REASON_LIMIT,
+                            ),
+                            ScheduledTaskMonitor::STATUS_LATE => self::lateReason($scheduledTaskMonitor->lateSince($monitoredScheduledTask)),
+                            default => null,
+                        };
+                    })
+                    ->tooltip(static function (MonitoredScheduledTask $monitoredScheduledTask, string $state, HasTable $livewire) use (&$failuresOfShownTasks): ?string {
+                        if ($state !== ScheduledTaskMonitor::STATUS_FAILED) {
+                            return null;
+                        }
+
+                        $failuresOfShownTasks ??= self::lastFailureMessages(self::shownTasks($livewire));
+
+                        return $failuresOfShownTasks[$monitoredScheduledTask->id] ?? null;
+                    })
+                    ->wrap()
+                    ->extraAttributes(['class' => 'wrap-anywhere']),
                 TextColumn::make('last_started_at')
                     ->label(TranslatedText::of('admin/scheduled-tasks.columns.last_run'))
                     ->since()
@@ -390,17 +415,51 @@ class ScheduledTasksTable
      */
     public static function lastFailureMessage(MonitoredScheduledTask $monitoredScheduledTask): ?string
     {
-        $lastFailure = MonitoredScheduledTaskLogItem::query()
-            ->where('monitored_scheduled_task_id', $monitoredScheduledTask->id)
-            ->where('type', MonitoredScheduledTaskLogItem::TYPE_FAILED)
-            ->latest('id')
-            ->first();
+        return self::lastFailureMessages([$monitoredScheduledTask])[$monitoredScheduledTask->id] ?? null;
+    }
 
-        $failureMessage = $lastFailure?->meta['failure_message'] ?? null;
+    /**
+     * The message of the last failed run of each task, cut to a readable length, keyed by task id and read in one
+     * query. A task whose last failure left no message is not in it.
+     *
+     * @param  list<MonitoredScheduledTask>  $monitoredScheduledTasks
+     * @return array<int, string>
+     */
+    private static function lastFailureMessages(array $monitoredScheduledTasks): array
+    {
+        $lastFailures = MonitoredScheduledTaskLogItem::query()
+            ->whereIn('id', MonitoredScheduledTaskLogItem::query()
+                ->selectRaw('MAX(id)')
+                ->whereIn('monitored_scheduled_task_id', array_column($monitoredScheduledTasks, 'id'))
+                ->where('type', MonitoredScheduledTaskLogItem::TYPE_FAILED)
+                ->groupBy('monitored_scheduled_task_id'))
+            ->get();
 
-        return \is_string($failureMessage) && $failureMessage !== ''
-            ? Str::limit($failureMessage, self::FAILURE_MESSAGE_LIMIT)
-            : null;
+        $messages = [];
+
+        foreach ($lastFailures as $lastFailure) {
+            $failureMessage = $lastFailure->meta['failure_message'] ?? null;
+
+            if (\is_string($failureMessage) && $failureMessage !== '') {
+                $messages[$lastFailure->monitored_scheduled_task_id] = Str::limit($failureMessage, self::FAILURE_MESSAGE_LIMIT);
+            }
+        }
+
+        return $messages;
+    }
+
+    /**
+     * When a late task should have run: only the time when it was today, and the date too otherwise.
+     */
+    private static function lateReason(?CarbonImmutable $lateSince): ?string
+    {
+        if (! $lateSince instanceof CarbonImmutable) {
+            return null;
+        }
+
+        return $lateSince->isToday()
+            ? TranslatedText::of('admin/scheduled-tasks.status_reasons.late_today', ['time' => $lateSince->format('H:i')])
+            : TranslatedText::of('admin/scheduled-tasks.status_reasons.late', ['date' => $lateSince->translatedFormat(TranslatedText::of('admin/scheduled-tasks.date_format'))]);
     }
 
     /**

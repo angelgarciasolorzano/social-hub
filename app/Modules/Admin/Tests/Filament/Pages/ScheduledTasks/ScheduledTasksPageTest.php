@@ -16,6 +16,7 @@ use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
@@ -240,6 +241,69 @@ it('shows when each task runs next', function (): void {
         ->__call('assertTableColumnStateSet', ['next_run_at', '2026-12-11T03:00:00+00:00', $monitoredScheduledTask])
         ->__call('assertTableColumnHasDescription', ['next_run_at', 'Daily at 03:00', $monitoredScheduledTask])
         ->assertDontSeeHtml('0 3 * * *');
+});
+
+it('says under the status why a task failed or is late, and nothing for a healthy one', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    app()->setLocale('es');
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00'));
+
+    $now = CarbonImmutable::now();
+    $failedTask = monitoredScheduledTask('backup:monitor', $now->setTime(3, 0), null, $now->setTime(3, 0, 5));
+    $silentTask = monitoredScheduledTask('reports:send', $now->setTime(3, 0), null, $now->setTime(3, 0, 5));
+    $lateToday = monitoredScheduledTask('activity-log:purge', $now->subDay()->setTime(3, 0), $now->subDay()->setTime(3, 0, 5), registeredAt: $now->subWeek());
+    $lateForDays = monitoredScheduledTask('database-backup', $now->subDays(3)->setTime(3, 0), $now->subDays(3)->setTime(3, 0, 5), registeredAt: $now->subWeek());
+    $healthyTask = monitoredScheduledTask('model:prune', $now->setTime(3, 0), $now->setTime(3, 0, 5));
+    $error = 'The backup disk is not reachable '.str_repeat('x', 100);
+    scheduledTaskRunLog($failedTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, $now->setTime(3, 0, 5), ['failure_message' => $error]);
+
+    $testable = Livewire::test(ScheduledTasks::class);
+    $reasonOf = static fn (MonitoredScheduledTask $monitoredScheduledTask): mixed => statusColumnOf($testable, $monitoredScheduledTask)->getDescriptionBelow();
+
+    expect($reasonOf($failedTask))->toBe(mb_substr($error, 0, 80).'...')
+        ->and($reasonOf($silentTask))->toBe('La ejecución no dejó un mensaje de error.')
+        ->and($reasonOf($lateToday))->toBe('Debía ejecutarse a las 03:00')
+        ->and($reasonOf($lateForDays))->toBe('Debía ejecutarse el 8 dic. 2026, 03:00')
+        ->and($reasonOf($healthyTask))->toBeNull();
+});
+
+it('reads the errors of the failed tasks with the same number of queries whatever their number', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    $now = CarbonImmutable::now();
+    $addFailedTask = function (string $name) use ($now): void {
+        $monitoredScheduledTask = monitoredScheduledTask($name, $now->subMinutes(2), null, $now->subMinute());
+        scheduledTaskRunLog($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, $now->subMinute(), ['failure_message' => $name.' broke']);
+    };
+    $logQueryCount = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        Livewire::test(ScheduledTasks::class)->assertSeeText('broke');
+        DB::disableQueryLog();
+
+        return \count(array_filter(DB::getQueryLog(), static fn (array $query): bool => str_contains($query['query'], 'monitored_scheduled_task_log_items')));
+    };
+
+    $addFailedTask('task:first');
+    $singleTaskQueryCount = $logQueryCount();
+
+    foreach (range(1, 5) as $taskNumber) {
+        $addFailedTask('task:'.$taskNumber);
+    }
+
+    expect($logQueryCount())->toBe($singleTaskQueryCount);
+});
+
+it('leaves the stored name out of the row but still finds the task by it', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    $monitoredScheduledTask = monitoredScheduledTask('activity-log:purge');
+    monitoredScheduledTask('backup:monitor');
+
+    $testable = Livewire::test(ScheduledTasks::class)->assertDontSeeText('activity-log:purge');
+    $testable->__call('searchTable', ['activity-log']);
+
+    expect(FilamentTableRecords::shownKeys($testable, MonitoredScheduledTask::class))->toBe([FilamentTableRecords::recordKey($monitoredScheduledTask)]);
 });
 
 it('explains how to register the tasks when none is monitored', function (): void {
