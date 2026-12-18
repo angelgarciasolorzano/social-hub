@@ -9,7 +9,8 @@ declare(strict_types=1);
  * empty state, and the queue page with its overview cards, queues, chart, failed jobs, their retry and discard
  * actions and the failed job detail, and the incidents with their list, detail, timeline, actions, the silence and
  * severity of each check or task, and their mail and Slack notices. Also the system page, the counters of the
- * navigation, the weekly summary and the reports with their PDF document.
+ * navigation, the weekly summary and the reports with their PDF document, and the components several
+ * monitoring pages share (`components`).
  */
 return [
     'navigation_group' => 'Administration',
@@ -172,6 +173,43 @@ return [
         ],
     ],
 
+    'components' => [
+        'status_header' => [
+            'problem' => 'Active problem',
+            'since' => 'Since :time',
+        ],
+        'run_strip' => [
+            'legend' => 'What each mark means',
+            'item' => ':date: :result',
+            'empty' => 'There are no runs to show yet.',
+            'results' => [
+                'finished' => 'Finished',
+                'failed' => 'Failed',
+                'missed' => 'Did not run',
+                'skipped' => 'Skipped',
+                'running' => 'Running',
+                'pending' => 'Waiting to start',
+                'no_data' => 'No data',
+            ],
+        ],
+        'next_runs' => [
+            'next' => 'Next',
+            'empty' => 'Not scheduled',
+        ],
+        'timeline' => [
+            'empty' => 'Nothing has happened yet.',
+        ],
+        'status_summary' => [
+            'empty' => 'There is nothing to summarize yet.',
+        ],
+        'gauge' => [
+            'current' => 'Current value',
+            'limit' => 'Limit',
+            'projection' => 'Projection',
+            'over_limit' => 'Over the limit',
+        ],
+    ],
+
     'scheduled_tasks' => [
         'title' => 'Scheduled tasks',
         'navigation_label' => 'Scheduled tasks',
@@ -187,6 +225,7 @@ return [
             'status' => 'Status',
             'next_run_at' => 'Next run',
             'duration' => 'Duration',
+            'last_run' => 'Last run',
         ],
         'tasks' => [
             'activity_log_purge' => 'Activity log cleanup',
@@ -239,6 +278,9 @@ return [
             'heading' => 'Overview',
             'description' => 'How the scheduled tasks ran in the last days.',
             'trend' => 'Trend of the last 7 days',
+            'runs_in_last_day' => '{0} No runs in the last 24 hours|{1} :count run in the last 24 hours|[2,*] :count runs in the last 24 hours',
+            'failures_in_last_week' => '{0} No failures in the last 7 days|{1} :count failure in the last 7 days|[2,*] :count failures in the last 7 days',
+            'next_task' => 'Next: :task, :time',
             'monitored' => [
                 'title' => 'Monitored tasks',
                 'caption' => 'Registered with schedule-monitor:sync',
@@ -264,6 +306,18 @@ return [
                 'title' => 'Next task',
                 'none' => 'No upcoming task',
             ],
+        ],
+        'agenda' => [
+            'heading' => 'Today',
+            'description' => 'What ran, what did not run and what comes next, in the application time.',
+            'now' => 'Now, :time',
+            'upcoming' => 'Scheduled',
+            'mark' => ':task, :time: :result',
+            'hour' => 'From :from to :until',
+            'frequent_heading' => 'Run many times a day',
+            'frequent_description' => 'Grouped by hour. An hour is marked when the task did not run in it.',
+            'runs_in_hour' => '{0} No runs|{1} :count run|[2,*] :count runs',
+            'empty' => 'No task is scheduled for today.',
         ],
         'history' => [
             'action' => 'View history',
@@ -321,7 +375,24 @@ return [
                 'trusted_devices_purge' => 'Deletes the expired trusted devices of the two-step login.',
                 'generic' => 'A task of the application scheduler.',
             ],
+            'problem' => [
+                'failed' => 'The last run failed',
+                'late' => 'It did not run on time',
+                'due_at' => 'It was due on :date',
+                'no_message' => 'The run did not leave an error message.',
+                'open_check' => 'Open its health check',
+                'open_incident' => 'Open incident',
+            ],
+            'recent_runs' => [
+                'heading' => 'Latest runs',
+                'description' => '{1} The last scheduled run, with its result.|[2,*] The last :count scheduled runs, the newest last.',
+            ],
+            'technical' => [
+                'heading' => 'Technical details',
+                'description' => 'Command, cron expression, timezone and grace time.',
+            ],
             'periods' => [
+                'label' => 'Period',
                 'last_7_days' => 'Last 7 days',
                 'last_30_days' => 'Last 30 days',
             ],
@@ -358,6 +429,7 @@ return [
                     'dataset' => 'Seconds',
                 ],
                 'runs' => [
+                    'axis' => 'Runs',
                     'heading' => 'Runs per day',
                     'description' => 'Finished and failed runs of each day.',
                     'finished' => 'Finished',

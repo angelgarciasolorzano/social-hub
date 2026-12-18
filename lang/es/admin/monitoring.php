@@ -9,7 +9,8 @@ declare(strict_types=1);
  * empty state, and the queue page with its overview cards, queues, chart, failed jobs, their retry and discard
  * actions and the failed job detail, and the incidents with their list, detail, timeline, actions, the silence and
  * severity of each check or task, and their mail and Slack notices. Also the system page, the counters of the
- * navigation, the weekly summary and the reports with their PDF document.
+ * navigation, the weekly summary and the reports with their PDF document, and the components several
+ * monitoring pages share (`components`).
  */
 return [
     'navigation_group' => 'Administración',
@@ -172,6 +173,43 @@ return [
         ],
     ],
 
+    'components' => [
+        'status_header' => [
+            'problem' => 'Problema activo',
+            'since' => 'Desde :time',
+        ],
+        'run_strip' => [
+            'legend' => 'Qué significa cada marca',
+            'item' => ':date: :result',
+            'empty' => 'Todavía no hay ejecuciones para mostrar.',
+            'results' => [
+                'finished' => 'Terminada',
+                'failed' => 'Fallida',
+                'missed' => 'No se ejecutó',
+                'skipped' => 'Omitida',
+                'running' => 'En curso',
+                'pending' => 'Por empezar',
+                'no_data' => 'Sin datos',
+            ],
+        ],
+        'next_runs' => [
+            'next' => 'La siguiente',
+            'empty' => 'Sin programar',
+        ],
+        'timeline' => [
+            'empty' => 'Todavía no ha pasado nada.',
+        ],
+        'status_summary' => [
+            'empty' => 'Todavía no hay nada que resumir.',
+        ],
+        'gauge' => [
+            'current' => 'Valor actual',
+            'limit' => 'Límite',
+            'projection' => 'Proyección',
+            'over_limit' => 'Por encima del límite',
+        ],
+    ],
+
     'scheduled_tasks' => [
         'title' => 'Tareas programadas',
         'navigation_label' => 'Tareas programadas',
@@ -187,6 +225,7 @@ return [
             'status' => 'Estado',
             'next_run_at' => 'Próxima ejecución',
             'duration' => 'Duración',
+            'last_run' => 'Última ejecución',
         ],
         'tasks' => [
             'activity_log_purge' => 'Limpieza del registro de actividad',
@@ -239,6 +278,9 @@ return [
             'heading' => 'Resumen',
             'description' => 'Cómo se ejecutaron las tareas programadas en los últimos días.',
             'trend' => 'Tendencia de los últimos 7 días',
+            'runs_in_last_day' => '{0} Sin ejecuciones en las últimas 24 horas|{1} :count ejecución en las últimas 24 horas|[2,*] :count ejecuciones en las últimas 24 horas',
+            'failures_in_last_week' => '{0} Sin fallos en los últimos 7 días|{1} :count fallo en los últimos 7 días|[2,*] :count fallos en los últimos 7 días',
+            'next_task' => 'Próxima: :task, :time',
             'monitored' => [
                 'title' => 'Tareas monitoreadas',
                 'caption' => 'Registradas con schedule-monitor:sync',
@@ -264,6 +306,18 @@ return [
                 'title' => 'Próxima tarea',
                 'none' => 'No hay tareas próximas',
             ],
+        ],
+        'agenda' => [
+            'heading' => 'Hoy',
+            'description' => 'Lo que se ejecutó, lo que faltó y lo que viene, en la hora de la aplicación.',
+            'now' => 'Ahora, :time',
+            'upcoming' => 'Programada',
+            'mark' => ':task, :time: :result',
+            'hour' => 'De :from a :until',
+            'frequent_heading' => 'Se ejecutan muchas veces al día',
+            'frequent_description' => 'Agrupadas por hora. Una hora se marca cuando la tarea no se ejecutó en ella.',
+            'runs_in_hour' => '{0} Sin ejecuciones|{1} :count ejecución|[2,*] :count ejecuciones',
+            'empty' => 'Ninguna tarea está programada para hoy.',
         ],
         'history' => [
             'action' => 'Ver historial',
@@ -321,7 +375,24 @@ return [
                 'trusted_devices_purge' => 'Borra los dispositivos de confianza vencidos del inicio de sesión en dos pasos.',
                 'generic' => 'Una tarea del programador de la aplicación.',
             ],
+            'problem' => [
+                'failed' => 'La última ejecución falló',
+                'late' => 'No se ejecutó a su hora',
+                'due_at' => 'Estaba programada para el :date',
+                'no_message' => 'La ejecución no dejó un mensaje de error.',
+                'open_check' => 'Abrir su comprobación de salud',
+                'open_incident' => 'Abrir incidente',
+            ],
+            'recent_runs' => [
+                'heading' => 'Últimas ejecuciones',
+                'description' => '{1} La última ejecución programada, con su resultado.|[2,*] Las últimas :count ejecuciones programadas, la más nueva al final.',
+            ],
+            'technical' => [
+                'heading' => 'Detalles técnicos',
+                'description' => 'Comando, expresión cron, zona horaria y tolerancia.',
+            ],
             'periods' => [
+                'label' => 'Período',
                 'last_7_days' => 'Últimos 7 días',
                 'last_30_days' => 'Últimos 30 días',
             ],
@@ -358,6 +429,7 @@ return [
                     'dataset' => 'Segundos',
                 ],
                 'runs' => [
+                    'axis' => 'Ejecuciones',
                     'heading' => 'Ejecuciones por día',
                     'description' => 'Ejecuciones terminadas y fallidas de cada día.',
                     'finished' => 'Terminadas',
