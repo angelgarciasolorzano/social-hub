@@ -160,7 +160,7 @@ final readonly class HealthCheckReportBuilder
     private function trendChart(HealthCheckMeasurementData $healthCheckMeasurementData, array $points, int $days): ReportChartData
     {
         $label = $this->measurementLabel($healthCheckMeasurementData);
-        $unit = trim(TranslatedText::of("admin/monitoring.health.detail.measurements.units.{$healthCheckMeasurementData->unit}", ['value' => '']));
+        $unit = trim(TranslatedText::of("admin/health.detail.measurements.units.{$healthCheckMeasurementData->unit}", ['value' => '']));
         $isHourly = $days <= HealthCheckTrends::HISTORY_DAYS;
 
         return new ReportChartData(

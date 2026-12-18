@@ -30,7 +30,7 @@ function systemInformationRows(string $groupKey, ?SystemInformation $systemInfor
 
 function systemInformationText(string $key): string
 {
-    return translatedTextIn(PreferredLocale::ENGLISH, "admin/monitoring.system_info.{$key}");
+    return translatedTextIn(PreferredLocale::ENGLISH, "admin/system-info.{$key}");
 }
 
 beforeEach(function (): void {
@@ -46,7 +46,7 @@ it('gives the groups in order and in the current language', function (PreferredL
     ), 'label', 'key');
 
     expect(array_keys($labels))->toBe(['versions', 'environment', 'drivers', 'optimization', 'services'])
-        ->and($labels['versions'])->toBe(translatedTextIn($preferredLocale, 'admin/monitoring.system_info.groups.versions'));
+        ->and($labels['versions'])->toBe(translatedTextIn($preferredLocale, 'admin/system-info.groups.versions'));
 })->with(PreferredLocale::cases());
 
 it('gives the installed versions', function (): void {

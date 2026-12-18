@@ -6,7 +6,7 @@ namespace App\Modules\Admin\Enums;
 
 /**
  * The moments of an incident that are announced by mail and to Slack. Each value is its group of texts in
- * `admin/monitoring.incidents.notifications`.
+ * `admin/incidents.notifications`.
  */
 enum MonitoringIncidentNotice: string
 {

@@ -30,33 +30,33 @@ class ForgetFailedJobAction
     public static function make(): Action
     {
         return Action::make('forgetFailedJob')
-            ->label(TranslatedText::of('admin/monitoring.queue.forget.action'))
+            ->label(TranslatedText::of('admin/queue.forget.action'))
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
             ->visible(self::canRunChecks(...))
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedTrash)
             ->modalHeading(static fn (FailedJob $record): string => TranslatedText::of(
-                'admin/monitoring.queue.forget.confirmation_heading',
+                'admin/queue.forget.confirmation_heading',
                 ['job' => FailedJobsTable::jobLabel($record)],
             ))
-            ->modalDescription(TranslatedText::of('admin/monitoring.queue.forget.confirmation_description'))
-            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.queue.forget.confirm'))
+            ->modalDescription(TranslatedText::of('admin/queue.forget.confirmation_description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/queue.forget.confirm'))
             ->action(static fn (FailedJob $record): bool => self::handle([$record->uuid]));
     }
 
     public static function bulk(): BulkAction
     {
         return BulkAction::make('forgetFailedJobs')
-            ->label(TranslatedText::of('admin/monitoring.queue.forget.bulk_action'))
+            ->label(TranslatedText::of('admin/queue.forget.bulk_action'))
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
             ->visible(self::canRunChecks(...))
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedTrash)
-            ->modalHeading(TranslatedText::of('admin/monitoring.queue.forget.bulk_confirmation_heading'))
-            ->modalDescription(TranslatedText::of('admin/monitoring.queue.forget.confirmation_description'))
-            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.queue.forget.confirm'))
+            ->modalHeading(TranslatedText::of('admin/queue.forget.bulk_confirmation_heading'))
+            ->modalDescription(TranslatedText::of('admin/queue.forget.confirmation_description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/queue.forget.confirm'))
             ->deselectRecordsAfterCompletion()
             ->action(static function (Collection $records): void {
                 self::handle(array_values($records
@@ -80,7 +80,7 @@ class ForgetFailedJobAction
             $handledCount = resolve(FailedJobManager::class)->forget($authenticatedUser, $uuids);
         } catch (AuthorizationException) {
             Notification::make()
-                ->title(TranslatedText::of('admin/monitoring.queue.not_allowed'))
+                ->title(TranslatedText::of('admin/queue.not_allowed'))
                 ->danger()
                 ->send();
 
@@ -88,7 +88,7 @@ class ForgetFailedJobAction
         }
 
         Notification::make()
-            ->title(trans_choice('admin/monitoring.queue.forget.done', $handledCount))
+            ->title(trans_choice('admin/queue.forget.done', $handledCount))
             ->color($handledCount > 0 ? 'success' : 'warning')
             ->icon($handledCount > 0 ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedExclamationTriangle)
             ->send();

@@ -44,9 +44,9 @@ it('is written in the current language', function (PreferredLocale $preferredLoc
     app()->setLocale($preferredLocale->value);
     $reportDocumentData = incidentsReport();
 
-    expect($reportDocumentData->title)->toBe(translatedTextIn($preferredLocale, 'admin/monitoring.reports.types.incidents'))
-        ->and($reportDocumentData->sections[0]->title)->toBe(translatedTextIn($preferredLocale, 'admin/monitoring.reports.document.sections.statistics'))
-        ->and($reportDocumentData->sections[1]->title)->toBe(translatedTextIn($preferredLocale, 'admin/monitoring.reports.document.sections.incidents'));
+    expect($reportDocumentData->title)->toBe(translatedTextIn($preferredLocale, 'admin/reports.types.incidents'))
+        ->and($reportDocumentData->sections[0]->title)->toBe(translatedTextIn($preferredLocale, 'admin/reports.document.sections.statistics'))
+        ->and($reportDocumentData->sections[1]->title)->toBe(translatedTextIn($preferredLocale, 'admin/reports.document.sections.incidents'));
 })->with([PreferredLocale::ENGLISH, PreferredLocale::SPANISH]);
 
 it('names who asked for it, unless the account no longer exists', function (): void {

@@ -43,68 +43,68 @@ class MonitoringIncidentsTable
 
     public static function configure(Table $table): Table
     {
-        $dateFormat = TranslatedText::of('admin/monitoring.incidents.date_format');
+        $dateFormat = TranslatedText::of('admin/incidents.date_format');
 
         return $table
             ->modifyQueryUsing(static fn (Builder $query): Builder => self::withRelatedData($query))
             ->defaultSort(static fn (Builder $query): Builder => self::sortActiveFirst($query))
             ->columns([
                 TextColumn::make('target')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.columns.target'))
+                    ->label(TranslatedText::of('admin/incidents.columns.target'))
                     ->state(static fn (MonitoringIncident $monitoringIncident): string => $monitoringIncident->targetLabel())
                     ->description(static fn (MonitoringIncident $monitoringIncident): ?string => self::silenceNotice($monitoringIncident, $dateFormat))
                     ->weight('medium')
                     ->wrap(),
                 TextColumn::make('target_type')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.columns.target_type'))
+                    ->label(TranslatedText::of('admin/incidents.columns.target_type'))
                     ->formatStateUsing(static fn (MonitoringTargetType $state): string => $state->label())
                     ->toggleable(),
                 TextColumn::make('kind')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.columns.kind'))
+                    ->label(TranslatedText::of('admin/incidents.columns.kind'))
                     ->formatStateUsing(static fn (MonitoringIncidentKind $state): string => $state->label())
                     ->toggleable(),
                 TextColumn::make('severity')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.columns.severity'))
+                    ->label(TranslatedText::of('admin/incidents.columns.severity'))
                     ->badge()
                     ->formatStateUsing(static fn (MonitoringSeverity $state): string => $state->label())
                     ->color(static fn (MonitoringSeverity $state): string => self::severityColor($state)),
                 TextColumn::make('status')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.columns.status'))
+                    ->label(TranslatedText::of('admin/incidents.columns.status'))
                     ->badge()
                     ->formatStateUsing(static fn (MonitoringIncidentStatus $state): string => $state->label())
                     ->color(static fn (MonitoringIncidentStatus $state): string => self::statusColor($state)),
                 TextColumn::make('opened_at')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.columns.opened_at'))
+                    ->label(TranslatedText::of('admin/incidents.columns.opened_at'))
                     ->since()
                     ->dateTimeTooltip($dateFormat)
                     ->sortable(),
                 TextColumn::make('duration')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.columns.duration'))
+                    ->label(TranslatedText::of('admin/incidents.columns.duration'))
                     ->state(static fn (MonitoringIncident $monitoringIncident): string => $monitoringIncident->durationLabel()),
                 TextColumn::make('acknowledged_by')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.columns.acknowledged_by'))
+                    ->label(TranslatedText::of('admin/incidents.columns.acknowledged_by'))
                     ->state(static fn (MonitoringIncident $monitoringIncident): ?string => self::reviewerLabel($monitoringIncident))
-                    ->placeholder(TranslatedText::of('admin/monitoring.incidents.nobody')),
+                    ->placeholder(TranslatedText::of('admin/incidents.nobody')),
             ])
             ->filters([
                 SelectFilter::make('status')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.filters.status'))
+                    ->label(TranslatedText::of('admin/incidents.filters.status'))
                     ->options(self::options(MonitoringIncidentStatus::cases())),
                 SelectFilter::make('severity')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.filters.severity'))
+                    ->label(TranslatedText::of('admin/incidents.filters.severity'))
                     ->options(self::options(MonitoringSeverity::cases())),
                 SelectFilter::make('target_type')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.filters.target_type'))
+                    ->label(TranslatedText::of('admin/incidents.filters.target_type'))
                     ->options(self::options(MonitoringTargetType::cases())),
                 SelectFilter::make('kind')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.filters.kind'))
+                    ->label(TranslatedText::of('admin/incidents.filters.kind'))
                     ->options(self::options(MonitoringIncidentKind::cases())),
                 SelectFilter::make('period')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.filters.period'))
+                    ->label(TranslatedText::of('admin/incidents.filters.period'))
                     ->options(array_combine(
                         array_keys(self::PERIOD_HOURS),
                         array_map(
-                            static fn (string $period): string => TranslatedText::of("admin/monitoring.incidents.filters.periods.{$period}"),
+                            static fn (string $period): string => TranslatedText::of("admin/incidents.filters.periods.{$period}"),
                             array_keys(self::PERIOD_HOURS),
                         ),
                     ))
@@ -120,8 +120,8 @@ class MonitoringIncidentsTable
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25)
             ->emptyStateIcon(Heroicon::OutlinedCheckCircle)
-            ->emptyStateHeading(TranslatedText::of('admin/monitoring.incidents.empty_heading'))
-            ->emptyStateDescription(TranslatedText::of('admin/monitoring.incidents.empty_description'));
+            ->emptyStateHeading(TranslatedText::of('admin/incidents.empty_heading'))
+            ->emptyStateDescription(TranslatedText::of('admin/incidents.empty_description'));
     }
 
     public static function severityColor(MonitoringSeverity $monitoringSeverity): string
@@ -164,7 +164,7 @@ class MonitoringIncidentsTable
             return null;
         }
 
-        return TranslatedText::of('admin/monitoring.incidents.silenced_until', ['date' => $silencedUntil->translatedFormat($dateFormat)]);
+        return TranslatedText::of('admin/incidents.silenced_until', ['date' => $silencedUntil->translatedFormat($dateFormat)]);
     }
 
     /**

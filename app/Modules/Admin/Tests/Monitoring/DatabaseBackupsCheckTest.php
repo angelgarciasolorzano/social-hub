@@ -101,5 +101,5 @@ it('translates the message of an unreadable backup disk', function (PreferredLoc
     App::setLocale($preferredLocale->value);
 
     expect(HealthCheckResults::translatedText('messages', DatabaseBackupsCheck::UNREADABLE_DISK_MESSAGE))
-        ->toBe(translatedTextIn($preferredLocale, 'admin/monitoring.health.messages.the_backup_disk_could_not_be_read'));
+        ->toBe(translatedTextIn($preferredLocale, 'admin/health.messages.the_backup_disk_could_not_be_read'));
 })->with(PreferredLocale::cases());

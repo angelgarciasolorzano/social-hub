@@ -34,13 +34,13 @@ class MonitoringIncidentResource extends Resource
     #[Override]
     public static function getModelLabel(): string
     {
-        return TranslatedText::of('admin/monitoring.incidents.model_label');
+        return TranslatedText::of('admin/incidents.model_label');
     }
 
     #[Override]
     public static function getPluralModelLabel(): string
     {
-        return TranslatedText::of('admin/monitoring.incidents.plural_model_label');
+        return TranslatedText::of('admin/incidents.plural_model_label');
     }
 
     #[Override]
@@ -52,7 +52,7 @@ class MonitoringIncidentResource extends Resource
     #[Override]
     public static function getNavigationLabel(): string
     {
-        return TranslatedText::of('admin/monitoring.incidents.navigation_label');
+        return TranslatedText::of('admin/incidents.navigation_label');
     }
 
     /**

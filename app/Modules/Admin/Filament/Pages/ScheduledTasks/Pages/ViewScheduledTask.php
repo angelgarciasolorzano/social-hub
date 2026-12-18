@@ -134,8 +134,8 @@ class ViewScheduledTask extends Page
     public function getBreadcrumbs(): array
     {
         return [
-            ScheduledTasks::getUrl() => TranslatedText::of('admin/monitoring.scheduled_tasks.title'),
-            TranslatedText::of('admin/monitoring.scheduled_tasks.detail.breadcrumb'),
+            ScheduledTasks::getUrl() => TranslatedText::of('admin/scheduled-tasks.title'),
+            TranslatedText::of('admin/scheduled-tasks.detail.breadcrumb'),
         ];
     }
 
@@ -150,7 +150,7 @@ class ViewScheduledTask extends Page
         $scheduledTaskMonitor = resolve(ScheduledTaskMonitor::class);
         $label = ScheduledTasksTable::taskLabel($monitoredScheduledTask);
         $status = $scheduledTaskMonitor->status($monitoredScheduledTask);
-        $dateFormat = TranslatedText::of('admin/monitoring.scheduled_tasks.date_format');
+        $dateFormat = TranslatedText::of('admin/scheduled-tasks.date_format');
         $timezone = $monitoredScheduledTask->timezone;
 
         return [
@@ -158,13 +158,13 @@ class ViewScheduledTask extends Page
             'icon' => ScheduledTasksTable::taskIcon($monitoredScheduledTask),
             'storedName' => $label === $monitoredScheduledTask->name ? null : $monitoredScheduledTask->name,
             'description' => ScheduledTasksTable::taskDescription($monitoredScheduledTask),
-            'status' => TranslatedText::of("admin/monitoring.scheduled_tasks.statuses.{$status}"),
+            'status' => TranslatedText::of("admin/scheduled-tasks.statuses.{$status}"),
             'statusColor' => ScheduledTasksTable::statusColor($status),
             'schedule' => ScheduledTasksTable::schedule($monitoredScheduledTask->cron_expression),
             'cronExpression' => $monitoredScheduledTask->cron_expression,
             'timezone' => \is_string($timezone) && $timezone !== '' ? $timezone : config('app.timezone'),
             'graceTime' => trans_choice(
-                'admin/monitoring.scheduled_tasks.detail.header.grace_time_minutes',
+                'admin/scheduled-tasks.detail.header.grace_time_minutes',
                 $monitoredScheduledTask->grace_time_in_minutes,
                 ['count' => $monitoredScheduledTask->grace_time_in_minutes],
             ),
@@ -289,7 +289,7 @@ class ViewScheduledTask extends Page
             'url' => $backupsUrl,
             'lastBackup' => $latestCreatedAt === null
                 ? null
-                : CarbonImmutable::parse($latestCreatedAt)->translatedFormat(TranslatedText::of('admin/monitoring.scheduled_tasks.date_format')),
+                : CarbonImmutable::parse($latestCreatedAt)->translatedFormat(TranslatedText::of('admin/scheduled-tasks.date_format')),
             'unavailable' => false,
         ];
     }

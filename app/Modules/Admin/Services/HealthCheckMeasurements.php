@@ -22,7 +22,7 @@ final readonly class HealthCheckMeasurements
      */
     public const string TABLE_SIZE_KEY_PREFIX = 'table:';
 
-    private const string LABEL_PREFIX = 'admin/monitoring.health.detail.measurements.';
+    private const string LABEL_PREFIX = 'admin/health.detail.measurements.';
 
     /**
      * The measurements of a stored result of the given check.

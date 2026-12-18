@@ -29,13 +29,13 @@ class MonitoringReportResource extends Resource
     #[Override]
     public static function getModelLabel(): string
     {
-        return TranslatedText::of('admin/monitoring.reports.model_label');
+        return TranslatedText::of('admin/reports.model_label');
     }
 
     #[Override]
     public static function getPluralModelLabel(): string
     {
-        return TranslatedText::of('admin/monitoring.reports.plural_model_label');
+        return TranslatedText::of('admin/reports.plural_model_label');
     }
 
     #[Override]
@@ -47,7 +47,7 @@ class MonitoringReportResource extends Resource
     #[Override]
     public static function getNavigationLabel(): string
     {
-        return TranslatedText::of('admin/monitoring.reports.navigation_label');
+        return TranslatedText::of('admin/reports.navigation_label');
     }
 
     public static function table(Table $table): Table

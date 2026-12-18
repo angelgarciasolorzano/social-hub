@@ -81,7 +81,7 @@ class ScheduledTaskStatisticsOverview extends Widget
     public function periodOptions(): array
     {
         return array_combine(self::PERIODS, array_map(
-            static fn (int $days): string => TranslatedText::of("admin/monitoring.scheduled_tasks.detail.periods.last_{$days}_days"),
+            static fn (int $days): string => TranslatedText::of("admin/scheduled-tasks.detail.periods.last_{$days}_days"),
             self::PERIODS,
         ));
     }
@@ -130,7 +130,7 @@ class ScheduledTaskStatisticsOverview extends Widget
             value: \is_string($percentage) ? $percentage : $statistics->successRate.'%',
             caption: $periodLabel,
             footer: [
-                'text' => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.success_rate.caption', [
+                'text' => TranslatedText::of('admin/scheduled-tasks.detail.statistics.success_rate.caption', [
                     'finished' => $this->number($statistics->runs - $statistics->failures),
                     'runs' => $this->number($statistics->runs),
                 ]),
@@ -155,7 +155,7 @@ class ScheduledTaskStatisticsOverview extends Widget
             value: ScheduledTasksTable::duration($statistics->averageRuntimeInSeconds),
             caption: $periodLabel,
             footer: [
-                'text' => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.runtime.caption', [
+                'text' => TranslatedText::of('admin/scheduled-tasks.detail.statistics.runtime.caption', [
                     'p95' => ScheduledTasksTable::duration($statistics->p95RuntimeInSeconds),
                 ]),
                 'tone' => 'gray',
@@ -179,7 +179,7 @@ class ScheduledTaskStatisticsOverview extends Widget
             value: Number::fileSize($statistics->averageMemoryInBytes, maxPrecision: 1),
             caption: $periodLabel,
             footer: [
-                'text' => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.memory.caption', [
+                'text' => TranslatedText::of('admin/scheduled-tasks.detail.statistics.memory.caption', [
                     'max' => Number::fileSize($statistics->maxMemoryInBytes, maxPrecision: 1),
                 ]),
                 'tone' => 'gray',
@@ -202,7 +202,7 @@ class ScheduledTaskStatisticsOverview extends Widget
             value: $this->number($statistics->runs),
             caption: $periodLabel,
             footer: [
-                'text' => trans_choice('admin/monitoring.scheduled_tasks.detail.statistics.runs.caption', $statistics->failures, [
+                'text' => trans_choice('admin/scheduled-tasks.detail.statistics.runs.caption', $statistics->failures, [
                     'count' => $this->number($statistics->failures),
                 ]),
                 'tone' => $hasFailures ? 'danger' : 'gray',
@@ -223,10 +223,10 @@ class ScheduledTaskStatisticsOverview extends Widget
             return $this->indicator(
                 key: 'last_failure',
                 icon: Heroicon::OutlinedExclamationTriangle,
-                value: TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.empty'),
+                value: TranslatedText::of('admin/scheduled-tasks.detail.statistics.empty'),
                 caption: $periodLabel,
                 footer: [
-                    'text' => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.last_failure.none'),
+                    'text' => TranslatedText::of('admin/scheduled-tasks.detail.statistics.last_failure.none'),
                     'tone' => 'success',
                     'icon' => Heroicon::OutlinedCheckCircle,
                 ],
@@ -239,9 +239,9 @@ class ScheduledTaskStatisticsOverview extends Widget
             key: 'last_failure',
             icon: Heroicon::OutlinedExclamationTriangle,
             value: $lastFailedAt->diffForHumans(),
-            caption: $lastFailedAt->translatedFormat(TranslatedText::of('admin/monitoring.scheduled_tasks.date_format')),
+            caption: $lastFailedAt->translatedFormat(TranslatedText::of('admin/scheduled-tasks.date_format')),
             footer: [
-                'text' => $statistics->lastFailureMessage ?? TranslatedText::of('admin/monitoring.scheduled_tasks.statuses.failed'),
+                'text' => $statistics->lastFailureMessage ?? TranslatedText::of('admin/scheduled-tasks.statuses.failed'),
                 'tone' => 'danger',
                 'icon' => Heroicon::OutlinedXCircle,
             ],
@@ -258,10 +258,10 @@ class ScheduledTaskStatisticsOverview extends Widget
         return $this->indicator(
             key: $key,
             icon: $icon,
-            value: TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.empty'),
+            value: TranslatedText::of('admin/scheduled-tasks.detail.statistics.empty'),
             caption: $periodLabel,
             footer: [
-                'text' => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.no_runs'),
+                'text' => TranslatedText::of('admin/scheduled-tasks.detail.statistics.no_runs'),
                 'tone' => 'gray',
                 'icon' => Heroicon::OutlinedMinusCircle,
             ],
@@ -279,7 +279,7 @@ class ScheduledTaskStatisticsOverview extends Widget
     {
         return [
             'key' => $key,
-            'label' => TranslatedText::of("admin/monitoring.scheduled_tasks.detail.statistics.{$key}.title"),
+            'label' => TranslatedText::of("admin/scheduled-tasks.detail.statistics.{$key}.title"),
             'icon' => $icon,
             'value' => $value,
             'caption' => $caption,

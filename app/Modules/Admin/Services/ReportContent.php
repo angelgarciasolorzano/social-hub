@@ -21,7 +21,7 @@ use Illuminate\Support\Number;
  */
 final readonly class ReportContent
 {
-    private const string TEXTS = 'admin/monitoring.reports.document.';
+    private const string TEXTS = 'admin/reports.document.';
 
     /**
      * The document with its cover. Its period ends today, so it also covers what just happened.
@@ -32,7 +32,7 @@ final readonly class ReportContent
     {
         return new ReportDocumentData(
             title: $title,
-            subtitle: trans_choice('admin/monitoring.reports.period_days', $days),
+            subtitle: trans_choice('admin/reports.period_days', $days),
             period: $this->text('period', [
                 'from' => $this->date($this->firstDay($days)),
                 'until' => $this->date(CarbonImmutable::today()),
@@ -100,7 +100,7 @@ final readonly class ReportContent
 
     public function dateTime(CarbonImmutable $date): string
     {
-        return $date->translatedFormat(TranslatedText::of('admin/monitoring.reports.date_format'));
+        return $date->translatedFormat(TranslatedText::of('admin/reports.date_format'));
     }
 
     /**
@@ -131,7 +131,7 @@ final readonly class ReportContent
 
     public function gigabytes(float $gigabytes): string
     {
-        return TranslatedText::of('admin/monitoring.health.detail.measurements.units.gb', ['value' => $this->number($gigabytes, 2)]);
+        return TranslatedText::of('admin/health.detail.measurements.units.gb', ['value' => $this->number($gigabytes, 2)]);
     }
 
     /**

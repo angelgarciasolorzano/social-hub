@@ -78,7 +78,7 @@ trait ManagesMonitoringTarget
             'severity' => $monitoringSeverity->label(),
             'severityColor' => MonitoringIncidentsTable::severityColor($monitoringSeverity),
             'usesDefaultSeverity' => ! $monitoringTarget?->severity instanceof MonitoringSeverity,
-            'silencedUntil' => $silencedTarget?->silenced_until?->translatedFormat(TranslatedText::of('admin/monitoring.incidents.date_format').' T'),
+            'silencedUntil' => $silencedTarget?->silenced_until?->translatedFormat(TranslatedText::of('admin/incidents.date_format').' T'),
             'silencedBy' => $silencedTarget instanceof MonitoringTarget ? self::silencedByLabel($silencedTarget) : null,
             'silenceReason' => $silencedTarget?->silence_reason,
             'activeIncidents' => array_values(MonitoringIncident::query()
@@ -90,7 +90,7 @@ trait ManagesMonitoringTarget
                     'url' => MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident]),
                     'label' => $monitoringIncident->subject === null
                         ? $monitoringIncident->kind->label()
-                        : TranslatedText::of('admin/monitoring.incidents.target_with_subject', ['target' => $monitoringIncident->kind->label(), 'subject' => $monitoringIncident->subject]),
+                        : TranslatedText::of('admin/incidents.target_with_subject', ['target' => $monitoringIncident->kind->label(), 'subject' => $monitoringIncident->subject]),
                 ])
                 ->all()),
         ];
@@ -106,7 +106,7 @@ trait ManagesMonitoringTarget
             $this->unsilenceNoticesAction(),
             $this->changeSeverityAction(),
         ])
-            ->label(TranslatedText::of('admin/monitoring.incidents.target.heading'))
+            ->label(TranslatedText::of('admin/incidents.target.heading'))
             ->icon(Heroicon::OutlinedBell)
             ->color('gray')
             ->button();
@@ -115,33 +115,33 @@ trait ManagesMonitoringTarget
     private function silenceNoticesAction(): Action
     {
         return Action::make('silenceNotices')
-            ->label(TranslatedText::of('admin/monitoring.incidents.target.silence.action'))
+            ->label(TranslatedText::of('admin/incidents.target.silence.action'))
             ->icon(Heroicon::OutlinedBellSlash)
             ->visible(fn (): bool => $this->canManageMonitoringTarget() && ! $this->isMonitoringTargetSilenced())
-            ->modalHeading(fn (): string => TranslatedText::of('admin/monitoring.incidents.target.silence.heading', ['target' => $this->monitoringTargetLabel()]))
-            ->modalDescription(TranslatedText::of('admin/monitoring.incidents.target.silence.description'))
-            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.incidents.target.silence.confirm'))
+            ->modalHeading(fn (): string => TranslatedText::of('admin/incidents.target.silence.heading', ['target' => $this->monitoringTargetLabel()]))
+            ->modalDescription(TranslatedText::of('admin/incidents.target.silence.description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/incidents.target.silence.confirm'))
             ->schema([
                 DateTimePicker::make('until')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.target.silence.until'))
+                    ->label(TranslatedText::of('admin/incidents.target.silence.until'))
                     ->seconds(false)
                     ->suffix(Config::string('app.timezone'))
                     ->required()
                     ->minDate(static fn (): CarbonImmutable => CarbonImmutable::now())
                     ->maxDate(static fn (): CarbonImmutable => CarbonImmutable::now()->addDays(MonitoringTargetSettings::MAX_SILENCE_DAYS))
                     ->validationMessages([
-                        'required' => TranslatedText::of('admin/monitoring.incidents.target.silence.validation.until_required'),
-                        'after_or_equal' => TranslatedText::of('admin/monitoring.incidents.target.silence.validation.until_future'),
-                        'before_or_equal' => trans_choice('admin/monitoring.incidents.target.silence.validation.until_max', MonitoringTargetSettings::MAX_SILENCE_DAYS),
+                        'required' => TranslatedText::of('admin/incidents.target.silence.validation.until_required'),
+                        'after_or_equal' => TranslatedText::of('admin/incidents.target.silence.validation.until_future'),
+                        'before_or_equal' => trans_choice('admin/incidents.target.silence.validation.until_max', MonitoringTargetSettings::MAX_SILENCE_DAYS),
                     ]),
                 Textarea::make('reason')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.target.silence.reason'))
-                    ->helperText(TranslatedText::of('admin/monitoring.incidents.target.silence.reason_help'))
+                    ->label(TranslatedText::of('admin/incidents.target.silence.reason'))
+                    ->helperText(TranslatedText::of('admin/incidents.target.silence.reason_help'))
                     ->required()
                     ->maxLength(MonitoringTargetSettings::REASON_MAX_LENGTH)
                     ->rows(2)
                     ->validationMessages([
-                        'required' => TranslatedText::of('admin/monitoring.incidents.target.silence.validation.reason_required'),
+                        'required' => TranslatedText::of('admin/incidents.target.silence.validation.reason_required'),
                     ]),
             ])
             ->action(function (array $data): void {
@@ -162,14 +162,14 @@ trait ManagesMonitoringTarget
     private function unsilenceNoticesAction(): Action
     {
         return Action::make('unsilenceNotices')
-            ->label(TranslatedText::of('admin/monitoring.incidents.target.unsilence.action'))
+            ->label(TranslatedText::of('admin/incidents.target.unsilence.action'))
             ->icon(Heroicon::OutlinedBellAlert)
             ->visible(fn (): bool => $this->canManageMonitoringTarget() && $this->isMonitoringTargetSilenced())
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedBellAlert)
-            ->modalHeading(fn (): string => TranslatedText::of('admin/monitoring.incidents.target.unsilence.confirmation_heading', ['target' => $this->monitoringTargetLabel()]))
-            ->modalDescription(TranslatedText::of('admin/monitoring.incidents.target.unsilence.confirmation_description'))
-            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.incidents.target.unsilence.confirm'))
+            ->modalHeading(fn (): string => TranslatedText::of('admin/incidents.target.unsilence.confirmation_heading', ['target' => $this->monitoringTargetLabel()]))
+            ->modalDescription(TranslatedText::of('admin/incidents.target.unsilence.confirmation_description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/incidents.target.unsilence.confirm'))
             ->action(function (): void {
                 $this->changeMonitoringTarget(
                     fn (MonitoringTargetSettings $monitoringTargetSettings, User $user, string $targetKey) => $monitoringTargetSettings->unsilence(
@@ -185,18 +185,18 @@ trait ManagesMonitoringTarget
     private function changeSeverityAction(): Action
     {
         return Action::make('changeSeverity')
-            ->label(TranslatedText::of('admin/monitoring.incidents.target.change_severity.action'))
+            ->label(TranslatedText::of('admin/incidents.target.change_severity.action'))
             ->icon(Heroicon::OutlinedAdjustmentsHorizontal)
             ->visible(fn (): bool => $this->canManageMonitoringTarget())
-            ->modalHeading(fn (): string => TranslatedText::of('admin/monitoring.incidents.target.change_severity.heading', ['target' => $this->monitoringTargetLabel()]))
-            ->modalDescription(TranslatedText::of('admin/monitoring.incidents.target.change_severity.description'))
-            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.incidents.target.change_severity.confirm'))
+            ->modalHeading(fn (): string => TranslatedText::of('admin/incidents.target.change_severity.heading', ['target' => $this->monitoringTargetLabel()]))
+            ->modalDescription(TranslatedText::of('admin/incidents.target.change_severity.description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/incidents.target.change_severity.confirm'))
             ->fillForm(fn (): array => [
                 'severity' => $this->monitoringTarget((string) $this->monitoringTargetKey())->severity->value ?? self::DEFAULT_SEVERITY_OPTION,
             ])
             ->schema([
                 Select::make('severity')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.target.change_severity.severity'))
+                    ->label(TranslatedText::of('admin/incidents.target.change_severity.severity'))
                     ->options(fn (): array => $this->severityOptions())
                     ->selectablePlaceholder(false)
                     ->required(),
@@ -226,7 +226,7 @@ trait ManagesMonitoringTarget
             ->defaultSeverity($this->monitoringTargetType(), (string) $this->monitoringTargetKey());
 
         $options = [
-            self::DEFAULT_SEVERITY_OPTION => TranslatedText::of('admin/monitoring.incidents.target.change_severity.use_default', ['severity' => $defaultSeverity->label()]),
+            self::DEFAULT_SEVERITY_OPTION => TranslatedText::of('admin/incidents.target.change_severity.use_default', ['severity' => $defaultSeverity->label()]),
         ];
 
         foreach (MonitoringSeverity::cases() as $monitoringSeverity) {
@@ -252,7 +252,7 @@ trait ManagesMonitoringTarget
             $change(resolve(MonitoringTargetSettings::class), $authenticatedUser, $targetKey);
         } catch (AuthorizationException) {
             Notification::make()
-                ->title(TranslatedText::of('admin/monitoring.incidents.not_allowed'))
+                ->title(TranslatedText::of('admin/incidents.not_allowed'))
                 ->danger()
                 ->send();
 
@@ -260,7 +260,7 @@ trait ManagesMonitoringTarget
         }
 
         Notification::make()
-            ->title(TranslatedText::of("admin/monitoring.incidents.target.{$textGroup}.done", ['target' => $this->monitoringTargetLabel()]))
+            ->title(TranslatedText::of("admin/incidents.target.{$textGroup}.done", ['target' => $this->monitoringTargetLabel()]))
             ->success()
             ->send();
     }
@@ -268,8 +268,8 @@ trait ManagesMonitoringTarget
     private static function silencedByLabel(MonitoringTarget $monitoringTarget): string
     {
         return $monitoringTarget->silencedBy instanceof User
-            ? TranslatedText::of('admin/monitoring.incidents.target.silenced_by', ['name' => $monitoringTarget->silencedBy->name])
-            : TranslatedText::of('admin/monitoring.incidents.target.silenced_by_deleted_user');
+            ? TranslatedText::of('admin/incidents.target.silenced_by', ['name' => $monitoringTarget->silencedBy->name])
+            : TranslatedText::of('admin/incidents.target.silenced_by_deleted_user');
     }
 
     private function canManageMonitoringTarget(): bool

@@ -41,7 +41,7 @@ class ScheduledTaskRuntimeChart extends ChartWidget
     public function getHeading(): HtmlString
     {
         return self::dashboardHeading(
-            TranslatedText::of('admin/monitoring.scheduled_tasks.detail.charts.runtime.heading'),
+            TranslatedText::of('admin/scheduled-tasks.detail.charts.runtime.heading'),
             Heroicon::OutlinedClock,
         );
     }
@@ -49,7 +49,7 @@ class ScheduledTaskRuntimeChart extends ChartWidget
     #[Override]
     public function getDescription(): string
     {
-        return TranslatedText::of('admin/monitoring.scheduled_tasks.detail.charts.runtime.description');
+        return TranslatedText::of('admin/scheduled-tasks.detail.charts.runtime.description');
     }
 
     /**
@@ -64,11 +64,11 @@ class ScheduledTaskRuntimeChart extends ChartWidget
             return [];
         }
 
-        $dateFormat = TranslatedText::of('admin/monitoring.scheduled_tasks.date_format');
+        $dateFormat = TranslatedText::of('admin/scheduled-tasks.date_format');
 
         return [
             'datasets' => [[
-                'label' => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.charts.runtime.dataset'),
+                'label' => TranslatedText::of('admin/scheduled-tasks.detail.charts.runtime.dataset'),
                 'data' => array_column($runtimeSeries, 'seconds'),
                 'borderColor' => self::LINE_COLOR,
                 'backgroundColor' => self::LINE_COLOR,

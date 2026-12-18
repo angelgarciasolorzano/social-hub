@@ -87,7 +87,7 @@ class HealthCheckTrendChart extends ChartWidget
     public function getHeading(): HtmlString
     {
         return self::dashboardHeading(
-            TranslatedText::of('admin/monitoring.health.detail.trends.heading'),
+            TranslatedText::of('admin/health.detail.trends.heading'),
             Heroicon::OutlinedArrowTrendingUp,
         );
     }
@@ -95,12 +95,12 @@ class HealthCheckTrendChart extends ChartWidget
     #[Override]
     public function getDescription(): string
     {
-        return TranslatedText::of('admin/monitoring.health.detail.trends.description');
+        return TranslatedText::of('admin/health.detail.trends.description');
     }
 
     public function getEmptyStateHeading(): string
     {
-        return TranslatedText::of('admin/monitoring.health.detail.trends.empty');
+        return TranslatedText::of('admin/health.detail.trends.empty');
     }
 
     /**
@@ -124,7 +124,7 @@ class HealthCheckTrendChart extends ChartWidget
         $filters = [];
 
         foreach (self::PERIODS as $days) {
-            $filters[$days] = TranslatedText::of("admin/monitoring.health.detail.periods.last_{$days}_days");
+            $filters[$days] = TranslatedText::of("admin/health.detail.periods.last_{$days}_days");
         }
 
         return $filters;
@@ -191,8 +191,8 @@ class HealthCheckTrendChart extends ChartWidget
             if ($measurement->failureAt !== null) {
                 $limitLines[] = [
                     'label' => $hasSeveralMeasurements
-                        ? TranslatedText::of('admin/monitoring.health.detail.trends.failure_limit_of', ['measurement' => $label])
-                        : TranslatedText::of('admin/monitoring.health.detail.trends.failure_limit'),
+                        ? TranslatedText::of('admin/health.detail.trends.failure_limit_of', ['measurement' => $label])
+                        : TranslatedText::of('admin/health.detail.trends.failure_limit'),
                     'data' => array_fill(0, \count($times), $measurement->failureAt),
                     'borderColor' => $color,
                     'backgroundColor' => $color,
@@ -204,7 +204,7 @@ class HealthCheckTrendChart extends ChartWidget
         }
 
         $labelFormat = $days <= HealthCheckTrends::HISTORY_DAYS
-            ? TranslatedText::of('admin/monitoring.scheduled_tasks.date_format')
+            ? TranslatedText::of('admin/scheduled-tasks.date_format')
             : TranslatedText::of('admin/dashboard.chart_date_formats.day');
 
         return [

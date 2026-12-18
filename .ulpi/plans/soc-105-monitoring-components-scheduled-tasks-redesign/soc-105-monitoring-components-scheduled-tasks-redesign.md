@@ -146,7 +146,7 @@ Cambiar el parcial que comparten Escritorio, Salud, Cola y Tareas programadas: t
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
-**Depends on:** TASK-002
+**Depends on:** TASK-028
 
 **writeScope:**
 
@@ -167,7 +167,7 @@ Cambiar el parcial que comparten Escritorio, Salud, Cola y Tareas programadas: t
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
-**Depends on:** TASK-002
+**Depends on:** TASK-028
 
 **writeScope:**
 
@@ -187,7 +187,7 @@ Cambiar el parcial que comparten Escritorio, Salud, Cola y Tareas programadas: t
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
-**Depends on:** TASK-002
+**Depends on:** TASK-028
 
 **writeScope:**
 
@@ -207,7 +207,7 @@ Cambiar el parcial que comparten Escritorio, Salud, Cola y Tareas programadas: t
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
-**Depends on:** TASK-002
+**Depends on:** TASK-028
 
 **writeScope:**
 
@@ -228,7 +228,7 @@ Cambiar el parcial que comparten Escritorio, Salud, Cola y Tareas programadas: t
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
-**Depends on:** TASK-002
+**Depends on:** TASK-028
 
 **writeScope:**
 
@@ -248,7 +248,7 @@ Cambiar el parcial que comparten Escritorio, Salud, Cola y Tareas programadas: t
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
 
-**Depends on:** TASK-002
+**Depends on:** TASK-028
 
 **writeScope:**
 
@@ -333,7 +333,7 @@ Agregar a `ScheduledTasksSummaryData` cuántas tareas hay en cada estado de `Sch
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
-**Depends on:** TASK-002, TASK-009, TASK-013
+**Depends on:** TASK-028, TASK-009, TASK-013
 
 **writeScope:**
 
@@ -355,7 +355,7 @@ Pieza principal de la página, propia de ella: una fila por tarea sobre las 24 h
 
 **Type:** feature · **Effort:** L · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
-**Depends on:** TASK-002, TASK-012
+**Depends on:** TASK-028, TASK-012
 
 **writeScope:**
 
@@ -397,7 +397,7 @@ Agrupar la última ejecución con su duración y la próxima con su horario; ocu
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
-**Depends on:** TASK-002, TASK-003, TASK-016
+**Depends on:** TASK-028, TASK-003, TASK-016
 
 **writeScope:**
 
@@ -418,7 +418,7 @@ El parcial compartido deja de ser una sección: una línea con la gravedad, y un
 
 **Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
-**Depends on:** TASK-002
+**Depends on:** TASK-028
 
 **writeScope:**
 
@@ -505,7 +505,7 @@ El trait de las gráficas recibe `days` como propiedad `#[Reactive]` y quita el 
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
-**Depends on:** TASK-002, TASK-021
+**Depends on:** TASK-028, TASK-021
 
 **writeScope:**
 
@@ -622,6 +622,38 @@ Actualizar en `admin.md` los componentes (nombre, propiedades y cuándo usarlos)
 
 **validateCommand:** `composer doctor`
 
+### TASK-028: Un archivo de textos por sección de monitoreo
+
+Pedido por el usuario el 2026-12-18 y hecho antes de TASK-003. `monitoring.php` tenía 1058 líneas con seis páginas: cada una pasa a su archivo (`health`, `scheduled-tasks`, `queue`, `incidents`, `reports`, `system-info`) y `monitoring.php` conserva lo común. Las claves se acortan (`admin/monitoring.scheduled_tasks.title` es `admin/scheduled-tasks.title`) y se actualizan unas 495 referencias en 92 archivos, documentación incluida. Excepción al límite de 3 archivos: es un reemplazo mecánico que no se puede dejar a medias.
+
+**Type:** refactor · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
+
+**Depends on:** TASK-002
+
+**writeScope:**
+
+- `lang/en/admin/health.php` (nuevo)
+- `lang/en/admin/scheduled-tasks.php` (nuevo)
+- `lang/en/admin/queue.php` (nuevo)
+- `lang/en/admin/incidents.php` (nuevo)
+- `lang/en/admin/reports.php` (nuevo)
+- `lang/en/admin/system-info.php` (nuevo)
+- `lang/es/admin/health.php` (nuevo)
+- `lang/es/admin/scheduled-tasks.php` (nuevo)
+- `lang/es/admin/queue.php` (nuevo)
+- `lang/es/admin/incidents.php` (nuevo)
+- `lang/es/admin/reports.php` (nuevo)
+- `lang/es/admin/system-info.php` (nuevo)
+- `lang/en/admin/monitoring.php`
+- `lang/es/admin/monitoring.php`
+
+**Acceptance Criteria:**
+
+- Los 757 textos de cada idioma son idénticos a los anteriores.
+- Borde: no queda ninguna referencia a las claves viejas y toda clave escrita en el código existe en los dos idiomas.
+
+**validateCommand:** `composer test`
+
 ## Failure Modes
 
 - Una ejecución sana aparece como «no corrió»: la tolerancia, la fecha de registro y los 30 días de historial se prueban en TASK-011.
@@ -650,17 +682,18 @@ Actualizar en `admin.md` los componentes (nombre, propiedades y cuándo usarlos)
 
 ## Execution Summary
 
-- Tareas: 27
-- Ruta crítica: TASK-001 → TASK-002 → TASK-009 → TASK-014 → TASK-016 → TASK-017 → TASK-026 → TASK-027
-- Orden sugerido: TASK-001, TASK-002, TASK-003, TASK-004, TASK-009, TASK-013, TASK-014, TASK-011, TASK-012, TASK-015, TASK-016, TASK-017, TASK-005, TASK-018, TASK-019, TASK-006, TASK-007, TASK-020, TASK-021, TASK-022, TASK-023, TASK-024, TASK-025, TASK-008, TASK-010, TASK-026, TASK-027
+- Tareas: 28
+- Ruta crítica: TASK-001 → TASK-002 → TASK-028 → TASK-009 → TASK-014 → TASK-016 → TASK-017 → TASK-026 → TASK-027
+- Orden sugerido: TASK-001, TASK-002, TASK-028, TASK-003, TASK-004, TASK-009, TASK-013, TASK-014, TASK-011, TASK-012, TASK-015, TASK-016, TASK-017, TASK-005, TASK-018, TASK-019, TASK-006, TASK-007, TASK-020, TASK-021, TASK-022, TASK-023, TASK-024, TASK-025, TASK-008, TASK-010, TASK-026, TASK-027
 - Capa 1: TASK-001, TASK-003, TASK-004, TASK-011, TASK-013
 - Capa 2: TASK-002, TASK-012, TASK-021, TASK-025
-- Capa 3: TASK-005, TASK-006, TASK-007, TASK-008, TASK-009, TASK-010, TASK-015, TASK-018, TASK-022
-- Capa 4: TASK-014, TASK-019, TASK-023
-- Capa 5: TASK-016, TASK-020
-- Capa 6: TASK-017, TASK-024
-- Capa 7: TASK-026
-- Capa 8: TASK-027
+- Capa 3: TASK-028
+- Capa 4: TASK-005, TASK-006, TASK-007, TASK-008, TASK-009, TASK-010, TASK-015, TASK-018, TASK-022
+- Capa 5: TASK-014, TASK-019, TASK-023
+- Capa 6: TASK-016, TASK-020
+- Capa 7: TASK-017, TASK-024
+- Capa 8: TASK-026
+- Capa 9: TASK-027
 
 ## Task Dependencies
 
@@ -673,22 +706,22 @@ Actualizar en `admin.md` los componentes (nombre, propiedades y cuándo usarlos)
   "TASK-003": [],
   "TASK-004": [],
   "TASK-005": [
-    "TASK-002"
+    "TASK-028"
   ],
   "TASK-006": [
-    "TASK-002"
+    "TASK-028"
   ],
   "TASK-007": [
-    "TASK-002"
+    "TASK-028"
   ],
   "TASK-008": [
-    "TASK-002"
+    "TASK-028"
   ],
   "TASK-009": [
-    "TASK-002"
+    "TASK-028"
   ],
   "TASK-010": [
-    "TASK-002"
+    "TASK-028"
   ],
   "TASK-011": [],
   "TASK-012": [
@@ -696,12 +729,12 @@ Actualizar en `admin.md` los componentes (nombre, propiedades y cuándo usarlos)
   ],
   "TASK-013": [],
   "TASK-014": [
-    "TASK-002",
+    "TASK-028",
     "TASK-009",
     "TASK-013"
   ],
   "TASK-015": [
-    "TASK-002",
+    "TASK-028",
     "TASK-012"
   ],
   "TASK-016": [
@@ -709,12 +742,12 @@ Actualizar en `admin.md` los componentes (nombre, propiedades y cuándo usarlos)
     "TASK-015"
   ],
   "TASK-017": [
-    "TASK-002",
+    "TASK-028",
     "TASK-003",
     "TASK-016"
   ],
   "TASK-018": [
-    "TASK-002"
+    "TASK-028"
   ],
   "TASK-019": [
     "TASK-005",
@@ -731,7 +764,7 @@ Actualizar en `admin.md` los componentes (nombre, propiedades y cuándo usarlos)
     "TASK-004"
   ],
   "TASK-022": [
-    "TASK-002",
+    "TASK-028",
     "TASK-021"
   ],
   "TASK-023": [
@@ -756,6 +789,9 @@ Actualizar en `admin.md` los componentes (nombre, propiedades y cuándo usarlos)
     "TASK-010",
     "TASK-024",
     "TASK-026"
+  ],
+  "TASK-028": [
+    "TASK-002"
   ]
 }
 ```

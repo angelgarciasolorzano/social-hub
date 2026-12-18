@@ -90,31 +90,31 @@ class ScheduledTaskRunsTable extends TableWidget
     #[Override]
     public function table(Table $table): Table
     {
-        $dateFormat = TranslatedText::of('admin/monitoring.scheduled_tasks.date_format');
+        $dateFormat = TranslatedText::of('admin/scheduled-tasks.date_format');
 
         /** @var array<int, string>|null $administratorNames */
         $administratorNames = null;
 
         return $table
             ->heading(self::dashboardHeading(
-                TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.heading'),
+                TranslatedText::of('admin/scheduled-tasks.detail.runs_table.heading'),
                 Heroicon::OutlinedQueueList,
             ))
-            ->description(TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.description'))
+            ->description(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.description'))
             ->query(fn (): Builder => $this->runsQuery())
             ->defaultSort('id', 'desc')
             ->columns([
                 TextColumn::make('type')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.columns.result'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.columns.result'))
                     ->badge()
-                    ->formatStateUsing(static fn (string $state): string => TranslatedText::of("admin/monitoring.scheduled_tasks.history.results.{$state}"))
+                    ->formatStateUsing(static fn (string $state): string => TranslatedText::of("admin/scheduled-tasks.history.results.{$state}"))
                     ->color(static fn (string $state): string => self::RESULT_COLORS[$state] ?? 'gray'),
                 TextColumn::make('created_at')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.columns.date'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.columns.date'))
                     ->dateTime($dateFormat)
                     ->description(static fn (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): string => $monitoredScheduledTaskLogItem->created_at?->diffForHumans() ?? ''),
                 TextColumn::make('duration')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.columns.duration'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.columns.duration'))
                     ->state(static function (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): ?string {
                         $runtime = $monitoredScheduledTaskLogItem->meta['runtime'] ?? null;
 
@@ -124,7 +124,7 @@ class ScheduledTaskRunsTable extends TableWidget
                     })
                     ->placeholder('—'),
                 TextColumn::make('memory')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.columns.memory'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.columns.memory'))
                     ->state(static function (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): ?string {
                         $memory = $monitoredScheduledTaskLogItem->meta['memory'] ?? null;
 
@@ -132,7 +132,7 @@ class ScheduledTaskRunsTable extends TableWidget
                     })
                     ->placeholder('—'),
                 TextColumn::make('exit_code')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.columns.exit_code'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.columns.exit_code'))
                     ->state(static function (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): ?int {
                         $exitCode = $monitoredScheduledTaskLogItem->meta['exit_code'] ?? null;
 
@@ -141,7 +141,7 @@ class ScheduledTaskRunsTable extends TableWidget
                     ->placeholder('—')
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('error')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.columns.error'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.columns.error'))
                     ->state(static fn (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): ?string => self::failureMessage($monitoredScheduledTaskLogItem))
                     ->limit(self::ERROR_LIMIT)
                     ->tooltip(static fn (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): ?string => self::failureMessage($monitoredScheduledTaskLogItem))
@@ -149,18 +149,18 @@ class ScheduledTaskRunsTable extends TableWidget
                     ->placeholder('—')
                     ->wrap(),
                 TextColumn::make('origin')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.columns.origin'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.columns.origin'))
                     ->state(static function (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem, HasTable $livewire) use (&$administratorNames): string {
                         if (! self::isManualRun($monitoredScheduledTaskLogItem)) {
-                            return TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.origins.scheduled');
+                            return TranslatedText::of('admin/scheduled-tasks.detail.runs_table.origins.scheduled');
                         }
 
                         $administratorNames ??= self::administratorNames($livewire);
                         $administratorId = $monitoredScheduledTaskLogItem->meta[ScheduledTaskRunner::MANUAL_RUN_USER_META_KEY] ?? null;
                         $administratorName = \is_int($administratorId) ? ($administratorNames[$administratorId] ?? null) : null;
 
-                        return TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.run_by', [
-                            'name' => $administratorName ?? TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.unknown'),
+                        return TranslatedText::of('admin/scheduled-tasks.detail.runs_table.run_by', [
+                            'name' => $administratorName ?? TranslatedText::of('admin/scheduled-tasks.detail.runs_table.unknown'),
                         ]);
                     })
                     ->icon(static fn (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): Heroicon => self::isManualRun($monitoredScheduledTaskLogItem)
@@ -170,29 +170,29 @@ class ScheduledTaskRunsTable extends TableWidget
             ])
             ->filters([
                 SelectFilter::make('type')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.filters.result'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.filters.result'))
                     ->options(array_combine(self::RESULTS, array_map(
-                        static fn (string $result): string => TranslatedText::of("admin/monitoring.scheduled_tasks.history.results.{$result}"),
+                        static fn (string $result): string => TranslatedText::of("admin/scheduled-tasks.history.results.{$result}"),
                         self::RESULTS,
                     ))),
                 SelectFilter::make('origin')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.filters.origin'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.filters.origin'))
                     ->options([
-                        self::ORIGIN_SCHEDULED => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.origins.scheduled'),
-                        self::ORIGIN_MANUAL => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.origins.manual'),
+                        self::ORIGIN_SCHEDULED => TranslatedText::of('admin/scheduled-tasks.detail.runs_table.origins.scheduled'),
+                        self::ORIGIN_MANUAL => TranslatedText::of('admin/scheduled-tasks.detail.runs_table.origins.manual'),
                     ])
                     ->query($this->filterByOrigin(...)),
             ])
             ->recordActions([
                 Action::make('output')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.detail.output.action'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.detail.output.action'))
                     ->icon(Heroicon::OutlinedCommandLine)
                     ->color('gray')
                     ->visible(static fn (MonitoredScheduledTaskLogItem $record): bool => self::output($record) !== null)
                     ->slideOver()
                     ->modalWidth('3xl')
                     ->modalHeading(static fn (MonitoredScheduledTaskLogItem $record): string => TranslatedText::of(
-                        'admin/monitoring.scheduled_tasks.detail.output.heading',
+                        'admin/scheduled-tasks.detail.output.heading',
                         ['date' => $record->created_at?->translatedFormat($dateFormat) ?? ''],
                     ))
                     ->modalContent(static fn (MonitoredScheduledTaskLogItem $record): View => view('admin::filament.scheduled-tasks.scheduled-task-run-output', [
@@ -201,11 +201,11 @@ class ScheduledTaskRunsTable extends TableWidget
                         'outputLimit' => (string) Number::format(ScheduledTaskMonitor::OUTPUT_LIMIT, locale: app()->getLocale()),
                     ]))
                     ->modalSubmitAction(false)
-                    ->modalCancelActionLabel(TranslatedText::of('admin/monitoring.scheduled_tasks.detail.output.close')),
+                    ->modalCancelActionLabel(TranslatedText::of('admin/scheduled-tasks.detail.output.close')),
             ])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(10)
-            ->emptyStateHeading(TranslatedText::of('admin/monitoring.scheduled_tasks.detail.runs_table.empty'))
+            ->emptyStateHeading(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.empty'))
             ->emptyStateIcon(Heroicon::OutlinedClock);
     }
 

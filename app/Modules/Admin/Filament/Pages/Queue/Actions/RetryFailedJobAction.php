@@ -30,33 +30,33 @@ class RetryFailedJobAction
     public static function make(): Action
     {
         return Action::make('retryFailedJob')
-            ->label(TranslatedText::of('admin/monitoring.queue.retry.action'))
+            ->label(TranslatedText::of('admin/queue.retry.action'))
             ->icon(Heroicon::OutlinedArrowPath)
             ->color('primary')
             ->visible(self::canRunChecks(...))
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedArrowPath)
             ->modalHeading(static fn (FailedJob $record): string => TranslatedText::of(
-                'admin/monitoring.queue.retry.confirmation_heading',
+                'admin/queue.retry.confirmation_heading',
                 ['job' => FailedJobsTable::jobLabel($record)],
             ))
-            ->modalDescription(TranslatedText::of('admin/monitoring.queue.retry.confirmation_description'))
-            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.queue.retry.confirm'))
+            ->modalDescription(TranslatedText::of('admin/queue.retry.confirmation_description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/queue.retry.confirm'))
             ->action(static fn (FailedJob $record): bool => self::handle([$record->uuid]));
     }
 
     public static function bulk(): BulkAction
     {
         return BulkAction::make('retryFailedJobs')
-            ->label(TranslatedText::of('admin/monitoring.queue.retry.bulk_action'))
+            ->label(TranslatedText::of('admin/queue.retry.bulk_action'))
             ->icon(Heroicon::OutlinedArrowPath)
             ->color('primary')
             ->visible(self::canRunChecks(...))
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedArrowPath)
-            ->modalHeading(TranslatedText::of('admin/monitoring.queue.retry.bulk_confirmation_heading'))
-            ->modalDescription(TranslatedText::of('admin/monitoring.queue.retry.confirmation_description'))
-            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.queue.retry.confirm'))
+            ->modalHeading(TranslatedText::of('admin/queue.retry.bulk_confirmation_heading'))
+            ->modalDescription(TranslatedText::of('admin/queue.retry.confirmation_description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/queue.retry.confirm'))
             ->deselectRecordsAfterCompletion()
             ->action(static function (Collection $records): void {
                 self::handle(array_values($records
@@ -80,7 +80,7 @@ class RetryFailedJobAction
             $handledCount = resolve(FailedJobManager::class)->retry($authenticatedUser, $uuids);
         } catch (AuthorizationException) {
             Notification::make()
-                ->title(TranslatedText::of('admin/monitoring.queue.not_allowed'))
+                ->title(TranslatedText::of('admin/queue.not_allowed'))
                 ->danger()
                 ->send();
 
@@ -88,7 +88,7 @@ class RetryFailedJobAction
         }
 
         Notification::make()
-            ->title(trans_choice('admin/monitoring.queue.retry.done', $handledCount))
+            ->title(trans_choice('admin/queue.retry.done', $handledCount))
             ->color($handledCount > 0 ? 'success' : 'warning')
             ->icon($handledCount > 0 ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedExclamationTriangle)
             ->send();

@@ -22,7 +22,7 @@
 
                                     @if ($row['checkedAt'] !== null)
                                         <span class="block text-xs">
-                                            {{ __('admin/monitoring.system_info.checked_at', ['date' => $row['checkedAt']->diffForHumans()]) }}
+                                            {{ __('admin/system-info.checked_at', ['date' => $row['checkedAt']->diffForHumans()]) }}
                                         </span>
                                     @endif
                                 </dt>

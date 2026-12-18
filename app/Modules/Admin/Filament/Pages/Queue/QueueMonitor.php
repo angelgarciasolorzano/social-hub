@@ -46,7 +46,7 @@ class QueueMonitor extends Page implements HasTable
     #[Override]
     public function getTitle(): string
     {
-        return TranslatedText::of('admin/monitoring.queue.title');
+        return TranslatedText::of('admin/queue.title');
     }
 
     #[Override]
@@ -58,7 +58,7 @@ class QueueMonitor extends Page implements HasTable
     #[Override]
     public static function getNavigationLabel(): string
     {
-        return TranslatedText::of('admin/monitoring.queue.navigation_label');
+        return TranslatedText::of('admin/queue.navigation_label');
     }
 
     /**
@@ -128,7 +128,7 @@ class QueueMonitor extends Page implements HasTable
     {
         return [
             Action::make('openHorizon')
-                ->label(TranslatedText::of('admin/monitoring.queue.open_horizon'))
+                ->label(TranslatedText::of('admin/queue.open_horizon'))
                 ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
                 ->color('gray')
                 ->url(route('horizon.index'))

@@ -34,7 +34,7 @@ trait HandlesReportActions
 
             return $handle($authenticatedUser);
         } catch (AuthorizationException) {
-            self::notifyFailure(TranslatedText::of('admin/monitoring.reports.rejections.not_allowed'));
+            self::notifyFailure(TranslatedText::of('admin/reports.rejections.not_allowed'));
         } catch (MonitoringReportRejectedException $monitoringReportRejectedException) {
             self::notifyFailure($monitoringReportRejectedException->getMessage());
         }

@@ -3,7 +3,7 @@
 {{--
     The mail of a monitoring incident (MonitoringIncidentNotification) or of the weekly digest
     (WeeklyMonitoringDigestNotification). It follows Laravel's notification mail, but the salutation, the note under
-    the button and the footer come from admin/monitoring.incidents.notifications, so the whole mail is in the
+    the button and the footer come from admin/incidents.notifications, so the whole mail is in the
     application's language. It is left out of Pint (pint.json), because indenting a markdown mail turns its lines
     into code blocks.
 
@@ -32,13 +32,13 @@
 </x-mail::button>
 @endisset
 
-{{ __('admin/monitoring.incidents.notifications.salutation') }}<br />
+{{ __('admin/incidents.notifications.salutation') }}<br />
 {{ config('app.name') }}
 
 @isset($actionText)
 <x-slot:subcopy>
 <x-mail::subcopy>
-{{ __('admin/monitoring.incidents.notifications.subcopy', ['action' => $actionText]) }}
+{{ __('admin/incidents.notifications.subcopy', ['action' => $actionText]) }}
 <span class="break-all">[{{ $displayableActionUrl }}]({{ $actionUrl }})</span>
 </x-mail::subcopy>
 </x-slot:subcopy>
@@ -46,7 +46,7 @@
 
 <x-slot:footer>
 <x-mail::footer>
-© {{ date('Y') }} {{ config('app.name') }}. {{ __('admin/monitoring.incidents.notifications.rights') }}
+© {{ date('Y') }} {{ config('app.name') }}. {{ __('admin/incidents.notifications.rights') }}
 </x-mail::footer>
 </x-slot:footer>
 </x-mail::layout>

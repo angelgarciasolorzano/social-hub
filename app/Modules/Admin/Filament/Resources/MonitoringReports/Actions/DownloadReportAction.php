@@ -24,7 +24,7 @@ class DownloadReportAction
     public static function make(): Action
     {
         return Action::make('downloadReport')
-            ->label(TranslatedText::of('admin/monitoring.reports.download.action'))
+            ->label(TranslatedText::of('admin/reports.download.action'))
             ->icon(Heroicon::OutlinedArrowDownTray)
             ->authorize('download')
             ->visible(static fn (MonitoringReport $record): bool => $record->status === MonitoringReportStatus::Ready)

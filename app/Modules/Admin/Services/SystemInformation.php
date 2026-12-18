@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Config;
  */
 final readonly class SystemInformation
 {
-    private const string TEXTS = 'admin/monitoring.system_info';
+    private const string TEXTS = 'admin/system-info';
 
     /**
      * The Composer package of each version row.

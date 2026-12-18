@@ -29,9 +29,7 @@
             <x-filament::icon icon="heroicon-o-clock" class="size-6" aria-hidden="true" />
         </div>
 
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-            {{ __('admin/monitoring.scheduled_tasks.history.empty') }}
-        </p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('admin/scheduled-tasks.history.empty') }}</p>
     </div>
 @else
     <ol class="relative">
@@ -61,7 +59,7 @@
 
                             @if ($entry['manual'])
                                 <x-filament::badge color="gray" size="sm" icon="heroicon-m-hand-raised">
-                                    {{ __('admin/monitoring.scheduled_tasks.history.manual') }}
+                                    {{ __('admin/scheduled-tasks.history.manual') }}
                                 </x-filament::badge>
                             @endif
                         </div>
@@ -76,7 +74,7 @@
                             @if ($entry['duration'] !== null)
                                 <div class="flex items-center gap-1">
                                     <dt class="text-gray-500 dark:text-gray-400">
-                                        {{ __('admin/monitoring.scheduled_tasks.history.duration') }}
+                                        {{ __('admin/scheduled-tasks.history.duration') }}
                                     </dt>
                                     <dd class="font-medium tabular-nums">{{ $entry['duration'] }}</dd>
                                 </div>
@@ -85,7 +83,7 @@
                             @if ($entry['memory'] !== null)
                                 <div class="flex items-center gap-1">
                                     <dt class="text-gray-500 dark:text-gray-400">
-                                        {{ __('admin/monitoring.scheduled_tasks.history.memory') }}
+                                        {{ __('admin/scheduled-tasks.history.memory') }}
                                     </dt>
                                     <dd class="font-medium tabular-nums">{{ $entry['memory'] }}</dd>
                                 </div>
@@ -94,7 +92,7 @@
                             @if ($entry['exitCode'] !== null)
                                 <div class="flex items-center gap-1">
                                     <dt class="text-gray-500 dark:text-gray-400">
-                                        {{ __('admin/monitoring.scheduled_tasks.history.exit_code') }}
+                                        {{ __('admin/scheduled-tasks.history.exit_code') }}
                                     </dt>
                                     <dd class="font-medium tabular-nums">{{ $entry['exitCode'] }}</dd>
                                 </div>
@@ -105,7 +103,7 @@
                     @if ($entry['error'] !== null)
                         <div class="bg-danger-50 ring-danger-600/10 dark:bg-danger-400/10 dark:ring-danger-400/20 mt-2 rounded-lg p-3 ring-1">
                             <p class="text-danger-700 dark:text-danger-300 text-xs font-medium">
-                                {{ __('admin/monitoring.scheduled_tasks.history.error') }}
+                                {{ __('admin/scheduled-tasks.history.error') }}
                             </p>
 
                             <p class="text-danger-700 dark:text-danger-300 mt-1 font-mono text-xs wrap-break-word whitespace-pre-line">

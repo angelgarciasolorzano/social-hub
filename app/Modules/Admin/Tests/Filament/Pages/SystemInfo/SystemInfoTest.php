@@ -36,7 +36,7 @@ it('shows every group in the language of the panel', function (PreferredLocale $
     App::setLocale($preferredLocale->value);
 
     Livewire::test(SystemInfo::class)->assertSeeText(array_map(
-        static fn (string $key): string => translatedTextIn($preferredLocale, "admin/monitoring.system_info.{$key}"),
+        static fn (string $key): string => translatedTextIn($preferredLocale, "admin/system-info.{$key}"),
         ['title', 'description', 'groups.versions', 'groups.environment', 'groups.drivers', 'groups.optimization', 'groups.services'],
     ));
 })->with(PreferredLocale::cases());
@@ -48,7 +48,7 @@ it('tells when a service was last checked', function (): void {
     storeHealthHistoryRun('Reverb', 'failed', [], '2026-12-14 10:00:00', 'The server does not answer.');
 
     Livewire::test(SystemInfo::class)
-        ->assertSeeText(translatedTextIn(PreferredLocale::ENGLISH, 'admin/monitoring.system_info.values.failing'))
+        ->assertSeeText(translatedTextIn(PreferredLocale::ENGLISH, 'admin/system-info.values.failing'))
         ->assertSeeText('Last checked: 2 hours ago')
         ->assertDontSeeText('The server does not answer.');
 });

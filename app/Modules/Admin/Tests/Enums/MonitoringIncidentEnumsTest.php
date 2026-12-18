@@ -45,7 +45,7 @@ it('names every case in the current language', function (PreferredLocale $prefer
         'kinds' => MonitoringIncidentKind::cases(),
     ] as $group => $cases) {
         foreach ($cases as $case) {
-            expect($case->label())->toBe(translatedTextIn($preferredLocale, "admin/monitoring.incidents.{$group}.{$case->value}"));
+            expect($case->label())->toBe(translatedTextIn($preferredLocale, "admin/incidents.{$group}.{$case->value}"));
         }
     }
 })->with([PreferredLocale::ENGLISH, PreferredLocale::SPANISH]);

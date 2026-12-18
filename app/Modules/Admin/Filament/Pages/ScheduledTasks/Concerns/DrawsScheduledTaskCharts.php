@@ -32,7 +32,7 @@ trait DrawsScheduledTaskCharts
 
     public function getEmptyStateHeading(): string
     {
-        return TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.no_runs');
+        return TranslatedText::of('admin/scheduled-tasks.detail.statistics.no_runs');
     }
 
     /**
@@ -45,7 +45,7 @@ trait DrawsScheduledTaskCharts
         $filters = [];
 
         foreach (ScheduledTaskStatisticsOverview::PERIODS as $days) {
-            $filters[$days] = TranslatedText::of("admin/monitoring.scheduled_tasks.detail.periods.last_{$days}_days");
+            $filters[$days] = TranslatedText::of("admin/scheduled-tasks.detail.periods.last_{$days}_days");
         }
 
         return $filters;

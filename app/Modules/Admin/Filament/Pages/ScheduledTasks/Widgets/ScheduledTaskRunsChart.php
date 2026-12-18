@@ -55,7 +55,7 @@ class ScheduledTaskRunsChart extends ChartWidget
     public function getHeading(): HtmlString
     {
         return self::dashboardHeading(
-            TranslatedText::of('admin/monitoring.scheduled_tasks.detail.charts.runs.heading'),
+            TranslatedText::of('admin/scheduled-tasks.detail.charts.runs.heading'),
             Heroicon::OutlinedChartBar,
         );
     }
@@ -63,7 +63,7 @@ class ScheduledTaskRunsChart extends ChartWidget
     #[Override]
     public function getDescription(): string
     {
-        return TranslatedText::of('admin/monitoring.scheduled_tasks.detail.charts.runs.description');
+        return TranslatedText::of('admin/scheduled-tasks.detail.charts.runs.description');
     }
 
     /**
@@ -83,7 +83,7 @@ class ScheduledTaskRunsChart extends ChartWidget
 
         foreach (self::RESULT_COLORS as $result => $color) {
             $datasets[] = [
-                'label' => TranslatedText::of("admin/monitoring.scheduled_tasks.detail.charts.runs.{$result}"),
+                'label' => TranslatedText::of("admin/scheduled-tasks.detail.charts.runs.{$result}"),
                 'data' => array_column($dailyRunCounts, $result),
                 'backgroundColor' => $color,
                 'borderColor' => $color,

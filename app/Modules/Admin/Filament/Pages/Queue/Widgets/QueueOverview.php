@@ -90,9 +90,9 @@ class QueueOverview extends Widget
     public static function duration(int $seconds): string
     {
         return match (true) {
-            $seconds < 60 => TranslatedText::of('admin/monitoring.queue.seconds', ['seconds' => $seconds]),
-            $seconds % 60 === 0 => TranslatedText::of('admin/monitoring.queue.whole_minutes', ['minutes' => intdiv($seconds, 60)]),
-            default => TranslatedText::of('admin/monitoring.queue.minutes', ['minutes' => intdiv($seconds, 60), 'seconds' => $seconds % 60]),
+            $seconds < 60 => TranslatedText::of('admin/queue.seconds', ['seconds' => $seconds]),
+            $seconds % 60 === 0 => TranslatedText::of('admin/queue.whole_minutes', ['minutes' => intdiv($seconds, 60)]),
+            default => TranslatedText::of('admin/queue.minutes', ['minutes' => intdiv($seconds, 60), 'seconds' => $seconds % 60]),
         };
     }
 
@@ -101,13 +101,13 @@ class QueueOverview extends Widget
      */
     private function statusIndicator(QueueMetricsData $queueMetricsData): array
     {
-        $statusLabel = TranslatedText::of('admin/monitoring.queue.statuses.'.($queueMetricsData->status ?? 'unavailable'));
+        $statusLabel = TranslatedText::of('admin/queue.statuses.'.($queueMetricsData->status ?? 'unavailable'));
 
         return $this->indicator(
             key: 'status',
             icon: Heroicon::OutlinedServerStack,
             value: $statusLabel,
-            caption: TranslatedText::of('admin/monitoring.queue.overview.status.caption'),
+            caption: TranslatedText::of('admin/queue.overview.status.caption'),
             footer: $queueMetricsData->status === null
                 ? $this->unavailableFooter()
                 : [
@@ -127,9 +127,9 @@ class QueueOverview extends Widget
             key: 'pending',
             icon: Heroicon::OutlinedInboxStack,
             value: $queueMetricsData->available ? $this->number($queueMetricsData->pendingJobs) : self::NO_VALUE,
-            caption: TranslatedText::of('admin/monitoring.queue.overview.pending.caption'),
+            caption: TranslatedText::of('admin/queue.overview.pending.caption'),
             footer: $queueMetricsData->available
-                ? ['text' => trans_choice('admin/monitoring.queue.overview.pending.queues', \count($queueMetricsData->queues)), 'tone' => 'gray', 'icon' => Heroicon::OutlinedQueueList]
+                ? ['text' => trans_choice('admin/queue.overview.pending.queues', \count($queueMetricsData->queues)), 'tone' => 'gray', 'icon' => Heroicon::OutlinedQueueList]
                 : $this->unavailableFooter(),
         );
     }
@@ -147,16 +147,16 @@ class QueueOverview extends Widget
             icon: Heroicon::OutlinedClock,
             value: $hasWait ? self::duration($queueMetricsData->longestWaitSeconds) : self::NO_VALUE,
             caption: $hasWait
-                ? TranslatedText::of('admin/monitoring.queue.overview.wait.caption', ['queue' => $queueMetricsData->longestWaitQueue])
-                : TranslatedText::of('admin/monitoring.queue.overview.wait.none'),
+                ? TranslatedText::of('admin/queue.overview.wait.caption', ['queue' => $queueMetricsData->longestWaitQueue])
+                : TranslatedText::of('admin/queue.overview.wait.none'),
             footer: match (true) {
                 ! $queueMetricsData->available => $this->unavailableFooter(),
                 $queueMetricsData->longestWaitExceedsLimit => [
-                    'text' => TranslatedText::of('admin/monitoring.queue.overview.wait.over_limit', ['seconds' => $waitLimitSeconds ?? 0]),
+                    'text' => TranslatedText::of('admin/queue.overview.wait.over_limit', ['seconds' => $waitLimitSeconds ?? 0]),
                     'tone' => 'warning',
                     'icon' => Heroicon::OutlinedExclamationTriangle,
                 ],
-                default => ['text' => TranslatedText::of('admin/monitoring.queue.overview.wait.within_limit'), 'tone' => 'gray', 'icon' => Heroicon::OutlinedCheckCircle],
+                default => ['text' => TranslatedText::of('admin/queue.overview.wait.within_limit'), 'tone' => 'gray', 'icon' => Heroicon::OutlinedCheckCircle],
             },
         );
     }
@@ -170,9 +170,9 @@ class QueueOverview extends Widget
             key: 'throughput',
             icon: Heroicon::OutlinedBolt,
             value: $queueMetricsData->jobsPerMinute === null ? self::NO_VALUE : $this->number((int) round($queueMetricsData->jobsPerMinute)),
-            caption: TranslatedText::of('admin/monitoring.queue.overview.throughput.caption'),
+            caption: TranslatedText::of('admin/queue.overview.throughput.caption'),
             footer: $queueMetricsData->available
-                ? ['text' => TranslatedText::of('admin/monitoring.queue.overview.throughput.footer'), 'tone' => 'gray', 'icon' => Heroicon::OutlinedChartBar]
+                ? ['text' => TranslatedText::of('admin/queue.overview.throughput.footer'), 'tone' => 'gray', 'icon' => Heroicon::OutlinedChartBar]
                 : $this->unavailableFooter(),
         );
     }
@@ -188,11 +188,11 @@ class QueueOverview extends Widget
             key: 'failed',
             icon: Heroicon::OutlinedExclamationTriangle,
             value: $this->number($queueMetricsData->failedJobsInLastDay),
-            caption: TranslatedText::of('admin/monitoring.queue.overview.failed.caption'),
+            caption: TranslatedText::of('admin/queue.overview.failed.caption'),
             footer: [
                 'text' => $hasFailures
-                    ? trans_choice('admin/monitoring.queue.overview.failed.some', $queueMetricsData->failedJobsInLastDay)
-                    : TranslatedText::of('admin/monitoring.queue.overview.failed.none'),
+                    ? trans_choice('admin/queue.overview.failed.some', $queueMetricsData->failedJobsInLastDay)
+                    : TranslatedText::of('admin/queue.overview.failed.none'),
                 'tone' => $hasFailures ? 'danger' : 'gray',
                 'icon' => $hasFailures ? Heroicon::OutlinedXCircle : Heroicon::OutlinedCheckCircle,
             ],
@@ -205,7 +205,7 @@ class QueueOverview extends Widget
     private function unavailableFooter(): array
     {
         return [
-            'text' => TranslatedText::of('admin/monitoring.queue.statuses.unavailable'),
+            'text' => TranslatedText::of('admin/queue.statuses.unavailable'),
             'tone' => 'warning',
             'icon' => Heroicon::OutlinedSignalSlash,
         ];
@@ -232,7 +232,7 @@ class QueueOverview extends Widget
     {
         return [
             'key' => $key,
-            'label' => TranslatedText::of("admin/monitoring.queue.overview.{$key}.title"),
+            'label' => TranslatedText::of("admin/queue.overview.{$key}.title"),
             'icon' => $icon,
             'value' => $value,
             'caption' => $caption,

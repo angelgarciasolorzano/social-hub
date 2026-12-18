@@ -54,11 +54,11 @@ it('has its sections in order, in the current language and with the name of the 
     $reportDocumentData = taskReport($this->monitoredScheduledTask);
 
     expect($reportDocumentData->title)->toBe(implode(': ', [
-        translatedTextIn($preferredLocale, 'admin/monitoring.reports.types.scheduled_task'),
-        translatedTextIn($preferredLocale, 'admin/monitoring.scheduled_tasks.tasks.database_backup'),
+        translatedTextIn($preferredLocale, 'admin/reports.types.scheduled_task'),
+        translatedTextIn($preferredLocale, 'admin/scheduled-tasks.tasks.database_backup'),
     ]))->and(array_column(array_map(static fn (ReportSectionData $reportSectionData): array => ['title' => $reportSectionData->title], $reportDocumentData->sections), 'title'))
         ->toBe(array_map(
-            static fn (string $key): string => translatedTextIn($preferredLocale, "admin/monitoring.reports.document.sections.{$key}"),
+            static fn (string $key): string => translatedTextIn($preferredLocale, "admin/reports.document.sections.{$key}"),
             TASK_REPORT_SECTIONS,
         ));
 })->with([PreferredLocale::ENGLISH, PreferredLocale::SPANISH]);

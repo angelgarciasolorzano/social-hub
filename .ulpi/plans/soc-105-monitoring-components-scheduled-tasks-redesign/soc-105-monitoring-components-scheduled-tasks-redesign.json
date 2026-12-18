@@ -197,7 +197,7 @@
       "effort": "S",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-002"
+        "TASK-028"
       ],
       "filesToCreate": [
         "app/Modules/Admin/UI/Views/components/monitoring/status-header.blade.php",
@@ -225,7 +225,7 @@
       "effort": "S",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-002"
+        "TASK-028"
       ],
       "filesToCreate": [
         "app/Modules/Admin/UI/Views/components/monitoring/run-strip.blade.php",
@@ -252,7 +252,7 @@
       "effort": "S",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-002"
+        "TASK-028"
       ],
       "filesToCreate": [
         "app/Modules/Admin/UI/Views/components/monitoring/next-runs.blade.php",
@@ -279,7 +279,7 @@
       "effort": "M",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-002"
+        "TASK-028"
       ],
       "filesToCreate": [
         "app/Modules/Admin/UI/Views/components/monitoring/timeline.blade.php",
@@ -309,7 +309,7 @@
       "effort": "S",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-002"
+        "TASK-028"
       ],
       "filesToCreate": [
         "app/Modules/Admin/UI/Views/components/monitoring/status-summary.blade.php",
@@ -336,7 +336,7 @@
       "effort": "S",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-002"
+        "TASK-028"
       ],
       "filesToCreate": [
         "app/Modules/Admin/UI/Views/components/monitoring/gauge.blade.php",
@@ -448,7 +448,7 @@
       "effort": "M",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-002",
+        "TASK-028",
         "TASK-009",
         "TASK-013"
       ],
@@ -480,7 +480,7 @@
       "effort": "L",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-002",
+        "TASK-028",
         "TASK-012"
       ],
       "filesToCreate": [
@@ -539,7 +539,7 @@
       "effort": "M",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-002",
+        "TASK-028",
         "TASK-003",
         "TASK-016"
       ],
@@ -569,7 +569,7 @@
       "effort": "S",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-002"
+        "TASK-028"
       ],
       "filesToCreate": [],
       "filesToModify": [
@@ -693,7 +693,7 @@
       "effort": "M",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-002",
+        "TASK-028",
         "TASK-021"
       ],
       "filesToCreate": [],
@@ -857,6 +857,58 @@
       ],
       "validateCommand": "composer doctor",
       "review": "claude"
+    },
+    {
+      "id": "TASK-028",
+      "title": "Un archivo de textos por sección de monitoreo",
+      "description": "Pedido por el usuario el 2026-12-18 y hecho antes de TASK-003. `monitoring.php` tenía 1058 líneas con seis páginas: cada una pasa a su archivo (`health`, `scheduled-tasks`, `queue`, `incidents`, `reports`, `system-info`) y `monitoring.php` conserva lo común. Las claves se acortan (`admin/monitoring.scheduled_tasks.title` es `admin/scheduled-tasks.title`) y se actualizan unas 495 referencias en 92 archivos, documentación incluida. Excepción al límite de 3 archivos: es un reemplazo mecánico que no se puede dejar a medias.",
+      "type": "refactor",
+      "priority": "P0",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-002"
+      ],
+      "filesToCreate": [
+        "lang/en/admin/health.php",
+        "lang/en/admin/scheduled-tasks.php",
+        "lang/en/admin/queue.php",
+        "lang/en/admin/incidents.php",
+        "lang/en/admin/reports.php",
+        "lang/en/admin/system-info.php",
+        "lang/es/admin/health.php",
+        "lang/es/admin/scheduled-tasks.php",
+        "lang/es/admin/queue.php",
+        "lang/es/admin/incidents.php",
+        "lang/es/admin/reports.php",
+        "lang/es/admin/system-info.php"
+      ],
+      "filesToModify": [
+        "lang/en/admin/monitoring.php",
+        "lang/es/admin/monitoring.php"
+      ],
+      "writeScope": [
+        "lang/en/admin/health.php",
+        "lang/en/admin/scheduled-tasks.php",
+        "lang/en/admin/queue.php",
+        "lang/en/admin/incidents.php",
+        "lang/en/admin/reports.php",
+        "lang/en/admin/system-info.php",
+        "lang/es/admin/health.php",
+        "lang/es/admin/scheduled-tasks.php",
+        "lang/es/admin/queue.php",
+        "lang/es/admin/incidents.php",
+        "lang/es/admin/reports.php",
+        "lang/es/admin/system-info.php",
+        "lang/en/admin/monitoring.php",
+        "lang/es/admin/monitoring.php"
+      ],
+      "acceptanceCriteria": [
+        "Los 757 textos de cada idioma son idénticos a los anteriores.",
+        "Borde: no queda ninguna referencia a las claves viejas y toda clave escrita en el código existe en los dos idiomas."
+      ],
+      "validateCommand": "composer test",
+      "review": "claude"
     }
   ],
   "dependencies": {
@@ -867,22 +919,22 @@
     "TASK-003": [],
     "TASK-004": [],
     "TASK-005": [
-      "TASK-002"
+      "TASK-028"
     ],
     "TASK-006": [
-      "TASK-002"
+      "TASK-028"
     ],
     "TASK-007": [
-      "TASK-002"
+      "TASK-028"
     ],
     "TASK-008": [
-      "TASK-002"
+      "TASK-028"
     ],
     "TASK-009": [
-      "TASK-002"
+      "TASK-028"
     ],
     "TASK-010": [
-      "TASK-002"
+      "TASK-028"
     ],
     "TASK-011": [],
     "TASK-012": [
@@ -890,12 +942,12 @@
     ],
     "TASK-013": [],
     "TASK-014": [
-      "TASK-002",
+      "TASK-028",
       "TASK-009",
       "TASK-013"
     ],
     "TASK-015": [
-      "TASK-002",
+      "TASK-028",
       "TASK-012"
     ],
     "TASK-016": [
@@ -903,12 +955,12 @@
       "TASK-015"
     ],
     "TASK-017": [
-      "TASK-002",
+      "TASK-028",
       "TASK-003",
       "TASK-016"
     ],
     "TASK-018": [
-      "TASK-002"
+      "TASK-028"
     ],
     "TASK-019": [
       "TASK-005",
@@ -925,7 +977,7 @@
       "TASK-004"
     ],
     "TASK-022": [
-      "TASK-002",
+      "TASK-028",
       "TASK-021"
     ],
     "TASK-023": [
@@ -950,13 +1002,17 @@
       "TASK-010",
       "TASK-024",
       "TASK-026"
+    ],
+    "TASK-028": [
+      "TASK-002"
     ]
   },
   "executionSummary": {
-    "taskCount": 27,
+    "taskCount": 28,
     "criticalPath": [
       "TASK-001",
       "TASK-002",
+      "TASK-028",
       "TASK-009",
       "TASK-014",
       "TASK-016",
@@ -977,6 +1033,9 @@
         "TASK-012",
         "TASK-021",
         "TASK-025"
+      ],
+      [
+        "TASK-028"
       ],
       [
         "TASK-005",
@@ -1012,6 +1071,7 @@
     "suggestedOrder": [
       "TASK-001",
       "TASK-002",
+      "TASK-028",
       "TASK-003",
       "TASK-004",
       "TASK-009",

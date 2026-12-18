@@ -43,7 +43,7 @@ class RequestReportAction
     public static function make(MonitoringReportType $monitoringReportType, ?string $targetKey = null): Action
     {
         return self::action()
-            ->label(TranslatedText::of('admin/monitoring.reports.request.action'))
+            ->label(TranslatedText::of('admin/reports.request.action'))
             ->color('gray')
             ->schema([
                 self::periodField()->options(self::periodOptions($monitoringReportType)),
@@ -54,10 +54,10 @@ class RequestReportAction
     public static function forAnyReport(): Action
     {
         return self::action()
-            ->label(TranslatedText::of('admin/monitoring.reports.request.new_action'))
+            ->label(TranslatedText::of('admin/reports.request.new_action'))
             ->schema([
                 Select::make('type')
-                    ->label(TranslatedText::of('admin/monitoring.reports.request.type'))
+                    ->label(TranslatedText::of('admin/reports.request.type'))
                     ->options(self::typeOptions())
                     ->default(MonitoringReportType::System->value)
                     ->selectablePlaceholder(false)
@@ -68,7 +68,7 @@ class RequestReportAction
                         $set('period_days', self::DEFAULT_PERIOD_DAYS);
                     }),
                 Select::make('target_key')
-                    ->label(static fn (Get $get): string => TranslatedText::of('admin/monitoring.reports.request.'.self::selectedType($get('type'))->value))
+                    ->label(static fn (Get $get): string => TranslatedText::of('admin/reports.request.'.self::selectedType($get('type'))->value))
                     ->options(static fn (Get $get): array => self::targetOptions(self::selectedType($get('type'))->targetType()))
                     ->visible(static fn (Get $get): bool => self::selectedType($get('type'))->targetType() instanceof MonitoringTargetType)
                     ->searchable()
@@ -92,16 +92,16 @@ class RequestReportAction
             ->icon(Heroicon::OutlinedDocumentArrowDown)
             ->authorize(static fn (): bool => Gate::allows('create', MonitoringReport::class))
             ->modalIcon(Heroicon::OutlinedDocumentArrowDown)
-            ->modalHeading(TranslatedText::of('admin/monitoring.reports.request.heading'))
-            ->modalDescription(TranslatedText::of('admin/monitoring.reports.request.description'))
-            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.reports.request.confirm'))
+            ->modalHeading(TranslatedText::of('admin/reports.request.heading'))
+            ->modalDescription(TranslatedText::of('admin/reports.request.description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/reports.request.confirm'))
             ->modalWidth('lg');
     }
 
     private static function periodField(): ToggleButtons
     {
         return ToggleButtons::make('period_days')
-            ->label(TranslatedText::of('admin/monitoring.reports.request.period'))
+            ->label(TranslatedText::of('admin/reports.request.period'))
             ->default(self::DEFAULT_PERIOD_DAYS)
             ->inline()
             ->required();
@@ -120,11 +120,11 @@ class RequestReportAction
         }
 
         Notification::make()
-            ->title(TranslatedText::of('admin/monitoring.reports.request.done'))
+            ->title(TranslatedText::of('admin/reports.request.done'))
             ->success()
             ->actions([
                 Action::make('openReports')
-                    ->label(TranslatedText::of('admin/monitoring.reports.request.open_reports'))
+                    ->label(TranslatedText::of('admin/reports.request.open_reports'))
                     ->button()
                     ->url(route('filament.admin.resources.monitoring-reports.index')),
             ])
@@ -163,7 +163,7 @@ class RequestReportAction
         $options = [];
 
         foreach ($monitoringReportType->periods() as $periodDays) {
-            $options[$periodDays] = trans_choice('admin/monitoring.reports.period_days', $periodDays);
+            $options[$periodDays] = trans_choice('admin/reports.period_days', $periodDays);
         }
 
         return $options;

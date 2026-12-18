@@ -48,40 +48,40 @@ class QueueWorkloadTable extends TableWidget
     {
         return $table
             ->heading(self::dashboardHeading(
-                TranslatedText::of('admin/monitoring.queue.workload.heading'),
+                TranslatedText::of('admin/queue.workload.heading'),
                 Heroicon::OutlinedQueueList,
             ))
-            ->description(TranslatedText::of('admin/monitoring.queue.workload.description'))
+            ->description(TranslatedText::of('admin/queue.workload.description'))
             ->records(fn (): array => $this->workloadRecords())
             ->columns([
                 TextColumn::make('name')
-                    ->label(TranslatedText::of('admin/monitoring.queue.workload.columns.name'))
+                    ->label(TranslatedText::of('admin/queue.workload.columns.name'))
                     ->badge()
                     ->color('gray'),
                 TextColumn::make('pending')
-                    ->label(TranslatedText::of('admin/monitoring.queue.workload.columns.pending'))
+                    ->label(TranslatedText::of('admin/queue.workload.columns.pending'))
                     ->numeric(),
                 TextColumn::make('waitSeconds')
-                    ->label(TranslatedText::of('admin/monitoring.queue.workload.columns.wait'))
+                    ->label(TranslatedText::of('admin/queue.workload.columns.wait'))
                     ->formatStateUsing(static fn (int $state): string => QueueOverview::duration($state))
                     ->color(static fn (array $record): ?string => $record['exceedsWaitLimit'] === true ? 'warning' : null)
                     ->icon(static fn (array $record): ?Heroicon => $record['exceedsWaitLimit'] === true ? Heroicon::OutlinedExclamationTriangle : null),
                 TextColumn::make('processes')
-                    ->label(TranslatedText::of('admin/monitoring.queue.workload.columns.processes'))
+                    ->label(TranslatedText::of('admin/queue.workload.columns.processes'))
                     ->numeric(),
                 TextColumn::make('waitLimitSeconds')
-                    ->label(TranslatedText::of('admin/monitoring.queue.workload.columns.wait_limit'))
+                    ->label(TranslatedText::of('admin/queue.workload.columns.wait_limit'))
                     ->formatStateUsing(static fn (int $state): string => QueueOverview::duration($state))
-                    ->placeholder(TranslatedText::of('admin/monitoring.queue.workload.no_limit')),
+                    ->placeholder(TranslatedText::of('admin/queue.workload.no_limit')),
             ])
             ->paginated(false)
             ->emptyStateIcon(fn (): Heroicon => $this->queueMetrics()->available ? Heroicon::OutlinedQueueList : Heroicon::OutlinedSignalSlash)
             ->emptyStateHeading(fn (): string => TranslatedText::of($this->queueMetrics()->available
-                ? 'admin/monitoring.queue.workload.empty_heading'
-                : 'admin/monitoring.queue.unavailable.heading'))
+                ? 'admin/queue.workload.empty_heading'
+                : 'admin/queue.unavailable.heading'))
             ->emptyStateDescription(fn (): string => TranslatedText::of($this->queueMetrics()->available
-                ? 'admin/monitoring.queue.workload.empty_description'
-                : 'admin/monitoring.queue.unavailable.description'));
+                ? 'admin/queue.workload.empty_description'
+                : 'admin/queue.unavailable.description'));
     }
 
     /**

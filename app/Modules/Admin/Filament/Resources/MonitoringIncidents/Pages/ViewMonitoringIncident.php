@@ -27,13 +27,13 @@ class ViewMonitoringIncident extends ViewRecord
     #[Override]
     public function getTitle(): string
     {
-        return TranslatedText::of('admin/monitoring.incidents.detail.title', ['target' => $this->getRecord()->targetLabel()]);
+        return TranslatedText::of('admin/incidents.detail.title', ['target' => $this->getRecord()->targetLabel()]);
     }
 
     #[Override]
     public function getBreadcrumb(): string
     {
-        return TranslatedText::of('admin/monitoring.incidents.detail.breadcrumb');
+        return TranslatedText::of('admin/incidents.detail.breadcrumb');
     }
 
     /**

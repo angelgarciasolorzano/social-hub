@@ -27,7 +27,7 @@ class RunScheduledTaskNowAction
     public static function make(): Action
     {
         return Action::make('runNow')
-            ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.action'))
+            ->label(TranslatedText::of('admin/scheduled-tasks.run_now.action'))
             ->icon(Heroicon::OutlinedPlay)
             ->color('primary')
             ->visible(static fn (MonitoredScheduledTask $record): bool => self::canRunChecks()
@@ -35,11 +35,11 @@ class RunScheduledTaskNowAction
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedPlay)
             ->modalHeading(static fn (MonitoredScheduledTask $record): string => TranslatedText::of(
-                'admin/monitoring.scheduled_tasks.run_now.confirmation_heading',
+                'admin/scheduled-tasks.run_now.confirmation_heading',
                 ['task' => ScheduledTasksTable::taskLabel($record)],
             ))
-            ->modalDescription(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.confirmation_description'))
-            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.confirm'))
+            ->modalDescription(TranslatedText::of('admin/scheduled-tasks.run_now.confirmation_description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/scheduled-tasks.run_now.confirm'))
             ->action(static function (MonitoredScheduledTask $record): void {
                 $authenticatedUser = Filament::auth()->user();
                 $taskLabel = ScheduledTasksTable::taskLabel($record);
@@ -49,7 +49,7 @@ class RunScheduledTaskNowAction
                     $exitCode = resolve(ScheduledTaskRunner::class)->run($authenticatedUser, $record);
                 } catch (AuthorizationException) {
                     Notification::make()
-                        ->title(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.not_allowed'))
+                        ->title(TranslatedText::of('admin/scheduled-tasks.run_now.not_allowed'))
                         ->danger()
                         ->send();
 
@@ -58,12 +58,12 @@ class RunScheduledTaskNowAction
 
                 $exitCode === 0
                     ? Notification::make()
-                        ->title(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.succeeded', ['task' => $taskLabel]))
+                        ->title(TranslatedText::of('admin/scheduled-tasks.run_now.succeeded', ['task' => $taskLabel]))
                         ->success()
                         ->send()
                     : Notification::make()
-                        ->title(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.failed', ['task' => $taskLabel]))
-                        ->body(TranslatedText::of('admin/monitoring.scheduled_tasks.run_now.failed_body'))
+                        ->title(TranslatedText::of('admin/scheduled-tasks.run_now.failed', ['task' => $taskLabel]))
+                        ->body(TranslatedText::of('admin/scheduled-tasks.run_now.failed_body'))
                         ->danger()
                         ->send();
             });

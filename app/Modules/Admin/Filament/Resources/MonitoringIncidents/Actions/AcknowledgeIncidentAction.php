@@ -26,7 +26,7 @@ class AcknowledgeIncidentAction
     public static function make(): Action
     {
         return Action::make('acknowledgeIncident')
-            ->label(TranslatedText::of('admin/monitoring.incidents.acknowledge.action'))
+            ->label(TranslatedText::of('admin/incidents.acknowledge.action'))
             ->icon(Heroicon::OutlinedHandRaised)
             ->color('primary')
             ->authorize('acknowledge')
@@ -34,11 +34,11 @@ class AcknowledgeIncidentAction
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedHandRaised)
             ->modalHeading(static fn (MonitoringIncident $record): string => TranslatedText::of(
-                'admin/monitoring.incidents.acknowledge.confirmation_heading',
+                'admin/incidents.acknowledge.confirmation_heading',
                 ['target' => $record->targetLabel()],
             ))
-            ->modalDescription(TranslatedText::of('admin/monitoring.incidents.acknowledge.confirmation_description'))
-            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.incidents.acknowledge.confirm'))
+            ->modalDescription(TranslatedText::of('admin/incidents.acknowledge.confirmation_description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/incidents.acknowledge.confirm'))
             ->action(static function (MonitoringIncident $record): void {
                 $hasChanged = self::handleIncident(
                     static fn (User $user): bool => resolve(MonitoringIncidentManager::class)->acknowledge($user, $record),

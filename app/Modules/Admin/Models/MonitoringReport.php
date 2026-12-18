@@ -96,7 +96,7 @@ class MonitoringReport extends Model
             return $this->type->label();
         }
 
-        return TranslatedText::of('admin/monitoring.reports.document.report_title', [
+        return TranslatedText::of('admin/reports.document.report_title', [
             'type' => $this->type->label(),
             'target' => $monitoringTargetType->targetLabel($this->target_key),
         ]);

@@ -12,14 +12,14 @@
     $indicators = $this->getIndicators();
     $period = $this->period();
     $trendViewBox = $this->getTrendViewBox();
-    $trendLabel = __('admin/monitoring.scheduled_tasks.detail.charts.runs.heading');
+    $trendLabel = __('admin/scheduled-tasks.detail.charts.runs.heading');
 @endphp
 
 <x-filament-widgets::widget>
     <x-filament::section icon="heroicon-o-presentation-chart-line" icon-color="primary">
-        <x-slot name="heading">{{ __('admin/monitoring.scheduled_tasks.detail.statistics.heading') }}</x-slot>
+        <x-slot name="heading">{{ __('admin/scheduled-tasks.detail.statistics.heading') }}</x-slot>
 
-        <x-slot name="description">{{ __('admin/monitoring.scheduled_tasks.detail.statistics.description') }}</x-slot>
+        <x-slot name="description">{{ __('admin/scheduled-tasks.detail.statistics.description') }}</x-slot>
 
         <x-slot name="afterHeader">
             <x-filament::tabs>

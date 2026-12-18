@@ -245,7 +245,7 @@ class WeeklyMonitoringDigestNotification extends Notification
 
     private function formattedSize(float $gigabytes): string
     {
-        return TranslatedText::of('admin/monitoring.health.detail.measurements.units.gb', ['value' => $this->formattedNumber($gigabytes, 2)]);
+        return TranslatedText::of('admin/health.detail.measurements.units.gb', ['value' => $this->formattedNumber($gigabytes, 2)]);
     }
 
     private function formattedNumber(float $number, int $maxPrecision): string

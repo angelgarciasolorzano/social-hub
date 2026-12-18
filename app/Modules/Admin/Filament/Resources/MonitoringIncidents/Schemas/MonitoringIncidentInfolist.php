@@ -30,21 +30,21 @@ class MonitoringIncidentInfolist
 {
     public static function configure(Schema $schema): Schema
     {
-        $dateFormat = TranslatedText::of('admin/monitoring.incidents.date_format');
+        $dateFormat = TranslatedText::of('admin/incidents.date_format');
 
         return $schema
             ->columns(1)
             ->components([
                 self::summarySection($dateFormat),
-                Section::make(TranslatedText::of('admin/monitoring.incidents.detail.message_heading'))
+                Section::make(TranslatedText::of('admin/incidents.detail.message_heading'))
                     ->icon(Heroicon::OutlinedChatBubbleBottomCenterText)
                     ->schema([
                         TextEntry::make('message')
                             ->hiddenLabel()
                             ->state(static fn (MonitoringIncident $record): ?string => self::messageLabel($record->target_type, $record->message))
-                            ->placeholder(TranslatedText::of('admin/monitoring.incidents.detail.no_message')),
+                            ->placeholder(TranslatedText::of('admin/incidents.detail.no_message')),
                     ]),
-                Section::make(TranslatedText::of('admin/monitoring.incidents.timeline.heading'))
+                Section::make(TranslatedText::of('admin/incidents.timeline.heading'))
                     ->icon(Heroicon::OutlinedListBullet)
                     ->schema([
                         RepeatableEntry::make('timeline')
@@ -75,52 +75,52 @@ class MonitoringIncidentInfolist
 
     private static function summarySection(string $dateFormat): Section
     {
-        return Section::make(TranslatedText::of('admin/monitoring.incidents.detail.summary_heading'))
+        return Section::make(TranslatedText::of('admin/incidents.detail.summary_heading'))
             ->description(static fn (MonitoringIncident $record): ?string => $record->isStillFailing()
-                ? TranslatedText::of('admin/monitoring.incidents.detail.still_failing')
+                ? TranslatedText::of('admin/incidents.detail.still_failing')
                 : null)
             ->icon(Heroicon::OutlinedExclamationTriangle)
             ->headerActions([self::openTargetAction()])
             ->schema([
                 TextEntry::make('target')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.detail.fields.target'))
+                    ->label(TranslatedText::of('admin/incidents.detail.fields.target'))
                     ->state(static fn (MonitoringIncident $record): string => $record->targetLabel())
                     ->weight('medium'),
                 TextEntry::make('status')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.detail.fields.status'))
+                    ->label(TranslatedText::of('admin/incidents.detail.fields.status'))
                     ->badge()
                     ->formatStateUsing(static fn (MonitoringIncidentStatus $state): string => $state->label())
                     ->color(static fn (MonitoringIncidentStatus $state): string => MonitoringIncidentsTable::statusColor($state)),
                 TextEntry::make('severity')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.detail.fields.severity'))
+                    ->label(TranslatedText::of('admin/incidents.detail.fields.severity'))
                     ->badge()
                     ->formatStateUsing(static fn (MonitoringSeverity $state): string => $state->label())
                     ->color(static fn (MonitoringSeverity $state): string => MonitoringIncidentsTable::severityColor($state)),
                 TextEntry::make('kind')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.detail.fields.kind'))
+                    ->label(TranslatedText::of('admin/incidents.detail.fields.kind'))
                     ->formatStateUsing(static fn (MonitoringIncidentKind $state): string => $state->label()),
                 TextEntry::make('opened_at')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.detail.fields.opened_at'))
+                    ->label(TranslatedText::of('admin/incidents.detail.fields.opened_at'))
                     ->dateTime($dateFormat),
                 TextEntry::make('resolved_at')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.detail.fields.resolved_at'))
+                    ->label(TranslatedText::of('admin/incidents.detail.fields.resolved_at'))
                     ->dateTime($dateFormat)
-                    ->placeholder(TranslatedText::of('admin/monitoring.incidents.detail.not_yet')),
+                    ->placeholder(TranslatedText::of('admin/incidents.detail.not_yet')),
                 TextEntry::make('recovered_at')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.detail.fields.recovered_at'))
+                    ->label(TranslatedText::of('admin/incidents.detail.fields.recovered_at'))
                     ->dateTime($dateFormat)
-                    ->placeholder(TranslatedText::of('admin/monitoring.incidents.detail.not_yet')),
+                    ->placeholder(TranslatedText::of('admin/incidents.detail.not_yet')),
                 TextEntry::make('duration')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.detail.fields.duration'))
+                    ->label(TranslatedText::of('admin/incidents.detail.fields.duration'))
                     ->state(static fn (MonitoringIncident $record): string => $record->durationLabel()),
                 TextEntry::make('acknowledged_by')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.detail.fields.acknowledged_by'))
+                    ->label(TranslatedText::of('admin/incidents.detail.fields.acknowledged_by'))
                     ->state(static fn (MonitoringIncident $record): ?string => MonitoringIncidentsTable::reviewerLabel($record))
-                    ->placeholder(TranslatedText::of('admin/monitoring.incidents.nobody')),
+                    ->placeholder(TranslatedText::of('admin/incidents.nobody')),
                 TextEntry::make('resolved_by')
-                    ->label(TranslatedText::of('admin/monitoring.incidents.detail.fields.resolved_by'))
+                    ->label(TranslatedText::of('admin/incidents.detail.fields.resolved_by'))
                     ->state(static fn (MonitoringIncident $record): ?string => self::resolverLabel($record))
-                    ->placeholder(TranslatedText::of('admin/monitoring.incidents.detail.not_yet')),
+                    ->placeholder(TranslatedText::of('admin/incidents.detail.not_yet')),
             ])
             ->columns(['default' => 1, 'sm' => 2, 'lg' => 5]);
     }
@@ -132,8 +132,8 @@ class MonitoringIncidentInfolist
     {
         return Action::make('openTarget')
             ->label(static fn (MonitoringIncident $record): string => TranslatedText::of(match ($record->target_type) {
-                MonitoringTargetType::HealthCheck => 'admin/monitoring.incidents.detail.open_health_check',
-                MonitoringTargetType::ScheduledTask => 'admin/monitoring.incidents.detail.open_scheduled_task',
+                MonitoringTargetType::HealthCheck => 'admin/incidents.detail.open_health_check',
+                MonitoringTargetType::ScheduledTask => 'admin/incidents.detail.open_scheduled_task',
             }))
             ->icon(Heroicon::OutlinedArrowRight)
             ->color('gray')
@@ -152,7 +152,7 @@ class MonitoringIncidentInfolist
 
         return $monitoringIncident->wasResolvedByHand()
             ? $monitoringIncident->resolvedBy->name ?? TranslatedText::of('admin/common.deleted_user')
-            : TranslatedText::of('admin/monitoring.incidents.detail.automatically');
+            : TranslatedText::of('admin/incidents.detail.automatically');
     }
 
     /**

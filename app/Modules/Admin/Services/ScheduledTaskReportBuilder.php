@@ -58,7 +58,7 @@ final readonly class ScheduledTaskReportBuilder
             $this->reportContent->fact('fields.name', $monitoredScheduledTask->name),
             $this->reportContent->fact('fields.description', ScheduledTasksTable::taskDescription($monitoredScheduledTask)),
             $this->reportContent->fact('fields.schedule', ScheduledTasksTable::schedule($monitoredScheduledTask->cron_expression)),
-            $this->reportContent->fact('fields.status', TranslatedText::of("admin/monitoring.scheduled_tasks.statuses.{$status}")),
+            $this->reportContent->fact('fields.status', TranslatedText::of("admin/scheduled-tasks.statuses.{$status}")),
         ]);
     }
 
@@ -161,7 +161,7 @@ final readonly class ScheduledTaskReportBuilder
             $monitoredScheduledTaskLogItem->created_at === null
                 ? $this->reportContent->text('not_available')
                 : $this->reportContent->dateTime($monitoredScheduledTaskLogItem->created_at->toImmutable()),
-            TranslatedText::of("admin/monitoring.scheduled_tasks.history.results.{$monitoredScheduledTaskLogItem->type}"),
+            TranslatedText::of("admin/scheduled-tasks.history.results.{$monitoredScheduledTaskLogItem->type}"),
             is_numeric($runtime) ? ScheduledTasksTable::duration((float) $runtime) : self::NO_DURATION,
         ];
     }

@@ -82,10 +82,10 @@ class ScheduledTasksOverview extends Widget
             key: 'monitored',
             icon: Heroicon::OutlinedClipboardDocumentList,
             value: $this->number($scheduledTasksSummaryData->monitoredCount),
-            caption: TranslatedText::of('admin/monitoring.scheduled_tasks.overview.monitored.caption'),
+            caption: TranslatedText::of('admin/scheduled-tasks.overview.monitored.caption'),
             trend: null,
             footer: [
-                'text' => trans_choice('admin/monitoring.scheduled_tasks.overview.monitored.never_ran', $scheduledTasksSummaryData->neverRanCount),
+                'text' => trans_choice('admin/scheduled-tasks.overview.monitored.never_ran', $scheduledTasksSummaryData->neverRanCount),
                 'tone' => 'gray',
                 'icon' => $scheduledTasksSummaryData->neverRanCount > 0 ? Heroicon::OutlinedPauseCircle : Heroicon::OutlinedCheckCircle,
             ],
@@ -101,10 +101,10 @@ class ScheduledTasksOverview extends Widget
             key: 'runs',
             icon: Heroicon::OutlinedPlayCircle,
             value: $this->number($scheduledTasksSummaryData->runsInLastDay),
-            caption: TranslatedText::of('admin/monitoring.scheduled_tasks.overview.runs.caption'),
+            caption: TranslatedText::of('admin/scheduled-tasks.overview.runs.caption'),
             trend: $scheduledTasksSummaryData->runsTrend,
             footer: [
-                'text' => TranslatedText::of('admin/monitoring.scheduled_tasks.overview.trend'),
+                'text' => TranslatedText::of('admin/scheduled-tasks.overview.trend'),
                 'tone' => 'gray',
                 'icon' => Heroicon::OutlinedChartBar,
             ],
@@ -122,12 +122,12 @@ class ScheduledTasksOverview extends Widget
             key: 'failures',
             icon: Heroicon::OutlinedExclamationTriangle,
             value: $this->number($scheduledTasksSummaryData->failuresInLastWeek),
-            caption: TranslatedText::of('admin/monitoring.scheduled_tasks.overview.failures.caption'),
+            caption: TranslatedText::of('admin/scheduled-tasks.overview.failures.caption'),
             trend: $scheduledTasksSummaryData->failuresTrend,
             footer: [
                 'text' => $hasFailures
-                    ? trans_choice('admin/monitoring.scheduled_tasks.overview.failures.some', $scheduledTasksSummaryData->failedTaskCount)
-                    : TranslatedText::of('admin/monitoring.scheduled_tasks.overview.failures.none'),
+                    ? trans_choice('admin/scheduled-tasks.overview.failures.some', $scheduledTasksSummaryData->failedTaskCount)
+                    : TranslatedText::of('admin/scheduled-tasks.overview.failures.none'),
                 'tone' => $hasFailures ? 'danger' : 'gray',
                 'icon' => $hasFailures ? Heroicon::OutlinedXCircle : Heroicon::OutlinedCheckCircle,
             ],
@@ -145,12 +145,12 @@ class ScheduledTasksOverview extends Widget
             key: 'late',
             icon: Heroicon::OutlinedClock,
             value: $this->number($scheduledTasksSummaryData->lateCount),
-            caption: TranslatedText::of('admin/monitoring.scheduled_tasks.overview.late.caption'),
+            caption: TranslatedText::of('admin/scheduled-tasks.overview.late.caption'),
             trend: null,
             footer: [
                 'text' => TranslatedText::of($hasLateTasks
-                    ? 'admin/monitoring.scheduled_tasks.overview.late.some'
-                    : 'admin/monitoring.scheduled_tasks.overview.late.none'),
+                    ? 'admin/scheduled-tasks.overview.late.some'
+                    : 'admin/scheduled-tasks.overview.late.none'),
                 'tone' => $hasLateTasks ? 'warning' : 'gray',
                 'icon' => $hasLateTasks ? Heroicon::OutlinedExclamationCircle : Heroicon::OutlinedCheckCircle,
             ],
@@ -169,9 +169,9 @@ class ScheduledTasksOverview extends Widget
                 key: 'next',
                 icon: Heroicon::OutlinedForward,
                 value: '—',
-                caption: TranslatedText::of('admin/monitoring.scheduled_tasks.overview.next.none'),
+                caption: TranslatedText::of('admin/scheduled-tasks.overview.next.none'),
                 trend: null,
-                footer: ['text' => TranslatedText::of('admin/monitoring.scheduled_tasks.never'), 'tone' => 'gray', 'icon' => Heroicon::OutlinedCalendar],
+                footer: ['text' => TranslatedText::of('admin/scheduled-tasks.never'), 'tone' => 'gray', 'icon' => Heroicon::OutlinedCalendar],
             );
         }
 
@@ -184,7 +184,7 @@ class ScheduledTasksOverview extends Widget
             caption: ScheduledTasksTable::taskLabel(new MonitoredScheduledTask(['name' => $scheduledTasksSummaryData->nextTaskName])),
             trend: null,
             footer: [
-                'text' => $nextRunAt->translatedFormat(TranslatedText::of('admin/monitoring.scheduled_tasks.date_format')),
+                'text' => $nextRunAt->translatedFormat(TranslatedText::of('admin/scheduled-tasks.date_format')),
                 'tone' => 'gray',
                 'icon' => Heroicon::OutlinedCalendar,
             ],
@@ -202,7 +202,7 @@ class ScheduledTasksOverview extends Widget
     {
         return [
             'key' => $key,
-            'label' => TranslatedText::of("admin/monitoring.scheduled_tasks.overview.{$key}.title"),
+            'label' => TranslatedText::of("admin/scheduled-tasks.overview.{$key}.title"),
             'icon' => $icon,
             'value' => $value,
             'caption' => $caption,

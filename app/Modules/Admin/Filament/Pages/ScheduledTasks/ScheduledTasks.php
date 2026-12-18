@@ -37,7 +37,7 @@ class ScheduledTasks extends Page implements HasTable
     #[Override]
     public function getTitle(): string
     {
-        return TranslatedText::of('admin/monitoring.scheduled_tasks.title');
+        return TranslatedText::of('admin/scheduled-tasks.title');
     }
 
     #[Override]
@@ -49,7 +49,7 @@ class ScheduledTasks extends Page implements HasTable
     #[Override]
     public static function getNavigationLabel(): string
     {
-        return TranslatedText::of('admin/monitoring.scheduled_tasks.navigation_label');
+        return TranslatedText::of('admin/scheduled-tasks.navigation_label');
     }
 
     /**

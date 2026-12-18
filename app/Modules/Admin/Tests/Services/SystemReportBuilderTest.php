@@ -51,10 +51,10 @@ it('has every section in order and in the current language', function (Preferred
 
     $reportDocumentData = systemReport();
 
-    expect($reportDocumentData->title)->toBe(translatedTextIn($preferredLocale, 'admin/monitoring.reports.types.system'))
+    expect($reportDocumentData->title)->toBe(translatedTextIn($preferredLocale, 'admin/reports.types.system'))
         ->and(array_map(static fn (ReportSectionData $reportSectionData): string => $reportSectionData->title, $reportDocumentData->sections))
         ->toBe(array_map(
-            static fn (string $key): string => translatedTextIn($preferredLocale, "admin/monitoring.reports.document.sections.{$key}"),
+            static fn (string $key): string => translatedTextIn($preferredLocale, "admin/reports.document.sections.{$key}"),
             SYSTEM_REPORT_SECTIONS,
         ));
 })->with([PreferredLocale::ENGLISH, PreferredLocale::SPANISH]);

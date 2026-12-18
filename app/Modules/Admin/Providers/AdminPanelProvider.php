@@ -57,7 +57,7 @@ class AdminPanelProvider extends PanelProvider
                     ->authorize(fn (): bool => $this->administratorCan(AdminPermission::AdminMonitoringView))
                     ->authorizeRunChecks(fn (): bool => $this->administratorCan(AdminPermission::AdminMonitoringRunChecks))
                     ->navigationGroup(fn (): string => TranslatedText::of('admin/monitoring.navigation_group'))
-                    ->navigationLabel(fn (): string => TranslatedText::of('admin/monitoring.health.navigation_label')),
+                    ->navigationLabel(fn (): string => TranslatedText::of('admin/health.navigation_label')),
             )
             ->middleware([
                 EncryptCookies::class,

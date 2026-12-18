@@ -19,7 +19,7 @@
     <span>{{ $document->generatedAt }}</span>
     <span>
         {!!
-            strtr(e(__('admin/monitoring.reports.document.page')), [
+            strtr(e(__('admin/reports.document.page')), [
                 ':page' => '<span class="pageNumber"></span>',
                 ':total' => '<span class="totalPages"></span>',
             ])

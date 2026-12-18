@@ -28,7 +28,7 @@ class MonitoringReportsTable
 
     public static function configure(Table $table): Table
     {
-        $dateFormat = TranslatedText::of('admin/monitoring.reports.date_format');
+        $dateFormat = TranslatedText::of('admin/reports.date_format');
 
         return $table
             ->modifyQueryUsing(static fn (Builder $query): Builder => $query->with('requestedBy'))
@@ -36,32 +36,32 @@ class MonitoringReportsTable
             ->poll(static fn (): ?string => self::hasPendingReports() ? self::POLLING_INTERVAL : null)
             ->columns([
                 TextColumn::make('type')
-                    ->label(TranslatedText::of('admin/monitoring.reports.columns.type'))
+                    ->label(TranslatedText::of('admin/reports.columns.type'))
                     ->state(static fn (MonitoringReport $monitoringReport): string => $monitoringReport->name())
                     ->weight('medium')
                     ->wrap(),
                 TextColumn::make('period_days')
-                    ->label(TranslatedText::of('admin/monitoring.reports.columns.period'))
-                    ->formatStateUsing(static fn (int $state): string => trans_choice('admin/monitoring.reports.period_days', $state)),
+                    ->label(TranslatedText::of('admin/reports.columns.period'))
+                    ->formatStateUsing(static fn (int $state): string => trans_choice('admin/reports.period_days', $state)),
                 TextColumn::make('status')
-                    ->label(TranslatedText::of('admin/monitoring.reports.columns.status'))
+                    ->label(TranslatedText::of('admin/reports.columns.status'))
                     ->badge()
                     ->formatStateUsing(static fn (MonitoringReportStatus $state): string => $state->label())
                     ->color(static fn (MonitoringReportStatus $state): string => self::statusColor($state)),
                 TextColumn::make('size')
-                    ->label(TranslatedText::of('admin/monitoring.reports.columns.size'))
+                    ->label(TranslatedText::of('admin/reports.columns.size'))
                     ->formatStateUsing(static fn (int $state): string => Number::fileSize($state, maxPrecision: 1))
                     ->toggleable(),
                 TextColumn::make('requested_by')
-                    ->label(TranslatedText::of('admin/monitoring.reports.columns.requested_by'))
+                    ->label(TranslatedText::of('admin/reports.columns.requested_by'))
                     ->state(static fn (MonitoringReport $monitoringReport): string => $monitoringReport->requestedBy->name ?? TranslatedText::of('admin/common.deleted_user')),
                 TextColumn::make('created_at')
-                    ->label(TranslatedText::of('admin/monitoring.reports.columns.requested_at'))
+                    ->label(TranslatedText::of('admin/reports.columns.requested_at'))
                     ->since()
                     ->dateTimeTooltip($dateFormat)
                     ->sortable(),
                 TextColumn::make('deleted_at')
-                    ->label(TranslatedText::of('admin/monitoring.reports.columns.deleted_at'))
+                    ->label(TranslatedText::of('admin/reports.columns.deleted_at'))
                     ->state(static fn (MonitoringReport $monitoringReport): ?CarbonImmutable => $monitoringReport->created_at?->addDays(MonitoringReport::RETENTION_DAYS))
                     ->since()
                     ->dateTimeTooltip($dateFormat)
@@ -69,10 +69,10 @@ class MonitoringReportsTable
             ])
             ->filters([
                 SelectFilter::make('type')
-                    ->label(TranslatedText::of('admin/monitoring.reports.filters.type'))
+                    ->label(TranslatedText::of('admin/reports.filters.type'))
                     ->options(self::options(MonitoringReportType::cases())),
                 SelectFilter::make('status')
-                    ->label(TranslatedText::of('admin/monitoring.reports.filters.status'))
+                    ->label(TranslatedText::of('admin/reports.filters.status'))
                     ->options(self::options(MonitoringReportStatus::cases())),
             ])
             ->recordActions([
@@ -83,8 +83,8 @@ class MonitoringReportsTable
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25)
             ->emptyStateIcon(Heroicon::OutlinedDocumentChartBar)
-            ->emptyStateHeading(TranslatedText::of('admin/monitoring.reports.empty_heading'))
-            ->emptyStateDescription(TranslatedText::of('admin/monitoring.reports.empty_description'));
+            ->emptyStateHeading(TranslatedText::of('admin/reports.empty_heading'))
+            ->emptyStateDescription(TranslatedText::of('admin/reports.empty_description'));
     }
 
     public static function statusColor(MonitoringReportStatus $monitoringReportStatus): string

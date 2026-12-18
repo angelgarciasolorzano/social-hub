@@ -87,8 +87,8 @@ class ScheduledTasksTable
     public static function configure(Table $table): Table
     {
         $scheduledTaskMonitor = resolve(ScheduledTaskMonitor::class);
-        $dateFormat = TranslatedText::of('admin/monitoring.scheduled_tasks.date_format');
-        $never = TranslatedText::of('admin/monitoring.scheduled_tasks.never');
+        $dateFormat = TranslatedText::of('admin/scheduled-tasks.date_format');
+        $never = TranslatedText::of('admin/scheduled-tasks.never');
 
         /** @var array<int, float>|null $runtimesOfShownTasks */
         $runtimesOfShownTasks = null;
@@ -99,7 +99,7 @@ class ScheduledTasksTable
             ->recordUrl(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => ViewScheduledTask::getUrl(['task' => $monitoredScheduledTask->id]))
             ->columns([
                 TextColumn::make('name')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.name'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.columns.name'))
                     ->icon(static fn (MonitoredScheduledTask $monitoredScheduledTask): Heroicon => self::taskIcon($monitoredScheduledTask))
                     ->iconColor('gray')
                     ->weight('medium')
@@ -111,31 +111,31 @@ class ScheduledTasksTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('status')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.status'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.columns.status'))
                     ->badge()
                     ->state(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => $scheduledTaskMonitor->status($monitoredScheduledTask))
-                    ->formatStateUsing(static fn (string $state): string => TranslatedText::of("admin/monitoring.scheduled_tasks.statuses.{$state}"))
+                    ->formatStateUsing(static fn (string $state): string => TranslatedText::of("admin/scheduled-tasks.statuses.{$state}"))
                     ->color(static fn (string $state): string => self::statusColor($state))
                     ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask, string $state): ?string => $state === ScheduledTaskMonitor::STATUS_FAILED
                         ? self::lastFailureMessage($monitoredScheduledTask)
                         : null),
                 TextColumn::make('cron_expression')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.cron_expression'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.columns.cron_expression'))
                     ->formatStateUsing(static fn (string $state): string => self::schedule($state))
                     ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => $monitoredScheduledTask->cron_expression),
                 TextColumn::make('next_run_at')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.next_run_at'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.columns.next_run_at'))
                     ->state(static fn (MonitoredScheduledTask $monitoredScheduledTask): ?string => $scheduledTaskMonitor->nextRunAt($monitoredScheduledTask)?->toIso8601String())
                     ->since()
                     ->dateTimeTooltip($dateFormat)
-                    ->placeholder(TranslatedText::of('admin/monitoring.scheduled_tasks.never_scheduled')),
+                    ->placeholder(TranslatedText::of('admin/scheduled-tasks.never_scheduled')),
                 TextColumn::make('last_started_at')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.last_started_at'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.columns.last_started_at'))
                     ->dateTime($dateFormat)
                     ->placeholder($never)
                     ->sortable(),
                 TextColumn::make('duration')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.duration'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.columns.duration'))
                     ->state(static function (MonitoredScheduledTask $monitoredScheduledTask, HasTable $livewire) use ($scheduledTaskMonitor, &$runtimesOfShownTasks): ?float {
                         $runtimesOfShownTasks ??= $scheduledTaskMonitor->lastRuntimesInSeconds(self::shownTasks($livewire));
 
@@ -144,17 +144,17 @@ class ScheduledTasksTable
                     ->formatStateUsing(static fn (float $state): string => self::duration($state))
                     ->placeholder($never),
                 TextColumn::make('type')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.type'))
-                    ->formatStateUsing(static fn (string $state): string => self::translationOrFallback("admin/monitoring.scheduled_tasks.types.{$state}", $state))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.columns.type'))
+                    ->formatStateUsing(static fn (string $state): string => self::translationOrFallback("admin/scheduled-tasks.types.{$state}", $state))
                     ->toggleable(),
                 TextColumn::make('last_finished_at')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.last_finished_at'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.columns.last_finished_at'))
                     ->dateTime($dateFormat)
                     ->placeholder($never)
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('last_failed_at')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.columns.last_failed_at'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.columns.last_failed_at'))
                     ->dateTime($dateFormat)
                     ->placeholder($never)
                     ->sortable()
@@ -162,11 +162,11 @@ class ScheduledTasksTable
             ])
             ->filters([
                 SelectFilter::make('status')
-                    ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.filters.status'))
+                    ->label(TranslatedText::of('admin/scheduled-tasks.filters.status'))
                     ->options(array_combine(
                         ScheduledTaskMonitor::STATUSES,
                         array_map(
-                            static fn (string $status): string => TranslatedText::of("admin/monitoring.scheduled_tasks.statuses.{$status}"),
+                            static fn (string $status): string => TranslatedText::of("admin/scheduled-tasks.statuses.{$status}"),
                             ScheduledTaskMonitor::STATUSES,
                         ),
                     ))
@@ -180,31 +180,31 @@ class ScheduledTasksTable
             ])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25)
-            ->emptyStateHeading(TranslatedText::of('admin/monitoring.scheduled_tasks.empty_state.heading'))
-            ->emptyStateDescription(TranslatedText::of('admin/monitoring.scheduled_tasks.empty_state.description'));
+            ->emptyStateHeading(TranslatedText::of('admin/scheduled-tasks.empty_state.heading'))
+            ->emptyStateDescription(TranslatedText::of('admin/scheduled-tasks.empty_state.description'));
     }
 
     /**
-     * The task's name in the panel's language, from `admin/monitoring.scheduled_tasks.tasks.*`, or its
+     * The task's name in the panel's language, from `admin/scheduled-tasks.tasks.*`, or its
      * stored name when it has none.
      */
     public static function taskLabel(MonitoredScheduledTask $monitoredScheduledTask): string
     {
         return self::translationOrFallback(
-            'admin/monitoring.scheduled_tasks.tasks.'.self::taskKey($monitoredScheduledTask),
+            'admin/scheduled-tasks.tasks.'.self::taskKey($monitoredScheduledTask),
             $monitoredScheduledTask->name,
         );
     }
 
     /**
-     * What the task does in plain words, from `admin/monitoring.scheduled_tasks.detail.descriptions.*`, or a
+     * What the task does in plain words, from `admin/scheduled-tasks.detail.descriptions.*`, or a
      * generic text for a task with none.
      */
     public static function taskDescription(MonitoredScheduledTask $monitoredScheduledTask): string
     {
         return self::translationOrFallback(
-            'admin/monitoring.scheduled_tasks.detail.descriptions.'.self::taskKey($monitoredScheduledTask),
-            TranslatedText::of('admin/monitoring.scheduled_tasks.detail.descriptions.generic'),
+            'admin/scheduled-tasks.detail.descriptions.'.self::taskKey($monitoredScheduledTask),
+            TranslatedText::of('admin/scheduled-tasks.detail.descriptions.generic'),
         );
     }
 
@@ -242,24 +242,24 @@ class ScheduledTasksTable
         if ($weekday !== '*') {
             return preg_match('/^[0-7]$/', $weekday) === 1 && ctype_digit($minute) && ctype_digit($hour)
                 ? TranslatedText::of(
-                    'admin/monitoring.scheduled_tasks.schedules.weekly_at.'.((int) $weekday % 7),
+                    'admin/scheduled-tasks.schedules.weekly_at.'.((int) $weekday % 7),
                     ['time' => \sprintf('%02d:%02d', (int) $hour, (int) $minute)],
                 )
                 : $cronExpression;
         }
 
         return match (true) {
-            $minute === '*' && $hour === '*' => TranslatedText::of('admin/monitoring.scheduled_tasks.schedules.every_minute'),
+            $minute === '*' && $hour === '*' => TranslatedText::of('admin/scheduled-tasks.schedules.every_minute'),
             preg_match('/^\*\/(\d+)$/', $minute, $everyMinutes) === 1 && $hour === '*' => TranslatedText::of(
-                'admin/monitoring.scheduled_tasks.schedules.every_minutes',
+                'admin/scheduled-tasks.schedules.every_minutes',
                 ['minutes' => (int) $everyMinutes[1]],
             ),
             ctype_digit($minute) && $hour === '*' => TranslatedText::of(
-                'admin/monitoring.scheduled_tasks.schedules.hourly_at',
+                'admin/scheduled-tasks.schedules.hourly_at',
                 ['minute' => \sprintf('%02d', (int) $minute)],
             ),
             ctype_digit($minute) && ctype_digit($hour) => TranslatedText::of(
-                'admin/monitoring.scheduled_tasks.schedules.daily_at',
+                'admin/scheduled-tasks.schedules.daily_at',
                 ['time' => \sprintf('%02d:%02d', (int) $hour, (int) $minute)],
             ),
             default => $cronExpression,
@@ -275,14 +275,14 @@ class ScheduledTasksTable
         if ($seconds < 60) {
             $formattedSeconds = Number::format($seconds, maxPrecision: 1, locale: app()->getLocale());
 
-            return TranslatedText::of('admin/monitoring.scheduled_tasks.duration_seconds', [
+            return TranslatedText::of('admin/scheduled-tasks.duration_seconds', [
                 'seconds' => $formattedSeconds === false ? (string) round($seconds, 1) : $formattedSeconds,
             ]);
         }
 
         $wholeSeconds = (int) round($seconds);
 
-        return TranslatedText::of('admin/monitoring.scheduled_tasks.duration_minutes', [
+        return TranslatedText::of('admin/scheduled-tasks.duration_minutes', [
             'minutes' => intdiv($wholeSeconds, 60),
             'seconds' => $wholeSeconds % 60,
         ]);
@@ -297,7 +297,7 @@ class ScheduledTasksTable
      */
     public static function historyEntries(ScheduledTaskMonitor $scheduledTaskMonitor, MonitoredScheduledTask $monitoredScheduledTask): array
     {
-        $dateFormat = TranslatedText::of('admin/monitoring.scheduled_tasks.date_format');
+        $dateFormat = TranslatedText::of('admin/scheduled-tasks.date_format');
 
         return array_values($scheduledTaskMonitor->recentRuns($monitoredScheduledTask)
             ->map(static function (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem) use ($dateFormat): array {
@@ -312,7 +312,7 @@ class ScheduledTasksTable
                 return [
                     'key' => $monitoredScheduledTaskLogItem->id,
                     'result' => $result,
-                    'label' => TranslatedText::of("admin/monitoring.scheduled_tasks.history.results.{$result}"),
+                    'label' => TranslatedText::of("admin/scheduled-tasks.history.results.{$result}"),
                     'icon' => self::RESULT_ICONS[$result] ?? Heroicon::OutlinedClock,
                     'at' => $createdAt?->translatedFormat($dateFormat) ?? '',
                     'ago' => $createdAt?->diffForHumans() ?? '',
@@ -332,17 +332,17 @@ class ScheduledTasksTable
     private static function historyAction(ScheduledTaskMonitor $scheduledTaskMonitor): Action
     {
         return Action::make('history')
-            ->label(TranslatedText::of('admin/monitoring.scheduled_tasks.history.action'))
+            ->label(TranslatedText::of('admin/scheduled-tasks.history.action'))
             ->icon(Heroicon::OutlinedQueueList)
             ->color('gray')
             ->slideOver()
             ->modalWidth('lg')
             ->modalHeading(static fn (MonitoredScheduledTask $record): string => TranslatedText::of(
-                'admin/monitoring.scheduled_tasks.history.heading',
+                'admin/scheduled-tasks.history.heading',
                 ['task' => self::taskLabel($record)],
             ))
             ->modalDescription(TranslatedText::of(
-                'admin/monitoring.scheduled_tasks.history.description',
+                'admin/scheduled-tasks.history.description',
                 ['count' => ScheduledTaskMonitor::RECENT_RUNS_LIMIT],
             ))
             ->modalContent(static fn (MonitoredScheduledTask $record): View => view('admin::filament.scheduled-tasks.scheduled-task-history', [

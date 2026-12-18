@@ -132,25 +132,25 @@ it('names every role type and describes every authorization failure in both lang
 })->with(['en', 'es']);
 
 it('describes every named scheduled task on its detail page in both languages, with a generic fallback', function (string $locale): void {
-    $taskKeys = array_keys((array) trans('admin/monitoring.scheduled_tasks.tasks', [], $locale));
+    $taskKeys = array_keys((array) trans('admin/scheduled-tasks.tasks', [], $locale));
 
     $missingKeys = array_values(array_filter(
         [...$taskKeys, 'generic'],
-        static fn (string $taskKey): bool => ! Lang::has("admin/monitoring.scheduled_tasks.detail.descriptions.{$taskKey}", $locale, false),
+        static fn (string $taskKey): bool => ! Lang::has("admin/scheduled-tasks.detail.descriptions.{$taskKey}", $locale, false),
     ));
 
     expect($taskKeys)->not->toBeEmpty()
-        ->and($missingKeys)->toBe([], "lang/{$locale}/admin/monitoring.php is missing scheduled task descriptions");
+        ->and($missingKeys)->toBe([], "lang/{$locale}/admin/scheduled-tasks.php is missing scheduled task descriptions");
 })->with(['en', 'es']);
 
 it('describes every named health check on its detail page in both languages, with a generic fallback', function (string $locale): void {
-    $checkKeys = array_keys((array) trans('admin/monitoring.health.checks', [], $locale));
+    $checkKeys = array_keys((array) trans('admin/health.checks', [], $locale));
 
     $missingKeys = array_values(array_filter(
         [...$checkKeys, 'generic'],
-        static fn (string $checkKey): bool => ! Lang::has("admin/monitoring.health.detail.descriptions.{$checkKey}", $locale, false),
+        static fn (string $checkKey): bool => ! Lang::has("admin/health.detail.descriptions.{$checkKey}", $locale, false),
     ));
 
     expect($checkKeys)->not->toBeEmpty()
-        ->and($missingKeys)->toBe([], "lang/{$locale}/admin/monitoring.php is missing health check descriptions");
+        ->and($missingKeys)->toBe([], "lang/{$locale}/admin/health.php is missing health check descriptions");
 })->with(['en', 'es']);

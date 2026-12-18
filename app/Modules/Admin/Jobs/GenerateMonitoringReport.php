@@ -92,14 +92,14 @@ final class GenerateMonitoringReport implements ShouldQueue
     private function notice(MonitoringReportStatus $monitoringReportStatus): Notification
     {
         $notification = Notification::make()
-            ->title(TranslatedText::of("admin/monitoring.reports.notifications.{$monitoringReportStatus->value}.title"))
-            ->body(TranslatedText::of("admin/monitoring.reports.notifications.{$monitoringReportStatus->value}.body", [
+            ->title(TranslatedText::of("admin/reports.notifications.{$monitoringReportStatus->value}.title"))
+            ->body(TranslatedText::of("admin/reports.notifications.{$monitoringReportStatus->value}.body", [
                 'report' => $this->monitoringReport->name(),
                 'format' => $this->monitoringReport->format->label(),
             ]))
             ->actions([
                 Action::make('open')
-                    ->label(TranslatedText::of('admin/monitoring.reports.notifications.open'))
+                    ->label(TranslatedText::of('admin/reports.notifications.open'))
                     ->button()
                     ->url(route('filament.admin.resources.monitoring-reports.index'))
                     ->markAsRead(),
