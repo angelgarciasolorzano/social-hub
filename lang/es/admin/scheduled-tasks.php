@@ -178,6 +178,8 @@ return [
             'timezone' => 'Zona horaria',
             'grace_time' => 'Tolerancia',
             'grace_time_minutes' => '{1} :count minuto|[2,*] :count minutos',
+            'last_run' => 'Última ejecución: :date',
+            'no_last_run' => 'Todavía no se ha ejecutado.',
             'next_runs' => 'Próximas ejecuciones',
             'no_next_runs' => 'Sin próximas ejecuciones: su horario no es válido.',
         ],
@@ -204,7 +206,11 @@ return [
         ],
         'recent_runs' => [
             'heading' => 'Últimas ejecuciones',
-            'description' => '{1} La última ejecución programada, con su resultado.|[2,*] Las últimas :count ejecuciones programadas, la más nueva al final.',
+            'description' => '{1} La última vez que debía ejecutarse.|[2,*] Las últimas :count veces que debía ejecutarse, la más nueva al final.',
+            'finished_count' => ':finished de :total',
+            'finished' => '{1} terminó bien|[0,*] terminaron bien',
+            'last_failed' => '{1} La última falló|[2,*] Las :count últimas fallaron',
+            'last_missed' => '{1} La última no se ejecutó|[2,*] Las :count últimas no se ejecutaron',
         ],
         'technical' => [
             'heading' => 'Detalles técnicos',

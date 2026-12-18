@@ -22,9 +22,9 @@ function runStripHtml(?string $url = null): string
     ]]);
 }
 
-it('says the date and the result of every run in order, then each result in use once', function (): void {
+it('says the date and the result of every run in order, then counts each result in use', function (): void {
     expect(preg_replace('/\s+/', ' ', strip_tags(runStripHtml())))
-        ->toContain('8 dic. 2026, 03:00: Terminada 9 dic. 2026, 03:00: Fallida 10 dic. 2026, 03:00: Terminada Terminada Fallida')
+        ->toContain('8 dic. 2026, 03:00: Terminada 9 dic. 2026, 03:00: Fallida 10 dic. 2026, 03:00: Terminada 8 dic. 2026, 03:00 10 dic. 2026, 03:00 Terminada: 2 Fallida: 1')
         ->and(substr_count(runStripHtml(), '<svg'))->toBe(5);
 });
 

@@ -1,12 +1,14 @@
 <?php declare(strict_types=1); ?>
 
 {{--
-    The detail page of one scheduled task. The status, what the task does and its problem go in one header; the data
+    The detail page of one scheduled task. The status, the last run and the problem of the task go in one header; the data
     comes ready from ViewScheduledTask::header(), problem() and backups(). The incident of the problem is linked next
     to it, so the notices under the header only show the other ones. The last due times come from recentRuns(), and
     what only matters to a developer is folded at the end. The severity and silence come from ManagesMonitoringTarget,
     and the cards, charts and history are footer widgets.
 --}}
+
+@use('App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget')
 
 @php
     $header = $this->header();
@@ -26,7 +28,7 @@
     <x-admin::monitoring.status-header
         :icon="$header['icon']"
         :status="$header['status']"
-        :description="$header['description']"
+        :description="$header['lastRun']"
         :problem="$problem"
     >
         @if ($backups !== null)
@@ -64,16 +66,40 @@
         @include('admin::filament.monitoring.target-settings', ['settings' => $targetSettings])
     @endif
 
-    <x-filament::section>
+    <x-filament::section icon="heroicon-o-clipboard-document-check" icon-color="primary">
         <x-slot name="heading">{{ __('admin/scheduled-tasks.detail.recent_runs.heading') }}</x-slot>
 
-        @if ($recentRuns !== [])
+        @if ($recentRuns['runs'] !== [])
             <x-slot name="description">
-                {{ trans_choice('admin/scheduled-tasks.detail.recent_runs.description', count($recentRuns)) }}
+                {{ trans_choice('admin/scheduled-tasks.detail.recent_runs.description', count($recentRuns['runs'])) }}
             </x-slot>
         @endif
 
-        <x-admin::monitoring.run-strip :runs="$recentRuns" />
+        <div class="flex flex-col gap-4">
+            @if ($recentRuns['summary'] !== null)
+                <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                    <p class="text-sm text-gray-600 dark:text-gray-300">
+                        <span class="text-2xl font-semibold text-gray-950 dark:text-white">
+                            {{ __('admin/scheduled-tasks.detail.recent_runs.finished_count', ['finished' => $recentRuns['summary']['finished'], 'total' => $recentRuns['summary']['total']]) }}
+                        </span>
+                        {{ trans_choice('admin/scheduled-tasks.detail.recent_runs.finished', $recentRuns['summary']['finished']) }}
+                    </p>
+
+                    @if ($recentRuns['summary']['problem'] !== null)
+                        <p class="{{ KeyIndicatorsWidget::TONE_CLASSES[$recentRuns['summary']['problem']['tone']]['text'] }} flex items-center gap-1.5 text-sm font-medium">
+                            <x-filament::icon
+                                :icon="$recentRuns['summary']['problem']['icon']"
+                                class="size-5 shrink-0"
+                                aria-hidden="true"
+                            />
+                            {{ $recentRuns['summary']['problem']['text'] }}
+                        </p>
+                    @endif
+                </div>
+            @endif
+
+            <x-admin::monitoring.run-strip :runs="$recentRuns['runs']" />
+        </div>
     </x-filament::section>
 
     <x-filament::section>

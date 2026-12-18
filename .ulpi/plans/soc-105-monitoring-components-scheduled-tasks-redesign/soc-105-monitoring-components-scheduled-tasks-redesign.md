@@ -736,6 +736,60 @@ Pedido por el usuario el 2026-12-18. La agenda «Hoy» quita el icono de cada ta
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks`
 
+### TASK-032: Detalle: descripción de la página y «Últimas ejecuciones» con resumen
+
+Pedido por el usuario el 2026-12-18. Lo que hace la tarea pasa bajo el título y la tarjeta del estado dice cuándo fue la última ejecución. «Últimas ejecuciones» quita los «Sin datos» del principio y gana un resumen, marcas más grandes, sus fechas y la cantidad de cada resultado.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-019
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTask.php`
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/ScheduledTasks.php`
+- `app/Modules/Admin/Filament/Concerns/HasPageDescription.php`
+- `app/Modules/Admin/UI/Views/filament/scheduled-tasks/view-scheduled-task.blade.php`
+- `app/Modules/Admin/UI/Views/components/monitoring/run-strip.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTaskTest.php`
+- `app/Modules/Admin/Tests/Filament/Components/Monitoring/RunStripTest.php`
+- `lang/es/admin/scheduled-tasks.php`
+- `lang/en/admin/scheduled-tasks.php`
+- `docs/architecture/modules/admin.md`
+
+**Acceptance Criteria:**
+
+- El resumen cuenta las ejecuciones terminadas sobre las que ya tienen resultado y avisa cuando las últimas fallaron o no se ejecutaron.
+- Borde: los «Sin datos» del principio no se muestran, pero uno en medio sí; sin ningún dato se dice que aún no hay ejecuciones.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Pages app/Modules/Admin/Tests/Filament/Components/Monitoring`
+
+### TASK-033: Detalle: «Próximas ejecuciones» y «Detalles técnicos» lado a lado
+
+Pedido por el usuario el 2026-12-18. La siguiente ejecución se destaca con el tiempo que falta y las demás van en una lista. Los detalles técnicos quedan siempre visibles a su lado, con el tipo, la tolerancia explicada y un botón para copiar el nombre y la expresión cron.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-032
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTask.php`
+- `app/Modules/Admin/UI/Views/filament/scheduled-tasks/view-scheduled-task.blade.php`
+- `app/Modules/Admin/UI/Views/components/monitoring/next-runs.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTaskTest.php`
+- `app/Modules/Admin/Tests/Filament/Components/Monitoring/NextRunsTest.php`
+- `lang/es/admin/scheduled-tasks.php`
+- `lang/en/admin/scheduled-tasks.php`
+- `docs/architecture/modules/admin.md`
+
+**Acceptance Criteria:**
+
+- Las dos tarjetas van lado a lado en escritorio y una debajo de la otra en el teléfono, sin desplazamiento horizontal.
+- Borde: una tarea con un horario que no es válido lo dice y sigue mostrando sus detalles técnicos.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Pages app/Modules/Admin/Tests/Filament/Components/Monitoring`
+
 ## Failure Modes
 
 - Una ejecución sana aparece como «no corrió»: la tolerancia, la fecha de registro y los 30 días de historial se prueban en TASK-011.
@@ -762,19 +816,20 @@ Pedido por el usuario el 2026-12-18. La agenda «Hoy» quita el icono de cada ta
 - Detalle: TASK-018 a TASK-025.
 - Diseño en navegador: TASK-026.
 - Cambios pedidos al revisar el listado: TASK-029 a TASK-031.
+- Cambios pedidos al revisar el detalle: TASK-032 y TASK-033.
 
 ## Execution Summary
 
-- Tareas: 31
+- Tareas: 33
 - Ruta crítica: TASK-001 → TASK-002 → TASK-028 → TASK-009 → TASK-014 → TASK-016 → TASK-017 → TASK-026 → TASK-027
-- Orden sugerido: TASK-001, TASK-002, TASK-028, TASK-003, TASK-004, TASK-009, TASK-013, TASK-014, TASK-011, TASK-012, TASK-015, TASK-016, TASK-017, TASK-005, TASK-018, TASK-019, TASK-006, TASK-007, TASK-020, TASK-021, TASK-022, TASK-023, TASK-024, TASK-025, TASK-008, TASK-010, TASK-026, TASK-027, TASK-029, TASK-030, TASK-031
+- Orden sugerido: TASK-001, TASK-002, TASK-028, TASK-003, TASK-004, TASK-009, TASK-013, TASK-014, TASK-011, TASK-012, TASK-015, TASK-016, TASK-017, TASK-005, TASK-018, TASK-019, TASK-006, TASK-007, TASK-020, TASK-021, TASK-022, TASK-023, TASK-024, TASK-025, TASK-008, TASK-010, TASK-026, TASK-027, TASK-029, TASK-030, TASK-031, TASK-032, TASK-033
 - Capa 1: TASK-001, TASK-003, TASK-004, TASK-011, TASK-013
 - Capa 2: TASK-002, TASK-012, TASK-021, TASK-025
 - Capa 3: TASK-028
 - Capa 4: TASK-005, TASK-006, TASK-007, TASK-008, TASK-009, TASK-010, TASK-015, TASK-018, TASK-022
 - Capa 5: TASK-014, TASK-019, TASK-023, TASK-031
-- Capa 6: TASK-016, TASK-020
-- Capa 7: TASK-017, TASK-024
+- Capa 6: TASK-016, TASK-020, TASK-032
+- Capa 7: TASK-017, TASK-024, TASK-033
 - Capa 8: TASK-026, TASK-029
 - Capa 9: TASK-027, TASK-030
 
@@ -885,6 +940,12 @@ Pedido por el usuario el 2026-12-18. La agenda «Hoy» quita el icono de cada ta
   ],
   "TASK-031": [
     "TASK-015"
+  ],
+  "TASK-032": [
+    "TASK-019"
+  ],
+  "TASK-033": [
+    "TASK-032"
   ]
 }
 ```

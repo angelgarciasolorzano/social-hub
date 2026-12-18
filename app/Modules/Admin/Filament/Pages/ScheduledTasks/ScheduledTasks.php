@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Pages\ScheduledTasks;
 
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Filament\Concerns\HasPageDescription;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksAgenda;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksOverview;
@@ -30,6 +31,7 @@ use Override;
  */
 class ScheduledTasks extends Page implements HasTable
 {
+    use HasPageDescription;
     use InteractsWithTable;
 
     /**
@@ -57,13 +59,10 @@ class ScheduledTasks extends Page implements HasTable
         return TranslatedText::of('admin/scheduled-tasks.title');
     }
 
-    /**
-     * What the page is for, in a smaller letter than Filament's subheading.
-     */
     #[Override]
     public function getSubheading(): HtmlString
     {
-        return new HtmlString('<span class="block text-sm">'.e(TranslatedText::of('admin/scheduled-tasks.description')).'</span>');
+        return self::pageDescription(TranslatedText::of('admin/scheduled-tasks.description'));
     }
 
     #[Override]

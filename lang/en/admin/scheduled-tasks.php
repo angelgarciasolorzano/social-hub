@@ -178,6 +178,8 @@ return [
             'timezone' => 'Timezone',
             'grace_time' => 'Grace time',
             'grace_time_minutes' => '{1} :count minute|[2,*] :count minutes',
+            'last_run' => 'Last run: :date',
+            'no_last_run' => 'It has not run yet.',
             'next_runs' => 'Next runs',
             'no_next_runs' => 'No upcoming runs: its schedule is not valid.',
         ],
@@ -204,7 +206,11 @@ return [
         ],
         'recent_runs' => [
             'heading' => 'Latest runs',
-            'description' => '{1} The last scheduled run, with its result.|[2,*] The last :count scheduled runs, the newest last.',
+            'description' => '{1} The last time it was due.|[2,*] The last :count times it was due, the newest last.',
+            'finished_count' => ':finished of :total',
+            'finished' => 'finished well',
+            'last_failed' => '{1} The last one failed|[2,*] The last :count failed',
+            'last_missed' => '{1} The last one did not run|[2,*] The last :count did not run',
         ],
         'technical' => [
             'heading' => 'Technical details',

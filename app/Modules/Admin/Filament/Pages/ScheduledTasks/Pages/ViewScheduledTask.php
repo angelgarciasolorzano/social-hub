@@ -10,6 +10,7 @@ use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\MonitoringReportType;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Enums\ScheduledTaskRunSlotStatus;
+use App\Modules\Admin\Filament\Concerns\HasPageDescription;
 use App\Modules\Admin\Filament\Concerns\ManagesMonitoringTarget;
 use App\Modules\Admin\Filament\Concerns\ReadsDashboardBackupSummary;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
@@ -36,6 +37,7 @@ use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\WidgetConfiguration;
+use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Locked;
 use Override;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
@@ -46,7 +48,7 @@ use Throwable;
  * @phpstan-type TaskHeader array{
  *     icon: Heroicon,
  *     storedName: string,
- *     description: string,
+ *     lastRun: string,
  *     status: array{label: string, icon: Heroicon, tone: string},
  *     schedule: string,
  *     cronExpression: string,
@@ -56,6 +58,7 @@ use Throwable;
  *     keepsNoOutput: bool,
  * }
  * @phpstan-type RecentRun array{date: string, result: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}}
+ * @phpstan-type RecentRunsSummary array{finished: int, total: int, problem: array{text: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}|null}
  * @phpstan-type RelatedBackups array{url: string, lastBackup: string|null, unavailable: bool}
  * @phpstan-type TaskProblem array{title: string, since: string|null, detail: string, link: array{label: string, url: string}}
  *
@@ -68,6 +71,7 @@ use Throwable;
  */
 class ViewScheduledTask extends Page
 {
+    use HasPageDescription;
     use ManagesMonitoringTarget;
     use ReadsDashboardBackupSummary;
 
@@ -159,6 +163,12 @@ class ViewScheduledTask extends Page
         return ScheduledTasksTable::taskLabel($this->task());
     }
 
+    #[Override]
+    public function getSubheading(): HtmlString
+    {
+        return self::pageDescription(ScheduledTasksTable::taskDescription($this->task()));
+    }
+
     /**
      * @return array<int|string, string>
      */
@@ -183,11 +193,14 @@ class ViewScheduledTask extends Page
         $status = $scheduledTaskMonitor->status($monitoredScheduledTask);
         $dateFormat = TranslatedText::of('admin/scheduled-tasks.date_format');
         $timezone = $monitoredScheduledTask->timezone;
+        $lastRunAt = $this->dateWithAge($monitoredScheduledTask->last_started_at?->toImmutable());
 
         return [
             'icon' => ScheduledTasksTable::taskIcon($monitoredScheduledTask),
             'storedName' => $monitoredScheduledTask->name,
-            'description' => ScheduledTasksTable::taskDescription($monitoredScheduledTask),
+            'lastRun' => $lastRunAt === null
+                ? TranslatedText::of('admin/scheduled-tasks.detail.header.no_last_run')
+                : TranslatedText::of('admin/scheduled-tasks.detail.header.last_run', ['date' => $lastRunAt]),
             'status' => [
                 'label' => TranslatedText::of("admin/scheduled-tasks.statuses.{$status}"),
                 ...ScheduledTasksOverview::STATUS_STYLES[$status],
@@ -212,24 +225,63 @@ class ViewScheduledTask extends Page
     }
 
     /**
-     * The last times the task was due, oldest first, with what happened to each one. Empty when the history says
-     * nothing about any of them, such as for a task that was just registered.
+     * The last times the task was due, oldest first, with what happened to each one, and their summary. The oldest
+     * ones the history says nothing about are left out, so there are none for a task that was just registered.
      *
-     * @return list<RecentRun>
+     * @return array{runs: list<RecentRun>, summary: RecentRunsSummary|null}
      */
     public function recentRuns(): array
     {
         $slots = resolve(ScheduledTaskRunSlots::class)->lastSlots($this->task());
+        $firstKnownPosition = array_find_key($slots, static fn (ScheduledTaskRunSlotData $slot): bool => $slot->status !== ScheduledTaskRunSlotStatus::NoData);
+        $slots = $firstKnownPosition === null ? [] : \array_slice($slots, $firstKnownPosition);
         $dateFormat = TranslatedText::of('admin/scheduled-tasks.date_format');
 
-        if (array_all($slots, static fn (ScheduledTaskRunSlotData $slot): bool => $slot->status === ScheduledTaskRunSlotStatus::NoData)) {
-            return [];
-        }
-
-        return array_map(static fn (ScheduledTaskRunSlotData $slot): array => [
+        $runs = array_map(static fn (ScheduledTaskRunSlotData $slot): array => [
             'date' => CarbonImmutable::parse($slot->dueAt)->translatedFormat($dateFormat),
             'result' => ['label' => $slot->status->label(), 'icon' => $slot->status->icon(), 'tone' => $slot->status->tone()],
         ], $slots);
+
+        return ['runs' => $runs, 'summary' => $this->recentRunsSummary($slots)];
+    }
+
+    /**
+     * How many of the runs whose result is already known finished, and the failed or missed runs in a row at the
+     * end, if any. Null while no result is known.
+     *
+     * @param  list<ScheduledTaskRunSlotData>  $slots
+     * @return RecentRunsSummary|null
+     */
+    private function recentRunsSummary(array $slots): ?array
+    {
+        $statuses = array_values(array_filter(
+            array_column($slots, 'status'),
+            static fn (ScheduledTaskRunSlotStatus $status): bool => ! \in_array($status, [
+                ScheduledTaskRunSlotStatus::NoData,
+                ScheduledTaskRunSlotStatus::Pending,
+                ScheduledTaskRunSlotStatus::Running,
+            ], true),
+        ));
+
+        if ($statuses === []) {
+            return null;
+        }
+
+        $newestFirst = array_reverse($statuses);
+        $lastStatus = $newestFirst[0];
+        $streak = array_find_key($newestFirst, static fn (ScheduledTaskRunSlotStatus $status): bool => $status !== $lastStatus) ?? \count($newestFirst);
+
+        return [
+            'finished' => \count(array_keys($statuses, ScheduledTaskRunSlotStatus::Finished, true)),
+            'total' => \count($statuses),
+            'problem' => \in_array($lastStatus, [ScheduledTaskRunSlotStatus::Failed, ScheduledTaskRunSlotStatus::Missed], true)
+                ? [
+                    'text' => trans_choice("admin/scheduled-tasks.detail.recent_runs.last_{$lastStatus->value}", $streak),
+                    'icon' => $lastStatus->icon(),
+                    'tone' => $lastStatus->tone(),
+                ]
+                : null,
+        ];
     }
 
     /**
