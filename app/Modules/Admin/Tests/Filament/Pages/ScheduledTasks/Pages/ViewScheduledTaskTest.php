@@ -86,9 +86,11 @@ it('shows the header of the task to a monitoring reader', function (): void {
             '0 3 * * *',
             'UTC',
             '5 minutes',
+            'After that it counts as late.',
             'Next runs',
         ])
-        ->assertSeeTextInOrder(['Dec 11, 2026 03:00', 'Dec 12, 2026 03:00', 'Dec 13, 2026 03:00', 'Dec 14, 2026 03:00', 'Dec 15, 2026 03:00']);
+        ->assertSeeTextInOrder(['Friday, Dec 11, 2026 03:00', 'Saturday, Dec 12, 2026 03:00', 'Sunday, Dec 13, 2026 03:00', 'Monday, Dec 14, 2026 03:00', 'Tuesday, Dec 15, 2026 03:00'])
+        ->assertSeeHtml(['data-value="activity-log:purge"', 'data-value="0 3 * * *"', 'aria-label="Copy Cron expression"']);
 });
 
 it('describes an unknown task with the generic text and its stored name', function (): void {

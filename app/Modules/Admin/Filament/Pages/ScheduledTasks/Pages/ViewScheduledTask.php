@@ -37,6 +37,7 @@ use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\WidgetConfiguration;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Locked;
 use Override;
@@ -47,16 +48,12 @@ use Throwable;
  * @phpstan-type NextRun array{at: string, ago: string}
  * @phpstan-type TaskHeader array{
  *     icon: Heroicon,
- *     storedName: string,
  *     lastRun: string,
  *     status: array{label: string, icon: Heroicon, tone: string},
  *     schedule: string,
- *     cronExpression: string,
- *     timezone: string,
- *     graceTime: string,
  *     nextRuns: list<NextRun>,
- *     keepsNoOutput: bool,
  * }
+ * @phpstan-type TechnicalDetail array{label: string, value: string, isCode: bool, hint: string|null}
  * @phpstan-type RecentRun array{date: string, result: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}}
  * @phpstan-type RecentRunsSummary array{finished: int, total: int, problem: array{text: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}|null}
  * @phpstan-type RelatedBackups array{url: string, lastBackup: string|null, unavailable: bool}
@@ -191,13 +188,11 @@ class ViewScheduledTask extends Page
         $monitoredScheduledTask = $this->task();
         $scheduledTaskMonitor = resolve(ScheduledTaskMonitor::class);
         $status = $scheduledTaskMonitor->status($monitoredScheduledTask);
-        $dateFormat = TranslatedText::of('admin/scheduled-tasks.date_format');
-        $timezone = $monitoredScheduledTask->timezone;
+        $dateFormat = TranslatedText::of('admin/scheduled-tasks.date_format_with_weekday');
         $lastRunAt = $this->dateWithAge($monitoredScheduledTask->last_started_at?->toImmutable());
 
         return [
             'icon' => ScheduledTasksTable::taskIcon($monitoredScheduledTask),
-            'storedName' => $monitoredScheduledTask->name,
             'lastRun' => $lastRunAt === null
                 ? TranslatedText::of('admin/scheduled-tasks.detail.header.no_last_run')
                 : TranslatedText::of('admin/scheduled-tasks.detail.header.last_run', ['date' => $lastRunAt]),
@@ -206,13 +201,6 @@ class ViewScheduledTask extends Page
                 ...ScheduledTasksOverview::STATUS_STYLES[$status],
             ],
             'schedule' => ScheduledTasksTable::schedule($monitoredScheduledTask->cron_expression),
-            'cronExpression' => $monitoredScheduledTask->cron_expression,
-            'timezone' => \is_string($timezone) && $timezone !== '' ? $timezone : config('app.timezone'),
-            'graceTime' => trans_choice(
-                'admin/scheduled-tasks.detail.header.grace_time_minutes',
-                $monitoredScheduledTask->grace_time_in_minutes,
-                ['count' => $monitoredScheduledTask->grace_time_in_minutes],
-            ),
             'nextRuns' => array_map(
                 static fn (CarbonImmutable $nextRunAt): array => [
                     'at' => $nextRunAt->translatedFormat($dateFormat),
@@ -220,7 +208,32 @@ class ViewScheduledTask extends Page
                 ],
                 $scheduledTaskMonitor->nextRunsAt($monitoredScheduledTask),
             ),
-            'keepsNoOutput' => $monitoredScheduledTask->type === 'job',
+        ];
+    }
+
+    /**
+     * How the task is registered, one row per fact. What a developer would paste elsewhere is marked as code, and
+     * the view adds a button that copies it.
+     *
+     * @return list<TechnicalDetail>
+     */
+    public function technicalDetails(): array
+    {
+        $monitoredScheduledTask = $this->task();
+        $timezone = $monitoredScheduledTask->timezone;
+        $label = static fn (string $key): string => TranslatedText::of("admin/scheduled-tasks.detail.header.{$key}");
+
+        return [
+            ['label' => $label('stored_name'), 'value' => $monitoredScheduledTask->name, 'isCode' => true, 'hint' => null],
+            ['label' => $label('type'), 'value' => ScheduledTasksTable::typeLabel((string) $monitoredScheduledTask->type), 'isCode' => false, 'hint' => $monitoredScheduledTask->type === 'job' ? TranslatedText::of('admin/scheduled-tasks.detail.output.not_stored') : null],
+            ['label' => $label('cron_expression'), 'value' => $monitoredScheduledTask->cron_expression, 'isCode' => true, 'hint' => null],
+            ['label' => $label('timezone'), 'value' => \is_string($timezone) && $timezone !== '' ? $timezone : Config::string('app.timezone'), 'isCode' => false, 'hint' => null],
+            [
+                'label' => $label('grace_time'),
+                'value' => trans_choice('admin/scheduled-tasks.detail.header.grace_time_minutes', $monitoredScheduledTask->grace_time_in_minutes),
+                'isCode' => false,
+                'hint' => $label('grace_time_hint'),
+            ],
         ];
     }
 

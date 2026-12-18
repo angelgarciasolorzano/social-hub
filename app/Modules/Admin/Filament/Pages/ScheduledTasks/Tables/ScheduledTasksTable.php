@@ -189,7 +189,7 @@ class ScheduledTasksTable
                     ->visibleFrom('md'),
                 TextColumn::make('type')
                     ->label(TranslatedText::of('admin/scheduled-tasks.columns.type'))
-                    ->formatStateUsing(static fn (string $state): string => self::translationOrFallback("admin/scheduled-tasks.types.{$state}", $state))
+                    ->formatStateUsing(static fn (string $state): string => self::typeLabel($state))
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('last_finished_at')
                     ->label(TranslatedText::of('admin/scheduled-tasks.columns.last_finished_at'))
@@ -598,7 +598,7 @@ class ScheduledTasksTable
 
         foreach (MonitoredScheduledTask::query()->distinct()->orderBy('type')->pluck('type') as $type) {
             if (\is_string($type) && $type !== '') {
-                $types[$type] = self::translationOrFallback("admin/scheduled-tasks.types.{$type}", $type);
+                $types[$type] = self::typeLabel($type);
             }
         }
 
@@ -611,6 +611,14 @@ class ScheduledTasksTable
     private static function emptyStateKey(): string
     {
         return MonitoredScheduledTask::query()->exists() ? 'no_matches' : 'empty_state';
+    }
+
+    /**
+     * The name of a type of task, or the type itself when it has no translation.
+     */
+    public static function typeLabel(string $type): string
+    {
+        return self::translationOrFallback("admin/scheduled-tasks.types.{$type}", $type);
     }
 
     private static function translationOrFallback(string $translationKey, string $fallback): string

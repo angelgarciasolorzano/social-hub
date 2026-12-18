@@ -3,8 +3,8 @@
 {{--
     The detail page of one scheduled task. The status, the last run and the problem of the task go in one header; the data
     comes ready from ViewScheduledTask::header(), problem() and backups(). The incident of the problem is linked next
-    to it, so the notices under the header only show the other ones. The last due times come from recentRuns(), and
-    what only matters to a developer is folded at the end. The severity and silence come from ManagesMonitoringTarget,
+    to it, so the notices under the header only show the other ones. The last due times come from recentRuns(),
+    and how the task is registered, next to its next runs, from technicalDetails(). The severity and silence come from ManagesMonitoringTarget,
     and the cards, charts and history are footer widgets.
 --}}
 
@@ -102,62 +102,57 @@
         </div>
     </x-filament::section>
 
-    <x-filament::section>
-        <x-slot name="heading">{{ __('admin/scheduled-tasks.detail.header.next_runs') }}</x-slot>
+    <div class="grid grid-cols-1 gap-x-6 gap-y-8 lg:grid-cols-2">
+        <x-filament::section icon="heroicon-o-calendar-days" icon-color="primary">
+            <x-slot name="heading">{{ __('admin/scheduled-tasks.detail.header.next_runs') }}</x-slot>
 
-        <x-slot name="description">
-            {{ $header['nextRuns'] === [] ? __('admin/scheduled-tasks.detail.header.no_next_runs') : $header['schedule'] }}
-        </x-slot>
+            <x-slot name="description">
+                {{ $header['nextRuns'] === [] ? __('admin/scheduled-tasks.detail.header.no_next_runs') : $header['schedule'] }}
+            </x-slot>
 
-        <x-admin::monitoring.next-runs :runs="$header['nextRuns']" />
-    </x-filament::section>
+            <x-admin::monitoring.next-runs :runs="$header['nextRuns']" />
+        </x-filament::section>
 
-    <x-filament::section collapsible collapsed>
-        <x-slot name="heading">{{ __('admin/scheduled-tasks.detail.technical.heading') }}</x-slot>
+        <x-filament::section icon="heroicon-o-command-line" icon-color="primary">
+            <x-slot name="heading">{{ __('admin/scheduled-tasks.detail.technical.heading') }}</x-slot>
 
-        <x-slot name="description">{{ __('admin/scheduled-tasks.detail.technical.description') }}</x-slot>
+            <x-slot name="description">{{ __('admin/scheduled-tasks.detail.technical.description') }}</x-slot>
 
-        <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="min-w-0">
-                <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                    {{ __('admin/scheduled-tasks.detail.header.stored_name') }}
-                </dt>
-                <dd class="mt-1 font-mono text-sm wrap-anywhere text-gray-950 dark:text-white">
-                    {{ $header['storedName'] }}
-                </dd>
-            </div>
+            <dl class="divide-y divide-gray-200 text-sm dark:divide-white/10">
+                @foreach ($this->technicalDetails() as $detail)
+                    <div class="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                        <dt class="shrink-0 text-gray-500 dark:text-gray-400">{{ $detail['label'] }}</dt>
+                        <dd class="min-w-0 text-end text-gray-950 dark:text-white">
+                            @if ($detail['isCode'])
+                                <span class="flex items-center justify-end gap-2">
+                                    <span class="font-mono wrap-anywhere">{{ $detail['value'] }}</span>
+                                    <x-filament::icon-button
+                                        icon="heroicon-o-clipboard-document"
+                                        color="gray"
+                                        size="sm"
+                                        :label="__('filament::components/copyable.label', ['label' => $detail['label']])"
+                                        x-data="filamentCopyable"
+                                        x-on:click="
+                                            copy($el.dataset.value, $el.dataset.copied, 2000, $el.dataset.failed)
+                                        "
+                                        :data-value="$detail['value']"
+                                        :data-copied="__('filament::components/copyable.messages.copied')"
+                                        :data-failed="__('filament::components/copyable.messages.failed')"
+                                    />
+                                </span>
+                            @else
+                                <span class="wrap-anywhere">{{ $detail['value'] }}</span>
+                            @endif
 
-            <div class="min-w-0">
-                <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                    {{ __('admin/scheduled-tasks.detail.header.cron_expression') }}
-                </dt>
-                <dd class="mt-1 font-mono text-sm wrap-anywhere text-gray-950 dark:text-white">
-                    {{ $header['cronExpression'] }}
-                </dd>
-            </div>
-
-            <div class="min-w-0">
-                <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                    {{ __('admin/scheduled-tasks.detail.header.timezone') }}
-                </dt>
-                <dd class="mt-1 text-sm wrap-anywhere text-gray-950 dark:text-white">{{ $header['timezone'] }}</dd>
-            </div>
-
-            <div class="min-w-0">
-                <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                    {{ __('admin/scheduled-tasks.detail.header.grace_time') }}
-                </dt>
-                <dd class="mt-1 text-sm wrap-anywhere text-gray-950 dark:text-white">{{ $header['graceTime'] }}</dd>
-            </div>
-        </dl>
-
-        @if ($header['keepsNoOutput'])
-            <p class="mt-4 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                <x-filament::icon icon="heroicon-o-command-line" class="size-4 shrink-0" aria-hidden="true" />
-                {{ __('admin/scheduled-tasks.detail.output.not_stored') }}
-            </p>
-        @endif
-    </x-filament::section>
+                            @if ($detail['hint'] !== null)
+                                <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $detail['hint'] }}</span>
+                            @endif
+                        </dd>
+                    </div>
+                @endforeach
+            </dl>
+        </x-filament::section>
+    </div>
 
     <div class="flex flex-wrap items-center gap-3">
         <span class="text-sm text-gray-600 dark:text-gray-300" aria-hidden="true">

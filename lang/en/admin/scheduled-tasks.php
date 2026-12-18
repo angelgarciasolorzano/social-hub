@@ -11,6 +11,7 @@ return [
     'description' => 'See which automatic tasks ran, which ones failed and when the next one is due.',
     'navigation_label' => 'Scheduled tasks',
     'date_format' => 'M j, Y H:i',
+    'date_format_with_weekday' => 'l, M j, Y H:i',
     'never' => 'Never',
     'table' => [
         'heading' => 'All tasks',
@@ -174,10 +175,12 @@ return [
         'back' => 'Back to scheduled tasks',
         'header' => [
             'stored_name' => 'Registered as',
+            'type' => 'Type',
             'cron_expression' => 'Cron expression',
             'timezone' => 'Timezone',
             'grace_time' => 'Grace time',
             'grace_time_minutes' => '{1} :count minute|[2,*] :count minutes',
+            'grace_time_hint' => 'After that it counts as late.',
             'last_run' => 'Last run: :date',
             'no_last_run' => 'It has not run yet.',
             'next_runs' => 'Next runs',
@@ -214,7 +217,7 @@ return [
         ],
         'technical' => [
             'heading' => 'Technical details',
-            'description' => 'Command, cron expression, timezone and grace time.',
+            'description' => 'How the task is registered in the scheduler.',
         ],
         'periods' => [
             'label' => 'Period',

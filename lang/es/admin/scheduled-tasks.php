@@ -11,6 +11,7 @@ return [
     'description' => 'Consulta qué tareas automáticas se ejecutaron, cuáles fallaron y cuándo toca la próxima.',
     'navigation_label' => 'Tareas programadas',
     'date_format' => 'j M Y, H:i',
+    'date_format_with_weekday' => 'l j M Y, H:i',
     'never' => 'Nunca',
     'table' => [
         'heading' => 'Todas las tareas',
@@ -174,10 +175,12 @@ return [
         'back' => 'Volver a tareas programadas',
         'header' => [
             'stored_name' => 'Registrada como',
+            'type' => 'Tipo',
             'cron_expression' => 'Expresión cron',
             'timezone' => 'Zona horaria',
             'grace_time' => 'Tolerancia',
             'grace_time_minutes' => '{1} :count minuto|[2,*] :count minutos',
+            'grace_time_hint' => 'Después cuenta como atrasada.',
             'last_run' => 'Última ejecución: :date',
             'no_last_run' => 'Todavía no se ha ejecutado.',
             'next_runs' => 'Próximas ejecuciones',
@@ -214,7 +217,7 @@ return [
         ],
         'technical' => [
             'heading' => 'Detalles técnicos',
-            'description' => 'Comando, expresión cron, zona horaria y tolerancia.',
+            'description' => 'Cómo está registrada la tarea en el programador.',
         ],
         'periods' => [
             'label' => 'Periodo',
