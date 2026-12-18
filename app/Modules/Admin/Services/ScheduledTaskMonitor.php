@@ -189,6 +189,26 @@ final class ScheduledTaskMonitor
     }
 
     /**
+     * The last times the task was due, now included, oldest first and in the application time, read like
+     * `previousDueAt()`; an empty list when its cron expression is not valid.
+     *
+     * @return list<CarbonImmutable>
+     */
+    public function previousDueTimes(MonitoredScheduledTask $monitoredScheduledTask, int $count): array
+    {
+        $cronExpression = $this->cronExpression($monitoredScheduledTask);
+
+        if (! $cronExpression instanceof CronExpression) {
+            return [];
+        }
+
+        return array_reverse(array_values(array_map(
+            $this->toApplicationTime(...),
+            $cronExpression->getMultipleRunDates($count, CarbonImmutable::now(), true, true, $this->timezone($monitoredScheduledTask)),
+        )));
+    }
+
+    /**
      * The duration of the last finished run of the task, in seconds, or null when it never finished a run.
      */
     public function lastRuntimeInSeconds(MonitoredScheduledTask $monitoredScheduledTask): ?float
