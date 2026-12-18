@@ -61,10 +61,12 @@ use Throwable;
  * @phpstan-type RelatedBackups array{url: string, lastBackup: string|null, unavailable: bool}
  * @phpstan-type TaskProblem array{title: string, since: string|null, detail: string, link: array{label: string, url: string}}
  *
- * Page of one scheduled task, at `/admin/scheduled-tasks/{task}`: its status, what it does and,
- * when it is late or failed, its problem with 'Run now' next to it; then its last due times with their
- * result, its next runs, its technical details (folded), its indicator cards, its duration and runs-per-day charts and its full run history. It is reached from the scheduled tasks table, not from the navigation. The task id is
- * locked and the task is read again on every request, so a request cannot swap it for another one.
+ * Page of one scheduled task, at `/admin/scheduled-tasks/{task}`: its status, what it does and, when it is late or
+ * failed, its problem with 'Run now' next to it; then its last due times with their result, its next runs, its
+ * technical details (folded), one switch between the last 7 and 30 days for its indicator cards and its duration and
+ * runs-per-day charts, and its full run history. It is reached from the scheduled tasks table, not from the
+ * navigation. The task id is locked and the task is read again on every request, so a request cannot swap it for
+ * another one.
  */
 class ViewScheduledTask extends Page
 {
@@ -91,6 +93,11 @@ class ViewScheduledTask extends Page
     public int $taskId;
 
     /**
+     * The period of the indicator cards and the charts, in days.
+     */
+    public int $days = ScheduledTaskStatisticsOverview::PERIODS[0];
+
+    /**
      * The stored name of the task, read once per request.
      */
     private ?string $taskName = null;
@@ -115,6 +122,29 @@ class ViewScheduledTask extends Page
 
         $this->taskId = (int) $task;
         $this->task();
+    }
+
+    /**
+     * Go back to the default period when the request asked for one the page does not offer.
+     */
+    public function updatedDays(): void
+    {
+        if (! \in_array($this->days, ScheduledTaskStatisticsOverview::PERIODS, true)) {
+            $this->days = ScheduledTaskStatisticsOverview::PERIODS[0];
+        }
+    }
+
+    /**
+     * The options of the period switch: each period in days with its label.
+     *
+     * @return array<int, string>
+     */
+    public function periodOptions(): array
+    {
+        return array_combine(ScheduledTaskStatisticsOverview::PERIODS, array_map(
+            static fn (int $days): string => TranslatedText::of("admin/scheduled-tasks.detail.periods.last_{$days}_days"),
+            ScheduledTaskStatisticsOverview::PERIODS,
+        ));
     }
 
     /**
@@ -291,13 +321,13 @@ class ViewScheduledTask extends Page
     #[Override]
     protected function getFooterWidgets(): array
     {
-        $widgetProperties = ['taskId' => $this->taskId];
+        $periodProperties = ['taskId' => $this->taskId, 'days' => $this->days];
 
         return [
-            ScheduledTaskStatisticsOverview::make($widgetProperties),
-            ScheduledTaskRuntimeChart::make($widgetProperties),
-            ScheduledTaskRunsChart::make($widgetProperties),
-            ScheduledTaskRunsTable::make($widgetProperties),
+            ScheduledTaskStatisticsOverview::make($periodProperties),
+            ScheduledTaskRuntimeChart::make($periodProperties),
+            ScheduledTaskRunsChart::make($periodProperties),
+            ScheduledTaskRunsTable::make(['taskId' => $this->taskId]),
         ];
     }
 

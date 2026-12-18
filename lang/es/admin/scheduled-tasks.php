@@ -172,7 +172,7 @@ return [
             'description' => 'Comando, expresión cron, zona horaria y tolerancia.',
         ],
         'periods' => [
-            'label' => 'Período',
+            'label' => 'Periodo',
             'last_7_days' => 'Últimos 7 días',
             'last_30_days' => 'Últimos 30 días',
         ],

@@ -5,6 +5,10 @@ declare(strict_types=1);
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRunsChart;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRunsTable;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRuntimeChart;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskStatisticsOverview;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Jobs\GenerateMonitoringReport;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
@@ -15,6 +19,7 @@ use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
+use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
@@ -267,6 +272,32 @@ it('shows an empty strip for a task that was just registered', function (): void
         ->assertSeeText('There are no runs to show yet.')
         ->assertDontSeeText('No data');
 });
+
+it('passes the chosen period to the indicators and both charts, or 7 days for any other period', function (int $chosenDays, int $expectedDays): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask()->id])
+        ->set('days', $chosenDays)
+        ->assertSet('days', $expectedDays)
+        ->assertSeeText(['Last 7 days', 'Last 30 days']);
+
+    /** @var list<WidgetConfiguration> $widgets */
+    $widgets = new ReflectionMethod(ViewScheduledTask::class, 'getFooterWidgets')->invoke($testable->instance());
+    $daysByWidget = collect($widgets)->mapWithKeys(
+        static fn (WidgetConfiguration $widgetConfiguration): array => [$widgetConfiguration->widget => $widgetConfiguration->getProperties()['days'] ?? null],
+    );
+
+    expect($daysByWidget->all())->toBe([
+        ScheduledTaskStatisticsOverview::class => $expectedDays,
+        ScheduledTaskRuntimeChart::class => $expectedDays,
+        ScheduledTaskRunsChart::class => $expectedDays,
+        ScheduledTaskRunsTable::class => null,
+    ]);
+})->with([
+    '7 days' => [7, 7],
+    '30 days' => [30, 30],
+    'any other' => [365, 7],
+]);
 
 it('tells when a late task was due', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);

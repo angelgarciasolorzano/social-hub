@@ -92,16 +92,19 @@ it('draws the duration of each finished run and leaves a gap on each day without
         ->and(data_get($lastMonth, 'datasets.0.data'))->toHaveCount(31)->toContain(9.0);
 });
 
-it('writes the duration axis and its unit in the language of the panel', function (PreferredLocale $preferredLocale): void {
+it('writes the vertical axis and its title in the language of the panel', function (string $chart, string $titleKey, PreferredLocale $preferredLocale): void {
+    /** @var class-string<ScheduledTaskRuntimeChart|ScheduledTaskRunsChart> $chart */
     App::setLocale($preferredLocale->value);
-    $component = Livewire::test(ScheduledTaskRuntimeChart::class, ['taskId' => chartTask()->id])->instance();
-
-    $options = new ReflectionMethod(ScheduledTaskRuntimeChart::class, 'getOptions')->invoke($component);
+    $component = Livewire::test($chart, ['taskId' => chartTask()->id])->instance();
+    $options = new ReflectionMethod($chart, 'getOptions')->invoke($component);
 
     expect(data_get($options, 'scales.y.title.text'))
-        ->toBe(translatedTextIn($preferredLocale, 'admin/scheduled-tasks.detail.charts.runtime.dataset'))
+        ->toBe(translatedTextIn($preferredLocale, 'admin/scheduled-tasks.detail.charts.'.$titleKey))
         ->and(data_get($options, 'locale'))->toBe($preferredLocale->value);
-})->with(PreferredLocale::cases());
+})->with([
+    'duration' => [ScheduledTaskRuntimeChart::class, 'runtime.dataset'],
+    'runs per day' => [ScheduledTaskRunsChart::class, 'runs.axis'],
+])->with(PreferredLocale::cases());
 
 it('draws the finished and failed runs of each day of the chosen period', function (int $days): void {
     $monitoredScheduledTask = chartTask();

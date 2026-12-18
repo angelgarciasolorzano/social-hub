@@ -132,4 +132,18 @@
             </p>
         @endif
     </x-filament::section>
+
+    <div class="flex flex-wrap items-center gap-3">
+        <span class="text-sm text-gray-600 dark:text-gray-300" aria-hidden="true">
+            {{ __('admin/scheduled-tasks.detail.periods.label') }}:
+        </span>
+
+        <x-filament::tabs :label="__('admin/scheduled-tasks.detail.periods.label')" class="mx-0">
+            @foreach ($this->periodOptions() as $days => $label)
+                <x-filament::tabs.item :active="$this->days === $days" wire:click="$set('days', {{ $days }})">
+                    {{ $label }}
+                </x-filament::tabs.item>
+            @endforeach
+        </x-filament::tabs>
+    </div>
 </x-filament-panels::page>
