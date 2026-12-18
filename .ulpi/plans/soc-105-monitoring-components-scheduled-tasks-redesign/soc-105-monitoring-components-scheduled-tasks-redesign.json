@@ -29,8 +29,7 @@
     "Bocetos.",
     "El rediseño de Salud, Cola, Incidentes, Sistema, Reportes y los bloques del Escritorio (SOC-106 y SOC-107). Solo reciben el término nuevo, la tarjeta corregida y, en el detalle de una comprobación, los avisos compactos.",
     "Cambiar la página «Respaldos» o los PDF.",
-    "Datos guardados, migraciones, permisos, avisos o dependencias nuevas.",
-    "Filtrar la tabla al pulsar un estado del resumen."
+    "Datos guardados, migraciones, permisos, avisos o dependencias nuevas."
   ],
   "contracts": [
     "Componentes: Blade anónimos en `UI/Views/components/monitoring/`, usados como `<x-admin::monitoring.nombre>`. `AdminServiceProvider` ya registra el espacio de vistas `admin` y el tema ya compila esa carpeta, así que no hace falta registrar nada.",
@@ -71,7 +70,8 @@
     "Ejecuciones que faltaron y agenda: TASK-011, TASK-012 y TASK-015.",
     "Listado: TASK-013 a TASK-017.",
     "Detalle: TASK-018 a TASK-025.",
-    "Diseño en navegador: TASK-026."
+    "Diseño en navegador: TASK-026.",
+    "Cambios pedidos al revisar el listado: TASK-029 a TASK-031."
   ],
   "tasks": [
     {
@@ -909,6 +909,133 @@
       ],
       "validateCommand": "composer test",
       "review": "claude"
+    },
+    {
+      "id": "TASK-029",
+      "title": "Listado: resumen con aviso, barra de estados y tres bloques",
+      "description": "Pedido por el usuario el 2026-12-18 al ver la página. El resumen empieza con un aviso por cada problema (fallidas y atrasadas), con la tarea que lleva más tiempo así y un enlace que filtra la tabla; sin problemas lo dice en una línea. Una barra con la proporción de cada estado reemplaza las seis tarjetas, y tres bloques iguales muestran la próxima ejecución, las ejecuciones con su porcentaje de éxito y los fallos con el último. Excepción al límite de 3 archivos: los datos, el componente y la tarjeta cambian juntos.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "L",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-014",
+        "TASK-017"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Data/ScheduledTasksSummaryData.php",
+        "app/Modules/Admin/Services/ScheduledTaskMonitor.php",
+        "app/Modules/Admin/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTask.php",
+        "app/Modules/Admin/Filament/Pages/ScheduledTasks/ScheduledTasks.php",
+        "app/Modules/Admin/Filament/Pages/ScheduledTasks/Widgets/ScheduledTasksOverview.php",
+        "app/Modules/Admin/UI/Views/components/monitoring/status-summary.blade.php",
+        "app/Modules/Admin/UI/Views/filament/scheduled-tasks/scheduled-tasks-overview.blade.php",
+        "app/Modules/Admin/UI/Views/filament/scheduled-tasks/scheduled-tasks.blade.php",
+        "app/Modules/Admin/Tests/Services/ScheduledTaskMonitorTest.php",
+        "app/Modules/Admin/Tests/Filament/Components/Monitoring/StatusSummaryTest.php",
+        "app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/ScheduledTasksOverviewTest.php",
+        "app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/ScheduledTasksPageTest.php",
+        "lang/en/admin/scheduled-tasks.php",
+        "lang/es/admin/scheduled-tasks.php",
+        "lang/en/admin/monitoring.php",
+        "lang/es/admin/monitoring.php",
+        "docs/architecture/modules/admin.md"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Data/ScheduledTasksSummaryData.php",
+        "app/Modules/Admin/Services/ScheduledTaskMonitor.php",
+        "app/Modules/Admin/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTask.php",
+        "app/Modules/Admin/Filament/Pages/ScheduledTasks/ScheduledTasks.php",
+        "app/Modules/Admin/Filament/Pages/ScheduledTasks/Widgets/ScheduledTasksOverview.php",
+        "app/Modules/Admin/UI/Views/components/monitoring/status-summary.blade.php",
+        "app/Modules/Admin/UI/Views/filament/scheduled-tasks/scheduled-tasks-overview.blade.php",
+        "app/Modules/Admin/UI/Views/filament/scheduled-tasks/scheduled-tasks.blade.php",
+        "app/Modules/Admin/Tests/Services/ScheduledTaskMonitorTest.php",
+        "app/Modules/Admin/Tests/Filament/Components/Monitoring/StatusSummaryTest.php",
+        "app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/ScheduledTasksOverviewTest.php",
+        "app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/ScheduledTasksPageTest.php",
+        "lang/en/admin/scheduled-tasks.php",
+        "lang/es/admin/scheduled-tasks.php",
+        "lang/en/admin/monitoring.php",
+        "lang/es/admin/monitoring.php",
+        "docs/architecture/modules/admin.md"
+      ],
+      "acceptanceCriteria": [
+        "Con tareas atrasadas o fallidas, un aviso dice cuántas, cuál lleva más tiempo así y enlaza a la tabla ya filtrada.",
+        "La barra y su leyenda muestran los estados con tareas, y los que están en cero quedan juntos.",
+        "Borde: sin ejecuciones no se muestra un porcentaje de éxito, y un solo fallo nunca se redondea a 100 %."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Services/ScheduledTaskMonitorTest.php app/Modules/Admin/Tests/Filament",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-030",
+      "title": "Listado: tabla sin iconos y con el motivo del estado",
+      "description": "Pedido por el usuario el 2026-12-18. La columna de la tarea queda sin icono y sin el nombre interno, que sigue en la ayuda al pasar el cursor, en la búsqueda y en el detalle. El estado lleva su icono y, debajo, el motivo: a qué hora debía ejecutarse o el inicio del error.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-029"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Pages/ScheduledTasks/Tables/ScheduledTasksTable.php",
+        "app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/ScheduledTasksPageTest.php",
+        "lang/en/admin/scheduled-tasks.php",
+        "lang/es/admin/scheduled-tasks.php",
+        "docs/architecture/modules/admin.md"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Pages/ScheduledTasks/Tables/ScheduledTasksTable.php",
+        "app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/ScheduledTasksPageTest.php",
+        "lang/en/admin/scheduled-tasks.php",
+        "lang/es/admin/scheduled-tasks.php",
+        "docs/architecture/modules/admin.md"
+      ],
+      "acceptanceCriteria": [
+        "Una tarea atrasada muestra la hora en que debía ejecutarse y una fallida el inicio de su error.",
+        "Borde: buscar por el nombre interno sigue encontrando la tarea, y una tarea sin problemas no muestra ningún motivo."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-031",
+      "title": "Listado: agenda sin iconos de tarea ni textos repetidos",
+      "description": "Pedido por el usuario el 2026-12-18. La agenda «Hoy» quita el icono de cada tarea y deja junto a cada marca solo la hora; el resultado está en la leyenda y en el texto para lectores de pantalla.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-015"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Pages/ScheduledTasks/Widgets/ScheduledTasksAgenda.php",
+        "app/Modules/Admin/UI/Views/filament/scheduled-tasks/scheduled-tasks-agenda.blade.php",
+        "app/Modules/Admin/UI/Views/filament/scheduled-tasks/partials/agenda-mark.blade.php",
+        "app/Modules/Admin/UI/Views/filament/scheduled-tasks/partials/agenda-task.blade.php",
+        "app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Widgets/ScheduledTasksAgendaTest.php",
+        "docs/architecture/modules/admin.md"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Pages/ScheduledTasks/Widgets/ScheduledTasksAgenda.php",
+        "app/Modules/Admin/UI/Views/filament/scheduled-tasks/scheduled-tasks-agenda.blade.php",
+        "app/Modules/Admin/UI/Views/filament/scheduled-tasks/partials/agenda-mark.blade.php",
+        "app/Modules/Admin/UI/Views/filament/scheduled-tasks/partials/agenda-task.blade.php",
+        "app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Widgets/ScheduledTasksAgendaTest.php",
+        "docs/architecture/modules/admin.md"
+      ],
+      "acceptanceCriteria": [
+        "Cada marca muestra su icono y su hora, sin repetir el resultado a la vista.",
+        "Borde: un lector de pantalla sigue oyendo la hora y el resultado de cada marca."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks",
+      "review": "claude"
     }
   ],
   "dependencies": {
@@ -1005,10 +1132,20 @@
     ],
     "TASK-028": [
       "TASK-002"
+    ],
+    "TASK-029": [
+      "TASK-014",
+      "TASK-017"
+    ],
+    "TASK-030": [
+      "TASK-029"
+    ],
+    "TASK-031": [
+      "TASK-015"
     ]
   },
   "executionSummary": {
-    "taskCount": 28,
+    "taskCount": 31,
     "criticalPath": [
       "TASK-001",
       "TASK-002",
@@ -1051,7 +1188,8 @@
       [
         "TASK-014",
         "TASK-019",
-        "TASK-023"
+        "TASK-023",
+        "TASK-031"
       ],
       [
         "TASK-016",
@@ -1062,10 +1200,12 @@
         "TASK-024"
       ],
       [
-        "TASK-026"
+        "TASK-026",
+        "TASK-029"
       ],
       [
-        "TASK-027"
+        "TASK-027",
+        "TASK-030"
       ]
     ],
     "suggestedOrder": [
@@ -1096,7 +1236,10 @@
       "TASK-008",
       "TASK-010",
       "TASK-026",
-      "TASK-027"
+      "TASK-027",
+      "TASK-029",
+      "TASK-030",
+      "TASK-031"
     ]
   }
 }

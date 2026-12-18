@@ -30,7 +30,6 @@ Un solo PR. Una tarea a la vez; al terminar cada una se resumen los cambios y la
 - El rediseño de Salud, Cola, Incidentes, Sistema, Reportes y los bloques del Escritorio (SOC-106 y SOC-107). Solo reciben el término nuevo, la tarjeta corregida y, en el detalle de una comprobación, los avisos compactos.
 - Cambiar la página «Respaldos» o los PDF.
 - Datos guardados, migraciones, permisos, avisos o dependencias nuevas.
-- Filtrar la tabla al pulsar un estado del resumen.
 
 ## Contracts
 
@@ -654,6 +653,89 @@ Pedido por el usuario el 2026-12-18 y hecho antes de TASK-003. `monitoring.php` 
 
 **validateCommand:** `composer test`
 
+### TASK-029: Listado: resumen con aviso, barra de estados y tres bloques
+
+Pedido por el usuario el 2026-12-18 al ver la página. El resumen empieza con un aviso por cada problema (fallidas y atrasadas), con la tarea que lleva más tiempo así y un enlace que filtra la tabla; sin problemas lo dice en una línea. Una barra con la proporción de cada estado reemplaza las seis tarjetas, y tres bloques iguales muestran la próxima ejecución, las ejecuciones con su porcentaje de éxito y los fallos con el último. Excepción al límite de 3 archivos: los datos, el componente y la tarjeta cambian juntos.
+
+**Type:** feature · **Effort:** L · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-014, TASK-017
+
+**writeScope:**
+
+- `app/Modules/Admin/Data/ScheduledTasksSummaryData.php`
+- `app/Modules/Admin/Services/ScheduledTaskMonitor.php`
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTask.php`
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/ScheduledTasks.php`
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/Widgets/ScheduledTasksOverview.php`
+- `app/Modules/Admin/UI/Views/components/monitoring/status-summary.blade.php`
+- `app/Modules/Admin/UI/Views/filament/scheduled-tasks/scheduled-tasks-overview.blade.php`
+- `app/Modules/Admin/UI/Views/filament/scheduled-tasks/scheduled-tasks.blade.php`
+- `app/Modules/Admin/Tests/Services/ScheduledTaskMonitorTest.php`
+- `app/Modules/Admin/Tests/Filament/Components/Monitoring/StatusSummaryTest.php`
+- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/ScheduledTasksOverviewTest.php`
+- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/ScheduledTasksPageTest.php`
+- `lang/en/admin/scheduled-tasks.php`
+- `lang/es/admin/scheduled-tasks.php`
+- `lang/en/admin/monitoring.php`
+- `lang/es/admin/monitoring.php`
+- `docs/architecture/modules/admin.md`
+
+**Acceptance Criteria:**
+
+- Con tareas atrasadas o fallidas, un aviso dice cuántas, cuál lleva más tiempo así y enlaza a la tabla ya filtrada.
+- La barra y su leyenda muestran los estados con tareas, y los que están en cero quedan juntos.
+- Borde: sin ejecuciones no se muestra un porcentaje de éxito, y un solo fallo nunca se redondea a 100 %.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/ScheduledTaskMonitorTest.php app/Modules/Admin/Tests/Filament`
+
+### TASK-030: Listado: tabla sin iconos y con el motivo del estado
+
+Pedido por el usuario el 2026-12-18. La columna de la tarea queda sin icono y sin el nombre interno, que sigue en la ayuda al pasar el cursor, en la búsqueda y en el detalle. El estado lleva su icono y, debajo, el motivo: a qué hora debía ejecutarse o el inicio del error.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-029
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/Tables/ScheduledTasksTable.php`
+- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/ScheduledTasksPageTest.php`
+- `lang/en/admin/scheduled-tasks.php`
+- `lang/es/admin/scheduled-tasks.php`
+- `docs/architecture/modules/admin.md`
+
+**Acceptance Criteria:**
+
+- Una tarea atrasada muestra la hora en que debía ejecutarse y una fallida el inicio de su error.
+- Borde: buscar por el nombre interno sigue encontrando la tarea, y una tarea sin problemas no muestra ningún motivo.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks`
+
+### TASK-031: Listado: agenda sin iconos de tarea ni textos repetidos
+
+Pedido por el usuario el 2026-12-18. La agenda «Hoy» quita el icono de cada tarea y deja junto a cada marca solo la hora; el resultado está en la leyenda y en el texto para lectores de pantalla.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-015
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/Widgets/ScheduledTasksAgenda.php`
+- `app/Modules/Admin/UI/Views/filament/scheduled-tasks/scheduled-tasks-agenda.blade.php`
+- `app/Modules/Admin/UI/Views/filament/scheduled-tasks/partials/agenda-mark.blade.php`
+- `app/Modules/Admin/UI/Views/filament/scheduled-tasks/partials/agenda-task.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Widgets/ScheduledTasksAgendaTest.php`
+- `docs/architecture/modules/admin.md`
+
+**Acceptance Criteria:**
+
+- Cada marca muestra su icono y su hora, sin repetir el resultado a la vista.
+- Borde: un lector de pantalla sigue oyendo la hora y el resultado de cada marca.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks`
+
 ## Failure Modes
 
 - Una ejecución sana aparece como «no corrió»: la tolerancia, la fecha de registro y los 30 días de historial se prueban en TASK-011.
@@ -679,21 +761,22 @@ Pedido por el usuario el 2026-12-18 y hecho antes de TASK-003. `monitoring.php` 
 - Listado: TASK-013 a TASK-017.
 - Detalle: TASK-018 a TASK-025.
 - Diseño en navegador: TASK-026.
+- Cambios pedidos al revisar el listado: TASK-029 a TASK-031.
 
 ## Execution Summary
 
-- Tareas: 28
+- Tareas: 31
 - Ruta crítica: TASK-001 → TASK-002 → TASK-028 → TASK-009 → TASK-014 → TASK-016 → TASK-017 → TASK-026 → TASK-027
-- Orden sugerido: TASK-001, TASK-002, TASK-028, TASK-003, TASK-004, TASK-009, TASK-013, TASK-014, TASK-011, TASK-012, TASK-015, TASK-016, TASK-017, TASK-005, TASK-018, TASK-019, TASK-006, TASK-007, TASK-020, TASK-021, TASK-022, TASK-023, TASK-024, TASK-025, TASK-008, TASK-010, TASK-026, TASK-027
+- Orden sugerido: TASK-001, TASK-002, TASK-028, TASK-003, TASK-004, TASK-009, TASK-013, TASK-014, TASK-011, TASK-012, TASK-015, TASK-016, TASK-017, TASK-005, TASK-018, TASK-019, TASK-006, TASK-007, TASK-020, TASK-021, TASK-022, TASK-023, TASK-024, TASK-025, TASK-008, TASK-010, TASK-026, TASK-027, TASK-029, TASK-030, TASK-031
 - Capa 1: TASK-001, TASK-003, TASK-004, TASK-011, TASK-013
 - Capa 2: TASK-002, TASK-012, TASK-021, TASK-025
 - Capa 3: TASK-028
 - Capa 4: TASK-005, TASK-006, TASK-007, TASK-008, TASK-009, TASK-010, TASK-015, TASK-018, TASK-022
-- Capa 5: TASK-014, TASK-019, TASK-023
+- Capa 5: TASK-014, TASK-019, TASK-023, TASK-031
 - Capa 6: TASK-016, TASK-020
 - Capa 7: TASK-017, TASK-024
-- Capa 8: TASK-026
-- Capa 9: TASK-027
+- Capa 8: TASK-026, TASK-029
+- Capa 9: TASK-027, TASK-030
 
 ## Task Dependencies
 
@@ -792,6 +875,16 @@ Pedido por el usuario el 2026-12-18 y hecho antes de TASK-003. `monitoring.php` 
   ],
   "TASK-028": [
     "TASK-002"
+  ],
+  "TASK-029": [
+    "TASK-014",
+    "TASK-017"
+  ],
+  "TASK-030": [
+    "TASK-029"
+  ],
+  "TASK-031": [
+    "TASK-015"
   ]
 }
 ```

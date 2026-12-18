@@ -9,6 +9,7 @@ use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksAgenda;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksOverview;
 use App\Modules\Admin\Services\MonitoringNavigationCounts;
+use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use BackedEnum;
@@ -19,6 +20,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Filament\Widgets\Widget;
+use Livewire\Attributes\Url;
 use Override;
 
 /**
@@ -28,6 +30,19 @@ use Override;
 class ScheduledTasks extends Page implements HasTable
 {
     use InteractsWithTable;
+
+    /**
+     * The anchor of the table, so a link from the summary lands on it.
+     */
+    public const string TABLE_ANCHOR = 'scheduled-tasks-table';
+
+    /**
+     * The table's filters, kept in the address like in a resource's list, so a link can open the page filtered.
+     *
+     * @var array<string, mixed>|null
+     */
+    #[Url(as: 'filters')]
+    public ?array $tableFilters = null;
 
     #[Override]
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClock;
@@ -104,6 +119,16 @@ class ScheduledTasks extends Page implements HasTable
     public function getHeaderWidgetsColumns(): int|array
     {
         return 1;
+    }
+
+    /**
+     * The address of the page with its table showing only the tasks in the given status.
+     *
+     * @param  value-of<ScheduledTaskMonitor::STATUSES>  $status
+     */
+    public static function filteredTableUrl(string $status): string
+    {
+        return self::getUrl(['filters' => ['status' => ['value' => $status]]]).'#'.self::TABLE_ANCHOR;
     }
 
     public function table(Table $table): Table

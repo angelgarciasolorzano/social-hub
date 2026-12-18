@@ -100,7 +100,7 @@ it('shows the summary, the agenda of today and the table, in that order', functi
 
     $this->get(ScheduledTasks::getUrl(isAbsolute: false))
         ->assertOk()
-        ->assertSeeInOrder(['1 monitored task', 'Late', 'Next: Activity log cleanup', 'No runs in the last 24 hours'])
+        ->assertSeeInOrder(['1 monitored task', 'Late', 'Next run', 'No runs in 7 days'])
         ->assertSeeInOrder(['Overview', 'What ran, what did not run and what comes next, in the application time.', 'Last run']);
 });
 
@@ -166,6 +166,22 @@ it('shows a late task in amber and filters the tasks by status', function (): vo
     expect(FilamentTableRecords::shownKeys($testable, MonitoredScheduledTask::class))
         ->toBe([FilamentTableRecords::recordKey($monitoredScheduledTask)])
         ->not->toContain(FilamentTableRecords::recordKey($finishedTask));
+});
+
+it('opens with the table filtered by the status in the link of the summary', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00'));
+    AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $now = CarbonImmutable::now();
+    $monitoredScheduledTask = monitoredScheduledTask('activity-log:purge', registeredAt: $now->subWeek());
+    monitoredScheduledTask('model:prune', $now->setTime(3, 0), $now->setTime(3, 0, 5));
+    parse_str((string) parse_url(ScheduledTasks::filteredTableUrl(ScheduledTaskMonitor::STATUS_LATE), PHP_URL_QUERY), $query);
+
+    $testable = Livewire::withQueryParams($query)->test(ScheduledTasks::class);
+
+    expect(FilamentTableRecords::shownKeys($testable, MonitoredScheduledTask::class))->toBe([FilamentTableRecords::recordKey($monitoredScheduledTask)]);
 });
 
 it('shows the duration of the last finished run and never for a task without runs', function (): void {

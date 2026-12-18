@@ -8,6 +8,8 @@ use App\Modules\Admin\Data\ScheduledTasksSummaryData;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Concerns\DrawsTrendLines;
 use App\Modules\Admin\Filament\Concerns\FormatsLocalizedNumbers;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\User\Models\User;
@@ -16,16 +18,20 @@ use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
+use Illuminate\Support\Str;
 use Override;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 
 /**
- * The summary above the scheduled tasks table: how many tasks are in each status, with the problems first, and a
- * line with the next task due, the runs of the last day and the failures of the last week. It lives with its page,
- * outside `Filament/Widgets/`, so the dashboard does not discover it.
+ * The summary above the scheduled tasks table: what needs attention first, how many tasks are in each status, and
+ * the next run, the runs and the failures. It lives with its page, outside `Filament/Widgets/`, so the dashboard does
+ * not discover it. It refreshes every minute, because it says how long until the next run.
+ *
+ * @phpstan-import-type TaskMoment from ScheduledTasksSummaryData
  *
  * @phpstan-type StatusCount array{key: string, label: string, count: int, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}
- * @phpstan-type Fact array{key: string, text: string, icon: Heroicon, tone: 'danger'|'gray', trendPoints: string|null}
+ * @phpstan-type Problem array{key: string, title: string, detail: string|null, icon: Heroicon, tone: 'danger'|'warning', link: array{label: string, url: string}}
+ * @phpstan-type Fact array{key: string, label: string, value: string, tone: 'danger'|'gray', task: array{label: string, url: string}|null, note: string|null, trendPoints: string|null}
  */
 class ScheduledTasksOverview extends Widget
 {
@@ -68,10 +74,10 @@ class ScheduledTasksOverview extends Widget
     }
 
     /**
-     * The number of monitored tasks, how many are in each status and the facts under them. Without monitored tasks
-     * there are no facts.
+     * The number of monitored tasks, the problems, how many tasks are in each status and the facts under them.
+     * Without monitored tasks there are no facts.
      *
-     * @return array{description: string, statuses: list<StatusCount>, facts: list<Fact>}
+     * @return array{description: string, problems: list<Problem>, statuses: list<StatusCount>, facts: list<Fact>}
      */
     public function getSummary(): array
     {
@@ -79,12 +85,50 @@ class ScheduledTasksOverview extends Widget
 
         return [
             'description' => $this->countText('monitored', $scheduledTasksSummaryData->monitoredCount),
+            'problems' => array_values(array_filter([
+                $this->problem($scheduledTasksSummaryData, ScheduledTaskMonitor::STATUS_FAILED, 'danger'),
+                $this->problem($scheduledTasksSummaryData, ScheduledTaskMonitor::STATUS_LATE, 'warning'),
+            ])),
             'statuses' => $this->statuses($scheduledTasksSummaryData),
-            'facts' => $scheduledTasksSummaryData->monitoredCount === 0 ? [] : array_values(array_filter([
-                $this->nextTaskFact($scheduledTasksSummaryData),
+            'facts' => $scheduledTasksSummaryData->monitoredCount === 0 ? [] : [
+                $this->nextRunFact($scheduledTasksSummaryData),
                 $this->runsFact($scheduledTasksSummaryData),
                 $this->failuresFact($scheduledTasksSummaryData),
-            ])),
+            ],
+        ];
+    }
+
+    /**
+     * How many tasks are in the given problem status, the one that has been in it the longest and a link to the table
+     * with only those tasks, or null when there is none.
+     *
+     * @param  ScheduledTaskMonitor::STATUS_FAILED|ScheduledTaskMonitor::STATUS_LATE  $status
+     * @param  'danger'|'warning'  $tone
+     * @return Problem|null
+     */
+    private function problem(ScheduledTasksSummaryData $scheduledTasksSummaryData, string $status, string $tone): ?array
+    {
+        $count = $scheduledTasksSummaryData->statusCounts[$status] ?? 0;
+
+        if ($count === 0) {
+            return null;
+        }
+
+        $longestProblem = $scheduledTasksSummaryData->longestProblems[$status] ?? null;
+
+        return [
+            'key' => $status,
+            'title' => $this->countText("problems.{$status}.title", $count),
+            'detail' => $longestProblem === null ? null : $this->countText("problems.{$status}.longest", $count, [
+                'task' => $this->taskLabel($longestProblem),
+                'date' => $this->date($longestProblem),
+            ]),
+            'icon' => self::STATUS_STYLES[$status]['icon'],
+            'tone' => $tone,
+            'link' => [
+                'label' => $this->countText("problems.{$status}.link", $count),
+                'url' => ScheduledTasks::filteredTableUrl($status),
+            ],
         ];
     }
 
@@ -110,59 +154,111 @@ class ScheduledTasksOverview extends Widget
     }
 
     /**
-     * The name of the next task due, how long until it runs and the exact time, or null when no task is due.
+     * How long until the next run, of which task and when.
      *
-     * @return Fact|null
+     * @return Fact
      */
-    private function nextTaskFact(ScheduledTasksSummaryData $scheduledTasksSummaryData): ?array
+    private function nextRunFact(ScheduledTasksSummaryData $scheduledTasksSummaryData): array
     {
-        if ($scheduledTasksSummaryData->nextTaskName === null || $scheduledTasksSummaryData->nextRunAt === null) {
-            return null;
-        }
-
-        $nextRunAt = CarbonImmutable::parse($scheduledTasksSummaryData->nextRunAt);
+        $nextRun = $scheduledTasksSummaryData->nextRun;
 
         return [
-            'key' => 'next_task',
-            'text' => TranslatedText::of('admin/scheduled-tasks.overview.next_task', [
-                'task' => ScheduledTasksTable::taskLabel(new MonitoredScheduledTask(['name' => $scheduledTasksSummaryData->nextTaskName])),
-                'time' => $nextRunAt->diffForHumans(),
-                'date' => $nextRunAt->translatedFormat(TranslatedText::of('admin/scheduled-tasks.date_format')),
-            ]),
-            'icon' => Heroicon::OutlinedCalendar,
+            'key' => 'next_run',
+            'label' => TranslatedText::of('admin/scheduled-tasks.overview.next_run'),
+            'value' => $nextRun === null
+                ? TranslatedText::of('admin/scheduled-tasks.never_scheduled')
+                : Str::ucfirst(CarbonImmutable::parse($nextRun['at'])->diffForHumans()),
             'tone' => 'gray',
+            'task' => $this->taskLink($nextRun),
+            'note' => $nextRun === null ? null : $this->date($nextRun),
             'trendPoints' => null,
         ];
     }
 
     /**
+     * The runs of the last day, with the share of the last week's runs that ended well.
+     *
      * @return Fact
      */
     private function runsFact(ScheduledTasksSummaryData $scheduledTasksSummaryData): array
     {
+        $runsInLastWeek = $scheduledTasksSummaryData->runsInLastWeek;
+
         return [
             'key' => 'runs',
-            'text' => $this->countText('runs_in_last_day', $scheduledTasksSummaryData->runsInLastDay),
-            'icon' => Heroicon::OutlinedPlayCircle,
+            'label' => TranslatedText::of('admin/scheduled-tasks.overview.runs_in_last_day'),
+            'value' => self::formattedNumber($scheduledTasksSummaryData->runsInLastDay),
             'tone' => 'gray',
+            'task' => null,
+            'note' => $runsInLastWeek === 0
+                ? TranslatedText::of('admin/scheduled-tasks.overview.no_runs_in_last_week')
+                : TranslatedText::of('admin/scheduled-tasks.overview.success_rate', [
+                    'percentage' => self::formattedPercentage($this->successRate($runsInLastWeek, $scheduledTasksSummaryData->failuresInLastWeek)),
+                ]),
             'trendPoints' => $this->trendPointsOrNull($scheduledTasksSummaryData->runsTrend),
         ];
     }
 
     /**
+     * The failures of the last week, with the task of the latest one.
+     *
      * @return Fact
      */
     private function failuresFact(ScheduledTasksSummaryData $scheduledTasksSummaryData): array
     {
+        $lastFailure = $scheduledTasksSummaryData->lastFailure;
+
         return [
             'key' => 'failures',
-            'text' => $this->countText('failures_in_last_week', $scheduledTasksSummaryData->failuresInLastWeek, [
-                'tasks' => $this->countText('failed_tasks', $scheduledTasksSummaryData->failedTaskCount),
-            ]),
-            'icon' => Heroicon::OutlinedExclamationTriangle,
+            'label' => TranslatedText::of('admin/scheduled-tasks.overview.failures_in_last_week'),
+            'value' => self::formattedNumber($scheduledTasksSummaryData->failuresInLastWeek),
             'tone' => $scheduledTasksSummaryData->failuresInLastWeek > 0 ? 'danger' : 'gray',
+            'task' => $this->taskLink($lastFailure),
+            'note' => $lastFailure === null
+                ? TranslatedText::of('admin/scheduled-tasks.overview.no_failures')
+                : TranslatedText::of('admin/scheduled-tasks.overview.last_failure', [
+                    'time' => CarbonImmutable::parse($lastFailure['at'])->diffForHumans(),
+                ]),
             'trendPoints' => $this->trendPointsOrNull($scheduledTasksSummaryData->failuresTrend),
         ];
+    }
+
+    /**
+     * The percentage of runs that ended well, rounded down to one decimal, so a single failure never shows as 100 %.
+     */
+    private function successRate(int $runCount, int $failureCount): float
+    {
+        return floor(($runCount - $failureCount) / $runCount * 1_000) / 10;
+    }
+
+    /**
+     * @param  TaskMoment  $taskMoment
+     */
+    private function taskLabel(array $taskMoment): string
+    {
+        return ScheduledTasksTable::taskLabel(new MonitoredScheduledTask(['name' => $taskMoment['taskName']]));
+    }
+
+    /**
+     * The name of the task with a link to its detail page.
+     *
+     * @param  TaskMoment|null  $taskMoment
+     * @return array{label: string, url: string}|null
+     */
+    private function taskLink(?array $taskMoment): ?array
+    {
+        return $taskMoment === null ? null : [
+            'label' => $this->taskLabel($taskMoment),
+            'url' => ViewScheduledTask::getUrl(['task' => $taskMoment['taskId']]),
+        ];
+    }
+
+    /**
+     * @param  TaskMoment  $taskMoment
+     */
+    private function date(array $taskMoment): string
+    {
+        return CarbonImmutable::parse($taskMoment['at'])->translatedFormat(TranslatedText::of('admin/scheduled-tasks.date_format'));
     }
 
     /**

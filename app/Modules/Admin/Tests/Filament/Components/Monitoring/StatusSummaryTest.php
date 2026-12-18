@@ -26,11 +26,16 @@ it('shows the icon, the number and the name of every status, in the given order'
         ->and(substr_count($html, '<svg'))->toBe(3);
 });
 
-it('highlights a problem only when it has elements', function (): void {
-    expect(statusSummaryHtml(failed: 2, late: 0, finished: 10))
-        ->toContain('bg-danger-50')
-        ->not->toContain('bg-warning-50');
-});
+it('gives each status with elements its share of the bar and names the others together', function (PreferredLocale $preferredLocale): void {
+    App::setLocale($preferredLocale->value);
+
+    $html = statusSummaryHtml(failed: 0, late: 7, finished: 0);
+
+    expect($html)
+        ->toContain('flex: 7 1 0%', 'data-status="late"')
+        ->not->toContain('flex: 0', 'data-status="failed"')
+        ->and(strip_tags($html))->toContain(str_replace(':statuses', 'Fallida, Terminada', translatedTextIn($preferredLocale, 'admin/monitoring.components.status_summary.without_elements')));
+})->with(PreferredLocale::cases());
 
 it('shows a message instead of a row of zeros when there is nothing to count', function (PreferredLocale $preferredLocale): void {
     App::setLocale($preferredLocale->value);

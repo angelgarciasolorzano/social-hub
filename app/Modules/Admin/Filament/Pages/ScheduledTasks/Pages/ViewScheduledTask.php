@@ -36,11 +36,9 @@ use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\WidgetConfiguration;
-use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Locked;
 use Override;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
-use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
 use Throwable;
 
 /**
@@ -249,7 +247,7 @@ class ViewScheduledTask extends Page
         return match ($scheduledTaskMonitor->status($monitoredScheduledTask)) {
             ScheduledTaskMonitor::STATUS_FAILED => [
                 'title' => TranslatedText::of('admin/scheduled-tasks.detail.problem.failed'),
-                'since' => $this->dateWithAge($this->failingSince($monitoredScheduledTask)),
+                'since' => $this->dateWithAge($scheduledTaskMonitor->failingSince([$monitoredScheduledTask])[$monitoredScheduledTask->id] ?? null),
                 'detail' => ScheduledTasksTable::lastFailureMessage($monitoredScheduledTask)
                     ?? TranslatedText::of('admin/scheduled-tasks.detail.problem.no_message'),
                 'link' => $link,
@@ -335,27 +333,6 @@ class ViewScheduledTask extends Page
     public function getFooterWidgetsColumns(): int|array
     {
         return ['md' => 2];
-    }
-
-    /**
-     * When the task started failing: its first failed run after the last one that finished, or its last failure when
-     * the history does not reach that far.
-     */
-    private function failingSince(MonitoredScheduledTask $monitoredScheduledTask): ?CarbonImmutable
-    {
-        $lastFinishedId = MonitoredScheduledTaskLogItem::query()
-            ->where('monitored_scheduled_task_id', $monitoredScheduledTask->id)
-            ->where('type', MonitoredScheduledTaskLogItem::TYPE_FINISHED)
-            ->max('id');
-
-        $firstFailure = MonitoredScheduledTaskLogItem::query()
-            ->where('monitored_scheduled_task_id', $monitoredScheduledTask->id)
-            ->where('type', MonitoredScheduledTaskLogItem::TYPE_FAILED)
-            ->when($lastFinishedId !== null, static fn (Builder $query): Builder => $query->where('id', '>', $lastFinishedId))
-            ->oldest('id')
-            ->first();
-
-        return ($firstFailure->created_at ?? $monitoredScheduledTask->last_failed_at)?->toImmutable();
     }
 
     private function dateWithAge(?CarbonImmutable $date): ?string

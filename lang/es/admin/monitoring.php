@@ -38,6 +38,7 @@ return [
         ],
         'status_summary' => [
             'empty' => 'Todavía no hay nada que resumir.',
+            'without_elements' => 'En cero: :statuses',
         ],
         'gauge' => [
             'current' => 'Valor actual',
