@@ -173,11 +173,11 @@ it('silences the notices with a reason, still showing the status, and turns them
     $testable->__call('assertNotified', ['The notices of Redis are silenced.']);
 
     $testable
-        ->assertSee(['Silenced until Dec 15, 2026 12:00 UTC', "Silenced by {$user->name}", 'Redis <b>upgrade</b>', 'Could not connect to Redis.'])
+        ->assertSee(['Notices silenced until Dec 15, 2026 12:00 UTC', "Silenced by {$user->name}", 'Redis <b>upgrade</b>', 'Could not connect to Redis.'])
         ->__call('assertActionHidden', ['silenceNotices']);
 
     $testable->__call('callAction', ['unsilenceNotices']);
-    $testable->assertDontSee('Silenced until')->__call('assertActionHidden', ['unsilenceNotices']);
+    $testable->assertDontSee('Notices silenced until')->__call('assertActionHidden', ['unsilenceNotices']);
 
     expect(resolve(MonitoringTargetSettings::class)->isSilenced(MonitoringTargetType::HealthCheck, 'Redis'))->toBeFalse();
 });
@@ -222,12 +222,22 @@ it('shows a reader the silence, the severity and the active incident, without ac
     MonitoringFactories::incident()->resolved()->createOne();
 
     $testable = Livewire::test(ViewHealthCheck::class, ['check' => 'Redis'])
-        ->assertSeeText(['Warning', 'Silenced until', 'Silenced by a deleted account', 'Planned maintenance', 'There is an active incident.'])
+        ->assertSeeText(['Warning', 'Notices silenced until', 'Silenced by a deleted account', 'Planned maintenance', 'There is an active incident.'])
         ->assertSeeHtml(MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident]));
 
     foreach (['silenceNotices', 'unsilenceNotices', 'changeSeverity'] as $action) {
         $testable->__call('assertActionHidden', [$action]);
     }
+});
+
+it('shows only the severity line without a silence or an active incident', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    MonitoringFactories::incident()->resolved()->createOne();
+
+    Livewire::test(ViewHealthCheck::class, ['check' => 'Redis'])
+        ->assertSeeText(['Severity:', 'Critical', 'Default'])
+        ->assertDontSeeText('Notices silenced until')
+        ->assertDontSeeText('active incident');
 });
 
 it('has no notices settings on the scheduled tasks check, since each task has its own', function (): void {

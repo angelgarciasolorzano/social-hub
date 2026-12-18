@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Jobs\GenerateMonitoringReport;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Models\MonitoringReport;
@@ -226,15 +227,30 @@ it('silences one task and changes its severity, still showing it is late, withou
     $testable->__call('callAction', ['changeSeverity', ['severity' => 'warning']]);
 
     $testable
-        ->assertSeeText(['Late', 'Silenced until Dec 11, 2026 12:00 UTC', 'Storage migration', 'Warning'])
+        ->assertSeeText(['Late', 'Notices silenced until Dec 11, 2026 12:00 UTC', 'Storage migration', 'Warning'])
         ->assertDontSeeText('Critical');
 
     Livewire::test(ViewScheduledTask::class, ['task' => (string) $otherTask->id])
-        ->assertDontSeeText('Silenced until')
+        ->assertDontSeeText('Notices silenced until')
         ->__call('assertActionVisible', ['silenceNotices']);
 
     expect(resolve(MonitoringTargetSettings::class)->isSilenced(MonitoringTargetType::ScheduledTask, 'database-backup'))->toBeTrue()
         ->and(resolve(MonitoringTargetSettings::class)->isSilenced(MonitoringTargetType::ScheduledTask, 'backup:monitor'))->toBeFalse();
+});
+
+it('shows the active incident and the silence of the task together', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    MonitoringFactories::target()
+        ->forTarget(MonitoringTargetType::ScheduledTask, 'activity-log:purge')
+        ->silenced()
+        ->createOne(['silenced_by_user_id' => null]);
+    $monitoringIncident = MonitoringFactories::incident()
+        ->forTarget(MonitoringTargetType::ScheduledTask, 'activity-log:purge')
+        ->createOne();
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask()->id])
+        ->assertSeeText(['There is an active incident.', 'Notices silenced until', 'Reason: Planned maintenance', 'Silenced by a deleted account'])
+        ->assertSeeHtml(MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident]));
 });
 
 it('shows a reader the silence of the task without actions', function (): void {
@@ -242,7 +258,7 @@ it('shows a reader the silence of the task without actions', function (): void {
     MonitoringFactories::target()->forTarget(MonitoringTargetType::ScheduledTask, 'activity-log:purge')->silenced()->createOne();
 
     $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask()->id])
-        ->assertSeeText(['Silenced until', 'Planned maintenance']);
+        ->assertSeeText(['Notices silenced until', 'Planned maintenance']);
 
     foreach (['silenceNotices', 'unsilenceNotices', 'changeSeverity'] as $action) {
         $testable->__call('assertActionHidden', [$action]);

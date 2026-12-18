@@ -1,70 +1,73 @@
 <?php declare(strict_types=1); ?>
 
 {{--
-    The severity, the silence and the active incidents of one health check or scheduled task, in its detail page.
-    `$settings` comes ready from ManagesMonitoringTarget::monitoringTargetSettings().
+    The severity of one health check or scheduled task, in one line of its detail page, and only when they exist, the
+    active incidents and the silence of its notices, highlighted. `$settings` comes ready from
+    ManagesMonitoringTarget::monitoringTargetSettings().
 --}}
 
-<x-filament::section icon="heroicon-o-bell" icon-color="gray" compact>
-    <x-slot name="heading">{{ __('admin/incidents.target.heading') }}</x-slot>
+<div class="flex flex-col gap-3">
+    <p class="flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+        <span>{{ __('admin/incidents.target.severity') }}:</span>
 
-    <div class="flex flex-col gap-4">
-        <dl class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-                <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                    {{ __('admin/incidents.target.severity') }}
-                </dt>
-                <dd class="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-950 dark:text-white">
-                    <x-filament::badge :color="$settings['severityColor']">{{ $settings['severity'] }}</x-filament::badge>
-                    @if ($settings['usesDefaultSeverity'])
-                        <span class="text-xs text-gray-500 dark:text-gray-400">
-                            {{ __('admin/incidents.target.default_severity') }}
-                        </span>
-                    @endif
-                </dd>
-            </div>
+        <x-filament::badge :color="$settings['severityColor']">{{ $settings['severity'] }}</x-filament::badge>
 
-            <div>
-                <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                    {{ __('admin/incidents.target.status') }}
-                </dt>
-                <dd class="mt-1 text-sm text-gray-950 dark:text-white">
-                    @if ($settings['silencedUntil'] === null)
-                        {{ __('admin/incidents.target.active') }}
-                    @else
-                        {{ __('admin/incidents.target.silenced_until', ['date' => $settings['silencedUntil']]) }}
-                        <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $settings['silencedBy'] }}</span>
-                    @endif
-                </dd>
-            </div>
+        @if ($settings['usesDefaultSeverity'])
+            <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('admin/incidents.target.default_severity') }}</span>
+        @endif
+    </p>
 
-            @if ($settings['silenceReason'] !== null)
-                <div class="min-w-0">
-                    <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                        {{ __('admin/incidents.target.reason') }}
-                    </dt>
-                    <dd class="mt-1 text-sm break-words text-gray-950 dark:text-white">
-                        {{ $settings['silenceReason'] }}
-                    </dd>
-                </div>
-            @endif
-        </dl>
+    @if ($settings['activeIncidents'] !== [])
+        <div class="bg-danger-50 ring-danger-600/20 dark:bg-danger-400/10 dark:ring-danger-400/30 flex items-start gap-3 rounded-xl p-4 text-sm ring-1">
+            <x-filament::icon
+                icon="heroicon-o-exclamation-triangle"
+                class="text-danger-600 dark:text-danger-400 size-5 shrink-0"
+                aria-hidden="true"
+            />
 
-        @if ($settings['activeIncidents'] !== [])
-            <div>
-                <p class="text-sm text-gray-950 dark:text-white">
+            <div class="min-w-0">
+                <p class="font-semibold text-gray-950 dark:text-white">
                     {{ trans_choice('admin/incidents.target.active_incidents', count($settings['activeIncidents'])) }}
                 </p>
+
                 <ul class="mt-1 flex flex-wrap gap-x-6 gap-y-2">
                     @foreach ($settings['activeIncidents'] as $incident)
                         <li>
-                            <x-filament::link :href="$incident['url']" icon="heroicon-o-exclamation-triangle">
+                            <x-filament::link
+                                :href="$incident['url']"
+                                icon="heroicon-m-arrow-right"
+                                icon-position="after"
+                            >
                                 {{ __('admin/incidents.target.open_incident', ['incident' => $incident['label']]) }}
                             </x-filament::link>
                         </li>
                     @endforeach
                 </ul>
             </div>
-        @endif
-    </div>
-</x-filament::section>
+        </div>
+    @endif
+
+    @if ($settings['silencedUntil'] !== null)
+        <div class="bg-warning-50 ring-warning-600/20 dark:bg-warning-400/10 dark:ring-warning-400/30 flex items-start gap-3 rounded-xl p-4 text-sm ring-1">
+            <x-filament::icon
+                icon="heroicon-o-bell-slash"
+                class="text-warning-600 dark:text-warning-400 size-5 shrink-0"
+                aria-hidden="true"
+            />
+
+            <div class="min-w-0 text-gray-600 dark:text-gray-300">
+                <p class="font-semibold text-gray-950 dark:text-white">
+                    {{ __('admin/incidents.target.silenced_until', ['date' => $settings['silencedUntil']]) }}
+                </p>
+
+                @if ($settings['silenceReason'] !== null)
+                    <p class="wrap-anywhere">
+                        {{ __('admin/incidents.target.reason') }}: {{ $settings['silenceReason'] }}
+                    </p>
+                @endif
+
+                <p>{{ $settings['silencedBy'] }}</p>
+            </div>
+        </div>
+    @endif
+</div>
