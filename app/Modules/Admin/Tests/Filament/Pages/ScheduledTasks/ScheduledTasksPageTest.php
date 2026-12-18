@@ -10,6 +10,7 @@ use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
+use App\Modules\User\Enums\PreferredLocale;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\Notification;
@@ -104,6 +105,18 @@ it('shows the summary, the agenda of today and the table, in that order', functi
         ->assertSeeInOrder(['1 monitored task', 'Late', 'Next run', 'No runs in 7 days'])
         ->assertSeeInOrder(['Overview', 'What ran, what did not run and what comes next, in the application time.', 'Last run']);
 });
+
+it('describes the page under its title and the table in its own header', function (PreferredLocale $preferredLocale): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    app()->setLocale($preferredLocale->value);
+
+    Livewire::test(ScheduledTasks::class)->assertSeeTextInOrder([
+        translatedTextIn($preferredLocale, 'admin/scheduled-tasks.title'),
+        translatedTextIn($preferredLocale, 'admin/scheduled-tasks.description'),
+        translatedTextIn($preferredLocale, 'admin/scheduled-tasks.table.heading'),
+        translatedTextIn($preferredLocale, 'admin/scheduled-tasks.table.description'),
+    ]);
+})->with(PreferredLocale::cases());
 
 it('shows the empty overview and the empty table when no task is monitored', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)

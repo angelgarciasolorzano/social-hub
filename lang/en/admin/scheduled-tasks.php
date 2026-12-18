@@ -8,9 +8,14 @@ declare(strict_types=1);
  */
 return [
     'title' => 'Scheduled tasks',
+    'description' => 'See which automatic tasks ran, which ones failed and when the next one is due.',
     'navigation_label' => 'Scheduled tasks',
     'date_format' => 'M j, Y H:i',
     'never' => 'Never',
+    'table' => [
+        'heading' => 'All tasks',
+        'description' => 'The status, the last run and the next one of each task. The ones that need attention come first.',
+    ],
     'columns' => [
         'name' => 'Task',
         'type' => 'Type',

@@ -8,9 +8,14 @@ declare(strict_types=1);
  */
 return [
     'title' => 'Tareas programadas',
+    'description' => 'Consulta qué tareas automáticas se ejecutaron, cuáles fallaron y cuándo toca la próxima.',
     'navigation_label' => 'Tareas programadas',
     'date_format' => 'j M Y, H:i',
     'never' => 'Nunca',
+    'table' => [
+        'heading' => 'Todas las tareas',
+        'description' => 'El estado, la última ejecución y la próxima de cada tarea. Las que necesitan atención aparecen primero.',
+    ],
     'columns' => [
         'name' => 'Tarea',
         'type' => 'Tipo',

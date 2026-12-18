@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables;
 
 use App\Modules\Admin\Filament\Concerns\FormatsLocalizedNumbers;
+use App\Modules\Admin\Filament\Concerns\HasDashboardHeadingIcon;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Actions\RunScheduledTaskNowAction;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksOverview;
@@ -45,6 +46,7 @@ use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
 class ScheduledTasksTable
 {
     use FormatsLocalizedNumbers;
+    use HasDashboardHeadingIcon;
 
     private const int FAILURE_MESSAGE_LIMIT = 300;
 
@@ -108,6 +110,8 @@ class ScheduledTasksTable
 
         return $table
             ->query(MonitoredScheduledTask::query())
+            ->heading(self::dashboardHeading(TranslatedText::of('admin/scheduled-tasks.table.heading'), Heroicon::OutlinedQueueList))
+            ->description(TranslatedText::of('admin/scheduled-tasks.table.description'))
             ->defaultSort(static fn (Builder $query): Builder => self::problemsFirst($query, $scheduledTaskMonitor))
             ->recordUrl(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => ViewScheduledTask::getUrl(['task' => $monitoredScheduledTask->id]))
             ->columns([

@@ -20,6 +20,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Filament\Widgets\Widget;
+use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Url;
 use Override;
 
@@ -54,6 +55,15 @@ class ScheduledTasks extends Page implements HasTable
     public function getTitle(): string
     {
         return TranslatedText::of('admin/scheduled-tasks.title');
+    }
+
+    /**
+     * What the page is for, in a smaller letter than Filament's subheading.
+     */
+    #[Override]
+    public function getSubheading(): HtmlString
+    {
+        return new HtmlString('<span class="block text-sm">'.e(TranslatedText::of('admin/scheduled-tasks.description')).'</span>');
     }
 
     #[Override]
