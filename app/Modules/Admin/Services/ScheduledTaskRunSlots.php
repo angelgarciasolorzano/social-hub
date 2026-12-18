@@ -46,6 +46,19 @@ final readonly class ScheduledTaskRunSlots
             ->orderBy('id')
             ->get();
 
+        return $this->compare($monitoredScheduledTask, $dueTimes, $logItems);
+    }
+
+    /**
+     * The given due times of the task, oldest first and none of them in the future, with their status in its
+     * history since the first one.
+     *
+     * @param  list<CarbonImmutable>  $dueTimes
+     * @param  Collection<int, MonitoredScheduledTaskLogItem>  $logItems  Ordered by id.
+     * @return list<ScheduledTaskRunSlotData>
+     */
+    public function compare(MonitoredScheduledTask $monitoredScheduledTask, array $dueTimes, Collection $logItems): array
+    {
         $runs = $this->runs($logItems);
         $slots = [];
 
@@ -118,9 +131,9 @@ final readonly class ScheduledTaskRunSlots
     }
 
     /**
-     * The status of a due time without a run, with the rule of `ScheduledTaskMonitor::isLate()`.
+     * The status of a due time that is not in the future and has no run, with the rule of `ScheduledTaskMonitor::isLate()`.
      */
-    private function statusWithoutRun(MonitoredScheduledTask $monitoredScheduledTask, CarbonImmutable $dueAt): ScheduledTaskRunSlotStatus
+    public function statusWithoutRun(MonitoredScheduledTask $monitoredScheduledTask, CarbonImmutable $dueAt): ScheduledTaskRunSlotStatus
     {
         $registeredAt = $monitoredScheduledTask->created_at;
         $historyStartsAt = CarbonImmutable::now()->subDays(Config::integer('schedule-monitor.delete_log_items_older_than_days'));
