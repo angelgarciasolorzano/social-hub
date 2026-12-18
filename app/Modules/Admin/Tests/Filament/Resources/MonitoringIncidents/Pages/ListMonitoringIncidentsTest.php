@@ -6,12 +6,15 @@ use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ListMonitoringIncidents;
+use App\Modules\Admin\Jobs\GenerateMonitoringReport;
 use App\Modules\Admin\Models\MonitoringIncident;
+use App\Modules\Admin\Models\MonitoringReport;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -137,4 +140,38 @@ it('forbids the list and hides it from the navigation without the monitoring vie
 
     $this->get(MonitoringIncidentResource::getUrl(isAbsolute: false))->assertForbidden();
     $this->get('/admin')->assertOk()->assertDontSeeHtml('/admin/monitoring-incidents');
+});
+
+it('exports the incidents report of the chosen period', function (): void {
+    actingAsIncidentReader($this);
+    Queue::fake();
+
+    $testable = Livewire::test(ListMonitoringIncidents::class);
+    $testable->__call('mountAction', ['requestReport']);
+    $testable
+        ->set('mountedActions.0.data.period_days', 90)
+        ->call('callMountedAction')
+        ->assertSet('mountedActions', []);
+
+    expect(MonitoringReport::query()->sole()->toArray())->toMatchArray([
+        'type' => 'incidents',
+        'target_key' => null,
+        'period_days' => 90,
+    ]);
+    Queue::assertPushed(GenerateMonitoringReport::class, 1);
+});
+
+it('rejects a report period that was tampered with', function (): void {
+    actingAsIncidentReader($this);
+    Queue::fake();
+
+    $testable = Livewire::test(ListMonitoringIncidents::class);
+    $testable->__call('mountAction', ['requestReport']);
+    $testable
+        ->set('mountedActions.0.data.period_days', 8)
+        ->call('callMountedAction')
+        ->assertHasErrors('mountedActions.0.data.period_days');
+
+    expect(MonitoringReport::query()->count())->toBe(0);
+    Queue::assertNothingPushed();
 });

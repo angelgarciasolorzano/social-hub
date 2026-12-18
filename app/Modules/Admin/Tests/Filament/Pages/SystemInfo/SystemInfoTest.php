@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Pages\SystemInfo\SystemInfo;
+use App\Modules\Admin\Jobs\GenerateMonitoringReport;
+use App\Modules\Admin\Models\MonitoringReport;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\User\Enums\PreferredLocale;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -58,4 +61,38 @@ it('forbids the system page and hides it from the navigation without the monitor
 
     $this->get(SystemInfo::getUrl(isAbsolute: false))->assertForbidden();
     $this->get('/admin')->assertOk()->assertDontSeeHtml('/admin/system-info');
+});
+
+it('exports the system report of the chosen period', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    Queue::fake();
+
+    $testable = Livewire::test(SystemInfo::class);
+    $testable->__call('mountAction', ['requestReport']);
+    $testable
+        ->set('mountedActions.0.data.period_days', 90)
+        ->call('callMountedAction')
+        ->assertSet('mountedActions', []);
+
+    expect(MonitoringReport::query()->sole()->toArray())->toMatchArray([
+        'type' => 'system',
+        'target_key' => null,
+        'period_days' => 90,
+    ]);
+    Queue::assertPushed(GenerateMonitoringReport::class, 1);
+});
+
+it('rejects a report period that was tampered with', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    Queue::fake();
+
+    $testable = Livewire::test(SystemInfo::class);
+    $testable->__call('mountAction', ['requestReport']);
+    $testable
+        ->set('mountedActions.0.data.period_days', 8)
+        ->call('callMountedAction')
+        ->assertHasErrors('mountedActions.0.data.period_days');
+
+    expect(MonitoringReport::query()->count())->toBe(0);
+    Queue::assertNothingPushed();
 });

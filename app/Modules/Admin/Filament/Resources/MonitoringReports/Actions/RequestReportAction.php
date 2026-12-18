@@ -19,6 +19,7 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Gate;
 use Spatie\Health\Checks\Check;
 use Spatie\Health\Facades\Health;
 
@@ -82,13 +83,14 @@ class RequestReportAction
     }
 
     /**
-     * What both variants share.
+     * What both variants share. The permission is checked in a closure because Filament would put the model of the
+     * page first, and ask its policy instead of the one of the reports.
      */
     private static function action(): Action
     {
         return Action::make('requestReport')
             ->icon(Heroicon::OutlinedDocumentArrowDown)
-            ->authorize('create', MonitoringReport::class)
+            ->authorize(static fn (): bool => Gate::allows('create', MonitoringReport::class))
             ->modalIcon(Heroicon::OutlinedDocumentArrowDown)
             ->modalHeading(TranslatedText::of('admin/monitoring.reports.request.heading'))
             ->modalDescription(TranslatedText::of('admin/monitoring.reports.request.description'))

@@ -6,10 +6,13 @@ namespace App\Modules\Admin\Filament\Pages\SystemInfo;
 
 use App\Modules\Admin\Data\SystemInformationData;
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Enums\MonitoringReportType;
+use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\RequestReportAction;
 use App\Modules\Admin\Services\SystemInformation;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -70,5 +73,16 @@ class SystemInfo extends Page
     public function groups(): array
     {
         return resolve(SystemInformation::class)->groups();
+    }
+
+    /**
+     * @return list<Action>
+     */
+    #[Override]
+    protected function getHeaderActions(): array
+    {
+        return [
+            RequestReportAction::make(MonitoringReportType::System),
+        ];
     }
 }
