@@ -95,7 +95,7 @@ class ScheduledTasksTable
 
         return $table
             ->query(MonitoredScheduledTask::query())
-            ->defaultSort('name')
+            ->defaultSort(static fn (Builder $query): Builder => self::problemsFirst($query, $scheduledTaskMonitor))
             ->recordUrl(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => ViewScheduledTask::getUrl(['task' => $monitoredScheduledTask->id]))
             ->columns([
                 TextColumn::make('name')
@@ -108,6 +108,7 @@ class ScheduledTasksTable
                         ? null
                         : Str::limit($monitoredScheduledTask->name, 60))
                     ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => $monitoredScheduledTask->name)
+                    ->wrap()
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('status')
@@ -119,34 +120,35 @@ class ScheduledTasksTable
                     ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask, string $state): ?string => $state === ScheduledTaskMonitor::STATUS_FAILED
                         ? self::lastFailureMessage($monitoredScheduledTask)
                         : null),
-                TextColumn::make('cron_expression')
-                    ->label(TranslatedText::of('admin/scheduled-tasks.columns.cron_expression'))
-                    ->formatStateUsing(static fn (string $state): string => self::schedule($state))
-                    ->tooltip(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => $monitoredScheduledTask->cron_expression),
+                TextColumn::make('last_started_at')
+                    ->label(TranslatedText::of('admin/scheduled-tasks.columns.last_run'))
+                    ->since()
+                    ->dateTimeTooltip($dateFormat)
+                    ->description(static function (MonitoredScheduledTask $monitoredScheduledTask, HasTable $livewire) use ($scheduledTaskMonitor, &$runtimesOfShownTasks): ?string {
+                        if (! self::finishedItsLastRun($monitoredScheduledTask)) {
+                            return null;
+                        }
+
+                        $runtimesOfShownTasks ??= $scheduledTaskMonitor->lastRuntimesInSeconds(self::shownTasks($livewire));
+                        $runtime = $runtimesOfShownTasks[$monitoredScheduledTask->id] ?? null;
+
+                        return $runtime === null ? null : self::duration($runtime);
+                    })
+                    ->placeholder($never)
+                    ->sortable()
+                    ->visibleFrom('md'),
                 TextColumn::make('next_run_at')
                     ->label(TranslatedText::of('admin/scheduled-tasks.columns.next_run_at'))
                     ->state(static fn (MonitoredScheduledTask $monitoredScheduledTask): ?string => $scheduledTaskMonitor->nextRunAt($monitoredScheduledTask)?->toIso8601String())
                     ->since()
                     ->dateTimeTooltip($dateFormat)
-                    ->placeholder(TranslatedText::of('admin/scheduled-tasks.never_scheduled')),
-                TextColumn::make('last_started_at')
-                    ->label(TranslatedText::of('admin/scheduled-tasks.columns.last_started_at'))
-                    ->dateTime($dateFormat)
-                    ->placeholder($never)
-                    ->sortable(),
-                TextColumn::make('duration')
-                    ->label(TranslatedText::of('admin/scheduled-tasks.columns.duration'))
-                    ->state(static function (MonitoredScheduledTask $monitoredScheduledTask, HasTable $livewire) use ($scheduledTaskMonitor, &$runtimesOfShownTasks): ?float {
-                        $runtimesOfShownTasks ??= $scheduledTaskMonitor->lastRuntimesInSeconds(self::shownTasks($livewire));
-
-                        return $runtimesOfShownTasks[$monitoredScheduledTask->id] ?? null;
-                    })
-                    ->formatStateUsing(static fn (float $state): string => self::duration($state))
-                    ->placeholder($never),
+                    ->description(static fn (MonitoredScheduledTask $monitoredScheduledTask): string => self::schedule($monitoredScheduledTask->cron_expression))
+                    ->placeholder(TranslatedText::of('admin/scheduled-tasks.never_scheduled'))
+                    ->visibleFrom('md'),
                 TextColumn::make('type')
                     ->label(TranslatedText::of('admin/scheduled-tasks.columns.type'))
                     ->formatStateUsing(static fn (string $state): string => self::translationOrFallback("admin/scheduled-tasks.types.{$state}", $state))
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('last_finished_at')
                     ->label(TranslatedText::of('admin/scheduled-tasks.columns.last_finished_at'))
                     ->dateTime($dateFormat)
@@ -175,8 +177,12 @@ class ScheduledTasksTable
                         : $query),
             ])
             ->recordActions([
-                self::historyAction($scheduledTaskMonitor),
-                RunScheduledTaskNowAction::make(),
+                self::historyAction($scheduledTaskMonitor)
+                    ->iconButton()
+                    ->tooltip(TranslatedText::of('admin/scheduled-tasks.history.action')),
+                RunScheduledTaskNowAction::make()
+                    ->iconButton()
+                    ->tooltip(TranslatedText::of('admin/scheduled-tasks.run_now.action')),
             ])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25)
@@ -392,6 +398,40 @@ class ScheduledTasksTable
         return \is_string($failureMessage) && $failureMessage !== ''
             ? Str::limit($failureMessage, self::FAILURE_MESSAGE_LIMIT)
             : null;
+    }
+
+    /**
+     * Whether the task's last run ended well, so the last recorded duration is the one of that run. The duration of
+     * an older run must not appear next to a run that failed or is still going.
+     */
+    private static function finishedItsLastRun(MonitoredScheduledTask $monitoredScheduledTask): bool
+    {
+        $lastStartedAt = $monitoredScheduledTask->last_started_at;
+        $lastFinishedAt = $monitoredScheduledTask->last_finished_at;
+
+        return $lastStartedAt !== null
+            && $lastFinishedAt !== null
+            && $lastFinishedAt->greaterThanOrEqualTo($lastStartedAt)
+            && ! ($monitoredScheduledTask->last_failed_at?->greaterThanOrEqualTo($lastStartedAt) ?? false);
+    }
+
+    /**
+     * Order the failed tasks first, then the late ones and then the rest, by name within each group.
+     *
+     * @param  Builder<MonitoredScheduledTask>  $query
+     * @return Builder<MonitoredScheduledTask>
+     */
+    private static function problemsFirst(Builder $query, ScheduledTaskMonitor $scheduledTaskMonitor): Builder
+    {
+        foreach ([ScheduledTaskMonitor::STATUS_FAILED, ScheduledTaskMonitor::STATUS_LATE] as $status) {
+            $taskIds = self::taskIdsWithStatus($scheduledTaskMonitor, $status);
+
+            if ($taskIds !== []) {
+                $query->orderByRaw('id in ('.implode(', ', array_fill(0, \count($taskIds), '?')).') desc', $taskIds);
+            }
+        }
+
+        return $query->orderBy('name');
     }
 
     /**
