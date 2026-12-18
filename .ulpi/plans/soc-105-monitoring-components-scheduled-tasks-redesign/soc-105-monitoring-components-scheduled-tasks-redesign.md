@@ -20,7 +20,7 @@ Un solo PR. Una tarea a la vez; al terminar cada una se resumen los cambios y la
 ## Prerequisites
 
 - SOC-96 y sus subtareas (SOC-97 a SOC-101) están en `main`.
-- Crear la rama `soc-105-improvement-design-the-monitoring-mockups-build-the-shared` desde `main` con GitButler antes de TASK-001.
+- Rama `soc-105-improvement-design-the-monitoring-mockups-build-the`, creada desde `main` con GitButler.
 - Chromium de Playwright instalado para TASK-026.
 - Tareas registradas con `schedule-monitor:sync` para revisar las páginas en local.
 
@@ -56,7 +56,7 @@ Un solo PR. Una tarea a la vez; al terminar cada una se resumen los cambios y la
 
 ### TASK-001: Usar «comprobación» en todos los textos del monitoreo en español
 
-Cambiar «check» y «chequeo» por «comprobación» en los valores de los dos archivos, con su género («esta comprobación», «las comprobaciones»). No cambian las claves, los nombres guardados de las comprobaciones ni el inglés. Incluye los textos de Salud, Incidentes, Reportes y Escritorio, para no tener dos términos mientras se hacen SOC-106 y SOC-107.
+Cambiar «check» y «chequeo» por «comprobación» en los valores de los tres archivos de idioma, con su género («esta comprobación», «las comprobaciones»). No cambian las claves, los nombres guardados de las comprobaciones ni el inglés. Incluye los textos de Salud, Incidentes, Reportes y Escritorio, para no tener dos términos mientras se hacen SOC-106 y SOC-107. Excepción al límite de 3 archivos: se sumaron los permisos (`roles.php`) y cuatro pruebas que copian esos textos; cambiarlos por separado dejaría pruebas rotas.
 
 **Type:** chore · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 
@@ -66,13 +66,18 @@ Cambiar «check» y «chequeo» por «comprobación» en los valores de los dos 
 
 - `lang/es/admin/monitoring.php`
 - `lang/es/admin/dashboard.php`
+- `lang/es/admin/roles.php`
+- `app/Modules/Admin/Tests/Filament/Widgets/NeedsAttentionWidgetTest.php`
+- `app/Modules/Admin/Tests/Filament/Widgets/SystemHealthWidgetTest.php`
+- `app/Modules/Admin/Tests/Jobs/GenerateMonitoringReportTest.php`
+- `app/Modules/Admin/Tests/Filament/Pages/MonitoringNavigationBadgesTest.php`
 
 **Acceptance Criteria:**
 
-- Ningún valor visible de los dos archivos dice «check» ni «chequeo».
+- Ningún valor visible de los tres archivos dice «check» ni «chequeo».
 - Borde: los plurales y los marcadores como `:check` y `:count` siguen funcionando, y pasan las pruebas de paridad.
 
-**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations app/Modules/Admin/Tests/Filament/Widgets/SystemHealthWidgetTest.php app/Modules/Admin/Tests/Filament/Widgets/NeedsAttentionWidgetTest.php`
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations app/Modules/Admin/Tests/Filament/Widgets/SystemHealthWidgetTest.php app/Modules/Admin/Tests/Filament/Widgets/NeedsAttentionWidgetTest.php app/Modules/Admin/Tests/Jobs/GenerateMonitoringReportTest.php app/Modules/Admin/Tests/Filament/Pages/MonitoringNavigationBadgesTest.php`
 
 ### TASK-002: Textos nuevos de los componentes y de Tareas programadas
 

@@ -77,7 +77,7 @@ it('shows the number of failing checks in red with its tooltip', function (Prefe
         ->and($navigationItem->getBadgeTooltip())->toBe($tooltip);
 })->with([
     'English' => [PreferredLocale::ENGLISH, '1 check fails'],
-    'Spanish' => [PreferredLocale::SPANISH, '1 check falla'],
+    'Spanish' => [PreferredLocale::SPANISH, '1 comprobación falla'],
 ]);
 
 it('shows the number of late or failed scheduled tasks in red with its tooltip', function (PreferredLocale $preferredLocale, string $tooltip): void {

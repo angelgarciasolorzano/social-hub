@@ -48,7 +48,7 @@ it('generates the report and tells who asked for it, in their language and with 
 
     expect($monitoringReport->refresh()->status)->toBe(MonitoringReportStatus::Ready)
         ->and(reportNotice($user))->toMatchArray([
-            'title' => 'Tu reporte está listo', 'body' => 'Check de salud: Redis, PDF', 'status' => 'success',
+            'title' => 'Tu reporte está listo', 'body' => 'Comprobación de salud: Redis, PDF', 'status' => 'success',
         ])
         ->and(data_get(reportNotice($user), 'actions.0.url'))->toEndWith('/admin/monitoring-reports')
         ->and(app()->getLocale())->toBe('en');

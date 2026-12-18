@@ -79,7 +79,7 @@ return [
         'detail' => [
             'title' => ':check',
             'breadcrumb' => 'Detalle',
-            'empty' => 'Este check todavía no tiene resultados guardados. Aparecen después de la próxima corrida de los checks, en menos de un minuto.',
+            'empty' => 'Esta comprobación todavía no tiene resultados guardados. Aparecen después de la próxima ejecución de las comprobaciones, en menos de un minuto.',
             'header' => [
                 'what_it_does' => 'Qué hace',
                 'status' => 'Estado',
@@ -104,7 +104,7 @@ return [
                 'database_table_size' => 'Mide el tamaño de las tablas que más crecen y falla cuando una pasa su límite.',
                 'optimized_app' => 'Comprueba que la configuración, las rutas y los eventos están en caché, como necesita producción.',
                 'scheduled_tasks' => 'Comprueba que ninguna tarea programada esté atrasada ni haya fallado en su última corrida.',
-                'generic' => 'Un check de salud de la aplicación.',
+                'generic' => 'Una comprobación de salud de la aplicación.',
             ],
             'measurements' => [
                 'heading' => 'Medidas',
@@ -166,8 +166,8 @@ return [
                 'scheduled_tasks' => 'Abrir tareas programadas',
             ],
             'actions' => [
-                'run_checks' => 'Correr los checks',
-                'checks_ran' => 'Se corrieron los checks de salud.',
+                'run_checks' => 'Ejecutar comprobaciones',
+                'checks_ran' => 'Se ejecutaron las comprobaciones de salud.',
             ],
         ],
     ],
@@ -193,7 +193,7 @@ return [
             'backup_monitor' => 'Revisión de los respaldos',
             'database_backup' => 'Respaldo de la base de datos',
             'failed_jobs_prune' => 'Limpieza de trabajos fallidos',
-            'health_summarize_daily' => 'Resumen diario de los checks de salud',
+            'health_summarize_daily' => 'Resumen diario de las comprobaciones de salud',
             'horizon_snapshot' => 'Métricas de Horizon',
             'monitoring_detect_anomalies' => 'Búsqueda de anomalías',
             'monitoring_history_prune' => 'Limpieza del historial de monitoreo',
@@ -313,10 +313,10 @@ return [
                 'backup_monitor' => 'Revisa que el último respaldo exista, sea reciente y no pese demasiado, y envía un aviso cuando algo anda mal.',
                 'database_backup' => 'Hace una copia de la base de datos y la guarda en los discos de respaldo.',
                 'failed_jobs_prune' => 'Borra los trabajos fallidos de la cola de hace más de 30 días, para que la tabla de fallidos no crezca sin límite.',
-                'health_summarize_daily' => 'Resume los resultados de ayer de los checks de salud, para que las tendencias de cada check pasen de los 7 días de historial.',
+                'health_summarize_daily' => 'Resume los resultados de ayer de las comprobaciones de salud, para que las tendencias de cada comprobación pasen de los 7 días de historial.',
                 'horizon_snapshot' => 'Guarda una foto de las métricas de la cola, para que Horizon pueda dibujar sus gráficas.',
                 'monitoring_detect_anomalies' => 'Busca cada hora tareas programadas mucho más lentas de lo normal y tablas que crecen mucho más rápido que la semana anterior, y abre un incidente por cada una.',
-                'monitoring_history_prune' => 'Borra lo viejo del monitoreo: resultados y resúmenes de los checks de salud, ejecuciones de las tareas programadas, incidentes recuperados y reportes con sus archivos.',
+                'monitoring_history_prune' => 'Borra lo viejo del monitoreo: resultados y resúmenes de las comprobaciones de salud, ejecuciones de las tareas programadas, incidentes recuperados y reportes con sus archivos.',
                 'monitoring_send_weekly_digest' => 'Envía cada lunes por correo y Slack el resumen de la semana anterior: disponibilidad, incidentes, tareas con fallos, crecimiento de la base de datos y respaldos.',
                 'trusted_devices_purge' => 'Borra los dispositivos de confianza vencidos del inicio de sesión en dos pasos.',
                 'generic' => 'Una tarea del programador de la aplicación.',
@@ -402,7 +402,7 @@ return [
                 'no_backup' => 'Todavía no hay respaldos.',
                 'open_backups' => 'Abrir respaldos',
                 'health' => 'Salud',
-                'health_flagged' => 'El check de salud de tareas programadas está marcando esta tarea.',
+                'health_flagged' => 'La comprobación de salud de tareas programadas está marcando esta tarea.',
                 'open_health' => 'Abrir salud',
             ],
         ],
@@ -558,7 +558,7 @@ return [
         'model_label' => 'incidente',
         'plural_model_label' => 'incidentes',
         'date_format' => 'j M Y, H:i',
-        'description' => 'Los problemas que detectan los checks de salud y las tareas programadas, desde que empiezan hasta que se recuperan.',
+        'description' => 'Los problemas que detectan las comprobaciones de salud y las tareas programadas, desde que empiezan hasta que se recuperan.',
         'not_allowed' => 'No tienes permiso para gestionar los incidentes ni sus avisos.',
         'statuses' => [
             'open' => 'Abierto',
@@ -574,7 +574,7 @@ return [
             'anomaly' => 'Anomalía',
         ],
         'target_types' => [
-            'health_check' => 'Check de salud',
+            'health_check' => 'Comprobación de salud',
             'scheduled_task' => 'Tarea programada',
         ],
         'target_with_subject' => ':target · :subject',
@@ -604,7 +604,7 @@ return [
         'nobody' => 'Nadie todavía',
         'silenced_until' => 'Silenciado hasta el :date',
         'empty_heading' => 'No hay incidentes',
-        'empty_description' => 'Los problemas de los checks de salud y de las tareas programadas aparecerán aquí.',
+        'empty_description' => 'Los problemas de las comprobaciones de salud y de las tareas programadas aparecerán aquí.',
         'acknowledge' => [
             'action' => 'Lo estoy revisando',
             'confirmation_heading' => '¿Revisar el incidente de :target?',
@@ -642,7 +642,7 @@ return [
             'not_yet' => 'Todavía no',
             'automatically' => 'Se resolvió solo',
             'still_failing' => 'Se resolvió a mano, pero el problema sigue.',
-            'open_health_check' => 'Abrir el check',
+            'open_health_check' => 'Abrir la comprobación',
             'open_scheduled_task' => 'Abrir la tarea programada',
         ],
         'timeline' => [
@@ -655,7 +655,7 @@ return [
                 'resolved' => ':name lo resolvió',
                 'resolved_by_deleted_user' => 'Una cuenta eliminada lo resolvió',
                 'recovered' => 'El problema desapareció',
-                'target_removed' => 'Se cerró porque el check o la tarea ya no existe',
+                'target_removed' => 'Se cerró porque la comprobación o la tarea ya no existe',
             ],
         ],
         'anomalies' => [
@@ -791,7 +791,7 @@ return [
     ],
 
     'navigation_badges' => [
-        'health' => '{1} :count check falla|[2,*] :count checks fallan',
+        'health' => '{1} :count comprobación falla|[2,*] :count comprobaciones fallan',
         'scheduled_tasks' => '{1} :count tarea atrasada o fallida|[2,*] :count tareas atrasadas o fallidas',
         'queue' => '{1} :count trabajo falló en las últimas 24 horas|[2,*] :count trabajos fallaron en las últimas 24 horas',
         'incidents' => '{1} :count incidente sin resolver|[2,*] :count incidentes sin resolver',
@@ -804,9 +804,9 @@ return [
         'date_format' => 'j M Y',
         'availability' => [
             'heading' => 'Disponibilidad',
-            'all_healthy' => 'Todos los checks estuvieron bien toda la semana.',
+            'all_healthy' => 'Todas las comprobaciones estuvieron bien toda la semana.',
             'check' => ':check: :percentage %',
-            'no_data' => 'No hay resultados de los checks de salud de la semana.',
+            'no_data' => 'No hay resultados de las comprobaciones de salud de la semana.',
         ],
         'incidents' => [
             'heading' => 'Incidentes',
@@ -844,7 +844,7 @@ return [
         'types' => [
             'system' => 'Estado del sistema',
             'scheduled_task' => 'Tarea programada',
-            'health_check' => 'Check de salud',
+            'health_check' => 'Comprobación de salud',
             'incidents' => 'Incidentes',
         ],
         'formats' => [
@@ -877,7 +877,7 @@ return [
             'heading' => 'Exportar un reporte',
             'description' => 'Se genera en segundo plano. Una notificación te avisa cuando esté listo.',
             'type' => 'Reporte',
-            'health_check' => 'Check de salud',
+            'health_check' => 'Comprobación de salud',
             'scheduled_task' => 'Tarea programada',
             'period' => 'Período',
             'confirm' => 'Exportar',
@@ -898,7 +898,7 @@ return [
         ],
         'rejections' => [
             'not_allowed' => 'No tienes permiso para hacer esto con los reportes.',
-            'unknown_target' => 'Ese check o esa tarea programada no existe.',
+            'unknown_target' => 'Esa comprobación o esa tarea programada no existe.',
             'invalid_period' => 'Ese período no está disponible para este reporte.',
             'too_many_pending' => '{1} Ya tienes :count reporte generándose. Espera a que termine.|[2,*] Ya tienes :count reportes generándose. Espera a que termine alguno.',
         ],
@@ -942,7 +942,7 @@ return [
             'fields' => [
                 'name' => 'Nombre',
                 'value' => 'Valor',
-                'check' => 'Check',
+                'check' => 'Comprobación',
                 'task' => 'Tarea',
                 'target' => 'Afectado',
                 'description' => 'Qué hace',

@@ -151,7 +151,7 @@ it('shows the widget in Spanish', function (): void {
 
     Livewire::test(SystemHealthWidget::class)
         ->assertSeeText('Salud del sistema')
-        ->assertSeeText('Algunos chequeos tienen advertencias')
+        ->assertSeeText('Algunas comprobaciones tienen advertencias')
         ->assertSeeText('Con advertencia')
         ->assertSeeText('Abrir tareas programadas')
         ->assertDontSeeText('System health');
