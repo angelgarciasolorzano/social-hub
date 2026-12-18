@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables;
 
+use App\Modules\Admin\Filament\Concerns\FormatsLocalizedNumbers;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Actions\RunScheduledTaskNowAction;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
@@ -41,6 +42,8 @@ use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
  */
 class ScheduledTasksTable
 {
+    use FormatsLocalizedNumbers;
+
     private const int FAILURE_MESSAGE_LIMIT = 300;
 
     /**
@@ -323,7 +326,7 @@ class ScheduledTasksTable
                     'at' => $createdAt?->translatedFormat($dateFormat) ?? '',
                     'ago' => $createdAt?->diffForHumans() ?? '',
                     'duration' => is_numeric($runtime) && $result !== MonitoredScheduledTaskLogItem::TYPE_STARTING ? self::duration((float) $runtime) : null,
-                    'memory' => is_numeric($memory) && (float) $memory > 0 ? Number::fileSize((float) $memory, maxPrecision: 1) : null,
+                    'memory' => is_numeric($memory) && (float) $memory > 0 ? self::formattedFileSize((float) $memory) : null,
                     'exitCode' => \is_int($exitCode) && $exitCode !== 0 ? $exitCode : null,
                     'error' => \is_string($error) && $error !== '' ? $error : null,
                     'manual' => ($meta[ScheduledTaskRunner::MANUAL_RUN_META_KEY] ?? false) === true,
