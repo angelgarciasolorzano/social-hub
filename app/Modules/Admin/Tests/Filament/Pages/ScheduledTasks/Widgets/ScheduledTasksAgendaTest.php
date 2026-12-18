@@ -76,6 +76,27 @@ it('places the marks and the current time over the 24 hours', function (): void 
         ->and(array_column($agenda['tasks'][0]['marks'], 'position'))->toBe([25.0, 75.0]);
 });
 
+it('shows the time of a mark only where it does not cover another one', function (string $cronExpression, array $expectedSides): void {
+    agendaTask('backup:monitor', $cronExpression);
+
+    expect(array_column((new ScheduledTasksAgenda)->getAgenda()['tasks'][0]['marks'], 'timeSide'))->toBe($expectedSides);
+})->with([
+    'marks far apart' => ['0 3,9 * * *', ['after', 'after']],
+    'the next one is too close' => ['0 3,4 * * *', [null, 'after']],
+    'at the end of the day' => ['0 3,23 * * *', ['after', 'before']],
+    'two at the end of the day' => ['0 20,23 * * *', ['after', null]],
+]);
+
+it('leaves the result of each run to the legend and the screen readers', function (): void {
+    agendaTask('backup:monitor', '0 3 * * *');
+
+    $html = Livewire::test(ScheduledTasksAgenda::class)->html();
+    $visibleHtml = (string) preg_replace('~<span class="sr-only">.*?</span>~s', '', $html);
+
+    expect(substr_count(strip_tags($visibleHtml), 'No se ejecutó'))->toBe(1)
+        ->and($html)->toContain('<span class="sr-only">Revisión de los respaldos, 03:00: No se ejecutó</span>');
+});
+
 it('gives each result a shape of its own and lists in the legend only the results in use', function (): void {
     agendaTask('backup:monitor', '0 3,9,18 * * *', [['starting', '03:00:01'], ['finished', '03:00:05']]);
 

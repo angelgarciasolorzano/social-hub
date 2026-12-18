@@ -30,8 +30,8 @@ use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
  *
  * @phpstan-type Tone 'success'|'danger'|'warning'|'gray'
  * @phpstan-type Result array{key: string, label: string, icon: Heroicon|null, tone: Tone}
- * @phpstan-type Task array{id: int, label: string, icon: Heroicon, url: string}
- * @phpstan-type TaskMark array{position: float, time: string, text: string, result: Result}
+ * @phpstan-type Task array{id: int, label: string, url: string}
+ * @phpstan-type TaskMark array{position: float, time: string, timeSide: 'after'|'before'|null, text: string, result: Result}
  * @phpstan-type HourMark array{column: int, text: string, result: Result}
  * @phpstan-type TaskRow array{task: Task, marks: list<TaskMark>}
  * @phpstan-type FrequentTaskRow array{task: Task, marks: list<HourMark>, summary: string}
@@ -44,6 +44,11 @@ class ScheduledTasksAgenda extends Widget
     private const string TIME_FORMAT = 'H:i';
 
     private const int AXIS_STEP_IN_HOURS = 3;
+
+    /**
+     * The room the time of a mark needs next to it, as a percentage of the day, so it never covers another mark.
+     */
+    private const int TIME_LABEL_WIDTH = 12;
 
     #[Override]
     protected static bool $isLazy = false;
@@ -120,22 +125,47 @@ class ScheduledTasksAgenda extends Widget
     private function taskRow(array $plannedTask, CarbonImmutable $startsAt): array
     {
         $task = $this->task($plannedTask);
+        $positions = array_map(fn (array $mark): float => $this->position(CarbonImmutable::parse($mark['at']), $startsAt), $plannedTask['marks']);
 
         return [
             'task' => $task,
-            'marks' => array_map(function (array $mark) use ($task, $startsAt): array {
+            'marks' => array_map(function (array $mark) use ($task, $startsAt, $positions): array {
                 $dueAt = CarbonImmutable::parse($mark['at']);
                 $time = $dueAt->format(self::TIME_FORMAT);
                 $result = $this->result($mark['status']);
+                $position = $this->position($dueAt, $startsAt);
 
                 return [
-                    'position' => $this->position($dueAt, $startsAt),
+                    'position' => $position,
                     'time' => $time,
+                    'timeSide' => $this->timeSide($position, $positions),
                     'text' => $this->markText($task['label'], $time, $result['label']),
                     'result' => $result,
                 ];
             }, $plannedTask['marks']),
         ];
+    }
+
+    /**
+     * Where the time of a mark goes: after it, before it at the end of the day, or nowhere when the next mark on that
+     * side is too close.
+     *
+     * @param  list<float>  $positions  The positions of every mark of the task.
+     * @return 'after'|'before'|null
+     */
+    private function timeSide(float $position, array $positions): ?string
+    {
+        $isAtTheEnd = $position + self::TIME_LABEL_WIDTH > 100;
+
+        foreach ($positions as $otherPosition) {
+            $distance = $isAtTheEnd ? $position - $otherPosition : $otherPosition - $position;
+
+            if ($distance > 0 && $distance < self::TIME_LABEL_WIDTH * ($isAtTheEnd ? 2 : 1)) {
+                return null;
+            }
+        }
+
+        return $isAtTheEnd ? 'before' : 'after';
     }
 
     /**
@@ -197,7 +227,6 @@ class ScheduledTasksAgenda extends Widget
         return [
             'id' => $plannedTask['id'],
             'label' => ScheduledTasksTable::taskLabel($monitoredScheduledTask),
-            'icon' => ScheduledTasksTable::taskIcon($monitoredScheduledTask),
             'url' => ViewScheduledTask::getUrl(['task' => $plannedTask['id']], panel: 'admin'),
         ];
     }

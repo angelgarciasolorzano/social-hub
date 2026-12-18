@@ -2,8 +2,8 @@
 
 {{--
     Today's agenda of the scheduled tasks. A wide container draws one row per task over the 24 hours, with a line at
-    the current time; a narrow one lists the same runs by time. Every mark has an icon of its own shape and its text,
-    so nothing depends on the color. The data comes ready from ScheduledTasksAgenda::getAgenda().
+    the current time; a narrow one lists the same runs by time. Every mark has an icon of its own shape, which the
+    legend explains, and its whole text for screen readers and on hover, so nothing depends on the color. The data comes ready from ScheduledTasksAgenda::getAgenda().
 --}}
 
 @use('App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTasksAgenda')
@@ -86,17 +86,16 @@
                                                 @include('admin::filament.scheduled-tasks.partials.agenda-mark', ['result' => $mark['result']])
                                                 <span class="sr-only">{{ $mark['text'] }}</span>
 
-                                                @if (count($row['marks']) === 1)
+                                                @if ($mark['timeSide'] !== null)
                                                     <span
                                                         @class([
-                                                            'absolute text-xs whitespace-nowrap text-gray-600 dark:text-gray-300',
-                                                            'start-full ms-1.5' => $mark['position'] <= 75,
-                                                            'end-full me-1.5' => $mark['position'] > 75,
+                                                            'absolute bg-white text-xs whitespace-nowrap text-gray-600 tabular-nums dark:bg-gray-900 dark:text-gray-300',
+                                                            'start-full ms-1.5' => $mark['timeSide'] === 'after',
+                                                            'end-full me-1.5' => $mark['timeSide'] === 'before',
                                                         ])
                                                         aria-hidden="true"
                                                     >
-                                                        <span class="tabular-nums">{{ $mark['time'] }}</span>
-                                                        {{ $mark['result']['label'] }}
+                                                        {{ $mark['time'] }}
                                                     </span>
                                                 @endif
                                             </li>
@@ -134,7 +133,7 @@
                                         {{ $entry['task']['label'] }}
                                     </a>
 
-                                    <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $entry['mark']['result']['label'] }}</span>
+                                    <span class="sr-only">{{ $entry['mark']['result']['label'] }}</span>
                                 </span>
                             </li>
                         @endforeach
@@ -165,7 +164,7 @@
                                 <div class="min-w-0 @3xl:py-2">
                                     @include('admin::filament.scheduled-tasks.partials.agenda-task', ['task' => $row['task']])
 
-                                    <p class="ps-7 text-xs text-gray-500 dark:text-gray-400">{{ $row['summary'] }}</p>
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ $row['summary'] }}</p>
                                 </div>
 
                                 <ul class="relative hidden h-full min-h-11 grid-cols-24 items-center @3xl:grid">
