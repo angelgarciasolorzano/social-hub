@@ -858,7 +858,6 @@ return [
         'period_days' => '{1} Último :count día|[2,*] Últimos :count días',
         'columns' => [
             'type' => 'Reporte',
-            'format' => 'Formato',
             'period' => 'Período',
             'status' => 'Estado',
             'size' => 'Tamaño',
@@ -870,7 +869,6 @@ return [
             'type' => 'Reporte',
             'status' => 'Estado',
         ],
-        'deleted_user' => 'Cuenta eliminada',
         'empty_heading' => 'No hay reportes',
         'empty_description' => 'Pide uno aquí o con «Exportar» en las páginas de monitoreo.',
         'request' => [

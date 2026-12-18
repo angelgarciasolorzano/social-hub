@@ -13,7 +13,6 @@ use App\Modules\User\Models\User;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Spatie\LaravelPdf\Facades\Pdf;
 
@@ -22,11 +21,6 @@ beforeEach(function (): void {
     config()->set('module.admin_monitoring.reports.disk', 'reports-test');
     Storage::fake('reports-test');
     Pdf::fake();
-
-    if (! Route::has('filament.admin.resources.monitoring-reports.index')) {
-        Route::get('/admin/monitoring-reports', static fn (): string => '')->name('filament.admin.resources.monitoring-reports.index');
-        Route::getRoutes()->refreshNameLookups();
-    }
 });
 
 function reportRequester(): User

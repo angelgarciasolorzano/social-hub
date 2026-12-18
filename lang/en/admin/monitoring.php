@@ -858,7 +858,6 @@ return [
         'period_days' => '{1} Last :count day|[2,*] Last :count days',
         'columns' => [
             'type' => 'Report',
-            'format' => 'Format',
             'period' => 'Period',
             'status' => 'Status',
             'size' => 'Size',
@@ -870,7 +869,6 @@ return [
             'type' => 'Report',
             'status' => 'Status',
         ],
-        'deleted_user' => 'Deleted account',
         'empty_heading' => 'No reports',
         'empty_description' => 'Request one here or with "Export" on the monitoring pages.',
         'request' => [
