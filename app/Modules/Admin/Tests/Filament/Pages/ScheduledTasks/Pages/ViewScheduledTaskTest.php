@@ -5,7 +5,9 @@ declare(strict_types=1);
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
+use App\Modules\Admin\Jobs\GenerateMonitoringReport;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
+use App\Modules\Admin\Models\MonitoringReport;
 use App\Modules\Admin\Services\DashboardBackupSummaryCache;
 use App\Modules\Admin\Services\MonitoringTargetSettings;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
@@ -14,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
@@ -243,5 +246,49 @@ it('shows a reader the silence of the task without actions', function (): void {
 
     foreach (['silenceNotices', 'unsilenceNotices', 'changeSeverity'] as $action) {
         $testable->__call('assertActionHidden', [$action]);
+    }
+});
+
+it('exports the report of its task by its stored name', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    Queue::fake();
+
+    $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask()->id]);
+    $testable->__call('mountAction', ['requestReport']);
+    $testable
+        ->set('mountedActions.0.data.period_days', 7)
+        ->call('callMountedAction')
+        ->assertSet('mountedActions', []);
+
+    expect(MonitoringReport::query()->sole()->toArray())->toMatchArray([
+        'type' => 'scheduled_task',
+        'target_key' => 'activity-log:purge',
+        'period_days' => 7,
+    ]);
+    Queue::assertPushed(GenerateMonitoringReport::class, 1);
+});
+
+it('does not export 90 days of a task, whose history only keeps 30', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    Queue::fake();
+
+    $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask()->id]);
+    $testable->__call('mountAction', ['requestReport']);
+    $testable
+        ->set('mountedActions.0.data.period_days', 90)
+        ->call('callMountedAction')
+        ->assertHasErrors('mountedActions.0.data.period_days');
+
+    expect(MonitoringReport::query()->count())->toBe(0);
+    Queue::assertNothingPushed();
+});
+
+it('keeps run now and the notices menu next to the export', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+
+    $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask(['name' => 'horizon:snapshot'])->id]);
+
+    foreach (['runNow', 'requestReport', 'silenceNotices', 'changeSeverity'] as $action) {
+        $testable->__call('assertActionVisible', [$action]);
     }
 });

@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages;
 
 use App\Modules\Admin\Checks\ScheduledTasksCheck;
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Enums\MonitoringReportType;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Concerns\ManagesMonitoringTarget;
 use App\Modules\Admin\Filament\Concerns\ReadsDashboardBackupSummary;
@@ -19,6 +20,7 @@ use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRunsCha
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRunsTable;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRuntimeChart;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskStatisticsOverview;
+use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\RequestReportAction;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
@@ -200,8 +202,8 @@ class ViewScheduledTask extends Page
     }
 
     /**
-     * 'Run now' for the task of the page, with the same rules as in the table, and the menu of its severity and
-     * notices.
+     * 'Run now' for the task of the page, with the same rules as in the table, 'Export' for its report, and the menu
+     * of its severity and notices.
      *
      * @return list<Action|ActionGroup>
      */
@@ -210,6 +212,7 @@ class ViewScheduledTask extends Page
     {
         return [
             RunScheduledTaskNowAction::make()->record(fn (): MonitoredScheduledTask => $this->task()),
+            RequestReportAction::make(MonitoringReportType::ScheduledTask, $this->monitoringTargetKey()),
             $this->monitoringTargetActions(),
         ];
     }

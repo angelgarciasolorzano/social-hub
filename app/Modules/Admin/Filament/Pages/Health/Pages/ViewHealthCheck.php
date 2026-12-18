@@ -7,6 +7,7 @@ namespace App\Modules\Admin\Filament\Pages\Health\Pages;
 use App\Modules\Admin\Checks\ScheduledTasksCheck;
 use App\Modules\Admin\Data\HealthCheckMeasurementData;
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Enums\MonitoringReportType;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Concerns\ManagesMonitoringTarget;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
@@ -15,6 +16,7 @@ use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckOverview;
 use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckStatusTimeline;
 use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckTrendChart;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
+use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\RequestReportAction;
 use App\Modules\Admin\Services\HealthCheckHistory;
 use App\Modules\Admin\Services\HealthCheckMeasurements;
 use App\Modules\User\Models\User;
@@ -260,7 +262,7 @@ class ViewHealthCheck extends Page
 
     /**
      * 'Run the checks', which runs every health check now, like the button of the Health page, for an administrator
-     * who may run them, and the menu of its severity and notices.
+     * who may run them, 'Export' for the report of this check, and the menu of its severity and notices.
      *
      * @return list<Action|ActionGroup>
      */
@@ -285,6 +287,7 @@ class ViewHealthCheck extends Page
                         ->success()
                         ->send();
                 }),
+            RequestReportAction::make(MonitoringReportType::HealthCheck, $this->checkName),
             $this->monitoringTargetActions(),
         ];
     }
