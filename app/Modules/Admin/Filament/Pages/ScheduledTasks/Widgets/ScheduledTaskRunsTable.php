@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets;
 
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Filament\Concerns\FormatsLocalizedNumbers;
 use App\Modules\Admin\Filament\Concerns\HasDashboardHeadingIcon;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
@@ -13,6 +14,7 @@ use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Support\Enums\TextSize;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
@@ -23,23 +25,25 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Number;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Override;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
 
 /**
- * The full run history of one scheduled task on its detail page, newest first and paginated: the result, the time,
- * the duration, memory, exit code and error the log recorded, and whether the scheduler or an administrator ran it.
+ * The full run history of one scheduled task on its detail page, newest first and paginated: the result with the
+ * error of a failed run under it, the time, the duration, memory and exit code the log recorded, and whether the
+ * scheduler or an administrator ran it.
  * A start is only listed while its run is still going, so an ended run shows once. 'View output' opens the output
  * the log kept, as escaped text. The task id is locked and the task is read again on every request.
  */
 class ScheduledTaskRunsTable extends TableWidget
 {
+    use FormatsLocalizedNumbers;
     use HasDashboardHeadingIcon;
 
-    private const int ERROR_LIMIT = 120;
+    private const int ERROR_LIMIT = 80;
 
     /**
      * The result types the filter offers, in the order it lists them.
@@ -108,7 +112,15 @@ class ScheduledTaskRunsTable extends TableWidget
                     ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.columns.result'))
                     ->badge()
                     ->formatStateUsing(static fn (string $state): string => TranslatedText::of("admin/scheduled-tasks.history.results.{$state}"))
-                    ->color(static fn (string $state): string => self::RESULT_COLORS[$state] ?? 'gray'),
+                    ->color(static fn (string $state): string => self::RESULT_COLORS[$state] ?? 'gray')
+                    ->description(static function (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): ?string {
+                        $failureMessage = self::failureMessage($monitoredScheduledTaskLogItem);
+
+                        return $failureMessage === null ? null : Str::limit($failureMessage, self::ERROR_LIMIT);
+                    })
+                    ->tooltip(static fn (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): ?string => self::failureMessage($monitoredScheduledTaskLogItem))
+                    ->wrap()
+                    ->width('40%'),
                 TextColumn::make('created_at')
                     ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.columns.date'))
                     ->dateTime($dateFormat)
@@ -128,7 +140,7 @@ class ScheduledTaskRunsTable extends TableWidget
                     ->state(static function (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): ?string {
                         $memory = $monitoredScheduledTaskLogItem->meta['memory'] ?? null;
 
-                        return is_numeric($memory) && (float) $memory > 0 ? Number::fileSize((float) $memory, maxPrecision: 1) : null;
+                        return is_numeric($memory) && (float) $memory > 0 ? self::formattedFileSize((float) $memory) : null;
                     })
                     ->placeholder('—'),
                 TextColumn::make('exit_code')
@@ -140,14 +152,6 @@ class ScheduledTaskRunsTable extends TableWidget
                     })
                     ->placeholder('—')
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('error')
-                    ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.columns.error'))
-                    ->state(static fn (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): ?string => self::failureMessage($monitoredScheduledTaskLogItem))
-                    ->limit(self::ERROR_LIMIT)
-                    ->tooltip(static fn (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): ?string => self::failureMessage($monitoredScheduledTaskLogItem))
-                    ->color('danger')
-                    ->placeholder('—')
-                    ->wrap(),
                 TextColumn::make('origin')
                     ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.columns.origin'))
                     ->state(static function (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem, HasTable $livewire) use (&$administratorNames): string {
@@ -166,7 +170,9 @@ class ScheduledTaskRunsTable extends TableWidget
                     ->icon(static fn (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): Heroicon => self::isManualRun($monitoredScheduledTaskLogItem)
                         ? Heroicon::OutlinedUser
                         : Heroicon::OutlinedClock)
-                    ->iconColor('gray'),
+                    ->iconColor('gray')
+                    ->color('gray')
+                    ->size(TextSize::ExtraSmall),
             ])
             ->filters([
                 SelectFilter::make('type')
@@ -187,6 +193,8 @@ class ScheduledTaskRunsTable extends TableWidget
                 Action::make('output')
                     ->label(TranslatedText::of('admin/scheduled-tasks.detail.output.action'))
                     ->icon(Heroicon::OutlinedCommandLine)
+                    ->iconButton()
+                    ->tooltip(TranslatedText::of('admin/scheduled-tasks.detail.output.action'))
                     ->color('gray')
                     ->visible(static fn (MonitoredScheduledTaskLogItem $record): bool => self::output($record) !== null)
                     ->slideOver()
@@ -198,7 +206,7 @@ class ScheduledTaskRunsTable extends TableWidget
                     ->modalContent(static fn (MonitoredScheduledTaskLogItem $record): View => view('admin::filament.scheduled-tasks.scheduled-task-run-output', [
                         'output' => self::output($record) ?? '',
                         'isTruncated' => ($record->meta[ScheduledTaskMonitor::OUTPUT_TRUNCATED_META_KEY] ?? false) === true,
-                        'outputLimit' => (string) Number::format(ScheduledTaskMonitor::OUTPUT_LIMIT, locale: app()->getLocale()),
+                        'outputLimit' => self::formattedNumber(ScheduledTaskMonitor::OUTPUT_LIMIT),
                     ]))
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel(TranslatedText::of('admin/scheduled-tasks.detail.output.close')),

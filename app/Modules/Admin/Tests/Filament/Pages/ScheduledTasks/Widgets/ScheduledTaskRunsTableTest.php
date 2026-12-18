@@ -7,8 +7,10 @@ use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRunsTab
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
+use App\Modules\User\Enums\PreferredLocale;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Support\Facades\App;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -88,6 +90,31 @@ it('lists only the runs of its task, newest first, without the starts of ended r
 
     expect(FilamentTableRecords::shownKeys($testable, MonitoredScheduledTaskLogItem::class))
         ->toBe(runsTableKeys([$runningRun, $skippedRun, $failedRun, $monitoredScheduledTaskLogItem]));
+});
+
+it('shows the error under the result only on the runs that have one, as escaped text', function (): void {
+    $monitoredScheduledTask = runsTableTask();
+    runsTableEntry($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 20);
+
+    expect(substr_count(runsTable($monitoredScheduledTask)->html(), 'fi-ta-text-description'))->toBe(1);
+
+    runsTableEntry($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, 10, [
+        'failure_message' => "<script>alert('x')</script>",
+    ]);
+
+    $testable = runsTable($monitoredScheduledTask)
+        ->assertSeeHtml('&lt;script&gt;alert(&#039;x&#039;)&lt;/script&gt;')
+        ->assertDontSeeHtml("<script>alert('x')</script>");
+
+    expect(substr_count($testable->html(), 'fi-ta-text-description'))->toBe(3);
+});
+
+it('writes the memory with the decimal comma in Spanish', function (): void {
+    App::setLocale(PreferredLocale::SPANISH->value);
+    $monitoredScheduledTask = runsTableTask();
+    runsTableEntry($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 20, ['memory' => 1_572_864]);
+
+    runsTable($monitoredScheduledTask)->assertSeeText('1,5 MB')->assertDontSeeText('1.5 MB');
 });
 
 it('narrows the runs by result and by origin', function (): void {

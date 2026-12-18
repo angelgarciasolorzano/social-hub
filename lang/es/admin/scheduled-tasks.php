@@ -228,7 +228,6 @@ return [
                 'duration' => 'Duración',
                 'memory' => 'Memoria',
                 'exit_code' => 'Código de salida',
-                'error' => 'Error',
                 'origin' => 'Origen',
             ],
             'filters' => [
