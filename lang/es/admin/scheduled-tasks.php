@@ -188,10 +188,12 @@ return [
             'runtime' => [
                 'title' => 'Duración promedio',
                 'caption' => 'El 5 % más lento: más de :p95',
+                'no_data' => 'Sin datos de duración',
             ],
             'memory' => [
                 'title' => 'Memoria promedio',
                 'caption' => 'Máxima: :max',
+                'no_data' => 'Sin datos de memoria',
             ],
             'runs' => [
                 'title' => 'Ejecuciones',

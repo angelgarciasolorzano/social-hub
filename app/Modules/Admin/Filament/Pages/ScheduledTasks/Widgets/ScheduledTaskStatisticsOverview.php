@@ -133,7 +133,7 @@ class ScheduledTaskStatisticsOverview extends Widget
     private function runtimeIndicator(ScheduledTaskPeriodStatisticsData $statistics, string $periodLabel): array
     {
         if ($statistics->averageRuntimeInSeconds === null || $statistics->p95RuntimeInSeconds === null) {
-            return $this->emptyIndicator('runtime', Heroicon::OutlinedClock, $periodLabel);
+            return $this->emptyIndicator('runtime', Heroicon::OutlinedClock, $periodLabel, hasRuns: $statistics->runs > 0);
         }
 
         return $this->indicator(
@@ -157,7 +157,7 @@ class ScheduledTaskStatisticsOverview extends Widget
     private function memoryIndicator(ScheduledTaskPeriodStatisticsData $statistics, string $periodLabel): array
     {
         if ($statistics->averageMemoryInBytes === null || $statistics->maxMemoryInBytes === null) {
-            return $this->emptyIndicator('memory', Heroicon::OutlinedCpuChip, $periodLabel);
+            return $this->emptyIndicator('memory', Heroicon::OutlinedCpuChip, $periodLabel, hasRuns: $statistics->runs > 0);
         }
 
         return $this->indicator(
@@ -236,11 +236,11 @@ class ScheduledTaskStatisticsOverview extends Widget
     }
 
     /**
-     * A card whose figure the period has no run to read from.
+     * A card without a figure: the period has no runs, or none of its runs recorded it.
      *
      * @return Indicator
      */
-    private function emptyIndicator(string $key, Heroicon $icon, string $periodLabel): array
+    private function emptyIndicator(string $key, Heroicon $icon, string $periodLabel, bool $hasRuns = false): array
     {
         return $this->indicator(
             key: $key,
@@ -248,7 +248,9 @@ class ScheduledTaskStatisticsOverview extends Widget
             value: TranslatedText::of('admin/scheduled-tasks.detail.statistics.empty'),
             caption: $periodLabel,
             footer: [
-                'text' => TranslatedText::of('admin/scheduled-tasks.detail.statistics.no_runs'),
+                'text' => TranslatedText::of($hasRuns
+                    ? "admin/scheduled-tasks.detail.statistics.{$key}.no_data"
+                    : 'admin/scheduled-tasks.detail.statistics.no_runs'),
                 'tone' => 'gray',
                 'icon' => Heroicon::OutlinedMinusCircle,
             ],

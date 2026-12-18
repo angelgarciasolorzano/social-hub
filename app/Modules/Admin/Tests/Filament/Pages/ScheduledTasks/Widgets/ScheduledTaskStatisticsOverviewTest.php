@@ -94,6 +94,16 @@ it('shows a dash instead of zero for a task without runs in the period', functio
         ->assertDontSeeText('0%');
 });
 
+it('does not say there were no runs when they recorded no duration or memory', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoredScheduledTask = statisticsOverviewTask();
+    statisticsOverviewRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, 1);
+
+    Livewire::test(ScheduledTaskStatisticsOverview::class, ['taskId' => $monitoredScheduledTask->id])
+        ->assertSeeText(['No duration data', 'No memory data'])
+        ->assertDontSeeText('No runs in the period');
+});
+
 it('falls back to the last 7 days for any other period', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
     $monitoredScheduledTask = statisticsOverviewTask();

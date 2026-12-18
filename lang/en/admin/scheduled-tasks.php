@@ -188,10 +188,12 @@ return [
             'runtime' => [
                 'title' => 'Average duration',
                 'caption' => 'Slowest 5%: over :p95',
+                'no_data' => 'No duration data',
             ],
             'memory' => [
                 'title' => 'Average memory',
                 'caption' => 'Peak: :max',
+                'no_data' => 'No memory data',
             ],
             'runs' => [
                 'title' => 'Runs',
