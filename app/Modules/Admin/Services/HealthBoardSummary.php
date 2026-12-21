@@ -18,16 +18,17 @@ use stdClass;
 /**
  * The figures of the Health page's summary: the oldest problem among the checks that need attention, the share of OK
  * runs of all the checks over 24 hours (with one value per hour) and 7 days, the measurement of the run closest to its
- * failure limit and the unresolved incidents of the checks. It reads the stored run and history and runs no check.
+ * failure limit and the unresolved incidents of the checks, with the oldest one and when the last one was resolved. It reads the stored run and history and runs no check.
  * Like `HealthCheckHistory::uptimePercentage()`, skipped runs do not count.
  *
  * @phpstan-type OldestProblem array{checkName: string, label: string, status: HealthCheckStatus, since: CarbonImmutable}
  * @phpstan-type ClosestMeasurement array{checkName: string, measurement: HealthCheckMeasurementData, failureShare: float}
+ * @phpstan-type OpenIncidents array{count: int, labels: list<string>, oldest: MonitoringIncident|null, acknowledgedCount: int, lastResolvedAt: CarbonImmutable|null}
  * @phpstan-type BoardSummary array{
  *     oldestProblem: OldestProblem|null,
  *     uptime: array{last24Hours: float|null, last7Days: float|null, hourly: list<float|null>},
  *     closestMeasurement: ClosestMeasurement|null,
- *     openIncidents: array{count: int, labels: list<string>},
+ *     openIncidents: OpenIncidents,
  * }
  */
 final readonly class HealthBoardSummary
@@ -182,9 +183,10 @@ final readonly class HealthBoardSummary
     }
 
     /**
-     * How many incidents of the health checks nobody resolved yet, and the names of their checks.
+     * How many incidents of the health checks nobody resolved yet, the names of their checks, the oldest one, how
+     * many an administrator acknowledged and when the last resolved one was resolved.
      *
-     * @return array{count: int, labels: list<string>}
+     * @return OpenIncidents
      */
     private function openIncidents(): array
     {
@@ -195,9 +197,18 @@ final readonly class HealthBoardSummary
             ->orderBy('id')
             ->get();
 
+        $lastResolvedIncident = MonitoringIncident::query()
+            ->where('target_type', MonitoringTargetType::HealthCheck)
+            ->whereNotNull('resolved_at')
+            ->latest('resolved_at')
+            ->first(['id', 'resolved_at']);
+
         return [
             'count' => $incidents->count(),
             'labels' => array_values(array_unique($incidents->map(static fn (MonitoringIncident $monitoringIncident): string => $monitoringIncident->targetLabel())->all())),
+            'oldest' => $incidents->first(),
+            'acknowledgedCount' => $incidents->filter(static fn (MonitoringIncident $monitoringIncident): bool => $monitoringIncident->acknowledged_at !== null)->count(),
+            'lastResolvedAt' => $lastResolvedIncident?->resolved_at,
         ];
     }
 }

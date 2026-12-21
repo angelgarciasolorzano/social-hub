@@ -131,6 +131,11 @@ return [
             'no_limits' => 'Ninguna medida tiene límite',
             'open_incidents' => 'Incidentes abiertos',
             'no_open_incidents' => 'Ninguno abierto',
+            'open_incident_since' => '{1} Abierto hace :time|[2,*] El más antiguo, abierto hace :time',
+            'open_incidents_acknowledged' => '{0} Ninguno reconocido|{1} :acknowledged de :count reconocido|[2,*] :acknowledged de :count reconocidos',
+            'open_incidents_others' => 'También: :checks',
+            'last_resolved' => 'El último se resolvió hace :time',
+            'view_incidents' => 'Abrir la lista de incidentes',
         ],
         'hours' => [
             'heading' => 'Últimas 24 horas',
@@ -141,7 +146,7 @@ return [
             'all_healthy' => 'Ninguna comprobación tuvo problemas en las últimas 24 horas.',
         ],
         'attention' => [
-            'description' => 'Las más graves primero.',
+            'description' => 'Las comprobaciones que fallan, que no se pudieron revisar o que tienen una advertencia, las más graves primero. Cada tarjeta dice qué pasa, desde cuándo y cuándo se ejecutó por última vez, y lleva a su incidente abierto y a la página relacionada.',
             'since' => 'Desde hace :time',
         ],
         'all_checks' => [

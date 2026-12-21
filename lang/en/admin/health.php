@@ -131,6 +131,11 @@ return [
             'no_limits' => 'No measurement has a limit',
             'open_incidents' => 'Open incidents',
             'no_open_incidents' => 'None open',
+            'open_incident_since' => '{1} Opened :time ago|[2,*] The oldest one, opened :time ago',
+            'open_incidents_acknowledged' => '{0} None acknowledged|[1,*] :acknowledged of :count acknowledged',
+            'open_incidents_others' => 'Also: :checks',
+            'last_resolved' => 'The last one was resolved :time ago',
+            'view_incidents' => 'Open the incident list',
         ],
         'hours' => [
             'heading' => 'Last 24 hours',
@@ -141,7 +146,7 @@ return [
             'all_healthy' => 'No check had problems in the last 24 hours.',
         ],
         'attention' => [
-            'description' => 'The most serious first.',
+            'description' => 'The checks that fail, could not be checked or have a warning, the most serious first. Each card says what is wrong, since when and when it last ran, and leads to its open incident and the related page.',
             'since' => 'For :time',
         ],
         'all_checks' => [

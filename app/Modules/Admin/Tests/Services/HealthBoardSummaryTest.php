@@ -81,19 +81,23 @@ it('picks the measurement closest to its failure limit and leaves out the ones w
         ->and($closestMeasurement['measurement']->subject ?? null)->toBe('activity_log');
 });
 
-it('counts the unresolved incidents of the checks only', function (): void {
-    MonitoringFactories::incident()->createOne();
-    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Backups')->createOne();
-    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->resolved()->createOne();
-    MonitoringFactories::incident()->forTarget(MonitoringTargetType::ScheduledTask, 'backup:run')->createOne();
+it('counts the unresolved incidents of the checks only, with the oldest one and the acknowledged ones', function (): void {
+    $monitoringIncident = MonitoringFactories::incident()->createOne(['opened_at' => now()->subDays(3)]);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Backups')->acknowledged()->createOne();
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->resolved()->createOne(['resolved_at' => now()->subHours(2)->startOfSecond()]);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::ScheduledTask, 'backup:run')->resolved()->createOne();
 
-    expect(resolve(HealthBoardSummary::class)->forRun(null, [])['openIncidents'])->toBe(['count' => 2, 'labels' => ['Redis', 'Backups']]);
+    $openIncidents = resolve(HealthBoardSummary::class)->forRun(null, [])['openIncidents'];
+
+    expect($openIncidents)->toMatchArray(['count' => 2, 'labels' => ['Redis', 'Backups'], 'acknowledgedCount' => 1])
+        ->and($openIncidents['oldest']?->is($monitoringIncident))->toBeTrue()
+        ->and($openIncidents['lastResolvedAt']?->equalTo(now()->subHours(2)->startOfSecond()))->toBeTrue();
 });
 
 it('has empty figures without runs, measurements or incidents', function (): void {
     expect(resolve(HealthBoardSummary::class)->forRun(summaryRun(['Redis' => []]), [attentionCheck('Redis')]))->toMatchArray([
         'oldestProblem' => null,
         'closestMeasurement' => null,
-        'openIncidents' => ['count' => 0, 'labels' => []],
+        'openIncidents' => ['count' => 0, 'labels' => [], 'oldest' => null, 'acknowledgedCount' => 0, 'lastResolvedAt' => null],
     ])->and(resolve(HealthBoardSummary::class)->forRun(null, [])['uptime'])->toMatchArray(['last24Hours' => null, 'last7Days' => null]);
 });

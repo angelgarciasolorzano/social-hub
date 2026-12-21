@@ -45,6 +45,7 @@ use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResults;
  * that need attention and the others by area. A saved run (`?run=`) shows only its own summary, without the history.
  *
  * @phpstan-import-type BoardSummary from HealthBoardSummary
+ * @phpstan-import-type OpenIncidents from HealthBoardSummary
  *
  * @phpstan-type SummaryFact array{key: string, label: string, value: string, tone: 'danger'|'gray', link: array{label: string, url: string}|null, note: string|null, trendPoints: string|null}
  * @phpstan-type AttentionCard array{since: string|null, sinceDate: string|null, lastRun: string|null, incidentUrl: string|null, related: list<array{label: string, url: string}>}
@@ -252,10 +253,8 @@ class HealthCheckResults extends PluginHealthCheckResults
                 'label' => TranslatedText::of('admin/health.board.summary.open_incidents'),
                 'value' => (string) $openIncidents['count'],
                 'tone' => $openIncidents['count'] > 0 ? 'danger' : 'gray',
-                'link' => null,
-                'note' => $openIncidents['count'] > 0
-                    ? implode(', ', $openIncidents['labels'])
-                    : TranslatedText::of('admin/health.board.summary.no_open_incidents'),
+                'link' => $this->openIncidentsLink($openIncidents),
+                'note' => $this->openIncidentsNote($openIncidents),
                 'trendPoints' => null,
             ],
         ];
@@ -419,6 +418,61 @@ class HealthCheckResults extends PluginHealthCheckResults
         }
 
         return $measurementBars;
+    }
+
+    /**
+     * The link of the open incidents figure, for an administrator who may see incidents: the oldest open incident,
+     * named by its check, or the list of incidents when none is open.
+     *
+     * @param  OpenIncidents  $openIncidents
+     * @return array{label: string, url: string}|null
+     */
+    private function openIncidentsLink(array $openIncidents): ?array
+    {
+        if (! MonitoringIncidentResource::canViewAny()) {
+            return null;
+        }
+
+        $oldestIncident = $openIncidents['oldest'];
+
+        return $oldestIncident instanceof MonitoringIncident
+            ? ['label' => $oldestIncident->targetLabel(), 'url' => MonitoringIncidentResource::getUrl('view', ['record' => $oldestIncident])]
+            : ['label' => TranslatedText::of('admin/health.board.summary.view_incidents'), 'url' => MonitoringIncidentResource::getUrl()];
+    }
+
+    /**
+     * What the open incidents figure adds: since when the oldest one is open, how many were acknowledged and the
+     * other checks with one, or, when none is open, when the last one was resolved.
+     *
+     * @param  OpenIncidents  $openIncidents
+     */
+    private function openIncidentsNote(array $openIncidents): string
+    {
+        $oldestIncident = $openIncidents['oldest'];
+
+        if (! $oldestIncident instanceof MonitoringIncident) {
+            $lastResolvedAt = $openIncidents['lastResolvedAt'];
+
+            return implode(' · ', array_filter([
+                TranslatedText::of('admin/health.board.summary.no_open_incidents'),
+                $lastResolvedAt instanceof CarbonImmutable
+                    ? TranslatedText::of('admin/health.board.summary.last_resolved', ['time' => $lastResolvedAt->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE)])
+                    : null,
+            ], static fn (?string $text): bool => $text !== null));
+        }
+
+        $otherLabels = array_values(array_diff($openIncidents['labels'], [$oldestIncident->targetLabel()]));
+
+        return implode(' · ', array_filter([
+            trans_choice('admin/health.board.summary.open_incident_since', $openIncidents['count'], [
+                'time' => $oldestIncident->opened_at->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE),
+            ]),
+            trans_choice('admin/health.board.summary.open_incidents_acknowledged', $openIncidents['acknowledgedCount'], [
+                'acknowledged' => $openIncidents['acknowledgedCount'],
+                'count' => $openIncidents['count'],
+            ]),
+            $otherLabels === [] ? null : TranslatedText::of('admin/health.board.summary.open_incidents_others', ['checks' => implode(', ', $otherLabels)]),
+        ], static fn (?string $text): bool => $text !== null));
     }
 
     /**

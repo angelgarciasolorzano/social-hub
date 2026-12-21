@@ -344,3 +344,23 @@ it('lists every check by area with a bar against its limit only for the checks t
 
     expect(substr_count($html, 'data-measurement-bar='))->toBe(1);
 });
+
+it('says in the open incidents figure since when the oldest one is open and links it', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeHealthBoardRun([['Backups', 'failed', 'Failed', 'The backup disk could not be read.']]);
+    $monitoringIncident = MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Backups')->createOne(['opened_at' => now()->subDays(2)]);
+
+    Livewire::test(HealthCheckResults::class)
+        ->assertSeeText('Opened 2 days ago · None acknowledged')
+        ->assertSeeHtml('href="'.MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident]).'"');
+});
+
+it('says in the open incidents figure when the last one was resolved when none is open', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeHealthBoardRun([['Database', 'ok', 'Ok', '']]);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Database')->resolved()->createOne(['resolved_at' => now()->subHours(3)]);
+
+    Livewire::test(HealthCheckResults::class)
+        ->assertSeeText('None open · The last one was resolved 3 hours ago')
+        ->assertSeeHtml('href="'.MonitoringIncidentResource::getUrl().'"');
+});
