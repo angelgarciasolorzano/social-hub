@@ -30,6 +30,7 @@ use Override;
  * many show are locked: only the widget's own actions change them.
  *
  * @phpstan-import-type StatusGroup from HealthCheckStatusGroups
+ * @phpstan-import-type StatusSummary from HealthCheckStatusGroups
  *
  * @phpstan-type StatusShare array{label: string, tone: 'success'|'danger'|'warning'|'info'|'gray', percentage: float, text: string}
  * @phpstan-type TimelineEntry array{
@@ -101,6 +102,13 @@ class HealthCheckStatusTimeline extends Widget
      * @var list<TimelineEntry>|null
      */
     private ?array $allEntries = null;
+
+    /**
+     * The status groups and their summary, read from the history once per request for the entries and the shares.
+     *
+     * @var array{groups: list<StatusGroup>, summary: StatusSummary}|null
+     */
+    private ?array $statusData = null;
 
     #[Override]
     public static function canView(): bool
@@ -188,7 +196,7 @@ class HealthCheckStatusTimeline extends Widget
      */
     public function statusShares(): array
     {
-        $secondsByStatus = resolve(HealthCheckStatusGroups::class)->summary($this->checkName, self::DAYS)['secondsByStatus'];
+        $secondsByStatus = $this->statusData()['summary']['secondsByStatus'];
         $totalSeconds = array_sum($secondsByStatus);
 
         if ($totalSeconds === 0) {
@@ -250,8 +258,16 @@ class HealthCheckStatusTimeline extends Widget
 
         return $this->allEntries = array_map(
             fn (array $statusGroup): array => $this->entry($statusGroup, $dateFormat, $dayFormat),
-            resolve(HealthCheckStatusGroups::class)->forCheck($this->checkName, self::DAYS, self::LIMIT),
+            $this->statusData()['groups'],
         );
+    }
+
+    /**
+     * @return array{groups: list<StatusGroup>, summary: StatusSummary}
+     */
+    private function statusData(): array
+    {
+        return $this->statusData ??= resolve(HealthCheckStatusGroups::class)->forCheckWithSummary($this->checkName, self::DAYS, self::LIMIT);
     }
 
     private function duration(int $seconds): string

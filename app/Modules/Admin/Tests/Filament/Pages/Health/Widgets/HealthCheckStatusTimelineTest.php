@@ -6,6 +6,7 @@ use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckStatusTimeline;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -163,6 +164,20 @@ it('says the share of the time in each status, the longest first, and how long e
     $testable->assertSeeTextInOrder(['Failed 62.5 % (2 hours 30 minutes)', 'Healthy 37.5 % of the time']);
 
     expect(array_column(healthTimelineOf($testable)->statusShares(), 'percentage'))->toBe([62.5, 37.5]);
+});
+
+it('reads the status changes of the history once to show more entries', function (): void {
+    storeSeventeenHealthPeriods('Redis');
+    $testable = Livewire::test(HealthCheckStatusTimeline::class, ['checkName' => 'Redis']);
+
+    DB::enableQueryLog();
+    $testable->call('showMore');
+    $historyReads = array_filter(
+        DB::getQueryLog(),
+        static fn (array $query): bool => str_contains($query['query'], 'health_check_result_history_items') && str_contains($query['query'], 'notification_message'),
+    );
+
+    expect($historyReads)->toHaveCount(1);
 });
 
 it('puts the entries under today, yesterday and the date', function (): void {

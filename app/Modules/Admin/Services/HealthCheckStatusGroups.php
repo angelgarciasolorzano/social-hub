@@ -11,7 +11,8 @@ use Carbon\CarbonImmutable;
  * and the same message, its numbers aside, as the problem before it, after less than `MERGE_GAP_SECONDS` of OK
  * runs, joins that problem's entry, which then says how many times it happened, from when to when and how long it
  * lasted in all. Everything comes from `HealthCheckHistory::statusChanges()`; the limit counts the entries after
- * they are put together. `summary()` reads the same changes, without the limit.
+ * they are put together. `summary()` reads the same changes, without the limit, and `forCheckWithSummary()` gives
+ * both from a single read.
  *
  * @phpstan-import-type StatusPeriod from HealthCheckHistory
  *
@@ -60,6 +61,22 @@ final readonly class HealthCheckStatusGroups
     }
 
     /**
+     * The entries of `forCheck()` and the summary of `summary()` from a single read of the history.
+     *
+     * @return array{groups: list<StatusGroup>, summary: StatusSummary}
+     */
+    public function forCheckWithSummary(string $checkName, int $days, int $limit = 50): array
+    {
+        $periods = $this->periodsOldestFirst($checkName, $days);
+        $groups = $this->grouped($periods);
+
+        return [
+            'groups' => \array_slice(array_reverse($groups), 0, $limit),
+            'summary' => $this->summaryOf($periods, $groups),
+        ];
+    }
+
+    /**
      * How long the check spent in each status during the last days, from its first run in them until now, and its
      * longest outage: the failed or crashed entry that lasted the most, repeats put together. Empty without runs.
      *
@@ -68,6 +85,17 @@ final readonly class HealthCheckStatusGroups
     public function summary(string $checkName, int $days): array
     {
         $periods = $this->periodsOldestFirst($checkName, $days);
+
+        return $this->summaryOf($periods, $this->grouped($periods));
+    }
+
+    /**
+     * @param  list<StatusPeriod>  $periods
+     * @param  list<StatusGroup>  $groups
+     * @return StatusSummary
+     */
+    private function summaryOf(array $periods, array $groups): array
+    {
         $secondsByStatus = [];
 
         foreach ($periods as $period) {
@@ -76,7 +104,7 @@ final readonly class HealthCheckStatusGroups
 
         $longestOutage = null;
 
-        foreach ($this->grouped($periods) as $group) {
+        foreach ($groups as $group) {
             if (\in_array($group['status'], self::OUTAGE_STATUSES, true)
                 && ($longestOutage === null || $group['durationSeconds'] > $longestOutage['durationSeconds'])) {
                 $longestOutage = ['startedAt' => $group['startedAt'], 'durationSeconds' => $group['durationSeconds']];

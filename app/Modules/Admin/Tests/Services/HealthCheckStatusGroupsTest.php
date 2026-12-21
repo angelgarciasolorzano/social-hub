@@ -140,3 +140,19 @@ it('gives an empty summary without runs in the period', function (): void {
     expect(resolve(HealthCheckStatusGroups::class)->summary('Queue', 7))->toBe(['secondsByStatus' => [], 'longestOutage' => null])
         ->and(resolve(HealthCheckStatusGroups::class)->summary('Redis', 7)['longestOutage'])->toBeNull();
 });
+
+it('gives the entries and the summary from one read, equal to reading them apart', function (): void {
+    storeGroupedHealthRuns('Queue', [
+        ['09:00', 'ok', ''],
+        ['10:00', 'failed', 'Down'],
+        ['10:10', 'ok', ''],
+        ['10:20', 'failed', 'Down'],
+        ['11:00', 'ok', ''],
+    ]);
+    $healthCheckStatusGroups = resolve(HealthCheckStatusGroups::class);
+
+    expect($healthCheckStatusGroups->forCheckWithSummary('Queue', 7, 2))->toEqual([
+        'groups' => $healthCheckStatusGroups->forCheck('Queue', 7, 2),
+        'summary' => $healthCheckStatusGroups->summary('Queue', 7),
+    ]);
+});

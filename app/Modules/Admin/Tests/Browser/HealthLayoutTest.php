@@ -45,6 +45,19 @@ function storeHealthLayoutHistory(): void
     }
 }
 
+/**
+ * Store 12 status periods of the queue in the last 12 hours, alternating healthy and failing, each failure with its
+ * own message so none join.
+ */
+function storeHealthLayoutStatusChanges(): void
+{
+    foreach (range(12, 1) as $hoursAgo) {
+        $isFailure = $hoursAgo % 2 === 1;
+
+        storeHealthHistoryRun('Queue', $isFailure ? 'failed' : 'ok', [], now()->subHours($hoursAgo)->toDateTimeString(), $isFailure ? 'Queue failure '.chr(64 + $hoursAgo) : '');
+    }
+}
+
 it('fits the Health pages on a desktop and a phone', function (PreferredLocale $preferredLocale, bool $isDark): void {
     /** @var TestCase $testCase */
     $testCase = $this;
@@ -98,3 +111,31 @@ it('fits the Health pages on a desktop and a phone', function (PreferredLocale $
         }
     }
 })->with(PreferredLocale::cases())->with(['light' => false, 'dark' => true]);
+
+it('keeps the status changes of a check in place on a desktop and a phone while showing more and filtering', function (PreferredLocale $preferredLocale): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+
+    AdminFilamentTestContext::configure($testCase);
+    $user = AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $user->saveAppAuthenticationSecret('filament-test-secret');
+    $user->forceFill(['preferred_locale' => $preferredLocale])->save();
+    storeHealthLayoutStatusChanges();
+
+    $showMore = trans_choice('admin/health.detail.timeline.show_more', 7, ['count' => 7], $preferredLocale->value);
+    $onlyProblems = translatedTextIn($preferredLocale, 'admin/health.detail.timeline.filters.problems');
+
+    foreach ([HEALTH_DESKTOP, HEALTH_MOBILE] as [$width, $height]) {
+        $page = visit('/admin/health/Queue')->resize($width, $height)
+            ->assertSee($showMore)
+            ->click($showMore)
+            ->assertDontSee($showMore)
+            ->assertNoJavaScriptErrors();
+
+        expect($page->script(LayoutScripts::PAGE_OVERFLOW))->toBeLessThanOrEqual(0, "show more at {$width}px");
+
+        $page->click($onlyProblems)->assertNoJavaScriptErrors();
+
+        expect($page->script(LayoutScripts::PAGE_OVERFLOW))->toBeLessThanOrEqual(0, "only problems at {$width}px");
+    }
+})->with(PreferredLocale::cases());
