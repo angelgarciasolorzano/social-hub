@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Modules\Auth\Modules\Login\Controllers\LoginSessionController;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Sleep;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 
@@ -185,7 +187,7 @@ it('does not carry an admin intended destination into the web two-factor challen
 it('blocks the sixth login attempt after five invalid credentials', function (): void {
     $user = createUser();
     $user->forceFill(['email' => 'login-throttle@example.test'])->save();
-    $throttleKey = 'login-throttle@example.test|127.0.0.1';
+    $throttleKey = "user:{$user->id}|127.0.0.1";
 
     RateLimiter::clear($throttleKey);
     Event::fake([Lockout::class]);
@@ -210,10 +212,70 @@ it('blocks the sixth login attempt after five invalid credentials', function ():
     $this->assertGuest();
 });
 
+it('counts the attempts of an account together, however its email is spelled', function (): void {
+    $user = createUser();
+    $user->forceFill(['email' => 'spelling@example.test'])->save();
+
+    foreach (['spelling@example.test', 'SPELLING@example.test', 'spëlling@example.test', 'sℙelling@example.test', 'spelliℕg@example.test'] as $email) {
+        $this->post(route('login.store'), ['email' => $email, 'password' => 'wrong-password'])
+            ->assertSessionHasErrors(['email' => __('auth.failed')]);
+    }
+
+    expect(RateLimiter::attempts("user:{$user->id}|127.0.0.1"))->toBe(5);
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertSessionHasErrors('email');
+    $this->assertGuest();
+});
+
+it('limits the attempts with an email that has no account', function (): void {
+    foreach (range(1, 5) as $attemptNumber) {
+        $this->post(route('login.store'), ['email' => 'nobody@example.test', 'password' => 'wrong-password'])
+            ->assertSessionHasErrors(['email' => __('auth.failed')]);
+    }
+
+    Event::fake([Lockout::class]);
+
+    $this->post(route('login.store'), ['email' => 'nobody@example.test', 'password' => 'wrong-password'])
+        ->assertSessionHasErrors('email');
+
+    Event::assertDispatched(Lockout::class);
+});
+
+it('takes the same time to reject a wrong password and an email without an account', function (string $email): void {
+    Sleep::fake();
+    createUser()->forceFill(['email' => 'registered@example.test'])->save();
+
+    $this->post(route('login.store'), ['email' => $email, 'password' => 'wrong-password'])
+        ->assertSessionHasErrors(['email' => __('auth.failed')]);
+
+    Sleep::assertSleptTimes(1);
+})->with([
+    'wrong password' => ['registered@example.test'],
+    'no account' => ['nobody@example.test'],
+]);
+
+it('hashes the password even when the email has no account', function (): void {
+    Hash::shouldReceive('make')->once()->with('wrong-password')->andReturn('hashed-password');
+
+    $this->post(route('login.store'), ['email' => 'nobody@example.test', 'password' => 'wrong-password'])
+        ->assertSessionHasErrors(['email' => __('auth.failed')]);
+});
+
+it('does not delay a successful login', function (): void {
+    Sleep::fake();
+    $user = createUser();
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+
+    $this->assertAuthenticatedAs($user);
+    Sleep::assertNeverSlept();
+});
+
 it('clears the failed-attempt counter after a successful login', function (): void {
     $user = createUser();
     $user->forceFill(['email' => 'login-counter@example.test'])->save();
-    $throttleKey = 'login-counter@example.test|127.0.0.1';
+    $throttleKey = "user:{$user->id}|127.0.0.1";
 
     RateLimiter::clear($throttleKey);
     RateLimiter::increment($throttleKey, amount: 4);
