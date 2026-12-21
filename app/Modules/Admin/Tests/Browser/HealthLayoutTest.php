@@ -14,6 +14,11 @@ const HEALTH_MOBILE = [375, 812];
 const HEALTH_DISK_MESSAGE = 'The disk is almost full (95% used).';
 
 /**
+ * How many pixels the widest row of hourly marks of the Health page scrolls sideways, or null without one.
+ */
+const HEALTH_HOURS_OVERFLOW = '(() => { const rows = [...document.querySelectorAll("[data-hours-check] ol")]; return rows.length === 0 ? null : Math.max(...rows.map((row) => row.scrollWidth - row.clientWidth)); })()';
+
+/**
  * Store a day of hourly runs of the disk, the table sizes and Redis, the latest one a single batch in which the
  * disk fails. Horizon never ran.
  */
@@ -70,12 +75,21 @@ it('fits the Health pages on a desktop and a phone', function (PreferredLocale $
             expect($page->script('document.documentElement.classList.contains("dark")'))->toBe($isDark)
                 ->and($page->script(LayoutScripts::PAGE_OVERFLOW))->toBeLessThanOrEqual(0, "{$path} at {$width}px");
 
+            if ($path === '/admin/health-check-results') {
+                expect($page->script(HEALTH_HOURS_OVERFLOW))->toBeLessThanOrEqual(0, "hourly marks at {$width}px");
+            }
+
             if ([$width, $height] !== HEALTH_DESKTOP) {
                 continue;
             }
 
             $textsInView = match ($path) {
-                '/admin/health-check-results' => [$text('checks.used_disk_space'), $diskMessage],
+                '/admin/health-check-results' => [
+                    $text('board.summary.view_problem'),
+                    $text('board.summary.uptime'),
+                    $text('board.summary.closest_measurement'),
+                    $text('board.summary.open_incidents'),
+                ],
                 '/admin/health/UsedDiskSpace' => [$text('statuses.failed'), $text('detail.problem.failed'), $diskMessage, $text('detail.actions.run_checks')],
                 default => [],
             };
