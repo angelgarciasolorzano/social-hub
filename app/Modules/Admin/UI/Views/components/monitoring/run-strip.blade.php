@@ -3,10 +3,10 @@
 {{--
     One mark per run (or per day, or per any other period), from the oldest to the newest, with the first and the last
     date under them and a legend that counts each result in use. Every result has an icon of its own shape, and every
-    mark says its date and its result, so nothing depends on the color. The marks share the width, and wrap on a narrow
+    mark says its date and its result, so nothing depends on the color. Pointing at a mark shows the same with its details, such as how long the run took. The marks share the width, and wrap on a narrow
     screen instead of making the page scroll.
 
-    @param  list<array{date: string, result: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}, url?: string|null}>  $runs
+    @param  list<array{date: string, result: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}, details?: list<string>, url?: string|null}>  $runs
 --}}
 
 @use('App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget')
@@ -38,7 +38,20 @@
                         $boxClasses = 'flex h-9 items-center justify-center rounded-md '.$markClasses[$tone];
                     @endphp
 
-                    <li title="{{ $text }}">
+                    <li
+                        x-data
+                        x-tooltip="{ content: () => $refs.details.innerHTML, allowHTML: true, theme: $store.theme }"
+                    >
+                        <template x-ref="details">
+                            <span class="block max-w-64 text-start">
+                                <span class="block font-semibold">{{ $run['result']['label'] }}</span>
+                                <span class="block">{{ $run['date'] }}</span>
+                                @foreach ($run['details'] ?? [] as $detail)
+                                    <span class="mt-1 block text-xs wrap-anywhere">{{ $detail }}</span>
+                                @endforeach
+                            </span>
+                        </template>
+
                         @if (($run['url'] ?? null) !== null)
                             <a
                                 href="{{ $run['url'] }}"
@@ -52,13 +65,13 @@
                                 />
                             </a>
                         @else
-                            <span class="{{ $boxClasses }}">
+                            <span class="{{ $boxClasses }} hover:ring-1 hover:ring-gray-400">
                                 <x-filament::icon
                                     :icon="$run['result']['icon']"
                                     :class="$iconClasses"
                                     aria-hidden="true"
                                 />
-                                <span class="sr-only">{{ $text }}</span>
+                                <span class="sr-only">{{ implode(' ', [$text, ...($run['details'] ?? [])]) }}</span>
                             </span>
                         @endif
                     </li>

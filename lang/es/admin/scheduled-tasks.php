@@ -214,6 +214,14 @@ return [
             'finished' => '{1} terminó bien|[0,*] terminaron bien',
             'last_failed' => '{1} La última falló|[2,*] Las :count últimas fallaron',
             'last_missed' => '{1} La última no se ejecutó|[2,*] Las :count últimas no se ejecutaron',
+            'details' => [
+                'started_at' => 'Empezó a las :time.',
+                'duration' => 'Tardó :duration.',
+                'missed' => '{0} El programador no la inició a su hora. Suele pasar cuando está detenido.|{1} El programador no la inició en el minuto de tolerancia. Suele pasar cuando está detenido.|[2,*] El programador no la inició en los :count minutos de tolerancia. Suele pasar cuando está detenido.',
+                'pending' => '[0,1] Todavía está a tiempo de empezar.|[2,*] Todavía está dentro de los :count minutos de tolerancia.',
+                'skipped' => 'El programador la omitió porque no se cumplían sus condiciones.',
+                'no_data' => 'No quedó registrado cómo terminó.',
+            ],
         ],
         'technical' => [
             'heading' => 'Detalles técnicos',
@@ -229,6 +237,7 @@ return [
             'description' => 'Cómo corrió la tarea en el periodo elegido, incluidas las ejecuciones manuales.',
             'empty' => '—',
             'no_runs' => 'Sin ejecuciones en el periodo',
+            'missed' => '{1} :count no se ejecutó|[2,*] :count no se ejecutaron',
             'success_rate' => [
                 'title' => 'Tasa de éxito',
                 'caption' => ':finished de :runs ejecuciones terminaron bien',
@@ -261,15 +270,17 @@ return [
             'runs' => [
                 'axis' => 'Ejecuciones',
                 'heading' => 'Ejecuciones por día',
-                'description' => 'Ejecuciones terminadas y fallidas de cada día.',
+                'description' => 'Ejecuciones terminadas, fallidas y las que no se ejecutaron cada día.',
                 'finished' => 'Terminadas',
                 'failed' => 'Fallidas',
+                'missed' => 'No se ejecutaron',
             ],
         ],
         'runs_table' => [
             'heading' => 'Historial de ejecuciones',
             'description' => 'Todas las ejecuciones de la tarea, la más nueva primero.',
             'empty' => 'Esta tarea todavía no se ha ejecutado.',
+            'no_matches' => 'Ninguna ejecución coincide con los filtros.',
             'columns' => [
                 'result' => 'Resultado',
                 'date' => 'Fecha',
@@ -281,6 +292,19 @@ return [
             'filters' => [
                 'result' => 'Resultado',
                 'origin' => 'Origen',
+                'date_format' => 'j M Y',
+                'duration' => 'Duración',
+                'durations' => [
+                    'under_1_second' => 'Menos de 1 segundo',
+                    'under_10_seconds' => 'De 1 a 10 segundos',
+                    'under_1_minute' => 'De 10 a 60 segundos',
+                    'over_1_minute' => '1 minuto o más',
+                ],
+                'output' => 'Salida',
+                'outputs' => [
+                    'kept' => 'Con salida guardada',
+                    'empty' => 'Sin salida',
+                ],
             ],
             'origins' => [
                 'scheduled' => 'Programada',

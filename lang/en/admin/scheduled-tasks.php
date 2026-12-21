@@ -214,6 +214,14 @@ return [
             'finished' => 'finished well',
             'last_failed' => '{1} The last one failed|[2,*] The last :count failed',
             'last_missed' => '{1} The last one did not run|[2,*] The last :count did not run',
+            'details' => [
+                'started_at' => 'Started at :time.',
+                'duration' => 'Took :duration.',
+                'missed' => '{0} The scheduler did not start it on time. This usually means it was stopped.|{1} The scheduler did not start it within the minute of grace time. This usually means it was stopped.|[2,*] The scheduler did not start it within the :count minutes of grace time. This usually means it was stopped.',
+                'pending' => '[0,1] It still has time to start.|[2,*] It is still within the :count minutes of grace time.',
+                'skipped' => 'The scheduler skipped it because its conditions were not met.',
+                'no_data' => 'How it ended was not recorded.',
+            ],
         ],
         'technical' => [
             'heading' => 'Technical details',
@@ -229,6 +237,7 @@ return [
             'description' => 'How the task ran in the chosen period, manual runs included.',
             'empty' => '—',
             'no_runs' => 'No runs in the period',
+            'missed' => '[1,*] :count did not run',
             'success_rate' => [
                 'title' => 'Success rate',
                 'caption' => ':finished of :runs runs finished',
@@ -261,15 +270,17 @@ return [
             'runs' => [
                 'axis' => 'Runs',
                 'heading' => 'Runs per day',
-                'description' => 'Finished and failed runs of each day.',
+                'description' => 'Finished and failed runs of each day, and the ones that did not run.',
                 'finished' => 'Finished',
                 'failed' => 'Failed',
+                'missed' => 'Did not run',
             ],
         ],
         'runs_table' => [
             'heading' => 'Run history',
             'description' => 'Every run of the task, newest first.',
             'empty' => 'This task has not run yet.',
+            'no_matches' => 'No run matches the filters.',
             'columns' => [
                 'result' => 'Result',
                 'date' => 'Date',
@@ -281,6 +292,19 @@ return [
             'filters' => [
                 'result' => 'Result',
                 'origin' => 'Origin',
+                'date_format' => 'M j, Y',
+                'duration' => 'Duration',
+                'durations' => [
+                    'under_1_second' => 'Under 1 second',
+                    'under_10_seconds' => 'From 1 to 10 seconds',
+                    'under_1_minute' => 'From 10 to 60 seconds',
+                    'over_1_minute' => '1 minute or more',
+                ],
+                'output' => 'Output',
+                'outputs' => [
+                    'kept' => 'With a stored output',
+                    'empty' => 'Without output',
+                ],
             ],
             'origins' => [
                 'scheduled' => 'Scheduled',

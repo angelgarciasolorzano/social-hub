@@ -25,7 +25,7 @@ use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 /**
  * The indicator cards of one scheduled task's detail page, in the dashboard's style, over the last 7 or 30 days
  * (the page chooses the period and passes it in `days`): the success rate, the average and slow-run duration, the
- * memory, the runs with their failures and the last failure. Every figure comes from `ScheduledTaskStatistics`; a
+ * memory, the runs with their failures and the ones that never happened, and the last failure. Every figure comes from `ScheduledTaskStatistics`; a
  * period without runs shows '—'. The task id is locked and the task is read again on every request.
  *
  * @phpstan-import-type Indicator from KeyIndicatorsWidget
@@ -117,12 +117,16 @@ class ScheduledTaskStatisticsOverview extends Widget
             value: self::formattedPercentage($statistics->successRate),
             caption: $periodLabel,
             footer: [
-                'text' => TranslatedText::of('admin/scheduled-tasks.detail.statistics.success_rate.caption', [
+                'text' => $this->withMissedRuns(TranslatedText::of('admin/scheduled-tasks.detail.statistics.success_rate.caption', [
                     'finished' => self::formattedNumber($statistics->runs - $statistics->failures),
                     'runs' => self::formattedNumber($statistics->runs),
-                ]),
-                'tone' => $statistics->failures > 0 ? 'danger' : 'success',
-                'icon' => $statistics->failures > 0 ? Heroicon::OutlinedExclamationTriangle : Heroicon::OutlinedCheckCircle,
+                ]), $statistics),
+                'tone' => match (true) {
+                    $statistics->failures > 0 => 'danger',
+                    $statistics->missed > 0 => 'warning',
+                    default => 'success',
+                },
+                'icon' => $statistics->failures > 0 || $statistics->missed > 0 ? Heroicon::OutlinedExclamationTriangle : Heroicon::OutlinedCheckCircle,
             ],
         );
     }
@@ -181,22 +185,38 @@ class ScheduledTaskStatisticsOverview extends Widget
      */
     private function runsIndicator(ScheduledTaskPeriodStatisticsData $statistics, string $periodLabel, array $runsTrend): array
     {
-        $hasFailures = $statistics->failures > 0;
-
         return $this->indicator(
             key: 'runs',
             icon: Heroicon::OutlinedPlayCircle,
             value: self::formattedNumber($statistics->runs),
             caption: $periodLabel,
             footer: [
-                'text' => trans_choice('admin/scheduled-tasks.detail.statistics.runs.caption', $statistics->failures, [
+                'text' => $this->withMissedRuns(trans_choice('admin/scheduled-tasks.detail.statistics.runs.caption', $statistics->failures, [
                     'count' => self::formattedNumber($statistics->failures),
-                ]),
-                'tone' => $hasFailures ? 'danger' : 'gray',
-                'icon' => $hasFailures ? Heroicon::OutlinedXCircle : Heroicon::OutlinedCheckCircle,
+                ]), $statistics),
+                'tone' => match (true) {
+                    $statistics->failures > 0 => 'danger',
+                    $statistics->missed > 0 => 'warning',
+                    default => 'gray',
+                },
+                'icon' => match (true) {
+                    $statistics->failures > 0 => Heroicon::OutlinedXCircle,
+                    $statistics->missed > 0 => Heroicon::OutlinedExclamationTriangle,
+                    default => Heroicon::OutlinedCheckCircle,
+                },
             ],
             trend: $runsTrend,
         );
+    }
+
+    /**
+     * The text followed by how many times the task was due and never ran, when there is any.
+     */
+    private function withMissedRuns(string $text, ScheduledTaskPeriodStatisticsData $statistics): string
+    {
+        return $statistics->missed === 0 ? $text : $text.' · '.trans_choice('admin/scheduled-tasks.detail.statistics.missed', $statistics->missed, [
+            'count' => self::formattedNumber($statistics->missed),
+        ]);
     }
 
     /**

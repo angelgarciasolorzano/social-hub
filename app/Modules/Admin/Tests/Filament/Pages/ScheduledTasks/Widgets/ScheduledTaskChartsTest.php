@@ -126,6 +126,16 @@ it('draws the finished and failed runs of each day of the chosen period', functi
     'last 30 days' => [30],
 ]);
 
+it('draws the runs that never happened, also for a task that never ran', function (): void {
+    $monitoredScheduledTask = chartTask();
+    $monitoredScheduledTask->forceFill(['created_at' => CarbonImmutable::now()->subDays(2)])->save();
+
+    $chartData = chartData(ScheduledTaskRunsChart::class, $monitoredScheduledTask, 7);
+
+    expect(data_get($chartData, 'datasets.2.label'))->toBe('Did not run')
+        ->and(data_get($chartData, 'datasets.2.data'))->toBe([0, 0, 0, 0, 0, 1, 1]);
+});
+
 it('draws empty charts for a task without runs, with the default period for any other one', function (string $chart): void {
     /** @var class-string<ScheduledTaskRuntimeChart|ScheduledTaskRunsChart> $chart */
     $monitoredScheduledTask = chartTask();

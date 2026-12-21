@@ -265,7 +265,8 @@ it('marks in the strip the runs that failed and the ones that did not happen', f
             '1 of 7',
             'Dec 8, 2026 03:00: Failed',
             'Dec 9, 2026 03:00: Did not run',
-            'Dec 10, 2026 03:00: Finished',
+            'Dec 10, 2026 03:00: Finished Started at 03:00:01.',
+            'The scheduler did not start it within the 5 minutes of grace time.',
         ])
         ->assertDontSeeText(['No data', 'The last one']);
 });

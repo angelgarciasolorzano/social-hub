@@ -132,6 +132,7 @@ return [
             'runs' => 'Runs',
             'finished' => 'Finished',
             'failures' => 'Failures',
+            'missed' => 'Did not run',
             'total_incidents' => 'Incidents',
             'critical_incidents' => 'Critical',
             'warning_incidents' => 'Warnings',

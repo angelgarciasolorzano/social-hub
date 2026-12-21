@@ -10,9 +10,9 @@ use Spatie\LaravelData\Data;
 /**
  * One chart of a report: each series has one value per label, in the same order. `unit` goes next to the values
  * ("s", "GB"), and is null when they are plain counts. A section without data has no chart, so an empty one is
- * rejected.
+ * rejected. A `muted` series is drawn in gray: it counts something that did not happen.
  *
- * @phpstan-type ReportChartSeries array{name: string, values: list<float>}
+ * @phpstan-type ReportChartSeries array{name: string, values: list<float>, muted?: bool}
  */
 final class ReportChartData extends Data
 {

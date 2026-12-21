@@ -16,7 +16,8 @@ use Illuminate\Support\HtmlString;
 use Override;
 
 /**
- * Stacked bars of the task's finished and failed runs per day over the last 7 or 30 days, in the dashboard's style.
+ * Stacked bars of the task's finished and failed runs per day, and of the ones that never happened, over the last 7 or 30
+ * days, in the dashboard's style.
  * The counts come from `ScheduledTaskStatistics::dailyRunCounts()`; a day without runs keeps its empty place.
  */
 class ScheduledTaskRunsChart extends ChartWidget
@@ -30,6 +31,7 @@ class ScheduledTaskRunsChart extends ChartWidget
     private const array RESULT_COLORS = [
         'finished' => '#22c55e',
         'failed' => '#ef4444',
+        'missed' => '#f59e0b',
     ];
 
     #[Override]
@@ -64,7 +66,7 @@ class ScheduledTaskRunsChart extends ChartWidget
     {
         $dailyRunCounts = resolve(ScheduledTaskStatistics::class)->dailyRunCounts($this->chartTask(), $this->chartDays());
 
-        if (array_sum(array_column($dailyRunCounts, 'finished')) + array_sum(array_column($dailyRunCounts, 'failed')) === 0) {
+        if (array_all($dailyRunCounts, static fn (array $dailyRunCount): bool => $dailyRunCount['finished'] + $dailyRunCount['failed'] + $dailyRunCount['missed'] === 0)) {
             return [];
         }
 

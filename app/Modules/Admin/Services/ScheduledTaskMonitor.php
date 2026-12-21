@@ -9,6 +9,7 @@ use App\Modules\Admin\Enums\ScheduledTaskFrequency;
 use Carbon\CarbonImmutable;
 use Cron\CronExpression;
 use DateTimeInterface;
+use Generator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
@@ -61,6 +62,8 @@ final class ScheduledTaskMonitor
     public const int RECENT_RUNS_LIMIT = 20;
 
     public const int NEXT_RUNS_COUNT = 5;
+
+    private const int DUE_TIMES_CHUNK = 500;
 
     /**
      * The most characters of a run's output the history keeps in `meta.output`.
@@ -312,6 +315,33 @@ final class ScheduledTaskMonitor
             $this->toApplicationTime(...),
             $cronExpression->getMultipleRunDates($count, $from, false, true, $this->timezone($monitoredScheduledTask)),
         ));
+    }
+
+    /**
+     * Every time the task was due from the given moment until now, both included, soonest first and in the
+     * application time; none when its cron expression is not valid. They are read in chunks, so a task that runs every
+     * few minutes does not hold a month of them in memory.
+     *
+     * @return Generator<int, CarbonImmutable>
+     */
+    public function dueTimesSince(MonitoredScheduledTask $monitoredScheduledTask, CarbonImmutable $from): Generator
+    {
+        $now = CarbonImmutable::now();
+        $chunkStartsAt = $from;
+
+        while (($dueTimes = $this->dueTimesFrom($monitoredScheduledTask, $chunkStartsAt, self::DUE_TIMES_CHUNK)) !== []) {
+            foreach ($dueTimes as $dueTime) {
+                if ($dueTime->greaterThan($now)) {
+                    return;
+                }
+
+                if ($dueTime->greaterThanOrEqualTo($from)) {
+                    yield $dueTime;
+                }
+
+                $chunkStartsAt = $dueTime->addMinute();
+            }
+        }
     }
 
     /**

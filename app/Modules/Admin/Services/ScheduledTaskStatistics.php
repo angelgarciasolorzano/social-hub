@@ -11,15 +11,16 @@ use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
 
 /**
- * @phpstan-type DailyRunCount array{date: string, finished: int, failed: int}
+ * @phpstan-type DailyRunCount array{date: string, finished: int, failed: int, missed: int}
  * @phpstan-type RuntimePoint array{at: string, seconds: float}
  *
  * The single source of the figures of one scheduled task's detail page, read from its schedule-monitor history.
  * A run is a finished or failed log item, the manual runs from the panel included, as on the overview cards; starts
  * and skips are not runs. Durations and memory come from the finished runs only, because a failed run may stop at
- * any point.
+ * any point. A time the task was due and never ran is counted apart, as missed: the history has no log item for it, so
+ * it comes from `ScheduledTaskRunSlots` and does not change the success rate.
  */
-final class ScheduledTaskStatistics
+final readonly class ScheduledTaskStatistics
 {
     /**
      * The percentile of the slow-run duration.
@@ -41,6 +42,8 @@ final class ScheduledTaskStatistics
         MonitoredScheduledTaskLogItem::TYPE_FAILED,
     ];
 
+    public function __construct(private ScheduledTaskRunSlots $scheduledTaskRunSlots) {}
+
     /**
      * The task's figures over the last given days, now included.
      */
@@ -61,6 +64,7 @@ final class ScheduledTaskStatistics
             days: $days,
             runs: $runs->count(),
             failures: $failedRuns->count(),
+            missed: array_sum($this->scheduledTaskRunSlots->missedCountsByDay($monitoredScheduledTask, CarbonImmutable::now()->subDays($days))),
             successRate: $runs->isEmpty() ? null : round($finishedRuns->count() / $runs->count() * 100, 1),
             averageRuntimeInSeconds: $runtimes === [] ? null : round(array_sum($runtimes) / \count($runtimes), 2),
             p95RuntimeInSeconds: $runtimes === [] ? null : round($this->percentile($runtimes, self::SLOW_RUN_PERCENTILE), 2),
@@ -72,7 +76,7 @@ final class ScheduledTaskStatistics
     }
 
     /**
-     * The task's finished and failed runs per day over the last given days, oldest first and today last, a day
+     * The task's finished, failed and missed runs per day over the last given days, oldest first and today last, a day
      * without runs included with zeros. Days are counted in the application's timezone.
      *
      * @return list<DailyRunCount>
@@ -101,6 +105,7 @@ final class ScheduledTaskStatistics
             }
         }
 
+        $missedCountsByDay = $this->scheduledTaskRunSlots->missedCountsByDay($monitoredScheduledTask, $firstDay);
         $dailyRunCounts = [];
 
         for ($dayOffset = 0; $dayOffset < $days; $dayOffset++) {
@@ -109,6 +114,7 @@ final class ScheduledTaskStatistics
                 'date' => $date,
                 'finished' => $countsByDay[$date][MonitoredScheduledTaskLogItem::TYPE_FINISHED] ?? 0,
                 'failed' => $countsByDay[$date][MonitoredScheduledTaskLogItem::TYPE_FAILED] ?? 0,
+                'missed' => $missedCountsByDay[$date] ?? 0,
             ];
         }
 

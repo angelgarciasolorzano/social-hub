@@ -98,6 +98,31 @@ it('keeps the failure of a due time when the task is run again by hand', functio
     expect(slotStatuses($monitoredScheduledTask, 1))->toBe(['2026-12-10T03:00:00+00:00' => 'failed']);
 });
 
+it('keeps the start, duration and error of the run that decided the status, and none for a missed one', function (): void {
+    $monitoredScheduledTask = slotTask();
+
+    foreach ([
+        ['starting', '03:00:01', []],
+        ['failed', '03:00:05', ['runtime' => 4.2, 'failure_message' => 'Disk full']],
+        ['starting', '09:00:00', []],
+        ['finished', '09:00:05', ['runtime' => 5]],
+    ] as [$type, $time, $meta]) {
+        MonitoredScheduledTaskLogItem::query()->create([
+            'monitored_scheduled_task_id' => $monitoredScheduledTask->id,
+            'type' => $type,
+            'meta' => $meta,
+            'created_at' => CarbonImmutable::parse("2026-12-10 {$time}", 'UTC'),
+        ]);
+    }
+
+    [$missedSlot, $failedSlot] = resolve(ScheduledTaskRunSlots::class)->lastSlots($monitoredScheduledTask, 2);
+
+    expect($failedSlot->startedAt)->toBe('2026-12-10T03:00:01+00:00')
+        ->and($failedSlot->runtimeInSeconds)->toBe(4.2)
+        ->and($failedSlot->failureMessage)->toBe('Disk full')
+        ->and([$missedSlot->startedAt, $missedSlot->runtimeInSeconds, $missedSlot->failureMessage])->toBe([null, null, null]);
+});
+
 it('gives a run that ends after the next due time to the due time it started in', function (): void {
     $monitoredScheduledTask = slotTask(['cron_expression' => '0 * * * *']);
     slotHistory($monitoredScheduledTask, [
@@ -179,6 +204,28 @@ it('reads the history of the task, and only its own, with one query', function (
     expect(DB::getQueryLog())->toHaveCount(1)
         ->and($statuses)->toHaveCount(30)
         ->and($statuses['2026-12-10T03:00:00+00:00'])->toBe('missed');
+});
+
+it('counts the same missed runs as the marks, past one chunk of due times', function (): void {
+    $monitoredScheduledTask = slotTask(['cron_expression' => '*/5 * * * *']);
+    slotHistory($monitoredScheduledTask, [
+        ['starting', '2026-12-08 00:00:01'],
+        ['finished', '2026-12-08 00:00:05'],
+        ['starting', '2026-12-09 10:12:00'],
+        ['finished', '2026-12-09 10:12:05'],
+        ['skipped', '2026-12-10 11:55:00'],
+    ]);
+
+    $missedCounts = resolve(ScheduledTaskRunSlots::class)->missedCountsByDay($monitoredScheduledTask, CarbonImmutable::parse('2026-12-08 00:00:00', 'UTC'));
+    $missedMarks = array_filter(slotStatuses($monitoredScheduledTask, 721), static fn (string $status): bool => $status === 'missed');
+
+    expect($missedCounts)->toBe(['2026-12-08' => 287, '2026-12-09' => 287, '2026-12-10' => 143])
+        ->and(array_sum($missedCounts))->toBe(count($missedMarks));
+});
+
+it('counts no missed runs for an invalid cron expression', function (): void {
+    expect(resolve(ScheduledTaskRunSlots::class)->missedCountsByDay(slotTask(['cron_expression' => 'not a cron']), CarbonImmutable::now()->subWeek()))
+        ->toBeEmpty();
 });
 
 it('names every status in the panel language', function (PreferredLocale $preferredLocale): void {

@@ -28,7 +28,7 @@ Un solo PR. Una tarea a la vez; al terminar cada una se resumen los cambios y la
 
 - Bocetos.
 - El rediseño de Salud, Cola, Incidentes, Sistema, Reportes y los bloques del Escritorio (SOC-106 y SOC-107). Solo reciben el término nuevo, la tarjeta corregida y, en el detalle de una comprobación, los avisos compactos.
-- Cambiar la página «Respaldos» o los PDF.
+- Cambiar la página «Respaldos» o los PDF, salvo las ejecuciones que no ocurrieron en el de una tarea (TASK-036).
 - Datos guardados, migraciones, permisos, avisos o dependencias nuevas.
 
 ## Contracts
@@ -790,6 +790,93 @@ Pedido por el usuario el 2026-12-18. La siguiente ejecución se destaca con el t
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Pages app/Modules/Admin/Tests/Filament/Components/Monitoring`
 
+### TASK-034: Detalle: más filtros en el historial e información al pasar el cursor por una ejecución
+
+Pedido por el usuario el 2026-12-18. El historial se filtra también por duración, salida y fecha. Cada marca de «Últimas ejecuciones» muestra al pasar el cursor cuándo empezó, cuánto tardó y su error, o por qué no hubo ejecución.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-033
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/Widgets/ScheduledTaskRunsTable.php`
+- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Widgets/ScheduledTaskRunsTableTest.php`
+- `app/Modules/Admin/Data/ScheduledTaskRunSlotData.php`
+- `app/Modules/Admin/Services/ScheduledTaskRunSlots.php`
+- `app/Modules/Admin/Tests/Services/ScheduledTaskRunSlotsTest.php`
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTask.php`
+- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTaskTest.php`
+- `app/Modules/Admin/UI/Views/components/monitoring/run-strip.blade.php`
+- `app/Modules/Admin/Tests/Filament/Components/Monitoring/RunStripTest.php`
+- `lang/es/admin/scheduled-tasks.php`
+- `lang/en/admin/scheduled-tasks.php`
+- `docs/architecture/modules/admin.md`
+
+**Acceptance Criteria:**
+
+- Cada duración cae en un solo rango del filtro, y las dos fechas del filtro se incluyen.
+- Borde: con filtros sin resultados se dice que ninguna ejecución coincide, no que la tarea no se ha ejecutado.
+- Borde: el mensaje de error se muestra como texto, sin ejecutar su HTML.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks app/Modules/Admin/Tests/Filament/Components/Monitoring app/Modules/Admin/Tests/Services/ScheduledTaskRunSlotsTest.php`
+
+### TASK-035: Detalle: las ejecuciones que no ocurrieron en la gráfica por día y en los indicadores
+
+Pedido por el usuario el 2026-12-18. «Ejecuciones por día» dibuja en ámbar las veces que la tarea debía ejecutarse y no lo hizo, y las tarjetas «Ejecuciones» y «Tasa de éxito» avisan de cuántas fueron. La tasa sigue midiendo solo las ejecuciones que ocurrieron.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-034
+
+**writeScope:**
+
+- `app/Modules/Admin/Services/ScheduledTaskMonitor.php`
+- `app/Modules/Admin/Services/ScheduledTaskRunSlots.php`
+- `app/Modules/Admin/Services/ScheduledTaskStatistics.php`
+- `app/Modules/Admin/Data/ScheduledTaskPeriodStatisticsData.php`
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/Widgets/ScheduledTaskRunsChart.php`
+- `app/Modules/Admin/Filament/Pages/ScheduledTasks/Widgets/ScheduledTaskStatisticsOverview.php`
+- `app/Modules/Admin/Tests/Services/ScheduledTaskRunSlotsTest.php`
+- `app/Modules/Admin/Tests/Services/ScheduledTaskStatisticsTest.php`
+- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Widgets/ScheduledTaskChartsTest.php`
+- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Widgets/ScheduledTaskStatisticsOverviewTest.php`
+- `lang/es/admin/scheduled-tasks.php`
+- `lang/en/admin/scheduled-tasks.php`
+- `docs/architecture/modules/admin.md`
+
+**Acceptance Criteria:**
+
+- La gráfica y los indicadores cuentan las mismas ejecuciones perdidas que las marcas de «Últimas ejecuciones».
+- Borde: una omitida, una que aún está en su tolerancia o una anterior al registro de la tarea no cuentan como perdidas.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Widgets app/Modules/Admin/Tests/Services`
+
+### TASK-036: PDF de una tarea: las ejecuciones que no ocurrieron
+
+Pedido por el usuario el 2026-12-18. El PDF de una tarea programada cuenta en sus cifras las veces que debía ejecutarse y no lo hizo, y las dibuja en gris en «Ejecuciones por día», con los mismos números que la página.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-035
+
+**writeScope:**
+
+- `app/Modules/Admin/Services/ScheduledTaskReportBuilder.php`
+- `app/Modules/Admin/Data/ReportChartData.php`
+- `resources/js/reports/charts.ts`
+- `app/Modules/Admin/Tests/Services/ScheduledTaskReportBuilderTest.php`
+- `lang/es/admin/reports.php`
+- `lang/en/admin/reports.php`
+- `docs/architecture/modules/admin.md`
+
+**Acceptance Criteria:**
+
+- El PDF muestra cuántas ejecuciones no ocurrieron y las dibuja por día, con su nombre en la leyenda.
+- Borde: una tarea que nunca ha corrido, pero debía hacerlo, tiene gráfica en lugar de «sin datos».
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/ScheduledTaskReportBuilderTest.php`
+
 ## Failure Modes
 
 - Una ejecución sana aparece como «no corrió»: la tolerancia, la fecha de registro y los 30 días de historial se prueban en TASK-011.
@@ -816,13 +903,13 @@ Pedido por el usuario el 2026-12-18. La siguiente ejecución se destaca con el t
 - Detalle: TASK-018 a TASK-025.
 - Diseño en navegador: TASK-026.
 - Cambios pedidos al revisar el listado: TASK-029 a TASK-031.
-- Cambios pedidos al revisar el detalle: TASK-032 y TASK-033.
+- Cambios pedidos al revisar el detalle: TASK-032 a TASK-036.
 
 ## Execution Summary
 
-- Tareas: 33
+- Tareas: 36
 - Ruta crítica: TASK-001 → TASK-002 → TASK-028 → TASK-009 → TASK-014 → TASK-016 → TASK-017 → TASK-026 → TASK-027
-- Orden sugerido: TASK-001, TASK-002, TASK-028, TASK-003, TASK-004, TASK-009, TASK-013, TASK-014, TASK-011, TASK-012, TASK-015, TASK-016, TASK-017, TASK-005, TASK-018, TASK-019, TASK-006, TASK-007, TASK-020, TASK-021, TASK-022, TASK-023, TASK-024, TASK-025, TASK-008, TASK-010, TASK-026, TASK-027, TASK-029, TASK-030, TASK-031, TASK-032, TASK-033
+- Orden sugerido: TASK-001, TASK-002, TASK-028, TASK-003, TASK-004, TASK-009, TASK-013, TASK-014, TASK-011, TASK-012, TASK-015, TASK-016, TASK-017, TASK-005, TASK-018, TASK-019, TASK-006, TASK-007, TASK-020, TASK-021, TASK-022, TASK-023, TASK-024, TASK-025, TASK-008, TASK-010, TASK-026, TASK-027, TASK-029, TASK-030, TASK-031, TASK-032, TASK-033, TASK-034, TASK-035, TASK-036
 - Capa 1: TASK-001, TASK-003, TASK-004, TASK-011, TASK-013
 - Capa 2: TASK-002, TASK-012, TASK-021, TASK-025
 - Capa 3: TASK-028
@@ -830,8 +917,8 @@ Pedido por el usuario el 2026-12-18. La siguiente ejecución se destaca con el t
 - Capa 5: TASK-014, TASK-019, TASK-023, TASK-031
 - Capa 6: TASK-016, TASK-020, TASK-032
 - Capa 7: TASK-017, TASK-024, TASK-033
-- Capa 8: TASK-026, TASK-029
-- Capa 9: TASK-027, TASK-030
+- Capa 8: TASK-026, TASK-029, TASK-034
+- Capa 9: TASK-027, TASK-030, TASK-035, TASK-036
 
 ## Task Dependencies
 
@@ -946,6 +1033,15 @@ Pedido por el usuario el 2026-12-18. La siguiente ejecución se destaca con el t
   ],
   "TASK-033": [
     "TASK-032"
+  ],
+  "TASK-034": [
+    "TASK-033"
+  ],
+  "TASK-035": [
+    "TASK-034"
+  ],
+  "TASK-036": [
+    "TASK-035"
   ]
 }
 ```

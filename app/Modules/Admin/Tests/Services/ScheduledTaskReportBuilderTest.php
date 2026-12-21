@@ -72,7 +72,7 @@ it('has the same figures as the page of the task', function (): void {
     $scheduledTaskPeriodStatisticsData = resolve(ScheduledTaskStatistics::class)->forPeriod($this->monitoredScheduledTask, 7);
 
     expect(array_column(taskReportSection($this->monitoredScheduledTask, 'statistics')->facts, 'value'))
-        ->toBe(['3', '1', '66.7 %', '15 s', "{$scheduledTaskPeriodStatisticsData->p95RuntimeInSeconds} s"])
+        ->toBe(['3', '1', '0', '66.7 %', '15 s', "{$scheduledTaskPeriodStatisticsData->p95RuntimeInSeconds} s"])
         ->and([$scheduledTaskPeriodStatisticsData->runs, $scheduledTaskPeriodStatisticsData->failures, $scheduledTaskPeriodStatisticsData->successRate, $scheduledTaskPeriodStatisticsData->averageRuntimeInSeconds])
         ->toBe([3, 1, 66.7, 15.0]);
 });
@@ -90,7 +90,17 @@ it('draws the duration of each finished run and the runs of each day', function 
         ->and(array_column($runsChart->series, 'values', 'name'))->toBe([
             'Finished' => [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
             'Failures' => [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+            'Did not run' => [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
         ]);
+});
+
+it('counts and draws in gray the runs that never happened, also for a task that never ran', function (): void {
+    $this->monitoredScheduledTask->forceFill(['created_at' => CarbonImmutable::now()->subDays(2)])->save();
+
+    $runsChart = taskReportSection($this->monitoredScheduledTask, 'runs')->charts[0];
+
+    expect(array_column(taskReportSection($this->monitoredScheduledTask, 'statistics')->facts, 'value', 'label')['Did not run'])->toBe('2')
+        ->and($runsChart->series[2])->toBe(['name' => 'Did not run', 'values' => [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0], 'muted' => true]);
 });
 
 it('lists the latest runs, newest first, even the ones before the period', function (): void {
@@ -105,7 +115,7 @@ it('lists the latest runs, newest first, even the ones before the period', funct
 
 it('is a valid document for a task that never ran', function (): void {
     expect(array_column(taskReportSection($this->monitoredScheduledTask, 'statistics')->facts, 'value'))
-        ->toBe(['0', '0', 'Not available', 'Not available', 'Not available'])
+        ->toBe(['0', '0', '0', 'Not available', 'Not available', 'Not available'])
         ->and(taskReport($this->monitoredScheduledTask, generatedBy: null)->generatedBy)->toBeNull();
 
     foreach (['runtime', 'runs', 'recent_runs'] as $key) {

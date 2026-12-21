@@ -132,6 +132,7 @@ return [
             'runs' => 'Ejecuciones',
             'finished' => 'Terminadas',
             'failures' => 'Fallos',
+            'missed' => 'No se ejecutaron',
             'total_incidents' => 'Incidentes',
             'critical_incidents' => 'Críticos',
             'warning_incidents' => 'Advertencias',

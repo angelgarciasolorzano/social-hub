@@ -39,6 +39,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Override;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
@@ -54,7 +55,7 @@ use Throwable;
  *     nextRuns: list<NextRun>,
  * }
  * @phpstan-type TechnicalDetail array{label: string, value: string, isCode: bool, hint: string|null}
- * @phpstan-type RecentRun array{date: string, result: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}}
+ * @phpstan-type RecentRun array{date: string, details: list<string>, result: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}}
  * @phpstan-type RecentRunsSummary array{finished: int, total: int, problem: array{text: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}|null}
  * @phpstan-type RelatedBackups array{url: string, lastBackup: string|null, unavailable: bool}
  * @phpstan-type TaskProblem array{title: string, since: string|null, detail: string, link: array{label: string, url: string}}
@@ -78,6 +79,11 @@ class ViewScheduledTask extends Page
      * @var list<string>
      */
     private const array BACKUP_TASKS = ['database-backup', 'backup:monitor'];
+
+    /**
+     * The most characters of an error the mark of a run shows; the history has the whole message.
+     */
+    private const int RECENT_RUN_ERROR_LIMIT = 160;
 
     #[Override]
     protected static ?string $slug = 'scheduled-tasks/view';
@@ -245,17 +251,58 @@ class ViewScheduledTask extends Page
      */
     public function recentRuns(): array
     {
-        $slots = resolve(ScheduledTaskRunSlots::class)->lastSlots($this->task());
+        $monitoredScheduledTask = $this->task();
+        $slots = resolve(ScheduledTaskRunSlots::class)->lastSlots($monitoredScheduledTask);
         $firstKnownPosition = array_find_key($slots, static fn (ScheduledTaskRunSlotData $slot): bool => $slot->status !== ScheduledTaskRunSlotStatus::NoData);
         $slots = $firstKnownPosition === null ? [] : \array_slice($slots, $firstKnownPosition);
         $dateFormat = TranslatedText::of('admin/scheduled-tasks.date_format');
 
-        $runs = array_map(static fn (ScheduledTaskRunSlotData $slot): array => [
+        $runs = array_map(fn (ScheduledTaskRunSlotData $slot): array => [
             'date' => CarbonImmutable::parse($slot->dueAt)->translatedFormat($dateFormat),
+            'details' => $this->recentRunDetails($slot, $monitoredScheduledTask->grace_time_in_minutes),
             'result' => ['label' => $slot->status->label(), 'icon' => $slot->status->icon(), 'tone' => $slot->status->tone()],
         ], $slots);
 
         return ['runs' => $runs, 'summary' => $this->recentRunsSummary($slots)];
+    }
+
+    /**
+     * What the mark of a run tells about it: when it started, how long it took and its error, or why there was no run.
+     *
+     * @return list<string>
+     */
+    private function recentRunDetails(ScheduledTaskRunSlotData $scheduledTaskRunSlotData, int $graceTimeInMinutes): array
+    {
+        $details = [];
+
+        if ($scheduledTaskRunSlotData->startedAt !== null) {
+            $details[] = TranslatedText::of('admin/scheduled-tasks.detail.recent_runs.details.started_at', [
+                'time' => CarbonImmutable::parse($scheduledTaskRunSlotData->startedAt)->format('H:i:s'),
+            ]);
+        }
+
+        if ($scheduledTaskRunSlotData->runtimeInSeconds !== null) {
+            $details[] = TranslatedText::of('admin/scheduled-tasks.detail.recent_runs.details.duration', [
+                'duration' => ScheduledTasksTable::duration($scheduledTaskRunSlotData->runtimeInSeconds),
+            ]);
+        }
+
+        if ($scheduledTaskRunSlotData->failureMessage !== null) {
+            $details[] = Str::limit($scheduledTaskRunSlotData->failureMessage, self::RECENT_RUN_ERROR_LIMIT);
+        }
+
+        $reason = match ($scheduledTaskRunSlotData->status) {
+            ScheduledTaskRunSlotStatus::Missed, ScheduledTaskRunSlotStatus::Pending => trans_choice(
+                "admin/scheduled-tasks.detail.recent_runs.details.{$scheduledTaskRunSlotData->status->value}",
+                $graceTimeInMinutes,
+            ),
+            ScheduledTaskRunSlotStatus::Skipped, ScheduledTaskRunSlotStatus::NoData => TranslatedText::of(
+                "admin/scheduled-tasks.detail.recent_runs.details.{$scheduledTaskRunSlotData->status->value}",
+            ),
+            default => null,
+        };
+
+        return $reason === null ? $details : [...$details, $reason];
     }
 
     /**

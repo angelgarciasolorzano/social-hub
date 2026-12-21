@@ -12,12 +12,16 @@ use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\Admin\Services\ScheduledTaskRunner;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
 use Filament\Support\Enums\TextSize;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
@@ -69,9 +73,25 @@ class ScheduledTaskRunsTable extends TableWidget
         MonitoredScheduledTaskLogItem::TYPE_STARTING => 'info',
     ];
 
+    /**
+     * The duration ranges the filter offers, each from its first second up to, but not including, its last one.
+     *
+     * @var array<string, array{int, int|null}>
+     */
+    private const array DURATION_RANGES = [
+        'under_1_second' => [0, 1],
+        'under_10_seconds' => [1, 10],
+        'under_1_minute' => [10, 60],
+        'over_1_minute' => [60, null],
+    ];
+
     private const string ORIGIN_SCHEDULED = 'scheduled';
 
     private const string ORIGIN_MANUAL = 'manual';
+
+    private const string OUTPUT_KEPT = 'kept';
+
+    private const string OUTPUT_EMPTY = 'empty';
 
     #[Override]
     protected static bool $isLazy = false;
@@ -188,7 +208,32 @@ class ScheduledTaskRunsTable extends TableWidget
                         self::ORIGIN_MANUAL => TranslatedText::of('admin/scheduled-tasks.detail.runs_table.origins.manual'),
                     ])
                     ->query($this->filterByOrigin(...)),
+                SelectFilter::make('duration')
+                    ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.filters.duration'))
+                    ->options(array_combine(array_keys(self::DURATION_RANGES), array_map(
+                        static fn (string $range): string => TranslatedText::of("admin/scheduled-tasks.detail.runs_table.filters.durations.{$range}"),
+                        array_keys(self::DURATION_RANGES),
+                    )))
+                    ->query($this->filterByDuration(...)),
+                SelectFilter::make('output')
+                    ->label(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.filters.output'))
+                    ->options([
+                        self::OUTPUT_KEPT => TranslatedText::of('admin/scheduled-tasks.detail.runs_table.filters.outputs.kept'),
+                        self::OUTPUT_EMPTY => TranslatedText::of('admin/scheduled-tasks.detail.runs_table.filters.outputs.empty'),
+                    ])
+                    ->query($this->filterByOutput(...)),
+                Filter::make('created_at')
+                    ->form([
+                        DatePicker::make('created_from')->label(TranslatedText::of('admin/common.filters.from')),
+                        DatePicker::make('created_until')->label(TranslatedText::of('admin/common.filters.until')),
+                    ])
+                    ->columns(['sm' => 2])
+                    ->columnSpanFull()
+                    ->query($this->filterByDate(...))
+                    ->indicateUsing($this->dateIndicators(...)),
             ])
+            ->filtersFormColumns(['sm' => 2])
+            ->filtersFormWidth(Width::Large)
             ->recordActions([
                 Action::make('output')
                     ->label(TranslatedText::of('admin/scheduled-tasks.detail.output.action'))
@@ -213,7 +258,9 @@ class ScheduledTaskRunsTable extends TableWidget
             ])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(10)
-            ->emptyStateHeading(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.empty'))
+            ->emptyStateHeading(fn (): string => TranslatedText::of($this->runsQuery()->exists()
+                ? 'admin/scheduled-tasks.detail.runs_table.no_matches'
+                : 'admin/scheduled-tasks.detail.runs_table.empty'))
             ->emptyStateIcon(Heroicon::OutlinedClock);
     }
 
@@ -259,6 +306,97 @@ class ScheduledTaskRunsTable extends TableWidget
         };
 
         return $query;
+    }
+
+    /**
+     * The ended runs whose recorded duration is in the chosen range.
+     *
+     * @param  Builder<MonitoredScheduledTaskLogItem>  $query
+     * @param  array<string, mixed>  $data
+     * @return Builder<MonitoredScheduledTaskLogItem>
+     */
+    private function filterByDuration(Builder $query, array $data): Builder
+    {
+        $range = \is_string($data['value'] ?? null) ? (self::DURATION_RANGES[$data['value']] ?? null) : null;
+
+        if ($range === null) {
+            return $query;
+        }
+
+        [$fromSecond, $untilSecond] = $range;
+        $builder = $query->getQuery()
+            ->where('type', '!=', MonitoredScheduledTaskLogItem::TYPE_STARTING)
+            ->where('meta->runtime', '>=', $fromSecond);
+
+        if ($untilSecond !== null) {
+            $builder->where('meta->runtime', '<', $untilSecond);
+        }
+
+        return $query;
+    }
+
+    /**
+     * The runs that kept an output, which 'View output' opens, or the ones that did not.
+     *
+     * @param  Builder<MonitoredScheduledTaskLogItem>  $query
+     * @param  array<string, mixed>  $data
+     * @return Builder<MonitoredScheduledTaskLogItem>
+     */
+    private function filterByOutput(Builder $query, array $data): Builder
+    {
+        $builder = $query->getQuery();
+
+        match ($data['value'] ?? null) {
+            self::OUTPUT_KEPT => $builder->whereNotNull('meta->output')->where('meta->output', '!=', ''),
+            self::OUTPUT_EMPTY => $builder->where(static fn (QueryBuilder $runsWithoutOutput): QueryBuilder => $runsWithoutOutput
+                ->whereNull('meta->output')
+                ->orWhere('meta->output', '')),
+            default => null,
+        };
+
+        return $query;
+    }
+
+    /**
+     * The runs between the two chosen days, both included; either may be empty.
+     *
+     * @param  Builder<MonitoredScheduledTaskLogItem>  $query
+     * @param  array<string, mixed>  $data
+     * @return Builder<MonitoredScheduledTaskLogItem>
+     */
+    private function filterByDate(Builder $query, array $data): Builder
+    {
+        foreach (['created_from' => '>=', 'created_until' => '<='] as $field => $operator) {
+            $date = $data[$field] ?? null;
+
+            if (\is_string($date) && $date !== '') {
+                $query->whereDate('created_at', $operator, $date);
+            }
+        }
+
+        return $query;
+    }
+
+    /**
+     * The chosen days next to the other active filters.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<string>
+     */
+    private function dateIndicators(array $data): array
+    {
+        $indicators = [];
+
+        foreach (['created_from' => 'from', 'created_until' => 'until'] as $field => $translationKey) {
+            $date = $data[$field] ?? null;
+
+            if (\is_string($date) && $date !== '') {
+                $indicators[] = TranslatedText::of("admin/common.filters.{$translationKey}").': '
+                    .CarbonImmutable::parse($date)->translatedFormat(TranslatedText::of('admin/scheduled-tasks.detail.runs_table.filters.date_format'));
+            }
+        }
+
+        return $indicators;
     }
 
     private static function isManualRun(MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): bool
