@@ -167,7 +167,7 @@ Runs Laravel Doctor's diagnostics in a readable format for local development.
 - 🛡️ Applies no repairs automatically: it uses `--no-interaction` and has no `--fix`
 - ⚠️ Can fail when the locally configured services are not available
 
-**When:** as the last local gate of a backend task, after implementation, tests, formatters, static analysis, Rector and the other applicable checks. Do not run other gates after `composer doctor`.
+**When:** as the last local gate of the last task of a plan (not of each task), after implementation, tests, formatters, static analysis, Rector and the other applicable checks. Do not run other gates after `composer doctor`.
 
 ### `composer doctor-ci`
 
@@ -345,7 +345,7 @@ Each gate runs in its own GitHub Actions workflow, in parallel, with the same tr
 | `composer test:recreate`       | Same, recreating worker databases  | After changing migrations          |
 | `composer pint-ci`             | Read-only Pint, whole repo         | CI workflow gate                   |
 | `composer pint-fix`            | Format every PHP file              | When the whole repo needs it       |
-| `composer doctor`              | Local Laravel diagnostics          | Last local gate of a backend task  |
+| `composer doctor`              | Local Laravel diagnostics          | Last gate of a plan's last task    |
 | `composer doctor-ci`           | Doctor with GitHub annotations     | CI workflow gate                   |
 | `composer phpcpd`              | Experimental clone detection       | Evaluating duplication             |
 | `composer sloppy`              | Experimental debt analysis         | Evaluating (not in CI)             |

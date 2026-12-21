@@ -39,7 +39,7 @@ Non-negotiable rules:
 4. Every task must have explicit ownership, validation, dependency handling, and an Agent field.
 5. Keep the skill body focused on workflow. Load plan schema, agent mapping, and examples from references.
 6. Every task needs 2-3 testable acceptance criteria, at least one covering a failure or edge case.
-7. Never create tasks touching more than 3 files, never create circular dependencies, never assume codebase structure.
+7. Never create tasks touching more than 3 files (only a task too large to split safely, such as refactoring a whole module, may raise the limit to 20-30 files; see Step 3), never create circular dependencies, never assume codebase structure.
 8. If a task claims side effects (persistence, WAL, network I/O, registration), state where the capability comes from.
 9. For new files, explicitly assign export/registration/wiring ownership to a task.
 10. If a task can be "completed" with placeholders or dead wiring, split semantic hardening into an explicit follow-up.
@@ -149,7 +149,8 @@ Create tasks that are:
 
 Task rules:
 
-- prefer 1 to 3 files per task
+- prefer 1 to 3 files per task; 3 is the limit
+- exception to that limit: a task that is too large to split safely, such as refactoring a whole module, may touch up to 20-30 files (never more than 30). Use it only for those cases and say why in the task's description; a task that can be split is split
 - every file in `writeScope` must have an explicit role
 - every task needs:
   - `TASK-NNN` id
@@ -170,7 +171,14 @@ Task rules:
 - `validateCommand` MUST be SLICE-SCOPED — greenable by THIS task's `writeScope` plus its already-integrated dependencies, and runnable independently of unrelated work:
   - Scope it to the task's own files, never a whole package. For vitest, use `pnpm --filter <pkg> exec vitest run <path/to/file.test.ts>`. Do NOT use `pnpm --filter <pkg> test -- <file>` — the `--` makes vitest ignore the positional and run the ENTIRE package, so unrelated or pre-existing failures leak into this task's gate and can falsely block a correct slice.
   - Every test file the command runs must be in this task's `writeScope` or guaranteed green by an integrated dependency. Never point a task's validate at a test file another task owns and this task cannot fix.
+  - Run only the tests that cover the task's change, by path or filter (`php artisan test --compact <path>`). Never the full suite (`composer test`), except in the last task of the plan.
   - Avoid whole-suite/e2e commands that only pass at end-state; if two pieces cannot each validate independently, they belong in ONE task.
+
+- the LAST task of the plan closes it, and it is the only one that runs the full suite (`composer test`) and `composer doctor`:
+  - `composer doctor` goes after every other gate, as the last check of the plan; no earlier task includes it in its `validateCommand` or acceptance criteria
+  - it depends on every task that no other task depends on, so nothing runs after it
+  - the only task of a single-task plan is also its last one
+  - when follow-up tasks are added to a finished plan, the new last task runs both again
 
 **Success criteria**: Each task is executable without hidden context and small enough for independent review.
 
@@ -226,7 +234,8 @@ Run a final structural pass:
 - every dependency target exists
 - no cycles
 - no phantom file paths
-- no task exceeds sensible write scope
+- no task touches more than 3 files, except a justified large refactor (20-30 files)
+- only the last task runs the full suite and `composer doctor`; the others run only their own tests
 - acceptance criteria include edge or failure behavior where needed
 - review default is present
 
@@ -243,7 +252,8 @@ Load `references/examples.md` only if you need a pattern for presentation shape.
 - Do not add `paths:`. This is a generic workflow skill.
 - Do not add `context: fork`. This workflow depends on user interaction mid-process.
 - Do not introduce agent-only headers.
-- Do not create tasks that touch more than 3 files.
+- Do not create tasks that touch more than 3 files, except a task too large to split safely, such as refactoring a whole module (up to 20-30 files).
+- Do not run the full suite or `composer doctor` in any task but the last one of the plan.
 - Do not over-constrain dependencies -- independent tasks must stay parallel.
 - Do not hide required shared-file edits behind narrow write scopes.
 - Do not let a task claim side effects that require capabilities the task never defines.

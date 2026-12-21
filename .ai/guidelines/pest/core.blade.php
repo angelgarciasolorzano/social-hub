@@ -11,7 +11,7 @@
 - Run the narrowest set of tests that covers the change. Pass a file path or `--filter=testName` to `php artisan test --compact`.
 - Rerun a test after each change to it.
 - Run `vendor/bin/pest` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
-- After the feature tests pass, ask the user to run the complete suite with `php artisan test --compact`.
+- Do not run the complete suite in each task of a plan: only its last task runs it, with `composer test` (`.ai/rules/linear.md`).
 
 ## Pest Coverage with Herd
 
@@ -21,5 +21,5 @@
 
 ## Laravel Doctor
 
-- Run `composer doctor` only after implementation and all applicable backend gates are complete; it is the final local gate for a backend task. Do not run further checks after it.
+- Run `composer doctor` only in the last task of the plan, after its implementation and all applicable backend gates are complete; it is the final local gate of the whole plan, not of each task. Do not run further checks after it.
 - `composer doctor` runs local diagnostics without applying fixes. `composer doctor-ci` is the backend CI workflow command and emits GitHub annotations; use it as a CI gate, not as an intermediate implementation check.
