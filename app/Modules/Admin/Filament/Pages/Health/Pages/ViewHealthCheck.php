@@ -7,6 +7,8 @@ namespace App\Modules\Admin\Filament\Pages\Health\Pages;
 use App\Modules\Admin\Checks\ScheduledTasksCheck;
 use App\Modules\Admin\Data\HealthCheckMeasurementData;
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Enums\HealthCheckArea;
+use App\Modules\Admin\Enums\HealthCheckStatus;
 use App\Modules\Admin\Enums\MonitoringReportType;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Concerns\ManagesMonitoringTarget;
@@ -19,6 +21,7 @@ use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\RequestReportAction;
 use App\Modules\Admin\Services\HealthCheckHistory;
 use App\Modules\Admin\Services\HealthCheckMeasurements;
+use App\Modules\Admin\Services\HealthCheckTexts;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
@@ -28,6 +31,7 @@ use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Panel;
+use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Lang;
@@ -41,16 +45,14 @@ use Spatie\Health\Facades\Health;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
 
 /**
+ * @phpstan-type CheckProblem array{title: string, since: string|null, detail: string|null, link: null}
  * @phpstan-type CheckHeader array{
- *     name: string,
- *     label: string,
+ *     icon: Heroicon,
+ *     status: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'},
  *     description: string,
- *     status: string|null,
- *     summary: string|null,
- *     message: string|null,
  *     since: string|null,
- *     lastRunAt: string|null,
- *     lastRunAgo: string|null,
+ *     lastRun: string|null,
+ *     problem: CheckProblem|null,
  * }
  * @phpstan-type MeasurementRow array{
  *     label: string,
@@ -62,9 +64,9 @@ use Spatie\Health\Models\HealthCheckResultHistoryItem;
  * }
  * @phpstan-type RelatedLink array{url: string, label: string, icon: string}
  *
- * Page of one health check, at `/admin/health/{check}`: what it does, its status and since when, its last
- * run with its message, and its measurements against their limits, then its indicator cards, growth chart and status
- * timeline, with links to the related pages, 'Run the checks' and the severity and silence of its incident notices. Everything comes from the stored history; nothing
+ * Page of one health check, at `/admin/health/{check}`: its status, what it does, its last run and, only when it needs
+ * attention, its problem with 'Run the checks' next to it, and its measurements against their limits, then its indicator cards, growth chart and status
+ * timeline, with links to the related pages and the severity and silence of its incident notices. Everything comes from the stored history; nothing
  * runs the check to show the page. It is reached from the check's card on the Health page, not from the navigation.
  * The check's name is locked and must be one of the registered checks, so a request cannot point it elsewhere.
  */
@@ -151,7 +153,8 @@ class ViewHealthCheck extends Page
     }
 
     /**
-     * Everything the header shows, ready to print. The status, message and times are null before the first run.
+     * Everything the header shows, ready to print. The times are null before the first run, and `since` also when the
+     * check has a problem, which says it itself.
      *
      * @return CheckHeader
      */
@@ -159,22 +162,47 @@ class ViewHealthCheck extends Page
     {
         $healthCheckHistory = resolve(HealthCheckHistory::class);
         $latest = $healthCheckHistory->latest($this->checkName);
-        $statusSince = $healthCheckHistory->statusSince($this->checkName);
-        $lastRunAt = $latest instanceof HealthCheckResultHistoryItem ? CarbonImmutable::instance($latest->created_at) : null;
-        $message = $latest instanceof HealthCheckResultHistoryItem ? HealthCheckResults::translatedText('messages', $latest->notification_message) : '';
-        $summary = $latest instanceof HealthCheckResultHistoryItem ? HealthCheckResults::translatedText('summaries', $latest->short_summary) : '';
+        $healthCheckStatus = HealthCheckStatus::fromStored($latest?->status);
+        $statusSince = $latest instanceof HealthCheckResultHistoryItem ? $healthCheckHistory->statusSince($this->checkName) : null;
+        $problem = $latest instanceof HealthCheckResultHistoryItem ? $this->problem($latest, $healthCheckStatus, $statusSince) : null;
 
         return [
-            'name' => $this->checkName,
-            'label' => $this->getTitle(),
+            'icon' => HealthCheckArea::forCheck($this->checkName)->icon(),
+            'status' => ['label' => $healthCheckStatus->label(), 'icon' => $healthCheckStatus->icon(), 'tone' => $healthCheckStatus->tone()],
             'description' => self::checkDescription($this->checkName),
-            'status' => $latest?->status,
-            'summary' => $summary === '' ? null : $summary,
-            'message' => $message === '' ? null : $message,
-            'since' => $statusSince?->diffForHumans(),
-            'lastRunAt' => $lastRunAt?->translatedFormat(TranslatedText::of('admin/scheduled-tasks.date_format')),
-            'lastRunAgo' => $lastRunAt?->diffForHumans(),
+            'since' => $problem === null ? $statusSince?->diffForHumans() : null,
+            'lastRun' => $latest instanceof HealthCheckResultHistoryItem ? $this->dateWithAge(CarbonImmutable::instance($latest->created_at)) : null,
+            'problem' => $problem,
         ];
+    }
+
+    /**
+     * Why the check needs attention and since when, or null when it does not. Without a stored message, such as in a
+     * check that could not be run, the summary explains it when it says more than the status.
+     *
+     * @return CheckProblem|null
+     */
+    private function problem(HealthCheckResultHistoryItem $healthCheckResultHistoryItem, HealthCheckStatus $healthCheckStatus, ?CarbonImmutable $statusSince): ?array
+    {
+        if (! $healthCheckStatus->needsAttention()) {
+            return null;
+        }
+
+        $healthCheckTexts = resolve(HealthCheckTexts::class);
+        $message = $healthCheckTexts->message($healthCheckResultHistoryItem->notification_message);
+        $detail = $message === '' ? $healthCheckTexts->summary($healthCheckResultHistoryItem->short_summary) : $message;
+
+        return [
+            'title' => TranslatedText::of('admin/health.detail.problem.'.$healthCheckStatus->value),
+            'since' => $statusSince instanceof CarbonImmutable ? $this->dateWithAge($statusSince) : null,
+            'detail' => \in_array($detail, ['', $healthCheckStatus->label()], true) ? null : $detail,
+            'link' => null,
+        ];
+    }
+
+    private function dateWithAge(CarbonImmutable $date): string
+    {
+        return $date->translatedFormat(TranslatedText::of('admin/scheduled-tasks.date_format')).' ('.$date->diffForHumans().')';
     }
 
     /**
@@ -262,7 +290,31 @@ class ViewHealthCheck extends Page
 
     /**
      * 'Run the checks', which runs every health check now, like the button of the Health page, for an administrator
-     * who may run them, 'Export' for the report of this check, and the menu of its severity and notices.
+     * who may run them. The view puts it in the header, next to the problem.
+     */
+    public function runChecksAction(): Action
+    {
+        return Action::make('runChecks')
+            ->label(fn (): string => TranslatedText::of('admin/health.detail.actions.run_checks'))
+            ->icon('heroicon-m-arrow-path')
+            ->authorize(static function (): bool {
+                $authenticatedUser = Filament::auth()->user();
+
+                return $authenticatedUser instanceof User
+                    && $authenticatedUser->can(AdminPermission::AdminMonitoringRunChecks->value);
+            })
+            ->action(static function (): void {
+                Artisan::call(RunHealthChecksCommand::class);
+
+                Notification::make()
+                    ->title(TranslatedText::of('admin/health.detail.actions.checks_ran'))
+                    ->success()
+                    ->send();
+            });
+    }
+
+    /**
+     * 'Export' for the report of this check, and the menu of its severity and notices.
      *
      * @return list<Action|ActionGroup>
      */
@@ -270,23 +322,6 @@ class ViewHealthCheck extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('runChecks')
-                ->label(fn (): string => TranslatedText::of('admin/health.detail.actions.run_checks'))
-                ->icon('heroicon-m-arrow-path')
-                ->authorize(static function (): bool {
-                    $authenticatedUser = Filament::auth()->user();
-
-                    return $authenticatedUser instanceof User
-                        && $authenticatedUser->can(AdminPermission::AdminMonitoringRunChecks->value);
-                })
-                ->action(static function (): void {
-                    Artisan::call(RunHealthChecksCommand::class);
-
-                    Notification::make()
-                        ->title(TranslatedText::of('admin/health.detail.actions.checks_ran'))
-                        ->success()
-                        ->send();
-                }),
             RequestReportAction::make(MonitoringReportType::HealthCheck, $this->checkName),
             $this->monitoringTargetActions(),
         ];

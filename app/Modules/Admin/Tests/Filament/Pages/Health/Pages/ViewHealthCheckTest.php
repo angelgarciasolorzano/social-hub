@@ -39,7 +39,7 @@ beforeEach(function (): void {
     ]);
 });
 
-it('shows the status, since when, the last run and the measurement against its limits from the stored history', function (): void {
+it('shows the status, the problem since when, the last run and the measurement against its limits from the stored history', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
         ->saveAppAuthenticationSecret('filament-test-secret');
 
@@ -52,9 +52,11 @@ it('shows the status, since when, the last run and the measurement against its l
         ->assertOk()
         ->assertSeeText([
             'Disk space',
+            'Warning',
             'Measures how full the server disk is',
-            'Since 3 hours ago',
-            'Dec 14, 2026 11:00',
+            'Last run: Dec 14, 2026 11:00 (1 hour ago)',
+            'This check has a warning',
+            'Dec 14, 2026 09:00 (3 hours ago)',
             'The disk is almost full: 72 % used.',
             'Disk used',
             '72 %',
@@ -65,13 +67,48 @@ it('shows the status, since when, the last run and the measurement against its l
     expect(HealthCheckResultHistoryItem::query()->count())->toBe($storedRuns);
 });
 
+it('shows since when a healthy check is well, without a problem', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeHealthHistoryRun('Database', 'failed', [], '2026-12-14 08:00:00', 'Down');
+    storeHealthHistoryRun('Database', 'ok', [], '2026-12-14 09:00:00');
+
+    Livewire::test(ViewHealthCheck::class, ['check' => 'Database'])
+        ->assertSeeText(['Healthy', 'Since 3 hours ago', 'Last run:'])
+        ->assertDontSeeText('This check is failing');
+});
+
+it('says that a check could not be run, without repeating its status when nothing explains it', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    app()->setLocale('es');
+    storeHealthHistoryRun('Backups', 'crashed', [], '2026-12-14 11:00:00')->forceFill(['short_summary' => 'Crashed'])->save();
+
+    $html = Livewire::test(ViewHealthCheck::class, ['check' => 'Backups'])
+        ->assertSeeText('Esta comprobación no se pudo revisar')
+        ->html();
+
+    expect(substr_count(strip_tags($html), 'Error al revisar'))->toBe(1);
+});
+
+it('links the incident of the problem next to it and leaves only the others below', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeHealthHistoryRun('Redis', 'failed', [], '2026-12-14 11:00:00', 'Redis is down');
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    $html = Livewire::test(ViewHealthCheck::class, ['check' => 'Redis'])
+        ->assertSeeText(['This check is failing', 'Redis is down', 'View the incident'])
+        ->assertDontSeeText('active incident')
+        ->html();
+
+    expect(substr_count($html, MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident])))->toBe(1);
+});
+
 it('describes a check without results with the empty state and no measurements', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
         ->saveAppAuthenticationSecret('filament-test-secret');
 
     $this->get(viewHealthCheckPageUrl('Database'))
         ->assertOk()
-        ->assertSeeText(['Database', 'Checks that the application can connect to its database.', 'This check has no stored results yet.'])
+        ->assertSeeText(['Database', 'Checks that the application can connect to its database.', 'No data', 'This check has no stored results yet.'])
         ->assertDontSeeText('Measurements');
 });
 
@@ -114,7 +151,7 @@ it('links the backups check to Backups only with the backups view', function ():
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader, AdminRole::AdminBackupsReader);
 
     Livewire::test(ViewHealthCheck::class, ['check' => 'Backups'])
-        ->assertSeeText(['Related', 'Open backups']);
+        ->assertSeeText('Open backups');
 
     Livewire::test(ViewHealthCheck::class, ['check' => 'Database'])
         ->assertDontSeeText('Open backups');
