@@ -9,6 +9,7 @@ declare(strict_types=1);
  */
 return [
     'navigation_label' => 'Health',
+    'description' => 'Review the application\'s services, storage and backups. It updates every minute.',
     'checks' => [
         'database' => 'Database',
         'cache' => 'Cache',
@@ -119,6 +120,36 @@ return [
         'open_scheduled_tasks' => 'View the scheduled tasks',
         'empty' => 'There are no results yet. They appear when the checks run, every minute.',
         'run_unavailable' => 'This run is no longer stored.',
+        'summary' => [
+            'heading' => 'Summary',
+            'description' => '{1} :count check · last run :time|[2,*] :count checks · last run :time',
+            'longest' => '{1} :check, since :date (:ago)|[2,*] The longest one: :check, since :date (:ago)',
+            'view_problem' => 'View detail',
+            'uptime' => 'Uptime, 24 hours',
+            'uptime_week' => ':percentage % in 7 days',
+            'no_runs' => 'No runs',
+            'closest_measurement' => 'Closest to its limit',
+            'closest_measurement_detail' => ':measurement · :share % of its failure limit',
+            'no_limits' => 'No measurement has a limit',
+            'open_incidents' => 'Open incidents',
+            'no_open_incidents' => 'None open',
+        ],
+        'hours' => [
+            'heading' => 'Last 24 hours',
+            'description' => "One mark per hour with that hour's worst result, in the application's time.",
+            'start' => '24 h ago',
+            'end' => 'Now',
+            'healthy' => '{1} + :count check without problems in 24 hours|[2,*] + :count checks without problems in 24 hours',
+            'all_healthy' => 'No check had problems in the last 24 hours.',
+        ],
+        'attention' => [
+            'description' => 'The most serious first.',
+            'since' => 'For :time',
+        ],
+        'all_checks' => [
+            'heading' => 'All checks',
+            'description' => 'Grouped by area, with their value against the failure limit.',
+        ],
     ],
     'detail' => [
         'breadcrumb' => 'Detail',

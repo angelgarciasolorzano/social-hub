@@ -9,6 +9,7 @@ declare(strict_types=1);
  */
 return [
     'navigation_label' => 'Salud',
+    'description' => 'Revisa los servicios, el almacenamiento y los respaldos de la aplicación. Se actualiza cada minuto.',
     'checks' => [
         'database' => 'Base de datos',
         'cache' => 'Caché',
@@ -119,6 +120,36 @@ return [
         'open_scheduled_tasks' => 'Ver las tareas programadas',
         'empty' => 'Todavía no hay resultados. Aparecen cuando se ejecutan las comprobaciones, cada minuto.',
         'run_unavailable' => 'Esta ejecución ya no está guardada.',
+        'summary' => [
+            'heading' => 'Resumen',
+            'description' => '{1} :count comprobación · última ejecución :time|[2,*] :count comprobaciones · última ejecución :time',
+            'longest' => '{1} :check, desde el :date (:ago)|[2,*] La que lleva más tiempo: :check, desde el :date (:ago)',
+            'view_problem' => 'Ver detalle',
+            'uptime' => 'Disponibilidad, 24 horas',
+            'uptime_week' => ':percentage % en 7 días',
+            'no_runs' => 'Sin ejecuciones',
+            'closest_measurement' => 'Más cerca de su límite',
+            'closest_measurement_detail' => ':measurement · :share % de su límite de falla',
+            'no_limits' => 'Ninguna medida tiene límite',
+            'open_incidents' => 'Incidentes abiertos',
+            'no_open_incidents' => 'Ninguno abierto',
+        ],
+        'hours' => [
+            'heading' => 'Últimas 24 horas',
+            'description' => 'Una marca por hora con el peor resultado de esa hora, en la hora de la aplicación.',
+            'start' => 'Hace 24 h',
+            'end' => 'Ahora',
+            'healthy' => '{1} + :count comprobación sin problemas en 24 horas|[2,*] + :count comprobaciones sin problemas en 24 horas',
+            'all_healthy' => 'Ninguna comprobación tuvo problemas en las últimas 24 horas.',
+        ],
+        'attention' => [
+            'description' => 'Las más graves primero.',
+            'since' => 'Desde hace :time',
+        ],
+        'all_checks' => [
+            'heading' => 'Todas las comprobaciones',
+            'description' => 'Agrupadas por área, con su valor contra el límite de falla.',
+        ],
     ],
     'detail' => [
         'breadcrumb' => 'Detalle',
