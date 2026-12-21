@@ -161,7 +161,7 @@ it('reports a revoked duplicate as needing reactivation instead of creating a ne
     $otp = validOtpFor($user);
 
     storeTrustedDeviceAs($this, $user, ['otp_code' => $otp]);
-    allowOtpReuse($otp);
+    allowOtpReuse($user);
 
     TrustedDevice::query()->where('user_id', $user->id)->sole()->delete();
 

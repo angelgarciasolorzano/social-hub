@@ -36,7 +36,7 @@ function createDeviceOfTestBrowser(User $user, array $attributes = []): TrustedD
 function passChallengeRememberingBrowser(TestCase $testCase, User $user, bool $rememberDevice = true): TestResponse
 {
     $otp = validOtpFor($user);
-    allowOtpReuse($otp);
+    allowOtpReuse($user);
 
     Auth::logout();
 

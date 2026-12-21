@@ -17,7 +17,7 @@
         "filament/spatie-laravel-media-library-plugin": "^5.12.1",
         "gehrisandro/tailwind-merge-laravel": "^1.4",
         "inertiajs/inertia-laravel": "^3.3.4",
-        "laravel/fortify": "^1.39.0",
+        "laravel/fortify": "^1.45.0",
         "laravel/framework": "^13.32.0",
         "laravel/horizon": "^5.52",
         "laravel/nightwatch": "^1.30",

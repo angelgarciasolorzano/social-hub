@@ -254,7 +254,7 @@ it('invalidates dashboard cache after every successful trusted device mutation',
 
     $freshOtp = function () use ($user): string {
         $otp = validOtpFor($user);
-        allowOtpReuse($otp);
+        allowOtpReuse($user);
 
         return $otp;
     };
