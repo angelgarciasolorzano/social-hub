@@ -19,7 +19,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * Writes the report of one health check in the current language, with the measurements and limits of its detail page.
- * It never carries the stored messages of its runs. A check that measures nothing has no measurements nor trend.
+ * It never carries the stored messages of its runs: a status change shows its message only when it is one of the
+ * checks' known texts (`HealthCheckTexts::knownMessage()`), and a dash otherwise. A check that measures nothing has no measurements nor trend.
  *
  * @phpstan-import-type TrendPoint from HealthCheckTrends
  */
@@ -35,11 +36,14 @@ final readonly class HealthCheckReportBuilder
      */
     private const string NO_LIMIT = '—';
 
+    private const string NO_MESSAGE = '—';
+
     public function __construct(
         private ReportContent $reportContent,
         private HealthCheckAvailability $healthCheckAvailability,
         private HealthCheckHistory $healthCheckHistory,
         private HealthCheckMeasurements $healthCheckMeasurements,
+        private HealthCheckTexts $healthCheckTexts,
         private HealthCheckTrends $healthCheckTrends,
         private MonitoringPeriodSummary $monitoringPeriodSummary,
     ) {}
@@ -178,7 +182,8 @@ final readonly class HealthCheckReportBuilder
     }
 
     /**
-     * The periods the check spent in each status, newest first. The history keeps 7 days, whatever the period.
+     * The periods the check spent in each status, newest first, with their known message. The history keeps 7 days,
+     * whatever the period.
      */
     private function statusChangesSection(string $checkName): ReportSectionData
     {
@@ -193,6 +198,7 @@ final readonly class HealthCheckReportBuilder
                 $this->reportContent->dateTime($statusPeriod['startedAt']),
                 $endedAt instanceof CarbonImmutable ? $this->reportContent->dateTime($endedAt) : $this->reportContent->text('still_active'),
                 $this->reportContent->duration((int) $statusPeriod['startedAt']->diffInSeconds($endedAt ?? CarbonImmutable::now(), absolute: true)),
+                ($statusPeriod['message'] === null ? null : $this->healthCheckTexts->knownMessage($statusPeriod['message'])) ?? self::NO_MESSAGE,
             ];
         }
 
@@ -206,6 +212,7 @@ final readonly class HealthCheckReportBuilder
                 $this->reportContent->text('fields.started_at'),
                 $this->reportContent->text('fields.ended_at'),
                 $this->reportContent->text('fields.duration'),
+                TranslatedText::of('admin/health.detail.header.message'),
             ],
             'rows' => $rows,
         ]]);

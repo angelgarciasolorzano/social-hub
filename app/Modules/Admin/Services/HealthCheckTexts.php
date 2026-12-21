@@ -57,6 +57,19 @@ final readonly class HealthCheckTexts
     ];
 
     /**
+     * The message patterns whose placeholders are all numbers, so their translation reveals nothing internal.
+     *
+     * @var list<string>
+     */
+    private const array NUMERIC_MESSAGE_PATTERNS = [
+        'admin/health.message_patterns.disk_almost_full',
+        'admin/health.message_patterns.redis_memory_failure',
+        'admin/health.message_patterns.redis_memory_warning',
+        'admin/health.message_patterns.database_too_big',
+        'admin/health.message_patterns.schedule_late',
+    ];
+
+    /**
      * The placeholders written as numbers in the panel's language; the others are printed as they were stored.
      *
      * @var list<string>
@@ -102,6 +115,18 @@ final readonly class HealthCheckTexts
             ?? $this->scheduledTasksMessage($storedMessage)
             ?? $this->bigTablesMessage($storedMessage)
             ?? $storedMessage;
+    }
+
+    /**
+     * The message of a run in the panel's language only when it is a fixed text, one with only numbers in it or the
+     * count of late and failed tasks; null for any other, so the technical part of an error, the names of tables and
+     * any unknown text are never shown where that matters, such as in a report.
+     */
+    public function knownMessage(string $storedMessage): ?string
+    {
+        return $this->fixedText('messages', $storedMessage)
+            ?? $this->textFromPatterns(array_intersect_key(self::MESSAGE_PATTERNS, array_flip(self::NUMERIC_MESSAGE_PATTERNS)), $storedMessage)
+            ?? $this->scheduledTasksMessage($storedMessage);
     }
 
     /**

@@ -103,8 +103,28 @@ it('lists the status changes, newest first, the current one still active', funct
     $rows = checkReportSections('Redis')['Status changes of the last 7 days']->tables[0]['rows'];
 
     expect($rows)->toHaveCount(2)
-        ->and(array_slice($rows[0], 1))->toBe(['Dec 17, 2026 10:00', 'Still active', '2 hours'])
-        ->and(array_slice($rows[1], 1))->toBe(['Dec 17, 2026 09:00', 'Dec 17, 2026 10:00', '1 hour']);
+        ->and(array_slice($rows[0], 1))->toBe(['Dec 17, 2026 10:00', 'Still active', '2 hours', '—'])
+        ->and(array_slice($rows[1], 1))->toBe(['Dec 17, 2026 09:00', 'Dec 17, 2026 10:00', '1 hour', '—']);
+});
+
+it('shows the known message of each status change in the current language, and a dash for any other', function (): void {
+    app()->setLocale('es');
+    storeHealthHistoryRun('UsedDiskSpace', 'ok', ['disk_space_used_percentage' => 60], '2026-12-17 08:00:00');
+    storeHealthHistoryRun('UsedDiskSpace', 'failed', ['disk_space_used_percentage' => 95], '2026-12-17 09:00:00', 'The disk is almost full (95% used).');
+    storeHealthHistoryRun('UsedDiskSpace', 'ok', ['disk_space_used_percentage' => 60], '2026-12-17 10:00:00');
+    storeHealthHistoryRun('UsedDiskSpace', 'warning', ['disk_space_used_percentage' => 60], '2026-12-17 11:00:00', 'Something nobody translated.');
+
+    $table = checkReportSections('UsedDiskSpace')['Cambios de estado de los últimos 7 días']->tables[0];
+
+    expect(array_last($table['headings']))->toBe('Mensaje')
+        ->and(array_column($table['rows'], 4))->toBe(['—', '—', 'El disco está casi lleno: 95 % usado.', '—']);
+});
+
+it('leaves out the technical part of an error', function (): void {
+    storeHealthHistoryRun('Database', 'failed', [], '2026-12-17 11:00:00', 'Could not connect to the database: `SQLSTATE[HY000] [2002] db.internal`');
+
+    expect(serialize(checkReport('Database')))->not->toContain('db.internal')
+        ->and(checkReportSections('Database')['Status changes of the last 7 days']->tables[0]['rows'][0][4])->toBe('—');
 });
 
 it('lists only the incidents of the check', function (): void {
