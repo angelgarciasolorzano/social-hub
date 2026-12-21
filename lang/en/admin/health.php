@@ -241,7 +241,6 @@ return [
         ],
         'timeline' => [
             'heading' => 'Status changes',
-            'description' => 'Last 7 days',
             'ongoing' => 'Ongoing',
             'empty' => 'No runs in the last 7 days.',
             'repeated' => '{1} :count time|[2,*] :count times',

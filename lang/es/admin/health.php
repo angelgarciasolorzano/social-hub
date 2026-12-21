@@ -241,7 +241,6 @@ return [
         ],
         'timeline' => [
             'heading' => 'Cambios de estado',
-            'description' => 'Últimos 7 días',
             'ongoing' => 'En curso',
             'empty' => 'No hubo corridas en los últimos 7 días.',
             'repeated' => '{1} :count vez|[2,*] :count veces',
