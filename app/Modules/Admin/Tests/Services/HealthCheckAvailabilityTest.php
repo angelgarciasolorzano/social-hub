@@ -78,3 +78,45 @@ it('gives no percentage to a check without runs that count', function (): void {
         ->and(availabilityOf('Database', '2026-12-01'))->toBeNull()
         ->and(resolve(HealthCheckAvailability::class)->percentages(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::today()))->toBe(['Redis' => 0.0]);
 });
+
+/**
+ * The days of the check between the two dates, each as its date, percentage and counts.
+ *
+ * @return list<array{string, float|null, array<string, int>}>
+ */
+function availabilityDays(string $checkName, string $firstDay, string $lastDay = '2026-12-14'): array
+{
+    return array_map(
+        static fn (array $day): array => [$day['date']->toDateString(), $day['percentage'], $day['statusCounts']],
+        resolve(HealthCheckAvailability::class)->days($checkName, CarbonImmutable::parse($firstDay), CarbonImmutable::parse($lastDay)),
+    );
+}
+
+it('gives every day of the period with its runs per status, today from the history and the others from their summary', function (): void {
+    storeAvailabilitySummary('Redis', '2026-12-12', ['ok' => 3, 'failed' => 1]);
+    storeHealthHistoryRun('Redis', 'failed', [], '2026-12-12 09:00:00');
+    storeAvailabilitySummary('Redis', '2026-12-14', ['ok' => 9]);
+    storeHealthHistoryRun('Redis', 'ok', [], '2026-12-14 09:00:00');
+    storeHealthHistoryRun('Redis', 'warning', [], '2026-12-14 10:00:00');
+    storeHealthHistoryRun('Database', 'failed', [], '2026-12-13 10:00:00');
+
+    expect(availabilityDays('Redis', '2026-12-12'))->toBe([
+        ['2026-12-12', 75.0, ['ok' => 3, 'failed' => 1]],
+        ['2026-12-13', null, []],
+        ['2026-12-14', 50.0, ['ok' => 1, 'warning' => 1]],
+    ]);
+});
+
+it('gives no percentage to a day with only skipped runs', function (): void {
+    storeHealthHistoryRun('Horizon', 'skipped', [], '2026-12-14 09:00:00');
+
+    expect(availabilityDays('Horizon', '2026-12-14'))->toBe([['2026-12-14', null, ['skipped' => 1]]]);
+});
+
+it('gives 30 days for a 30 day period, the oldest first', function (): void {
+    $days = availabilityDays('Redis', '2026-11-15');
+
+    expect($days)->toHaveCount(30)
+        ->and($days[0][0])->toBe('2026-11-15')
+        ->and($days[29][0])->toBe('2026-12-14');
+});
