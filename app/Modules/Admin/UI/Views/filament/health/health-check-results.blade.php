@@ -211,9 +211,23 @@
                                             @endphp
 
                                             <li
-                                                title="{{ $markText }}"
-                                                @class(['min-w-0 flex-1 rounded-sm', $markClasses[$mark['result']['tone']]])
+                                                x-data
+                                                x-tooltip="{ content: () => $refs.details.innerHTML, allowHTML: true, theme: $store.theme }"
+                                                @class([
+                                                    'min-w-0 flex-1 rounded-sm hover:ring-2 hover:ring-gray-400 dark:hover:ring-gray-500',
+                                                    $markClasses[$mark['result']['tone']],
+                                                ])
                                             >
+                                                <template x-ref="details">
+                                                    <span class="block max-w-64 text-start">
+                                                        <span class="block font-semibold">{{ $row['label'] }}</span>
+                                                        <span class="block">{{ $mark['result']['label'] }} · {{ $mark['date'] }}</span>
+                                                        @foreach ($mark['details'] as $detail)
+                                                            <span class="mt-1 block text-xs">{{ $detail }}</span>
+                                                        @endforeach
+                                                    </span>
+                                                </template>
+
                                                 <span class="sr-only">{{ $markText }}</span>
                                             </li>
                                         @endforeach

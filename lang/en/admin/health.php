@@ -142,6 +142,8 @@ return [
             'description' => "One mark per hour with that hour's worst result, in the application's time.",
             'start' => '24 h ago',
             'end' => 'Now',
+            'healthy_runs' => '{1} :count healthy run|[2,*] :count healthy runs',
+            'no_runs' => 'No runs in this hour',
             'healthy' => '{1} + :count check without problems in 24 hours|[2,*] + :count checks without problems in 24 hours',
             'all_healthy' => 'No check had problems in the last 24 hours.',
         ],

@@ -142,6 +142,8 @@ return [
             'description' => 'Una marca por hora con el peor resultado de esa hora, en la hora de la aplicación.',
             'start' => 'Hace 24 h',
             'end' => 'Ahora',
+            'healthy_runs' => '{1} :count ejecución correcta|[2,*] :count ejecuciones correctas',
+            'no_runs' => 'Sin ejecuciones en esta hora',
             'healthy' => '{1} + :count comprobación sin problemas en 24 horas|[2,*] + :count comprobaciones sin problemas en 24 horas',
             'all_healthy' => 'Ninguna comprobación tuvo problemas en las últimas 24 horas.',
         ],

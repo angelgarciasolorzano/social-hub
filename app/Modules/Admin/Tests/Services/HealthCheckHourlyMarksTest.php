@@ -46,11 +46,12 @@ it('marks the hour of a failure as failed and the others as they ran', function 
 
     expect($row['marks'])->toHaveCount(HealthCheckHourlyMarks::HOURS)
         ->and($row['worstStatus'])->toBe(HealthCheckStatus::Failed)
-        ->and($row['marks'][21])->toMatchArray(['date' => 'Dec 17, 10:00', 'details' => ['1 failed run', '1 run with a warning']])
+        ->and($row['marks'][21])->toMatchArray(['date' => 'Dec 17, 10:00 – 11:00', 'details' => ['1 failed run', '1 run with a warning', '1 healthy run']])
         ->and($labels[21])->toBe('Failed')
         ->and($labels[20])->toBe('Healthy')
         ->and($labels[23])->toBe('Healthy')
-        ->and($labels[0])->toBe('No data');
+        ->and($labels[0])->toBe('No data')
+        ->and($row['marks'][0]['details'])->toBe(['No runs in this hour']);
 });
 
 it('counts a crashed run as a failure and leaves skipped runs out', function (): void {

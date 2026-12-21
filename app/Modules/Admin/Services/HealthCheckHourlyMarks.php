@@ -141,6 +141,9 @@ final readonly class HealthCheckHourlyMarks
     }
 
     /**
+     * The mark of one hour: its range, its worst result and how many runs failed, warned and passed, or that the
+     * check did not run.
+     *
      * @param  array<string, int>  $statusCounts
      * @return HourMark
      */
@@ -148,6 +151,7 @@ final readonly class HealthCheckHourlyMarks
     {
         $failedRuns = ($statusCounts[HealthCheckStatus::Failed->value] ?? 0) + ($statusCounts[HealthCheckStatus::Crashed->value] ?? 0);
         $warnedRuns = $statusCounts[HealthCheckStatus::Warning->value] ?? 0;
+        $healthyRuns = $statusCounts[HealthCheckStatus::Ok->value] ?? 0;
         $details = [];
 
         if ($failedRuns > 0) {
@@ -158,8 +162,16 @@ final readonly class HealthCheckHourlyMarks
             $details[] = trans_choice('admin/health.detail.availability.day_warnings', $warnedRuns, ['count' => $warnedRuns]);
         }
 
+        if ($healthyRuns > 0) {
+            $details[] = trans_choice('admin/health.board.hours.healthy_runs', $healthyRuns, ['count' => $healthyRuns]);
+        }
+
+        if ($details === []) {
+            $details[] = TranslatedText::of('admin/health.board.hours.no_runs');
+        }
+
         return [
-            'date' => $hour->translatedFormat(TranslatedText::of('admin/dashboard.chart_date_formats.day')).', '.$hour->format('H:00'),
+            'date' => $hour->translatedFormat(TranslatedText::of('admin/dashboard.chart_date_formats.day')).', '.$hour->format('H:00').' – '.$hour->addHour()->format('H:00'),
             'result' => ['label' => $healthCheckStatus->label(), 'icon' => $healthCheckStatus->icon(), 'tone' => $healthCheckStatus->tone()],
             'details' => $details,
         ];
