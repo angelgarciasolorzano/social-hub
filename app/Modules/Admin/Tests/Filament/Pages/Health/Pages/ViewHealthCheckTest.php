@@ -86,11 +86,12 @@ it('says that a check could not be run, without repeating its status when nothin
     app()->setLocale('es');
     storeHealthHistoryRun('Backups', 'crashed', [], '2026-12-14 11:00:00')->forceFill(['short_summary' => 'Crashed'])->save();
 
-    $html = Livewire::test(ViewHealthCheck::class, ['check' => 'Backups'])
+    $component = Livewire::test(ViewHealthCheck::class, ['check' => 'Backups'])
         ->assertSeeText('Esta comprobación no se pudo revisar')
-        ->html();
+        ->instance();
+    assert($component instanceof ViewHealthCheck);
 
-    expect(substr_count(strip_tags($html), 'Error al revisar'))->toBe(1);
+    expect($component->header()['problem'])->toMatchArray(['title' => 'Esta comprobación no se pudo revisar', 'detail' => null]);
 });
 
 it('links the incident of the problem next to it and leaves only the others below', function (): void {
