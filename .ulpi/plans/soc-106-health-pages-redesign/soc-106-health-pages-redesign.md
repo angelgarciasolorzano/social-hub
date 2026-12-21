@@ -1,0 +1,551 @@
+# Plan: SOC-106: Rediseño de Salud y del detalle de una comprobación
+
+Issue: [SOC-106](https://linear.app/social-hub-ang/issue/SOC-106/improvement-redesign-the-health-page-and-the-health-check-detail-page) (subtarea de SOC-104) · Modo: **EXPANSION** · Revisión por defecto: **claude**
+
+## Overview
+
+Salud pasa a leerse como un tablero de estado: el estado general arriba, lo que necesita atención primero y lo demás agrupado por área. El detalle se lee como un instrumento: una cabecera única, un medidor con valor, límite y proyección, o la disponibilidad por día si la comprobación no mide nada. Los mensajes guardados en inglés se traducen también en Incidentes y en el PDF.
+
+Un solo PR. Una tarea a la vez; al terminar cada una se resumen los cambios y las validaciones, y se pausa para revisión. Las tareas que cambian una página incluyen capturas: ahí se aprueba el diseño. Cada tarea PHP pasa Pint en sus archivos, Rector (clear-cache, dry, apply), PHPStan y solo sus propias pruebas, en secuencia. La suite completa y `composer doctor` corren únicamente en la última tarea.
+
+## Scope Challenge
+
+- Modo EXPANSION y revisión claude, elegidos por el usuario el 2026-12-21.
+- El panel lateral «Ver detalles» se quita, decidido por el usuario: el detalle queda como único lugar.
+- Sin bocetos, como en SOC-105: la referencia es el diseño ya aprobado de Tareas programadas y la descripción de SOC-106.
+- La ampliación cubre Incidentes y el PDF. Los correos y Slack quedan fuera: omiten el mensaje a propósito, porque puede traer datos internos.
+- Ya existe: los componentes compartidos, el historial, la disponibilidad, las tendencias y los límites. Es nuevo: áreas, tablero, medidores, disponibilidad por día y agrupación de fallos.
+- Propuesto en el plan: proyección como advertencia hasta 30 días, «Más de un año» desde 366, y el límite en la gráfica desde la mitad de su valor.
+- Propuesto en el plan: fallos iguales con menos de una hora de separación forman un grupo.
+
+## Prerequisites
+
+- SOC-105 está en `main` (PR 102, 2026-12-21).
+- Rama `soc-106-improvement-redesign-the-health-page-and-the-health-check` creada por el usuario al hacer el primer commit; el trabajo sigue en `gitbutler/workspace`.
+- Chromium de Playwright instalado para TASK-018.
+
+## Non-Goals
+
+- Cola, Incidentes, Sistema, Reportes y Escritorio: su rediseño es SOC-107. Aquí Incidentes y el PDF solo reciben los mensajes traducidos.
+- Agregar mensajes a los correos o a Slack.
+- Comprobaciones, límites, permisos, datos guardados, migraciones o dependencias nuevas.
+- Cambiar lo que guarda `health:check`: la traducción ocurre al mostrar.
+
+## Contracts
+
+- Traducción: solo `HealthCheckTexts` traduce textos guardados. `HealthCheckResults::labelFor()` y `translatedText()` conservan su firma, porque los usan `MonitoringTargetType`, Incidentes y Reportes.
+- Estado e icono: solo `HealthCheckStatus` decide texto, icono, color y orden. Nada depende solo del color.
+- Los componentes reciben datos listos y no consultan la base. `gauge` sigue funcionando sin `warning`.
+- Los datos salen del historial guardado (7 días) y de los resúmenes diarios (365 días). Ver una página no ejecuta comprobaciones.
+- Registro: Laravel resuelve los servicios nuevos sin registrarlos; `AdminPanelProvider` ya usa `HealthCheckResults` y `ViewHealthCheck` ya monta sus widgets.
+- Permisos: `admin.monitoring.view` para ver y `admin.monitoring.runChecks` para ejecutar. `checkName` sigue bloqueado.
+- Rutas: no cambian `/admin/health-check-results`, `/admin/health/{check}` ni `?run=`.
+
+## Existing Code Leverage
+
+- Componentes de SOC-105: `status-header`, `status-summary`, `gauge`, `run-strip` y `timeline`.
+- `HealthCheckHistory`, `HealthCheckAvailability`, `HealthCheckMeasurements` y `HealthCheckTrends`.
+- `ViewScheduledTask` y su vista: cabecera con problema, incidente y acción.
+- `ScheduledTaskRuntimeChart`: fechas cortas, unidad en el eje y huecos.
+- `ManagesMonitoringTarget` y `target-settings.blade.php`: gravedad, silencio e incidentes.
+- `Tests/Support/MonitoringFactories` y las pruebas actuales de Salud.
+
+## Tasks
+
+### TASK-001: Textos nuevos de Salud en español e inglés
+
+Agregar a los dos archivos los textos que usan las demás tareas: estado general, áreas, estados, problema activo, disponibilidad por día, medidor, proyección, grupos de la línea de tiempo y los mensajes con números. No se borra ninguna clave todavía; las que sobren se quitan en TASK-017.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
+
+**writeScope:**
+
+- `lang/es/admin/health.php`
+- `lang/en/admin/health.php`
+
+**Acceptance Criteria:**
+
+- Los dos idiomas tienen las mismas claves y los mismos parámetros.
+- Borde: los textos con cantidad distinguen uno y varios («1 tarea atrasada», «7 tareas atrasadas»).
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php`
+
+### TASK-002: Traducir los mensajes con números de las comprobaciones
+
+Crear `HealthCheckTexts`, el único lugar que traduce el nombre, el resumen y el mensaje guardados de una comprobación. Además de los textos fijos, reconoce por patrón los que llevan números o nombres: disco, memoria de Redis, base de datos, tablas, programador, modo debug, entorno, Reverb y errores de conexión. «Late: …» y «Failed: …» de Tareas programadas pasan a decir cuántas tareas hay de cada una, sin nombres técnicos. `HealthCheckResults::labelFor()` y `translatedText()` quedan como accesos directos, así que Incidentes y Reportes no cambian su código. Las pruebas de los textos con números que hoy esperan inglés se actualizan en TASK-005.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
+
+**Depends on:** TASK-001
+
+**writeScope:**
+
+- `app/Modules/Admin/Services/HealthCheckTexts.php` (nuevo)
+- `app/Modules/Admin/Tests/Services/HealthCheckTextsTest.php` (nuevo)
+- `app/Modules/Admin/Filament/Pages/Health/HealthCheckResults.php`
+
+**Acceptance Criteria:**
+
+- «3.08 MB used» sale como «3,08 MB usados» en español y con punto en inglés; «18%» no pierde su número.
+- El mensaje de siete tareas atrasadas dice la cantidad y no contiene `activity-log:purge`.
+- Borde: un texto que ningún patrón reconoce sale igual que se guardó, y el detalle técnico de un error de conexión se conserva.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/HealthCheckTextsTest.php`
+
+### TASK-003: Estados y áreas de las comprobaciones
+
+Crear `HealthCheckStatus` (bien, advertencia, falló, error al revisar, omitida) con su texto, icono, color y orden de gravedad, y `HealthCheckArea` (base y almacenamiento, procesos, respaldos, aplicación) con su texto, icono y las comprobaciones que contiene. Sin docblocks en los casos.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
+
+**Depends on:** TASK-001
+
+**writeScope:**
+
+- `app/Modules/Admin/Enums/HealthCheckStatus.php` (nuevo)
+- `app/Modules/Admin/Enums/HealthCheckArea.php` (nuevo)
+- `app/Modules/Admin/Tests/Enums/HealthCheckEnumsTest.php` (nuevo)
+
+**Acceptance Criteria:**
+
+- Cada comprobación registrada, también las tres que solo corren en producción, tiene un área.
+- Borde: una comprobación desconocida cae en «Aplicación» y un estado desconocido no rompe la página.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Enums/HealthCheckEnumsTest.php`
+
+### TASK-004: Preparar los datos del tablero de Salud
+
+Crear `HealthCheckBoard`: recibe la última ejecución guardada y devuelve el estado general, cuántas comprobaciones hay en cada estado, las que necesitan atención de la más grave a la menos grave, y las demás agrupadas por área. No consulta nada por comprobación.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
+
+**Depends on:** TASK-002, TASK-003
+
+**writeScope:**
+
+- `app/Modules/Admin/Services/HealthCheckBoard.php` (nuevo)
+- `app/Modules/Admin/Tests/Services/HealthCheckBoardTest.php` (nuevo)
+
+**Acceptance Criteria:**
+
+- Error al revisar y falló van antes que advertencia, y ninguna de ellas se repite en su área.
+- Un área sin comprobaciones que mostrar no aparece.
+- Borde: sin ninguna ejecución guardada devuelve un tablero vacío, no un error.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/HealthCheckBoardTest.php`
+
+### TASK-005: Rediseñar el listado de Salud como tablero de estado
+
+Reescribir la vista propia: arriba el estado general con `status-summary` y la hora de la última ejecución; después las que necesitan atención, grandes y con su mensaje; al final las que están bien, en filas compactas por área. Se quitan el panel lateral «Ver detalles», las pestañas de filtro y los estilos del paquete; cada comprobación abre su página. La de Tareas programadas enlaza además a esa página. Se conservan «Ejecutar comprobaciones», la vista de una ejecución guardada (`?run=`) y el aviso de datos atrasados. Las pruebas del panel lateral y de los textos en inglés se cambian por las del comportamiento nuevo.
+
+**Type:** feature · **Effort:** L · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-004
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Health/HealthCheckResults.php`
+- `app/Modules/Admin/UI/Views/filament/health/health-check-results.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/HealthPageAccessTest.php`
+
+**Acceptance Criteria:**
+
+- Una comprobación que falla aparece antes que cualquiera que está bien, con su mensaje traducido.
+- Cada comprobación de la última ejecución enlaza a su detalle; las de una ejecución guardada, no.
+- Sin `admin.monitoring.runChecks` no se pueden ejecutar las comprobaciones.
+- Borde: sin resultados, o con una ejecución guardada que ya no existe, se muestra un estado vacío claro.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/HealthPageAccessTest.php`
+
+### TASK-006: Mostrar el límite de advertencia en el medidor
+
+Agregar a `gauge` una propiedad opcional `warning` con número, etiqueta y texto: una marca sobre la barra y su valor en la lista. Sin ella, el componente queda igual.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Admin/UI/Views/components/monitoring/gauge.blade.php`
+- `app/Modules/Admin/Tests/Filament/Components/Monitoring/GaugeTest.php`
+
+**Acceptance Criteria:**
+
+- La marca queda en su porcentaje del límite y el valor también se lee como texto.
+- Borde: sin límite no hay barra ni marca, pero el texto de la advertencia sigue visible.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Components/Monitoring/GaugeTest.php`
+
+### TASK-007: Preparar los medidores de una comprobación
+
+Crear `HealthCheckGauges`: para cada medida devuelve valor, advertencia, límite, proyección y color, listos para `gauge`. La proyección solo es advertencia si el límite llega en 30 días o menos; entre 31 y 365 días es un dato neutro, y después dice «Más de un año». Se lee el historial de 30 días una sola vez para todas las medidas.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-001
+
+**writeScope:**
+
+- `app/Modules/Admin/Services/HealthCheckGauges.php` (nuevo)
+- `app/Modules/Admin/Tests/Services/HealthCheckGaugesTest.php` (nuevo)
+
+**Acceptance Criteria:**
+
+- Una proyección de 2991 días sale como «Más de un año», sin color de advertencia; una de 12 días, sí lo lleva.
+- La comprobación de tablas devuelve un medidor por tabla, con el más cercano a su límite primero.
+- Borde: una comprobación sin medidas o sin ejecuciones devuelve una lista vacía; una medida que no crece no tiene proyección.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/HealthCheckGaugesTest.php`
+
+### TASK-008: Usar la cabecera compartida en el detalle
+
+Reemplazar la primera sección por `status-header`: estado, desde cuándo, última ejecución y descripción, y solo si falla, el problema con su mensaje, el enlace al incidente y «Ejecutar comprobaciones». El nombre queda solo como título. Los enlaces de «Relacionado» pasan a la cabecera y los avisos de abajo no repiten el incidente del problema, igual que en `ViewScheduledTask`.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-002, TASK-003
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Health/Pages/ViewHealthCheck.php`
+- `app/Modules/Admin/UI/Views/filament/health/view-health-check.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/Pages/ViewHealthCheckTest.php`
+
+**Acceptance Criteria:**
+
+- El nombre y el estado aparecen una sola vez en el contenido de la página.
+- Quien solo puede ver no recibe el botón de ejecutar; «Exportar» y «Avisos» siguen igual.
+- Borde: una comprobación sin historial muestra la cabecera con «Sin datos» y un texto que explica cuándo habrá.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/Pages/ViewHealthCheckTest.php`
+
+### TASK-009: Calcular la disponibilidad por día
+
+Agregar a `HealthCheckAvailability` un método que devuelve, para una comprobación y un rango de días, cada día con su porcentaje y cuántas ejecuciones hubo en cada estado. Reutiliza los resúmenes diarios y el historial que ya lee la clase.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Admin/Services/HealthCheckAvailability.php`
+- `app/Modules/Admin/Tests/Services/HealthCheckAvailabilityTest.php`
+
+**Acceptance Criteria:**
+
+- Hoy sale del historial y los días anteriores de su resumen, sin contarse dos veces.
+- Borde: un día sin ejecuciones aparece sin porcentaje, no como 0 %.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/HealthCheckAvailabilityTest.php`
+
+### TASK-010: Convertir las tarjetas en la disponibilidad por día
+
+Reescribir `HealthCheckOverview`: deja las cifras de 24 horas y 7 días y suma una tira de 30 días con `run-strip`, con el porcentaje y los fallos de cada día al señalarlo. Quita las tarjetas de valor actual y proyección, que pasan al medidor.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-001, TASK-003, TASK-009
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Health/Widgets/HealthCheckOverview.php`
+- `app/Modules/Admin/UI/Views/filament/health/health-check-overview.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckOverviewTest.php`
+
+**Acceptance Criteria:**
+
+- La tira tiene 30 marcas, de la más antigua a hoy, y un día con fallos se distingue por icono y texto.
+- Borde: una comprobación nueva muestra «Sin datos» en los días anteriores y no afirma que falló.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckOverviewTest.php`
+
+### TASK-011: Poner el medidor o la disponibilidad como pieza principal
+
+En el detalle, mostrar los medidores de TASK-007 justo debajo de la cabecera y quitar la sección «Medidas». Si la comprobación mide algo, el orden es medidores, crecimiento, disponibilidad y cambios de estado; si no mide nada, la disponibilidad va primero.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-006, TASK-007, TASK-008, TASK-010
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Health/Pages/ViewHealthCheck.php`
+- `app/Modules/Admin/UI/Views/filament/health/view-health-check.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/Pages/ViewHealthCheckTest.php`
+
+**Acceptance Criteria:**
+
+- El valor, el límite y la proyección aparecen en un solo lugar.
+- Funciona con una medida (disco), con varias tablas y sin medidas (Redis).
+- Borde: si la última ejecución no guardó su medida, no quedan medidores ni gráfica vacíos.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/Pages/ViewHealthCheckTest.php`
+
+### TASK-012: Hacer visible el crecimiento en la gráfica
+
+Ajustar el eje a los valores en vez de llegar siempre al límite. La línea del límite usa un color y un trazo propios y solo se dibuja cuando el valor ya pasa de la mitad del límite; si está lejos, la descripción lo dice en texto. Fechas cortas, unidad en el eje, números en el idioma del panel y huecos donde no hay datos, como en `ScheduledTaskRuntimeChart`.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-001
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Health/Widgets/HealthCheckTrendChart.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckTrendChartTest.php`
+
+**Acceptance Criteria:**
+
+- Con un valor lejos del límite, el límite no entra en los datos de la gráfica y su valor aparece en la descripción.
+- El límite nunca tiene el color de una medida.
+- Borde: una hora o un día sin datos corta la línea; con varias tablas, cada una conserva su límite.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckTrendChartTest.php`
+
+### TASK-013: Agrupar los fallos que se repiten
+
+Crear `HealthCheckStatusGroups`: a partir de `HealthCheckHistory::statusChanges()` une los períodos con el mismo problema separados por menos de una hora en buen estado, y dice cuántas veces pasó, entre qué horas y cuánto duró en total. Compara los mensajes sin sus números. El límite de entradas se aplica después de agrupar.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Admin/Services/HealthCheckStatusGroups.php` (nuevo)
+- `app/Modules/Admin/Tests/Services/HealthCheckStatusGroupsTest.php` (nuevo)
+
+**Acceptance Criteria:**
+
+- Seis fallos iguales en dos horas dan una entrada con 6 veces y la suma de lo que duraron.
+- Dos problemas distintos, o separados por una hora o más, no se unen.
+- Borde: un problema que sigue activo queda abierto, sin hora de fin.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/HealthCheckStatusGroupsTest.php`
+
+### TASK-014: Mostrar los cambios de estado con la línea de tiempo compartida
+
+Usar `timeline` en `HealthCheckStatusTimeline` con los grupos de TASK-013: los fallos con su color, icono y mensaje traducido; los períodos buenos, discretos y sin detalle.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-002, TASK-003, TASK-013
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Health/Widgets/HealthCheckStatusTimeline.php`
+- `app/Modules/Admin/UI/Views/filament/health/health-check-status-timeline.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckStatusTimelineTest.php`
+
+**Acceptance Criteria:**
+
+- Un grupo muestra cuántas veces falló, el rango de horas y el tiempo total.
+- Un mensaje con HTML se imprime escapado.
+- Borde: sin ejecuciones en 7 días se muestra el estado vacío.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckStatusTimelineTest.php`
+
+### TASK-015: Mensajes traducidos en Incidentes
+
+Ampliación elegida por el usuario. El detalle de un incidente ya pasa por `translatedText()`, así que recibe los mensajes con números desde TASK-002; aquí se comprueba y se corrige lo que falte. Los correos y Slack siguen sin incluir el mensaje, a propósito, porque puede traer datos internos.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-002
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Resources/MonitoringIncidents/Schemas/MonitoringIncidentInfolist.php`
+- `app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+**Acceptance Criteria:**
+
+- Un incidente de disco muestra «El disco está casi lleno» con su porcentaje en español.
+- Borde: el mensaje de una tarea programada se muestra como se guardó.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+### TASK-016: Mensaje de cada cambio de estado en el PDF
+
+Ampliación elegida por el usuario. Agregar a la tabla de cambios de estado del PDF de una comprobación una columna con el mensaje traducido. El título de la columna reutiliza `admin/health.detail.header.message`.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-002
+
+**writeScope:**
+
+- `app/Modules/Admin/Services/HealthCheckReportBuilder.php`
+- `app/Modules/Admin/Tests/Services/HealthCheckReportBuilderTest.php`
+
+**Acceptance Criteria:**
+
+- El PDF en español muestra el mensaje traducido junto a cada fallo.
+- Borde: un período sin mensaje muestra «—».
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/HealthCheckReportBuilderTest.php`
+
+### TASK-017: Quitar los textos sin uso y documentar Salud
+
+Borrar de los dos idiomas las claves que ya nadie usa, después de buscar cada una en `app`, `resources` y las pruebas. Actualizar en `admin.md` el listado, el detalle, los servicios y enums nuevos, y que `HealthCheckTexts` es el único lugar que traduce textos guardados.
+
+**Type:** docs · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-005, TASK-011, TASK-012, TASK-014, TASK-015, TASK-016
+
+**writeScope:**
+
+- `lang/es/admin/health.php`
+- `lang/en/admin/health.php`
+- `docs/architecture/modules/admin.md`
+
+**Acceptance Criteria:**
+
+- Los dos idiomas siguen con las mismas claves y las pruebas de Salud pasan.
+- Borde: no se borra una clave que se arma con una variable, como las de `descriptions` o `units`.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Filament/Pages/Health/`
+
+### TASK-018: Probar Salud en navegador, en escritorio y móvil
+
+Crear una prueba de navegador para el listado y tres detalles (una medida, varias tablas, sin medidas) en claro y oscuro, español e inglés. Mover a `Tests/Support` los scripts que miden desbordes, hoy dentro de `ScheduledTasksLayoutTest`, para usarlos en las dos.
+
+**Type:** test · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-017
+
+**writeScope:**
+
+- `app/Modules/Admin/Tests/Browser/HealthLayoutTest.php` (nuevo)
+- `app/Modules/Admin/Tests/Support/LayoutScripts.php` (nuevo)
+- `app/Modules/Admin/Tests/Browser/ScheduledTasksLayoutTest.php`
+
+**Acceptance Criteria:**
+
+- A 1400 px y a 375 px ninguna página se desplaza hacia los lados.
+- A 1400 × 900 se ven sin desplazarse la primera comprobación que falla y, en su detalle, el estado, el problema y la acción.
+- Borde: no hay errores de JavaScript en una comprobación sin historial.
+
+**validateCommand:** `npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/HealthLayoutTest.php app/Modules/Admin/Tests/Browser/ScheduledTasksLayoutTest.php`
+
+### TASK-019: Comprobación final del plan
+
+Última tarea. Ejecutar en orden y sin paralelo: Pint, Rector, PHPStan, comprobaciones del frontend, pruebas de navegador, `composer test` y, al final de todo, `composer doctor`. No cambia archivos; si algo falla, se corrige en los archivos de la tarea que lo causó y se repite. Si se agregan tareas después, la nueva última repite la suite y el doctor.
+
+**Type:** chore · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-018
+
+**writeScope:**
+
+- Ninguno: solo comprobaciones.
+
+**Acceptance Criteria:**
+
+- La suite completa y `composer doctor` terminan con código 0.
+- Borde: si algo falla, el plan no se da por terminado hasta repetir la suite y el doctor.
+
+**validateCommand:** `composer test && composer doctor`
+
+## Failure Modes
+
+- Un paquete cambia un mensaje y el patrón deja de reconocerlo: sale en inglés, sin error. TASK-002 fija los textos de la versión instalada.
+- Un fallo queda escondido al agrupar por área: TASK-004 comprueba el orden y que no se pierda ninguna.
+- La página se vuelve lenta por leer 7 días de ejecuciones por minuto: TASK-007 lee una sola vez el historial de proyección.
+- La gráfica sin límite da una falsa sensación de urgencia: la unidad va en el eje y el límite, en la descripción y en el medidor.
+- El diseño no convence al verlo: se corrige en la misma tarea; un cambio de estructura se agrega como tarea nueva a este plan.
+
+## Ship Cut
+
+- Tras TASK-005: listado completo y textos en español.
+- Tras TASK-008: cabecera nueva en el detalle. No cortar entre TASK-010 y TASK-011, porque el valor y la proyección ya no estarían en las tarjetas.
+- Tras TASK-014: SOC-106 completo sin la ampliación. TASK-015 y TASK-016 se pueden quitar sin afectar lo demás.
+
+## Test Coverage Map
+
+- Textos e idiomas: TASK-001, TASK-002 y TASK-017.
+- Datos: TASK-003, TASK-004, TASK-007, TASK-009 y TASK-013.
+- Listado, permisos y ejecución guardada: TASK-005.
+- Detalle y widgets: TASK-008, TASK-010, TASK-011, TASK-012 y TASK-014.
+- Componente compartido: TASK-006.
+- Incidentes y PDF: TASK-015 y TASK-016.
+- Diseño en navegador: TASK-018. Suite completa y doctor: TASK-019.
+
+## Execution Summary
+
+- Tareas: 19.
+- Orden de ejecución: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019.
+- Ruta crítica: TASK-001 → TASK-002 → TASK-004 → TASK-005 → TASK-017 → TASK-018 → TASK-019.
+- Capa 1: TASK-001, TASK-006, TASK-009, TASK-013.
+- Capa 2: TASK-002, TASK-003, TASK-007, TASK-012.
+- Capa 3: TASK-004, TASK-008, TASK-010, TASK-014, TASK-015, TASK-016.
+- Capa 4: TASK-005, TASK-011.
+- Capa 5: TASK-017.
+- Capa 6: TASK-018.
+- Capa 7: TASK-019.
+
+## Task Dependencies
+
+```json
+{
+  "TASK-001": [],
+  "TASK-002": [
+    "TASK-001"
+  ],
+  "TASK-003": [
+    "TASK-001"
+  ],
+  "TASK-004": [
+    "TASK-002",
+    "TASK-003"
+  ],
+  "TASK-005": [
+    "TASK-004"
+  ],
+  "TASK-006": [],
+  "TASK-007": [
+    "TASK-001"
+  ],
+  "TASK-008": [
+    "TASK-002",
+    "TASK-003"
+  ],
+  "TASK-009": [],
+  "TASK-010": [
+    "TASK-001",
+    "TASK-003",
+    "TASK-009"
+  ],
+  "TASK-011": [
+    "TASK-006",
+    "TASK-007",
+    "TASK-008",
+    "TASK-010"
+  ],
+  "TASK-012": [
+    "TASK-001"
+  ],
+  "TASK-013": [],
+  "TASK-014": [
+    "TASK-002",
+    "TASK-003",
+    "TASK-013"
+  ],
+  "TASK-015": [
+    "TASK-002"
+  ],
+  "TASK-016": [
+    "TASK-002"
+  ],
+  "TASK-017": [
+    "TASK-005",
+    "TASK-011",
+    "TASK-012",
+    "TASK-014",
+    "TASK-015",
+    "TASK-016"
+  ],
+  "TASK-018": [
+    "TASK-017"
+  ],
+  "TASK-019": [
+    "TASK-018"
+  ]
+}
+```
