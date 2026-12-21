@@ -39,16 +39,25 @@
             <div class="flex flex-col gap-6">
                 @if ($statusShares !== [])
                     <div class="flex flex-col gap-2" data-status-shares>
-                        <div class="flex h-2.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/5" aria-hidden="true">
+                        <div
+                            class="flex h-2.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/5"
+                            aria-hidden="true"
+                        >
                             @foreach ($statusShares as $share)
-                                <div class="{{ $barClasses[$share['tone']] }} h-full" style="width: {{ $share['percentage'] }}%"></div>
+                                <div
+                                    class="{{ $barClasses[$share['tone']] }} h-full"
+                                    style="width: {{ $share['percentage'] }}%"
+                                ></div>
                             @endforeach
                         </div>
 
                         <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400">
                             @foreach ($statusShares as $share)
                                 <span class="flex items-center gap-1.5">
-                                    <span class="{{ KeyIndicatorsWidget::TONE_CLASSES[$share['tone'] === 'info' ? 'gray' : $share['tone']]['dot'] }} size-2 shrink-0 rounded-full" aria-hidden="true"></span>
+                                    <span
+                                        class="{{ KeyIndicatorsWidget::TONE_CLASSES[$share['tone'] === 'info' ? 'gray' : $share['tone']]['dot'] }} size-2 shrink-0 rounded-full"
+                                        aria-hidden="true"
+                                    ></span>
                                     {{ $share['text'] }}
                                 </span>
                             @endforeach
