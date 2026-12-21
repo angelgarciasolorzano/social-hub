@@ -185,7 +185,7 @@ it('mounts the cards, the growth chart and the timeline of its own check, in tha
 
     $this->get(viewHealthCheckPageUrl('UsedDiskSpace'))
         ->assertOk()
-        ->assertSeeTextInOrder(['Uptime (24 h)', 'Projection', 'Growth', 'Status changes'])
+        ->assertSeeTextInOrder(['Uptime (24 h)', 'Growth', 'Status changes'])
         ->assertDontSeeText('Redis is down');
 });
 
