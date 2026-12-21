@@ -30,7 +30,11 @@
                         <dd class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                             <span class="text-2xl font-semibold text-gray-950 dark:text-white">{{ $figure['value'] }}</span>
                             <span class="{{ KeyIndicatorsWidget::TONE_CLASSES[$figure['footer']['tone']]['text'] }} flex items-center gap-1 text-sm font-medium">
-                                <x-filament::icon :icon="$figure['footer']['icon']" class="size-4 shrink-0" aria-hidden="true" />
+                                <x-filament::icon
+                                    :icon="$figure['footer']['icon']"
+                                    class="size-4 shrink-0"
+                                    aria-hidden="true"
+                                />
                                 {{ $figure['footer']['text'] }}
                             </span>
                         </dd>

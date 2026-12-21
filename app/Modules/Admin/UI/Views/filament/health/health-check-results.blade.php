@@ -104,7 +104,9 @@
                                 <p @class([
                                     'text-sm wrap-anywhere text-gray-700 dark:text-gray-200',
                                     'line-clamp-4' => $detailUrl !== null,
-                                ])>{{ $detail }}</p>
+                                ])>
+                                    {{ $detail }}
+                                </p>
                             @endif
 
                             @if ($check->name === 'ScheduledTasks' && $scheduledTasksUrl !== null)
