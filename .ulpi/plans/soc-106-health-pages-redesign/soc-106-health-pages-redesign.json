@@ -173,11 +173,13 @@
       ],
       "filesToCreate": [
         "app/Modules/Admin/Services/HealthCheckBoard.php",
+        "app/Modules/Admin/Data/HealthCheckResultData.php",
         "app/Modules/Admin/Tests/Services/HealthCheckBoardTest.php"
       ],
       "filesToModify": [],
       "writeScope": [
         "app/Modules/Admin/Services/HealthCheckBoard.php",
+        "app/Modules/Admin/Data/HealthCheckResultData.php",
         "app/Modules/Admin/Tests/Services/HealthCheckBoardTest.php"
       ],
       "acceptanceCriteria": [

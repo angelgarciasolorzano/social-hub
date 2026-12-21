@@ -126,6 +126,7 @@ Crear `HealthCheckBoard`: recibe la última ejecución guardada y devuelve el es
 **writeScope:**
 
 - `app/Modules/Admin/Services/HealthCheckBoard.php` (nuevo)
+- `app/Modules/Admin/Data/HealthCheckResultData.php` (nuevo)
 - `app/Modules/Admin/Tests/Services/HealthCheckBoardTest.php` (nuevo)
 
 **Acceptance Criteria:**
