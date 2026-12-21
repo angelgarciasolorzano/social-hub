@@ -58,11 +58,15 @@ it('shows the status, the problem since when, the last run and the measurement a
             'This check has a warning',
             'Dec 14, 2026 09:00 (3 hours ago)',
             'The disk is almost full: 72 % used.',
+            'Current measurement',
             'Disk used',
             '72 %',
-            'Warning at 70 %',
-            'Fails at 90 %',
-        ]);
+            'Warning',
+            '70 %',
+            'Limit',
+            '90 %',
+        ])
+        ->assertDontSeeText(['Measurements', 'Warning at 70 %']);
 
     expect(HealthCheckResultHistoryItem::query()->count())->toBe($storedRuns);
 });
@@ -109,7 +113,7 @@ it('describes a check without results with the empty state and no measurements',
     $this->get(viewHealthCheckPageUrl('Database'))
         ->assertOk()
         ->assertSeeText(['Database', 'Checks that the application can connect to its database.', 'No data', 'This check has no stored results yet.'])
-        ->assertDontSeeText('Measurements');
+        ->assertDontSeeText(['Measurements', 'Current measurement']);
 });
 
 it('forbids the page without the monitoring view', function (): void {
@@ -176,7 +180,7 @@ it('keeps the check locked against a change from the browser', function (): void
         ->toThrow('Cannot update locked property: [checkName]');
 });
 
-it('mounts the cards, the growth chart and the timeline of its own check, in that order', function (): void {
+it('puts the gauges first, then the growth, the uptime and the status changes of its own check', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
         ->saveAppAuthenticationSecret('filament-test-secret');
 
@@ -185,11 +189,11 @@ it('mounts the cards, the growth chart and the timeline of its own check, in tha
 
     $this->get(viewHealthCheckPageUrl('UsedDiskSpace'))
         ->assertOk()
-        ->assertSeeTextInOrder(['Uptime (24 h)', 'Growth', 'Status changes'])
+        ->assertSeeTextInOrder(['Current measurement', 'Disk used', 'Growth', 'One mark per day', 'Status changes'])
         ->assertDontSeeText('Redis is down');
 });
 
-it('leaves the growth chart out on a check that measures nothing', function (): void {
+it('puts the uptime first on a check that measures nothing, without gauges or growth chart', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
         ->saveAppAuthenticationSecret('filament-test-secret');
 
@@ -197,8 +201,31 @@ it('leaves the growth chart out on a check that measures nothing', function (): 
 
     $this->get(viewHealthCheckPageUrl('Database'))
         ->assertOk()
-        ->assertSeeTextInOrder(['Uptime (24 h)', 'Uptime (7 days)', 'Status changes'])
-        ->assertDontSeeText('Growth');
+        ->assertSeeTextInOrder(['One mark per day', 'Uptime (24 h)', 'Uptime (7 days)', 'Status changes'])
+        ->assertDontSeeText(['Current measurement', 'Growth']);
+});
+
+it('shows one gauge per table of the table size check', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeHealthHistoryRun('DatabaseTableSize', 'ok', [
+        'activity_log' => ['name' => 'activity_log', 'actualSize' => 400, 'maxSize' => 1000],
+        'jobs' => ['name' => 'jobs', 'actualSize' => 50, 'maxSize' => 500],
+    ], '2026-12-14 11:00:00');
+
+    Livewire::test(ViewHealthCheck::class, ['check' => 'DatabaseTableSize'])
+        ->assertSeeTextInOrder(['Current measurement', 'activity_log', '400 MB', '1,000 MB', 'jobs', '50 MB', '500 MB']);
+});
+
+it('leaves out the gauges and the growth chart when the latest run stored no measurement', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+    storeHealthHistoryRun('UsedDiskSpace', 'ok', ['disk_space_used_percentage' => 60], '2026-12-14 10:00:00');
+    storeHealthHistoryRun('UsedDiskSpace', 'crashed', [], '2026-12-14 11:00:00');
+
+    $this->get(viewHealthCheckPageUrl('UsedDiskSpace'))
+        ->assertOk()
+        ->assertSeeText(['One mark per day', 'Status changes'])
+        ->assertDontSeeText(['Current measurement', 'Growth']);
 });
 
 it('silences the notices with a reason, still showing the status, and turns them back on', function (): void {

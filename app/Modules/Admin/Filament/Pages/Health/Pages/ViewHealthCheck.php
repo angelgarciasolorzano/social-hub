@@ -19,8 +19,8 @@ use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckStatusTimeline;
 use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckTrendChart;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\RequestReportAction;
+use App\Modules\Admin\Services\HealthCheckGauges;
 use App\Modules\Admin\Services\HealthCheckHistory;
-use App\Modules\Admin\Services\HealthCheckMeasurements;
 use App\Modules\Admin\Services\HealthCheckTexts;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
@@ -54,19 +54,14 @@ use Spatie\Health\Models\HealthCheckResultHistoryItem;
  *     lastRun: string|null,
  *     problem: CheckProblem|null,
  * }
- * @phpstan-type MeasurementRow array{
- *     label: string,
- *     value: string,
- *     warningAt: string|null,
- *     failureAt: string|null,
- *     usedPercentage: float|null,
- *     color: string,
- * }
+ *
+ * @phpstan-import-type HealthGauge from HealthCheckGauges
+ *
  * @phpstan-type RelatedLink array{url: string, label: string, icon: string}
  *
  * Page of one health check, at `/admin/health/{check}`: its status, what it does, its last run and, only when it needs
- * attention, its problem with 'Run the checks' next to it, and its measurements against their limits, then its indicator cards, growth chart and status
- * timeline, with links to the related pages and the severity and silence of its incident notices. Everything comes from the stored history; nothing
+ * attention, its problem with 'Run the checks' next to it, and its measurements as gauges against their limits, then its growth chart, uptime and status
+ * changes, with links to the related pages and the severity and silence of its incident notices. Everything comes from the stored history; nothing
  * runs the check to show the page. It is reached from the check's card on the Health page, not from the navigation.
  * The check's name is locked and must be one of the registered checks, so a request cannot point it elsewhere.
  */
@@ -206,34 +201,14 @@ class ViewHealthCheck extends Page
     }
 
     /**
-     * The measurements of the latest run against their limits, ready to print, with how much of the highest limit
-     * they use and a color: red at or above the failure limit, amber at or above the warning limit.
+     * The gauges of the latest run's measurements, the one closest to its limit first; none when the check measures
+     * nothing or its latest run stored no measurement.
      *
-     * @return list<MeasurementRow>
+     * @return list<HealthGauge>
      */
-    public function measurements(): array
+    public function gauges(): array
     {
-        $latest = resolve(HealthCheckHistory::class)->latest($this->checkName);
-
-        if (! $latest instanceof HealthCheckResultHistoryItem) {
-            return [];
-        }
-
-        return array_map(
-            static fn (HealthCheckMeasurementData $healthCheckMeasurementData): array => [
-                'label' => TranslatedText::of($healthCheckMeasurementData->label, ['table' => (string) $healthCheckMeasurementData->subject]),
-                'value' => self::formatMeasurementValue($healthCheckMeasurementData->value, $healthCheckMeasurementData->unit),
-                'warningAt' => $healthCheckMeasurementData->warningAt === null ? null : self::formatMeasurementValue($healthCheckMeasurementData->warningAt, $healthCheckMeasurementData->unit),
-                'failureAt' => $healthCheckMeasurementData->failureAt === null ? null : self::formatMeasurementValue($healthCheckMeasurementData->failureAt, $healthCheckMeasurementData->unit),
-                'usedPercentage' => ($usedRatio = $healthCheckMeasurementData->usedRatio()) === null ? null : min(100.0, $usedRatio * 100),
-                'color' => match (true) {
-                    $healthCheckMeasurementData->failureAt !== null && $healthCheckMeasurementData->value >= $healthCheckMeasurementData->failureAt => 'danger',
-                    $healthCheckMeasurementData->warningAt !== null && $healthCheckMeasurementData->value >= $healthCheckMeasurementData->warningAt => 'warning',
-                    default => 'primary',
-                },
-            ],
-            resolve(HealthCheckMeasurements::class)->forResult($this->checkName, $latest->meta),
-        );
+        return resolve(HealthCheckGauges::class)->forCheck($this->checkName);
     }
 
     /**
@@ -258,8 +233,9 @@ class ViewHealthCheck extends Page
     }
 
     /**
-     * The indicator cards, the growth chart and the status timeline of this check, all over the full width. The chart
-     * is left out when the check's latest run measured nothing, since it would have nothing to draw.
+     * What follows the gauges, over the full width: for a check that measures something, its growth chart, its uptime
+     * and its status changes; for one that does not, its uptime first. The chart is left out when the latest run
+     * measured nothing, since it would have nothing to draw.
      *
      * @return list<WidgetConfiguration>
      */
@@ -269,8 +245,8 @@ class ViewHealthCheck extends Page
         $widgetProperties = ['checkName' => $this->checkName];
 
         return array_values(array_filter([
+            $this->gauges() === [] ? null : HealthCheckTrendChart::make($widgetProperties),
             HealthCheckOverview::make($widgetProperties),
-            $this->measurements() === [] ? null : HealthCheckTrendChart::make($widgetProperties),
             HealthCheckStatusTimeline::make($widgetProperties),
         ]));
     }
