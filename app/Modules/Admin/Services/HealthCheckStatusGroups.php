@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
  * and the same message, its numbers aside, as the problem before it, after less than `MERGE_GAP_SECONDS` of OK
  * runs, joins that problem's entry, which then says how many times it happened, from when to when and how long it
  * lasted in all. Everything comes from `HealthCheckHistory::statusChanges()`; the limit counts the entries after
- * they are put together.
+ * they are put together. `summary()` reads the same changes, without the limit.
  *
  * @phpstan-import-type StatusPeriod from HealthCheckHistory
  *
@@ -23,6 +23,10 @@ use Carbon\CarbonImmutable;
  *     endedAt: CarbonImmutable|null,
  *     occurrences: int,
  *     durationSeconds: int,
+ * }
+ * @phpstan-type StatusSummary array{
+ *     secondsByStatus: array<string, int>,
+ *     longestOutage: array{startedAt: CarbonImmutable, durationSeconds: int}|null,
  * }
  */
 final readonly class HealthCheckStatusGroups
@@ -37,6 +41,11 @@ final readonly class HealthCheckStatusGroups
      */
     private const string STATUS_OK = 'ok';
 
+    /**
+     * The stored statuses of a run that was down, as `Spatie\Health\Enums\Status` writes them.
+     */
+    private const array OUTAGE_STATUSES = ['failed', 'crashed'];
+
     public function __construct(private HealthCheckHistory $healthCheckHistory) {}
 
     /**
@@ -47,10 +56,56 @@ final readonly class HealthCheckStatusGroups
      */
     public function forCheck(string $checkName, int $days, int $limit = 50): array
     {
+        return \array_slice(array_reverse($this->grouped($this->periodsOldestFirst($checkName, $days))), 0, $limit);
+    }
+
+    /**
+     * How long the check spent in each status during the last days, from its first run in them until now, and its
+     * longest outage: the failed or crashed entry that lasted the most, repeats put together. Empty without runs.
+     *
+     * @return StatusSummary
+     */
+    public function summary(string $checkName, int $days): array
+    {
+        $periods = $this->periodsOldestFirst($checkName, $days);
+        $secondsByStatus = [];
+
+        foreach ($periods as $period) {
+            $secondsByStatus[$period['status']] = ($secondsByStatus[$period['status']] ?? 0) + $this->durationSeconds($period);
+        }
+
+        $longestOutage = null;
+
+        foreach ($this->grouped($periods) as $group) {
+            if (\in_array($group['status'], self::OUTAGE_STATUSES, true)
+                && ($longestOutage === null || $group['durationSeconds'] > $longestOutage['durationSeconds'])) {
+                $longestOutage = ['startedAt' => $group['startedAt'], 'durationSeconds' => $group['durationSeconds']];
+            }
+        }
+
+        return ['secondsByStatus' => $secondsByStatus, 'longestOutage' => $longestOutage];
+    }
+
+    /**
+     * @return list<StatusPeriod>
+     */
+    private function periodsOldestFirst(string $checkName, int $days): array
+    {
+        return array_reverse($this->healthCheckHistory->statusChanges($checkName, $days, PHP_INT_MAX));
+    }
+
+    /**
+     * The periods, oldest first, put together into entries, oldest first.
+     *
+     * @param  list<StatusPeriod>  $periods
+     * @return list<StatusGroup>
+     */
+    private function grouped(array $periods): array
+    {
         $groups = [];
         $pendingOkPeriod = null;
 
-        foreach (array_reverse($this->healthCheckHistory->statusChanges($checkName, $days, PHP_INT_MAX)) as $period) {
+        foreach ($periods as $period) {
             if ($period['status'] === self::STATUS_OK) {
                 if ($pendingOkPeriod !== null) {
                     $groups[] = $this->newGroup($pendingOkPeriod);
@@ -82,7 +137,7 @@ final readonly class HealthCheckStatusGroups
             $groups[] = $this->newGroup($pendingOkPeriod);
         }
 
-        return \array_slice(array_reverse($groups), 0, $limit);
+        return $groups;
     }
 
     /**

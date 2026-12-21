@@ -113,3 +113,30 @@ it('applies the limit after putting the entries together', function (): void {
         ['ok', '09:00', '10:00', 1, 60],
     ]);
 });
+
+it('sums the time in each status until now and finds the longest outage, not the newest', function (): void {
+    storeGroupedHealthRuns('Queue', [
+        ['02:00', 'ok', ''],
+        ['03:00', 'failed', 'The worker did not answer.'],
+        ['06:00', 'ok', ''],
+        ['10:00', 'warning', 'Slow'],
+        ['10:30', 'ok', ''],
+        ['11:00', 'crashed', 'Timed out'],
+        ['11:20', 'ok', ''],
+    ]);
+
+    $summary = resolve(HealthCheckStatusGroups::class)->summary('Queue', 7);
+
+    expect($summary['secondsByStatus'])->toBe(['ok' => (60 + 4 * 60 + 30 + 40) * 60, 'failed' => 3 * 3600, 'warning' => 1800, 'crashed' => 1200]);
+
+    $longestOutage = $summary['longestOutage'] ?? throw new LogicException('The summary has no outage.');
+
+    expect([$longestOutage['startedAt']->format('H:i'), $longestOutage['durationSeconds']])->toBe(['03:00', 3 * 3600]);
+});
+
+it('gives an empty summary without runs in the period', function (): void {
+    storeGroupedHealthRuns('Redis', [['11:00', 'ok', '']]);
+
+    expect(resolve(HealthCheckStatusGroups::class)->summary('Queue', 7))->toBe(['secondsByStatus' => [], 'longestOutage' => null])
+        ->and(resolve(HealthCheckStatusGroups::class)->summary('Redis', 7)['longestOutage'])->toBeNull();
+});
