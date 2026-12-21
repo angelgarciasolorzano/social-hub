@@ -218,7 +218,6 @@ return [
         ],
         'availability' => [
             'heading' => 'Disponibilidad',
-            'description' => 'Un cuadro por día, últimos :days días',
             'day_percentage' => ':percentage % bien',
             'day_failures' => '{1} :count ejecución con fallos|[2,*] :count ejecuciones con fallos',
             'day_warnings' => '{1} :count ejecución con advertencia|[2,*] :count ejecuciones con advertencia',
@@ -233,8 +232,8 @@ return [
             'uptime_7_days' => 'Disponibilidad (7 días)',
             'uptime_30_days' => 'Disponibilidad (30 días)',
             'failed_runs' => '{0} Ninguna ejecución con fallos|{1} :count ejecución con fallos|[2,*] :count ejecuciones con fallos',
-            'trend_up' => ':points pts más que el periodo anterior',
-            'trend_down' => ':points pts menos que el periodo anterior',
+            'trend_up' => '{1} :points pt más que el periodo anterior|[0,*] :points pts más que el periodo anterior',
+            'trend_down' => '{1} :points pt menos que el periodo anterior|[0,*] :points pts menos que el periodo anterior',
             'trend_same' => 'Igual que el periodo anterior',
             'all_runs_ok' => 'Todas las corridas en OK',
             'some_runs_failed' => 'Hubo corridas con problemas',

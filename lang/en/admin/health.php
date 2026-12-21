@@ -218,7 +218,6 @@ return [
         ],
         'availability' => [
             'heading' => 'Uptime',
-            'description' => 'One mark per day, last :days days',
             'day_percentage' => ':percentage % healthy',
             'day_failures' => '{1} :count failed run|[2,*] :count failed runs',
             'day_warnings' => '{1} :count run with a warning|[2,*] :count runs with a warning',
@@ -233,8 +232,8 @@ return [
             'uptime_7_days' => 'Uptime (7 days)',
             'uptime_30_days' => 'Uptime (30 days)',
             'failed_runs' => '{0} No failed runs|{1} :count failed run|[2,*] :count failed runs',
-            'trend_up' => ':points pts more than the period before',
-            'trend_down' => ':points pts less than the period before',
+            'trend_up' => '{1} :points pt more than the period before|[0,*] :points pts more than the period before',
+            'trend_down' => '{1} :points pt less than the period before|[0,*] :points pts less than the period before',
             'trend_same' => 'Same as the period before',
             'all_runs_ok' => 'All runs OK',
             'some_runs_failed' => 'Some runs had problems',
