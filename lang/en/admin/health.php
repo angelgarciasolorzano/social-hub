@@ -260,7 +260,6 @@ return [
         ],
         'trends' => [
             'heading' => 'Growth',
-            'description' => 'Highest value of each hour, or of each day past 7 days',
             'failure_limit' => 'Failure limit',
             'failure_limit_of' => 'Failure limit · :measurement',
             'empty' => 'No values stored in this period.',

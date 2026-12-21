@@ -16,9 +16,11 @@ use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Filament\Support\Icons\Heroicon;
+use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Number;
 use Livewire\Attributes\Locked;
 use Override;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
@@ -30,11 +32,12 @@ use Spatie\Health\Models\HealthCheckResultHistoryItem;
  * the failure limit of a measurement is a dashed line of its own color only when the measurement passes half of it,
  * and the description says the limit in words when it is farther. The measurements and their limits are those of
  * the check's latest run. A check that measures nothing, or has no value in the period, shows the chart's empty
- * state. The check's name is locked.
+ * state. Hovering anywhere over a time shows a tooltip with the value of each measurement and the share of its
+ * failure limit it reaches, written by the server; the limit lines stay out of it. The check's name is locked.
  *
  * @phpstan-import-type TrendPoint from HealthCheckTrends
  *
- * @phpstan-type ChartDataset array{label: string, data: list<float|null>, borderColor: string, backgroundColor: string, borderDash?: list<int>, pointRadius?: int, spanGaps: bool}
+ * @phpstan-type ChartDataset array{label: string, data: list<float|null>, borderColor: string, backgroundColor: string, borderDash?: list<int>, pointRadius?: int, spanGaps: bool, tooltipLabels?: list<string|null>, isLimit?: bool}
  */
 class HealthCheckTrendChart extends ChartWidget
 {
@@ -125,7 +128,7 @@ class HealthCheckTrendChart extends ChartWidget
     #[Override]
     public function getDescription(): string
     {
-        $description = TranslatedText::of('admin/health.detail.trends.description');
+        $description = TranslatedText::of('admin/health.detail.trends.explanation');
         $measurements = $this->chartMeasurements();
         $farLimits = array_filter($measurements, fn (HealthCheckMeasurementData $healthCheckMeasurementData): bool => $healthCheckMeasurementData->failureAt !== null && ! $this->drawsLimitOf($healthCheckMeasurementData));
 
@@ -135,7 +138,7 @@ class HealthCheckTrendChart extends ChartWidget
 
         $farLimit = array_first($farLimits);
 
-        return $description.'. '.(\count($measurements) === 1 && $farLimit->failureAt !== null
+        return $description.' '.(\count($measurements) === 1 && $farLimit->failureAt !== null
             ? TranslatedText::of('admin/health.detail.trends.limit_far', ['limit' => ViewHealthCheck::formatMeasurementValue($farLimit->failureAt, $farLimit->unit)])
             : TranslatedText::of('admin/health.detail.trends.limits_far'));
     }
@@ -204,12 +207,15 @@ class HealthCheckTrendChart extends ChartWidget
                 $valuesByTime[$point['at']->getTimestamp()] = $point['value'];
             }
 
+            $values = array_map(static fn (CarbonImmutable $time): ?float => $valuesByTime[$time->getTimestamp()] ?? null, $times);
+
             $lines[] = [
                 'label' => $label,
-                'data' => array_map(static fn (CarbonImmutable $time): ?float => $valuesByTime[$time->getTimestamp()] ?? null, $times),
+                'data' => $values,
                 'borderColor' => $color,
                 'backgroundColor' => $color,
                 'spanGaps' => false,
+                'tooltipLabels' => array_map(fn (?float $value): ?string => $value === null ? null : $this->tooltipLabel($label, $value, $measurement), $values),
             ];
 
             if ($measurement->failureAt !== null && $this->drawsLimitOf($measurement)) {
@@ -223,6 +229,7 @@ class HealthCheckTrendChart extends ChartWidget
                     'borderDash' => self::LIMIT_DASH,
                     'pointRadius' => 0,
                     'spanGaps' => true,
+                    'isLimit' => true,
                 ];
             }
         }
@@ -237,13 +244,36 @@ class HealthCheckTrendChart extends ChartWidget
     }
 
     /**
+     * The chart's options with two callbacks of its tooltip: one leaves the limit lines out and the other prints the
+     * text the server wrote for each point. Filament prints the script inside an HTML attribute, so the options go as
+     * base64 of their JSON: no quote can end the attribute and no text is written into the script.
+     */
+    #[Override]
+    protected function getOptions(): RawJs
+    {
+        $options = base64_encode(json_encode($this->chartOptions(), JSON_THROW_ON_ERROR));
+
+        return RawJs::make(<<<JS
+            (() => {
+                const options = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('{$options}'), (character) => character.charCodeAt(0))));
+                options.plugins.tooltip.filter = (item) => ! item.dataset.isLimit;
+                options.plugins.tooltip.callbacks = {
+                    label: (context) => context.dataset.tooltipLabels?.[context.dataIndex] ?? context.formattedValue,
+                };
+
+                return options;
+            })()
+        JS);
+    }
+
+    /**
      * The numbers in the panel's language and, when every measurement shares one, the unit on the axis, which fits the
-     * values instead of starting at zero.
+     * values instead of starting at zero. The tooltip shows for any point of the time under the pointer, every
+     * measurement at once.
      *
      * @return array<string, mixed>
      */
-    #[Override]
-    protected function getOptions(): array
+    protected function chartOptions(): array
     {
         $units = array_unique(array_map(
             static fn (HealthCheckMeasurementData $healthCheckMeasurementData): string => trim(TranslatedText::of("admin/health.detail.measurements.units.{$healthCheckMeasurementData->unit}", ['value' => ''])),
@@ -253,6 +283,9 @@ class HealthCheckTrendChart extends ChartWidget
 
         return [
             'locale' => App::getLocale(),
+            'interaction' => ['mode' => 'index', 'intersect' => false],
+            'plugins' => ['tooltip' => ['mode' => 'index', 'intersect' => false]],
+            'elements' => ['point' => ['hoverRadius' => 5]],
             'scales' => [
                 'y' => [
                     'beginAtZero' => false,
@@ -260,6 +293,23 @@ class HealthCheckTrendChart extends ChartWidget
                 ],
             ],
         ];
+    }
+
+    /**
+     * The tooltip text of a point: the measurement, its value with its unit and, with a failure limit, the share of it
+     * the value reaches.
+     */
+    private function tooltipLabel(string $label, float $value, HealthCheckMeasurementData $healthCheckMeasurementData): string
+    {
+        $text = $label.': '.ViewHealthCheck::formatMeasurementValue($value, $healthCheckMeasurementData->unit);
+
+        if ($healthCheckMeasurementData->failureAt === null || $healthCheckMeasurementData->failureAt <= 0.0) {
+            return $text;
+        }
+
+        return $text.' · '.TranslatedText::of('admin/health.detail.trends.of_failure_limit', [
+            'percentage' => (string) Number::format(round($value / $healthCheckMeasurementData->failureAt * 100), locale: App::getLocale()),
+        ]);
     }
 
     /**

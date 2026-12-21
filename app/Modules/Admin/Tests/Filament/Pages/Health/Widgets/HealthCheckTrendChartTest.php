@@ -8,6 +8,7 @@ use App\Modules\Admin\Filament\Pages\Health\Widgets\HealthCheckTrendChart;
 use App\Modules\Admin\Models\HealthCheckDailySummary;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use Carbon\CarbonImmutable;
+use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -90,12 +91,35 @@ it('leaves a far limit out of the chart and says it in the description, with the
         ->assertSeeText('The failure limit, 90 %, is far away and is not drawn.');
 
     expect(array_column((array) data_get(healthTrendChartData('UsedDiskSpace', '7'), 'datasets'), 'label'))->toBe(['Disk used'])
-        ->and(healthTrendChartCall('UsedDiskSpace', '7', 'getOptions'))->toMatchArray([
+        ->and(healthTrendChartCall('UsedDiskSpace', '7', 'chartOptions'))->toMatchArray([
             'locale' => 'en',
             'scales' => ['y' => ['beginAtZero' => false, 'title' => ['display' => true, 'text' => '%']]],
         ]);
 
     $testable->assertOk();
+});
+
+it('shows the tooltip of every point of the time under the pointer, with the value and the share of its limit, without the limit lines', function (): void {
+    storeHealthHistoryRun('UsedDiskSpace', 'warning', ['disk_space_used_percentage' => 72], '2026-12-14 10:00:00');
+    storeHealthHistoryRun('UsedDiskSpace', 'warning', ['disk_space_used_percentage' => 81], '2026-12-14 11:00:00');
+
+    $component = Livewire::test(HealthCheckTrendChart::class, ['checkName' => 'UsedDiskSpace'])->instance();
+    throw_unless($component instanceof HealthCheckTrendChart, LogicException::class, 'The chart must be mounted.');
+    $rawJs = new ReflectionMethod($component, 'getOptions')->invoke($component);
+    throw_unless($rawJs instanceof RawJs, LogicException::class, 'The chart must return its options as JavaScript.');
+    $chartData = healthTrendChartData('UsedDiskSpace', '7');
+
+    expect(data_get($chartData, 'datasets.0.tooltipLabels'))->toBe(['Disk used: 72 % · 80 % of its failure limit', 'Disk used: 81 % · 90 % of its failure limit'])
+        ->and(data_get($chartData, 'datasets.1.isLimit'))->toBeTrue()
+        ->and(healthTrendChartCall('UsedDiskSpace', '7', 'chartOptions'))->toMatchArray(['interaction' => ['mode' => 'index', 'intersect' => false]])
+        ->and((string) $rawJs)->toContain('! item.dataset.isLimit', 'context.dataset.tooltipLabels')
+        ->and((string) $rawJs)->not->toContain('"');
+});
+
+it('writes only the value in the tooltip of a measurement without a failure limit', function (): void {
+    storeHealthHistoryRun('Backups', 'ok', ['backup_count' => 4], '2026-12-14 11:00:00');
+
+    expect(data_get(healthTrendChartData('Backups', '7'), 'datasets.0.tooltipLabels'))->toBe(['Backups stored: 4']);
 });
 
 it('cuts the line at an hour without a value', function (): void {
