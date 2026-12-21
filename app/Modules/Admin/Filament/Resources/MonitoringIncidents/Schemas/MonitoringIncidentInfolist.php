@@ -9,10 +9,10 @@ use App\Modules\Admin\Enums\MonitoringIncidentKind;
 use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
-use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Tables\MonitoringIncidentsTable;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Models\MonitoringIncidentEvent;
+use App\Modules\Admin\Services\HealthCheckTexts;
 use App\Support\Translation\TranslatedText;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -156,12 +156,13 @@ class MonitoringIncidentInfolist
     }
 
     /**
-     * A stored message in the panel's language when it is one of the checks' fixed messages, or as it was stored.
+     * The stored message of a health check in the panel's language, with its numbers, when `HealthCheckTexts` knows
+     * it; a scheduled task's message, which is the task's own output, and any other stays as it was stored.
      */
     private static function messageLabel(MonitoringTargetType $monitoringTargetType, ?string $message): ?string
     {
         return $message !== null && $monitoringTargetType === MonitoringTargetType::HealthCheck
-            ? HealthCheckResults::translatedText('messages', $message)
+            ? resolve(HealthCheckTexts::class)->message($message)
             : $message;
     }
 
