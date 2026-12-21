@@ -1,7 +1,8 @@
 <?php declare(strict_types=1); ?>
 
 {{--
-    The detail page of one health check. The status, what the check does, its last run, its related pages and its
+    The detail page of one health check. What the check does goes under the title (ViewHealthCheck::getSubheading()).
+    The status, its last run, its related pages and its
     problem go in one header; the data comes ready from ViewHealthCheck::header() and related(). The incident of the
     problem is linked next to it, so the notices under the header only show the other ones. The gauges of the
     measurements come from ViewHealthCheck::gauges(); the chart, uptime and status changes are footer widgets. The
@@ -25,7 +26,6 @@
     <x-admin::monitoring.status-header
         :icon="$header['icon']"
         :status="$header['status']"
-        :description="$header['description']"
         :problem="$header['problem']"
     >
         <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400">

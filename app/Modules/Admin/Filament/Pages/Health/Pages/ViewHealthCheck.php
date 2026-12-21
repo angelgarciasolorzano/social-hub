@@ -11,6 +11,7 @@ use App\Modules\Admin\Enums\HealthCheckArea;
 use App\Modules\Admin\Enums\HealthCheckStatus;
 use App\Modules\Admin\Enums\MonitoringReportType;
 use App\Modules\Admin\Enums\MonitoringTargetType;
+use App\Modules\Admin\Filament\Concerns\HasPageDescription;
 use App\Modules\Admin\Filament\Concerns\ManagesMonitoringTarget;
 use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
 use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
@@ -35,6 +36,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
@@ -49,7 +51,6 @@ use Spatie\Health\Models\HealthCheckResultHistoryItem;
  * @phpstan-type CheckHeader array{
  *     icon: Heroicon,
  *     status: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'},
- *     description: string,
  *     since: string|null,
  *     lastRun: string|null,
  *     problem: CheckProblem|null,
@@ -59,7 +60,7 @@ use Spatie\Health\Models\HealthCheckResultHistoryItem;
  *
  * @phpstan-type RelatedLink array{url: string, label: string, icon: string}
  *
- * Page of one health check, at `/admin/health/{check}`: its status, what it does, its last run and, only when it needs
+ * Page of one health check, at `/admin/health/{check}`: what it does and how often it runs under the title, its status, its last run and, only when it needs
  * attention, its problem with 'Run the checks' next to it, and its measurements as gauges against their limits, then its growth chart, uptime and status
  * changes, with links to the related pages and the severity and silence of its incident notices. Everything comes from the stored history; nothing
  * runs the check to show the page. It is reached from the check's card on the Health page, not from the navigation.
@@ -67,6 +68,7 @@ use Spatie\Health\Models\HealthCheckResultHistoryItem;
  */
 class ViewHealthCheck extends Page
 {
+    use HasPageDescription;
     use ManagesMonitoringTarget;
 
     /**
@@ -136,6 +138,15 @@ class ViewHealthCheck extends Page
     }
 
     /**
+     * What the check does and how often it runs.
+     */
+    #[Override]
+    public function getSubheading(): HtmlString
+    {
+        return self::pageDescription(self::checkDescription($this->checkName).' '.TranslatedText::of('admin/health.detail.frequency'));
+    }
+
+    /**
      * @return array<int|string, string>
      */
     #[Override]
@@ -164,7 +175,6 @@ class ViewHealthCheck extends Page
         return [
             'icon' => HealthCheckArea::forCheck($this->checkName)->icon(),
             'status' => ['label' => $healthCheckStatus->label(), 'icon' => $healthCheckStatus->icon(), 'tone' => $healthCheckStatus->tone()],
-            'description' => self::checkDescription($this->checkName),
             'since' => $problem === null ? $statusSince?->diffForHumans() : null,
             'lastRun' => $latest instanceof HealthCheckResultHistoryItem ? $this->dateWithAge(CarbonImmutable::instance($latest->created_at)) : null,
             'problem' => $problem,

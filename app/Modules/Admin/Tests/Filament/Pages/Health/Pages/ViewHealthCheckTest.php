@@ -13,6 +13,7 @@ use App\Modules\Admin\Models\MonitoringTarget;
 use App\Modules\Admin\Services\MonitoringTargetSettings;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
+use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Artisan;
@@ -69,6 +70,22 @@ it('shows the status, the problem since when, the last run and the measurement a
         ->assertDontSeeText(['Measurements', 'Warning at 70 %']);
 
     expect(HealthCheckResultHistoryItem::query()->count())->toBe($storedRuns);
+});
+
+it('says under the title what the check does and how often it runs, only once', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeHealthHistoryRun('Queue', 'ok', [], '2026-12-14 11:00:00');
+    $description = TranslatedText::of('admin/health.detail.descriptions.queue');
+
+    $html = Livewire::test(ViewHealthCheck::class, ['check' => 'Queue'])
+        ->assertSeeText($description.' '.TranslatedText::of('admin/health.detail.frequency'))
+        ->html();
+
+    expect(substr_count($html, e($description)))->toBe(1);
+});
+
+it('says the generic description under the title of a check without one of its own', function (): void {
+    expect(ViewHealthCheck::checkDescription('SomeOtherCheck'))->toBe(TranslatedText::of('admin/health.detail.descriptions.generic'));
 });
 
 it('shows since when a healthy check is well, without a problem', function (): void {
