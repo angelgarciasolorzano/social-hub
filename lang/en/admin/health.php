@@ -115,9 +115,7 @@ return [
         'saved_run' => 'Saved run of :date',
         'stale' => 'The results are out of date: the checks should run every minute.',
         'needs_attention' => 'Need attention',
-        'healthy' => 'The rest, by area',
         'area_count' => '{1} :count check|[2,*] :count checks',
-        'open_scheduled_tasks' => 'View the scheduled tasks',
         'empty' => 'There are no results yet. They appear when the checks run, every minute.',
         'run_unavailable' => 'This run is no longer stored.',
         'summary' => [

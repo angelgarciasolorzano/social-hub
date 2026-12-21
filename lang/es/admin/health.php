@@ -115,9 +115,7 @@ return [
         'saved_run' => 'Ejecución guardada del :date',
         'stale' => 'Los resultados están atrasados: las comprobaciones deberían ejecutarse cada minuto.',
         'needs_attention' => 'Necesitan atención',
-        'healthy' => 'El resto, por área',
         'area_count' => '{1} :count comprobación|[2,*] :count comprobaciones',
-        'open_scheduled_tasks' => 'Ver las tareas programadas',
         'empty' => 'Todavía no hay resultados. Aparecen cuando se ejecutan las comprobaciones, cada minuto.',
         'run_unavailable' => 'Esta ejecución ya no está guardada.',
         'summary' => [
