@@ -21,6 +21,14 @@ function gaugeHtml(int $value, ?array $limit = null, ?array $projection = null, 
     );
 }
 
+/**
+ * The visible text of a gauge, without its tooltip.
+ */
+function gaugeVisibleText(string $html): string
+{
+    return trim((string) preg_replace('/\s+/', ' ', strip_tags((string) preg_replace('/<template\b.*?<\/template>/s', '', $html))));
+}
+
 it('exposes the value, the limit and the projection to everyone, also as text', function (PreferredLocale $preferredLocale): void {
     App::setLocale($preferredLocale->value);
     $text = static fn (string $key): string => translatedTextIn($preferredLocale, 'admin/monitoring.components.gauge.'.$key);
@@ -31,7 +39,7 @@ it('exposes the value, the limit and the projection to everyone, also as text', 
         ->toContain('role="meter"', 'aria-label="Disco"', 'aria-valuemin="0"', 'aria-valuemax="80"', 'aria-valuenow="60"', 'aria-valuetext="60 GB"')
         ->toContain('width: 75.0%', 'width: 87.5%')
         ->not->toContain($text('over_limit'))
-        ->and(trim((string) preg_replace('/\s+/', ' ', strip_tags($html))))
+        ->and(gaugeVisibleText($html))
         ->toBe("Disco {$text('current')} 60 GB {$text('limit')} 80 GB {$text('projection')} 70 GB en 30 días");
 })->with(PreferredLocale::cases());
 
@@ -62,16 +70,33 @@ it('marks the warning at its percentage of the limit and also says it as text', 
 
     expect($html)
         ->toContain('data-warning-mark', 'inset-inline-start: 87.5%')
-        ->and(trim((string) preg_replace('/\s+/', ' ', strip_tags($html))))
+        ->and(gaugeVisibleText($html))
         ->toBe('Disco Valor actual 60 GB Advertencia 70 GB Límite 80 GB');
 });
 
 it('keeps only the text of the warning without a limit to compare with', function (): void {
     expect(gaugeHtml(60, warning: ['number' => 70, 'label' => 'Advertencia', 'text' => '70 GB']))
         ->toContain('Advertencia', '70 GB')
-        ->not->toContain('role="meter"', 'data-warning-mark');
+        ->not->toContain('role="meter"', 'data-warning-mark', 'data-gauge-tooltip');
 });
 
 it('has no mark without a warning', function (): void {
     expect(gaugeHtml(60, ['number' => 80, 'text' => '80 GB']))->not->toContain('data-warning-mark');
+});
+
+it('shows the value, the warning, the limit and the projection in a tooltip over the bar', function (): void {
+    App::setLocale(PreferredLocale::SPANISH->value);
+
+    $html = gaugeHtml(60, ['number' => 80, 'text' => '80 GB'], ['text' => 'Más de un año para llegar al límite'], ['number' => 70, 'label' => 'Advertencia', 'text' => '70 GB']);
+    preg_match('/<template x-ref="details">(.*?)<\/template>/s', $html, $tooltip);
+
+    expect($html)->toContain('data-gauge-tooltip', 'x-tooltip=')
+        ->and(trim((string) preg_replace('/\s+/', ' ', strip_tags($tooltip[1] ?? ''))))
+        ->toBe('Disco Valor actual: 60 GB Advertencia: 70 GB Límite: 80 GB Proyección: Más de un año para llegar al límite');
+});
+
+it('escapes the texts of the tooltip', function (): void {
+    expect(gaugeHtml(60, ['number' => 80, 'text' => '<b>80 GB</b>']))
+        ->toContain('&lt;b&gt;80 GB&lt;/b&gt;')
+        ->not->toContain('<b>80 GB</b>');
 });

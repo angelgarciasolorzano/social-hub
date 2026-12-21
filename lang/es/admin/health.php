@@ -212,9 +212,6 @@ return [
             'projection_days' => '{1} Llega al límite en :count día|[2,*] Llega al límite en :count días',
             'projection_far' => 'Más de un año para llegar al límite',
             'projection_reached' => 'Ya está en el límite',
-            'tooltip_current' => 'Ahora: :value',
-            'tooltip_warning' => 'Advertencia: :value',
-            'tooltip_limit' => 'Límite de fallo: :value',
         ],
         'availability' => [
             'heading' => 'Disponibilidad',

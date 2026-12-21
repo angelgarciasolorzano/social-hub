@@ -212,9 +212,6 @@ return [
             'projection_days' => '{1} Reaches the limit in :count day|[2,*] Reaches the limit in :count days',
             'projection_far' => 'More than a year to reach the limit',
             'projection_reached' => 'Already at the limit',
-            'tooltip_current' => 'Now: :value',
-            'tooltip_warning' => 'Warning: :value',
-            'tooltip_limit' => 'Failure limit: :value',
         ],
         'availability' => [
             'heading' => 'Uptime',

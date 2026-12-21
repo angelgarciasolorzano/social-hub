@@ -4,6 +4,7 @@
     How close a value is to its limit: a bar whose end is the limit, with a lighter part up to the projected value, and
     the same figures as text. Without a limit there is no scale, so only the text is shown. A value over the limit
     fills the bar and says so. An optional warning, a value before the limit, is a mark on the bar with its own name.
+    Hovering the bar shows the same figures in a tooltip, escaped like the rest.
 
     @param  string  $label  What is measured.
     @param  array{number: int|float, text: string}  $current
@@ -51,7 +52,21 @@
     </div>
 
     @if ($hasScale)
-        <div class="relative">
+        <div
+            class="relative"
+            data-gauge-tooltip
+            x-data
+            x-tooltip="{ content: () => $refs.details.innerHTML, allowHTML: true, theme: $store.theme }"
+        >
+            <template x-ref="details">
+                <span class="block max-w-64 text-start">
+                    <span class="block font-semibold">{{ $label }}</span>
+                    @foreach ($facts as $fact)
+                        <span class="mt-1 block text-xs wrap-anywhere">{{ $fact['label'] }}: {{ $fact['text'] }}</span>
+                    @endforeach
+                </span>
+            </template>
+
             <div
                 role="meter"
                 aria-label="{{ $label }}"
