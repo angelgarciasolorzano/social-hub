@@ -4,19 +4,30 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\Health;
 
+use App\Modules\Admin\Data\HealthCheckMeasurementData;
+use App\Modules\Admin\Data\HealthCheckResultData;
+use App\Modules\Admin\Enums\HealthCheckArea;
 use App\Modules\Admin\Enums\HealthCheckStatus;
+use App\Modules\Admin\Enums\MonitoringIncidentKind;
+use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Concerns\DrawsTrendLines;
 use App\Modules\Admin\Filament\Concerns\FormatsLocalizedNumbers;
 use App\Modules\Admin\Filament\Concerns\HasPageDescription;
+use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
 use App\Modules\Admin\Filament\Pages\Health\Pages\ViewHealthCheck;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
+use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Services\HealthBoardSummary;
 use App\Modules\Admin\Services\HealthCheckBoard;
+use App\Modules\Admin\Services\HealthCheckHistory;
 use App\Modules\Admin\Services\HealthCheckHourlyMarks;
+use App\Modules\Admin\Services\HealthCheckMeasurements;
 use App\Modules\Admin\Services\HealthCheckTexts;
 use App\Modules\Admin\Services\MonitoringNavigationCounts;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Support\Icons\Heroicon;
@@ -36,6 +47,8 @@ use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResults;
  * @phpstan-import-type BoardSummary from HealthBoardSummary
  *
  * @phpstan-type SummaryFact array{key: string, label: string, value: string, tone: 'danger'|'gray', link: array{label: string, url: string}|null, note: string|null, trendPoints: string|null}
+ * @phpstan-type AttentionCard array{since: string|null, sinceDate: string|null, lastRun: string|null, incidentUrl: string|null, related: list<array{label: string, url: string}>}
+ * @phpstan-type MeasurementBar array{percentage: float, tone: 'success'|'warning'|'danger', text: string}
  * @phpstan-type SummaryAlert array{title: string, detail: string|null, tone: 'success'|'danger'|'warning'|'gray', icon: Heroicon, link: array{label: string, url: string}|null}
  */
 class HealthCheckResults extends PluginHealthCheckResults
@@ -129,9 +142,10 @@ class HealthCheckResults extends PluginHealthCheckResults
             'hours' => $boardSummary === null ? null : resolve(HealthCheckHourlyMarks::class)->forLastHours(),
             'statuses' => $this->statusSummary($board['statusCounts']),
             'checksWithProblems' => $board['needsAttention'],
-            'areas' => $board['areas'],
+            'attentionCards' => $isSavedRun ? [] : $this->attentionCards($board['needsAttention']),
+            'areas' => $this->allChecksByArea($board['needsAttention'], $board['areas']),
+            'measurementBars' => $this->measurementBars($storedCheckResults),
             'detailUrls' => $detailUrls,
-            'scheduledTasksUrl' => ! $isSavedRun && ScheduledTasks::canAccess() ? ScheduledTasks::getUrl() : null,
             'lastRanAt' => $lastRanAt,
             'isSavedRun' => $isSavedRun,
             'isStale' => ! $isSavedRun && $lastRanAt?->lt(now()->subMinutes(self::STALE_AFTER_MINUTES)) === true,
@@ -245,6 +259,166 @@ class HealthCheckResults extends PluginHealthCheckResults
                 'trendPoints' => null,
             ],
         ];
+    }
+
+    /**
+     * What the card of each check that needs attention adds to its message, by check name: since when it is in its
+     * status, its last run, its open failure incident (when the administrator may see incidents) and the pages
+     * related to it that the administrator may open.
+     *
+     * @param  list<HealthCheckResultData>  $checksNeedingAttention
+     * @return array<string, AttentionCard>
+     */
+    private function attentionCards(array $checksNeedingAttention): array
+    {
+        if ($checksNeedingAttention === []) {
+            return [];
+        }
+
+        $healthCheckHistory = resolve(HealthCheckHistory::class);
+        $checkNames = array_map(static fn (HealthCheckResultData $healthCheckResultData): string => $healthCheckResultData->name, $checksNeedingAttention);
+        $incidentUrls = MonitoringIncidentResource::canViewAny() ? $this->openIncidentUrls($checkNames) : [];
+        $dateFormat = TranslatedText::of('admin/monitoring.digest.date_format');
+        $attentionCards = [];
+
+        foreach ($checkNames as $checkName) {
+            $since = $healthCheckHistory->statusSince($checkName);
+            $lastRunAt = $healthCheckHistory->latest($checkName)?->created_at;
+
+            $attentionCards[$checkName] = [
+                'since' => $since?->diffForHumans(syntax: CarbonInterface::DIFF_ABSOLUTE),
+                'sinceDate' => $since?->translatedFormat($dateFormat),
+                'lastRun' => $lastRunAt?->diffForHumans(),
+                'incidentUrl' => $incidentUrls[$checkName] ?? null,
+                'related' => $this->relatedLinks($checkName),
+            ];
+        }
+
+        return $attentionCards;
+    }
+
+    /**
+     * The link to the newest unresolved failure incident of each of the given checks that has one, by check name.
+     *
+     * @param  list<string>  $checkNames
+     * @return array<string, string>
+     */
+    private function openIncidentUrls(array $checkNames): array
+    {
+        return MonitoringIncident::query()
+            ->unresolved()
+            ->where('target_type', MonitoringTargetType::HealthCheck)
+            ->where('kind', MonitoringIncidentKind::Failure)
+            ->whereIn('target_key', $checkNames)
+            ->latest('opened_at')
+            ->orderByDesc('id')
+            ->get()
+            ->unique('target_key')
+            ->mapWithKeys(static fn (MonitoringIncident $monitoringIncident): array => [
+                $monitoringIncident->target_key => MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident]),
+            ])
+            ->all();
+    }
+
+    /**
+     * The pages related to a check that the administrator may open: Backups for the backups check and Scheduled
+     * tasks for the checks that report on the scheduler, as on the check's detail page.
+     *
+     * @return list<array{label: string, url: string}>
+     */
+    private function relatedLinks(string $checkName): array
+    {
+        return match (true) {
+            $checkName === 'Backups' && BackupManagement::canAccess() => [
+                ['label' => TranslatedText::of('admin/health.detail.related.backups'), 'url' => BackupManagement::getUrl()],
+            ],
+            \in_array($checkName, ['Schedule', 'ScheduledTasks'], true) && ScheduledTasks::canAccess() => [
+                ['label' => TranslatedText::of('admin/health.detail.related.scheduled_tasks'), 'url' => ScheduledTasks::getUrl()],
+            ],
+            default => [],
+        };
+    }
+
+    /**
+     * Every check of the run grouped by area, the ones that need attention included, in the order of each area.
+     *
+     * @param  list<HealthCheckResultData>  $checksNeedingAttention
+     * @param  list<array{area: HealthCheckArea, checks: list<HealthCheckResultData>}>  $areas
+     * @return list<array{area: HealthCheckArea, checks: list<HealthCheckResultData>}>
+     */
+    private function allChecksByArea(array $checksNeedingAttention, array $areas): array
+    {
+        $checks = collect([...$checksNeedingAttention, ...array_merge(...array_column($areas, 'checks'))]);
+        $allChecksByArea = [];
+
+        foreach (HealthCheckArea::cases() as $healthCheckArea) {
+            $positions = array_flip($healthCheckArea->checkNames());
+            $areaChecks = $checks
+                ->where('area', $healthCheckArea)
+                ->sortBy(static fn (HealthCheckResultData $healthCheckResultData): int => $positions[$healthCheckResultData->name] ?? PHP_INT_MAX);
+
+            if ($areaChecks->isNotEmpty()) {
+                $allChecksByArea[] = ['area' => $healthCheckArea, 'checks' => array_values($areaChecks->all())];
+            }
+        }
+
+        return $allChecksByArea;
+    }
+
+    /**
+     * The bar of each check of the run that measures something against a failure limit, by check name: its
+     * measurement closest to that limit, a percentage out of 100 when it is one and out of the limit otherwise,
+     * amber from the warning limit and red from the failure limit.
+     *
+     * @return array<string, MeasurementBar>
+     */
+    private function measurementBars(?StoredCheckResults $storedCheckResults): array
+    {
+        if (! $storedCheckResults instanceof StoredCheckResults) {
+            return [];
+        }
+
+        $healthCheckMeasurements = resolve(HealthCheckMeasurements::class);
+        $measurementBars = [];
+
+        foreach ($storedCheckResults->storedCheckResults as $storedCheckResult) {
+            $measurement = null;
+            $failureAt = 0.0;
+
+            foreach ($healthCheckMeasurements->forResult($storedCheckResult->name, $storedCheckResult->meta) as $healthCheckMeasurementData) {
+                $measurementFailureAt = $healthCheckMeasurementData->failureAt;
+
+                if ($measurementFailureAt === null || $measurementFailureAt <= 0.0) {
+                    continue;
+                }
+
+                if (! $measurement instanceof HealthCheckMeasurementData || $healthCheckMeasurementData->value / $measurementFailureAt > $measurement->value / $failureAt) {
+                    $measurement = $healthCheckMeasurementData;
+                    $failureAt = $measurementFailureAt;
+                }
+            }
+
+            if (! $measurement instanceof HealthCheckMeasurementData) {
+                continue;
+            }
+
+            $scale = $measurement->unit === HealthCheckMeasurementData::UNIT_PERCENT ? 100.0 : $failureAt;
+
+            $measurementBars[$storedCheckResult->name] = [
+                'percentage' => round(min(max($measurement->value / $scale, 0.0), 1.0) * 100, 1),
+                'tone' => match (true) {
+                    $measurement->value >= $failureAt => 'danger',
+                    $measurement->warningAt !== null && $measurement->value >= $measurement->warningAt => 'warning',
+                    default => 'success',
+                },
+                'text' => TranslatedText::of('admin/health.board.summary.closest_measurement_detail', [
+                    'measurement' => TranslatedText::of($measurement->label, ['table' => (string) $measurement->subject]),
+                    'share' => self::formattedNumber($measurement->value / $failureAt * 100, 0),
+                ]),
+            ];
+        }
+
+        return $measurementBars;
     }
 
     /**

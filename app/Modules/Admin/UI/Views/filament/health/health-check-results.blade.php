@@ -3,12 +3,12 @@
 {{--
     The Health page as a status board in sections, like the Scheduled tasks page: a summary with how the run went, the
     oldest problem and three figures; the worst result of each hour of the last 24 for the checks that had problems;
-    then the checks that need attention with their message, and the others in compact rows by area. Everything comes
-    ready from HealthCheckResults::getViewData(). Each check of the latest run opens its detail page; the ones of a
-    saved run (`?run=`) have no link and no history, since the detail page shows the check now.
+    then the checks that need attention with since when, their incident and related pages, and every check in rows by
+    area, with a bar against its failure limit when it measures something. Everything comes ready from
+    HealthCheckResults::getViewData(). Each check of the latest run opens its detail page; the ones of a saved run
+    (`?run=`) have no link and no history, since the detail page shows the check now.
 --}}
 
-@use('App\Modules\Admin\Enums\HealthCheckArea')
 @use('App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget')
 
 <x-filament-panels::page>
@@ -242,17 +242,19 @@
                     @foreach ($checksWithProblems as $check)
                         @php
                             $detailUrl = $detailUrls[$check->name] ?? null;
-                            $isWarning = $check->status->tone() === 'warning';
+                            $attentionCard = $attentionCards[$check->name] ?? null;
+                            $tone = $check->status->tone();
                             $detail = $check->message !== '' ? $check->message : $check->summary;
                         @endphp
 
                         <li
-                            wire:key="health-check-{{ $check->name }}"
-                            data-check="{{ $check->name }}"
+                            wire:key="health-attention-{{ $check->name }}"
+                            data-attention-check="{{ $check->name }}"
                             @class([
-                                'relative flex min-w-0 flex-col gap-3 rounded-xl p-5 ring-1',
-                                'bg-warning-50 ring-warning-600/20 dark:bg-warning-400/10 dark:ring-warning-400/30' => $isWarning,
-                                'bg-danger-50 ring-danger-600/20 dark:bg-danger-400/10 dark:ring-danger-400/30' => ! $isWarning,
+                                'relative flex min-w-0 flex-col gap-3 rounded-xl border-s-4 bg-gray-50 p-5 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10',
+                                'border-warning-500 dark:border-warning-400' => $tone === 'warning',
+                                'border-danger-500 dark:border-danger-400' => $tone === 'danger',
+                                'border-gray-400 dark:border-gray-500' => $tone !== 'warning' && $tone !== 'danger',
                             ])
                         >
                             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -268,7 +270,7 @@
                                     @endif
                                 </h3>
 
-                                <x-filament::badge :color="$check->status->tone()" :icon="$check->status->icon()">
+                                <x-filament::badge :color="$tone" :icon="$check->status->icon()">
                                     {{ $check->status->label() }}
                                 </x-filament::badge>
                             </div>
@@ -282,18 +284,48 @@
                                 </p>
                             @endif
 
-                            @if ($check->name === 'ScheduledTasks' && $scheduledTasksUrl !== null)
-                                <div class="relative z-10 self-start">
-                                    <x-filament::link
-                                        :href="$scheduledTasksUrl"
-                                        :color="$check->status->tone()"
-                                        icon="heroicon-m-arrow-right"
-                                        icon-position="after"
-                                        size="sm"
-                                    >
-                                        {{ __('admin/health.board.open_scheduled_tasks') }}
-                                    </x-filament::link>
-                                </div>
+                            @if ($attentionCard !== null)
+                                @if ($attentionCard['since'] !== null || $attentionCard['lastRun'] !== null)
+                                    <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500 dark:text-gray-400">
+                                        @if ($attentionCard['since'] !== null)
+                                            <span title="{{ $attentionCard['sinceDate'] }}">
+                                                {{ __('admin/health.board.attention.since', ['time' => $attentionCard['since']]) }}
+                                            </span>
+                                        @endif
+
+                                        @if ($attentionCard['lastRun'] !== null)
+                                            <span>{{ __('admin/health.board.last_run', ['time' => $attentionCard['lastRun']]) }}</span>
+                                        @endif
+                                    </p>
+                                @endif
+
+                                @if ($attentionCard['incidentUrl'] !== null || $attentionCard['related'] !== [])
+                                    <div class="relative z-10 flex flex-wrap gap-x-4 gap-y-1 self-start">
+                                        @if ($attentionCard['incidentUrl'] !== null)
+                                            <x-filament::link
+                                                :href="$attentionCard['incidentUrl']"
+                                                :color="$tone"
+                                                icon="heroicon-m-arrow-right"
+                                                icon-position="after"
+                                                size="sm"
+                                            >
+                                                {{ __('admin/health.detail.problem.open_incident') }}
+                                            </x-filament::link>
+                                        @endif
+
+                                        @foreach ($attentionCard['related'] as $relatedLink)
+                                            <x-filament::link
+                                                :href="$relatedLink['url']"
+                                                color="gray"
+                                                icon="heroicon-m-arrow-right"
+                                                icon-position="after"
+                                                size="sm"
+                                            >
+                                                {{ $relatedLink['label'] }}
+                                            </x-filament::link>
+                                        @endforeach
+                                    </div>
+                                @endif
                             @endif
                         </li>
                     @endforeach
@@ -303,20 +335,22 @@
 
         @if ($areas !== [])
             <x-filament::section icon="heroicon-o-squares-2x2" icon-color="primary">
-                <x-slot name="heading">{{ __('admin/health.board.healthy') }}</x-slot>
+                <x-slot name="heading">{{ __('admin/health.board.all_checks.heading') }}</x-slot>
 
-                {{-- The longest area takes the second column; the last row grows, so the others stay together in the first. --}}
-                <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
+                <x-slot name="description">{{ __('admin/health.board.all_checks.description') }}</x-slot>
+
+                @php
+                    $barClasses = [
+                        'success' => 'bg-success-500 dark:bg-success-400',
+                        'warning' => 'bg-warning-500 dark:bg-warning-400',
+                        'danger' => 'bg-danger-500 dark:bg-danger-400',
+                    ];
+                @endphp
+
+                <div class="flex flex-col gap-6">
                     @foreach ($areas as $area)
-                        <div
-                            data-area="{{ $area['area']->value }}"
-                            @class([
-                                'overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10',
-                                'lg:col-start-2 lg:row-span-3 lg:row-start-1' => $area['area'] === HealthCheckArea::Processes,
-                                'lg:col-start-1' => $area['area'] !== HealthCheckArea::Processes,
-                            ])
-                        >
-                            <div class="flex items-center gap-2 border-b border-gray-200 px-5 py-3 dark:border-white/10">
+                        <div data-area="{{ $area['area']->value }}" class="flex flex-col gap-1">
+                            <div class="flex items-center gap-2 pb-1">
                                 <x-filament::icon
                                     :icon="$area['area']->icon()"
                                     class="size-5 shrink-0 text-gray-400 dark:text-gray-500"
@@ -330,15 +364,18 @@
                                 </span>
                             </div>
 
-                            <ul class="divide-y divide-gray-100 dark:divide-white/5">
+                            <ul class="divide-y divide-gray-100 overflow-hidden rounded-xl ring-1 ring-gray-950/5 dark:divide-white/5 dark:ring-white/10">
                                 @foreach ($area['checks'] as $check)
-                                    @php($detailUrl = $detailUrls[$check->name] ?? null)
+                                    @php
+                                        $detailUrl = $detailUrls[$check->name] ?? null;
+                                        $measurementBar = $measurementBars[$check->name] ?? null;
+                                    @endphp
 
                                     <li
                                         wire:key="health-check-{{ $check->name }}"
                                         data-check="{{ $check->name }}"
                                         @class([
-                                            'relative flex items-center gap-3 px-5 py-2.5 text-sm',
+                                            'relative flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm',
                                             'hover:bg-gray-50 dark:hover:bg-white/5' => $detailUrl !== null,
                                         ])
                                     >
@@ -360,6 +397,20 @@
                                                 {{ $check->label }}
                                             @endif
                                         </span>
+
+                                        @if ($measurementBar !== null)
+                                            <span
+                                                data-measurement-bar="{{ $measurementBar['percentage'] }}"
+                                                title="{{ $measurementBar['text'] }}"
+                                                class="order-last h-1.5 w-full overflow-hidden rounded-full bg-gray-200 sm:order-0 sm:w-40 dark:bg-white/10"
+                                            >
+                                                <span
+                                                    @class(['block h-full rounded-full', $barClasses[$measurementBar['tone']]])
+                                                    style="width: {{ $measurementBar['percentage'] }}%"
+                                                ></span>
+                                                <span class="sr-only">{{ $measurementBar['text'] }}</span>
+                                            </span>
+                                        @endif
 
                                         <span class="max-w-1/2 text-end wrap-break-word text-gray-500 tabular-nums dark:text-gray-400">
                                             {{ $check->summary !== '' ? $check->summary : $check->status->label() }}

@@ -3,10 +3,14 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Enums\MonitoringTargetType;
+use App\Modules\Admin\Filament\Pages\Backups\BackupManagement;
 use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
 use App\Modules\Admin\Filament\Pages\Health\Pages\ViewHealthCheck;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use App\Support\Translation\TranslatedText;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -209,7 +213,7 @@ it('shows a saved run without links, date of the run included', function (): voi
         ->assertSeeText(['Scheduled tasks', '1 late task.', 'Saved run'])
         ->assertDontSeeHtml('data-stale')
         ->assertDontSeeHtml(ViewHealthCheck::getUrl(['check' => 'ScheduledTasks']))
-        ->assertDontSeeText(__('admin/health.board.open_scheduled_tasks'));
+        ->assertDontSeeText(__('admin/health.detail.related.scheduled_tasks'));
 });
 
 it('also links the scheduled tasks check to the scheduled tasks page', function (): void {
@@ -218,7 +222,7 @@ it('also links the scheduled tasks check to the scheduled tasks page', function 
 
     Livewire::test(HealthCheckResults::class)
         ->assertSeeHtml('href="'.ScheduledTasks::getUrl().'"')
-        ->assertSeeText(__('admin/health.board.open_scheduled_tasks'));
+        ->assertSeeText(__('admin/health.detail.related.scheduled_tasks'));
 });
 
 it('warns that the results are late only after five minutes', function (int $minutes, bool $isStale): void {
@@ -300,4 +304,43 @@ it('shows a saved run without the history figures', function (): void {
         ->assertSeeText('1 check needs attention')
         ->assertDontSeeHtml(['data-fact=', 'data-hours'])
         ->assertDontSeeText(__('admin/health.board.summary.view_problem'));
+});
+
+it('says since when a check fails on its card and links its open incident and the backups page', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader, AdminRole::AdminBackupsReader);
+    $this->travelTo(now()->subDays(5));
+    storeHealthBoardRun([['Backups', 'failed', 'Failed', 'The backup disk could not be read.']], 'first-run');
+    $this->travelBack();
+    storeHealthBoardRun([['Database', 'ok', 'Ok', ''], ['Backups', 'failed', 'Failed', 'The backup disk could not be read.']]);
+    $monitoringIncident = MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Backups')->create();
+
+    Livewire::test(HealthCheckResults::class)
+        ->assertSeeHtml('data-attention-check="Backups"')
+        ->assertSeeText(['For 5 days', __('admin/health.detail.problem.open_incident'), __('admin/health.detail.related.backups')])
+        ->assertSeeHtml('href="'.MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident]).'"')
+        ->assertSeeHtml('href="'.BackupManagement::getUrl().'"');
+});
+
+it('leaves out the incident link without an open incident and the backups link without access to backups', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeHealthBoardRun([['Backups', 'failed', 'Failed', 'The backup disk could not be read.']]);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Backups')->resolved()->create();
+
+    Livewire::test(HealthCheckResults::class)
+        ->assertSeeHtml('data-attention-check="Backups"')
+        ->assertDontSeeText([__('admin/health.detail.problem.open_incident'), __('admin/health.detail.related.backups')])
+        ->assertDontSeeHtml('href="'.BackupManagement::getUrl().'"');
+});
+
+it('lists every check by area with a bar against its limit only for the checks that measure something', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeHealthBoardRun([['Database', 'ok', 'Ok', ''], ['UsedDiskSpace', 'ok', '19%', ''], ['Horizon', 'failed', 'Not running', 'Horizon is not running.']]);
+    HealthCheckResultHistoryItem::query()->where('check_name', 'UsedDiskSpace')->update(['meta' => ['disk_space_used_percentage' => 19]]);
+
+    $html = Livewire::test(HealthCheckResults::class)
+        ->assertSeeText(__('admin/health.board.all_checks.heading'))
+        ->assertSeeHtml(['data-check="Database"', 'data-check="Horizon"', 'data-measurement-bar="19"', 'style="width: 19%"'])
+        ->html();
+
+    expect(substr_count($html, 'data-measurement-bar='))->toBe(1);
 });
