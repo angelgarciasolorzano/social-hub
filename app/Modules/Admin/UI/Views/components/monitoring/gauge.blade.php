@@ -3,16 +3,17 @@
 {{--
     How close a value is to its limit: a bar whose end is the limit, with a lighter part up to the projected value, and
     the same figures as text. Without a limit there is no scale, so only the text is shown. A value over the limit
-    fills the bar and says so.
+    fills the bar and says so. An optional warning, a value before the limit, is a mark on the bar with its own name.
 
     @param  string  $label  What is measured.
     @param  array{number: int|float, text: string}  $current
     @param  array{number: int|float, text: string}|null  $limit
+    @param  array{number: int|float, label: string, text: string}|null  $warning
     @param  array{text: string, number?: int|float|null}|null  $projection  Without a number it is only a text, such as when the limit will be reached.
     @param  'primary'|'success'|'warning'|'danger'|'gray'  $tone  Over the limit it is always danger.
 --}}
 
-@props(['label', 'current', 'limit' => null, 'projection' => null, 'tone' => 'primary'])
+@props(['label', 'current', 'limit' => null, 'warning' => null, 'projection' => null, 'tone' => 'primary'])
 
 @php
     $barClasses = [
@@ -30,10 +31,11 @@
     $percentage = static fn (int|float $number): string => number_format(min(100, max(0, $number / $limit['number'] * 100)), 1, '.', '');
 
     $facts = array_filter([
-        __('admin/monitoring.components.gauge.current') => $current['text'],
-        __('admin/monitoring.components.gauge.limit') => $limit['text'] ?? null,
-        __('admin/monitoring.components.gauge.projection') => $projection['text'] ?? null,
-    ], static fn (?string $text): bool => $text !== null);
+        ['label' => __('admin/monitoring.components.gauge.current'), 'text' => $current['text']],
+        ['label' => $warning['label'] ?? '', 'text' => $warning['text'] ?? null],
+        ['label' => __('admin/monitoring.components.gauge.limit'), 'text' => $limit['text'] ?? null],
+        ['label' => __('admin/monitoring.components.gauge.projection'), 'text' => $projection['text'] ?? null],
+    ], static fn (array $fact): bool => $fact['text'] !== null);
 @endphp
 
 <div {{ $attributes->class('flex flex-col gap-2') }}>
@@ -49,34 +51,45 @@
     </div>
 
     @if ($hasScale)
-        <div
-            role="meter"
-            aria-label="{{ $label }}"
-            aria-valuemin="0"
-            aria-valuemax="{{ $limit['number'] }}"
-            aria-valuenow="{{ min($limit['number'], max(0, $current['number'])) }}"
-            aria-valuetext="{{ $isOverLimit ? $current['text'].'. '.$overLimitText : $current['text'] }}"
-            class="relative h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-white/10"
-        >
-            @if (($projection['number'] ?? null) !== null && $projection['number'] > $current['number'])
+        <div class="relative">
+            <div
+                role="meter"
+                aria-label="{{ $label }}"
+                aria-valuemin="0"
+                aria-valuemax="{{ $limit['number'] }}"
+                aria-valuenow="{{ min($limit['number'], max(0, $current['number'])) }}"
+                aria-valuetext="{{ $isOverLimit ? $current['text'].'. '.$overLimitText : $current['text'] }}"
+                class="relative h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-white/10"
+            >
+                @if (($projection['number'] ?? null) !== null && $projection['number'] > $current['number'])
+                    <div
+                        class="{{ $barClass }} absolute inset-y-0 start-0 rounded-full opacity-40"
+                        style="width: {{ $percentage($projection['number']) }}%"
+                    ></div>
+                @endif
+
                 <div
-                    class="{{ $barClass }} absolute inset-y-0 start-0 rounded-full opacity-40"
-                    style="width: {{ $percentage($projection['number']) }}%"
+                    class="{{ $barClass }} absolute inset-y-0 start-0 rounded-full"
+                    style="width: {{ $percentage($current['number']) }}%"
+                ></div>
+            </div>
+
+            @if ($warning !== null)
+                <div
+                    data-warning-mark
+                    aria-hidden="true"
+                    class="absolute -inset-y-1 -ms-px w-0.5 rounded-full bg-gray-950 dark:bg-white"
+                    style="inset-inline-start: {{ $percentage($warning['number']) }}%"
                 ></div>
             @endif
-
-            <div
-                class="{{ $barClass }} absolute inset-y-0 start-0 rounded-full"
-                style="width: {{ $percentage($current['number']) }}%"
-            ></div>
         </div>
     @endif
 
     <dl class="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-        @foreach ($facts as $factLabel => $fact)
+        @foreach ($facts as $fact)
             <div class="flex items-center gap-1">
-                <dt class="text-gray-500 dark:text-gray-400">{{ $factLabel }}</dt>
-                <dd class="font-medium text-gray-700 tabular-nums dark:text-gray-200">{{ $fact }}</dd>
+                <dt class="text-gray-500 dark:text-gray-400">{{ $fact['label'] }}</dt>
+                <dd class="font-medium text-gray-700 tabular-nums dark:text-gray-200">{{ $fact['text'] }}</dd>
             </div>
         @endforeach
     </dl>

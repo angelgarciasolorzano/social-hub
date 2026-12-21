@@ -7,16 +7,17 @@ use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Blade;
 
 /**
- * The HTML of a gauge of the disk with the given value in GB, limit and projection.
+ * The HTML of a gauge of the disk with the given value in GB, limit, projection and warning.
  *
  * @param  array{number: int|float, text: string}|null  $limit
  * @param  array{text: string, number?: int|float|null}|null  $projection
+ * @param  array{number: int|float, label: string, text: string}|null  $warning
  */
-function gaugeHtml(int $value, ?array $limit = null, ?array $projection = null): string
+function gaugeHtml(int $value, ?array $limit = null, ?array $projection = null, ?array $warning = null): string
 {
     return Blade::render(
-        '<x-admin::monitoring.gauge label="Disco" :current="$current" :limit="$limit" :projection="$projection" />',
-        ['current' => ['number' => $value, 'text' => $value.' GB'], 'limit' => $limit, 'projection' => $projection],
+        '<x-admin::monitoring.gauge label="Disco" :current="$current" :limit="$limit" :projection="$projection" :warning="$warning" />',
+        ['current' => ['number' => $value, 'text' => $value.' GB'], 'limit' => $limit, 'projection' => $projection, 'warning' => $warning],
     );
 }
 
@@ -52,4 +53,25 @@ it('leaves out the bar without a limit to compare with, and the parts without da
         ->and(gaugeHtml(0, ['number' => 0, 'text' => '0 GB']))
         ->toContain('Límite')
         ->not->toContain('role="meter"', 'Por encima del límite');
+});
+
+it('marks the warning at its percentage of the limit and also says it as text', function (): void {
+    App::setLocale(PreferredLocale::SPANISH->value);
+
+    $html = gaugeHtml(60, ['number' => 80, 'text' => '80 GB'], warning: ['number' => 70, 'label' => 'Advertencia', 'text' => '70 GB']);
+
+    expect($html)
+        ->toContain('data-warning-mark', 'inset-inline-start: 87.5%')
+        ->and(trim((string) preg_replace('/\s+/', ' ', strip_tags($html))))
+        ->toBe('Disco Valor actual 60 GB Advertencia 70 GB Límite 80 GB');
+});
+
+it('keeps only the text of the warning without a limit to compare with', function (): void {
+    expect(gaugeHtml(60, warning: ['number' => 70, 'label' => 'Advertencia', 'text' => '70 GB']))
+        ->toContain('Advertencia', '70 GB')
+        ->not->toContain('role="meter"', 'data-warning-mark');
+});
+
+it('has no mark without a warning', function (): void {
+    expect(gaugeHtml(60, ['number' => 80, 'text' => '80 GB']))->not->toContain('data-warning-mark');
 });
