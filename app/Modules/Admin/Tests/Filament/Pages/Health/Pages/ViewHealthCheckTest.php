@@ -55,7 +55,7 @@ it('shows the status, since when, the last run and the measurement against its l
             'Measures how full the server disk is',
             'Since 3 hours ago',
             'Dec 14, 2026 11:00',
-            'The disk is almost full (72% used).',
+            'The disk is almost full: 72 % used.',
             'Disk used',
             '72 %',
             'Warning at 70 %',

@@ -72,7 +72,7 @@ Agregar a los dos archivos los textos que usan las demás tareas: estado general
 
 ### TASK-002: Traducir los mensajes con números de las comprobaciones
 
-Crear `HealthCheckTexts`, el único lugar que traduce el nombre, el resumen y el mensaje guardados de una comprobación. Además de los textos fijos, reconoce por patrón los que llevan números o nombres: disco, memoria de Redis, base de datos, tablas, programador, modo debug, entorno, Reverb y errores de conexión. «Late: …» y «Failed: …» de Tareas programadas pasan a decir cuántas tareas hay de cada una, sin nombres técnicos. `HealthCheckResults::labelFor()` y `translatedText()` quedan como accesos directos, así que Incidentes y Reportes no cambian su código. Las pruebas de los textos con números que hoy esperan inglés se actualizan en TASK-005.
+Crear `HealthCheckTexts`, el único lugar que traduce el nombre, el resumen y el mensaje guardados de una comprobación. Además de los textos fijos, reconoce por patrón los que llevan números o nombres: disco, memoria de Redis, base de datos, tablas, programador, modo debug, entorno, Reverb y errores de conexión. «Late: …» y «Failed: …» de Tareas programadas pasan a decir cuántas tareas hay de cada una, sin nombres técnicos. `HealthCheckResults::labelFor()` y `translatedText()` quedan como accesos directos, así que Incidentes y Reportes no cambian su código. Incluye las cuatro pruebas que esperaban esos textos en inglés, en dos archivos más: son 5 archivos en total, aprobado por el usuario el 2026-12-21 para no dejar pruebas en rojo entre tareas.
 
 **Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
 
@@ -83,6 +83,8 @@ Crear `HealthCheckTexts`, el único lugar que traduce el nombre, el resumen y el
 - `app/Modules/Admin/Services/HealthCheckTexts.php` (nuevo)
 - `app/Modules/Admin/Tests/Services/HealthCheckTextsTest.php` (nuevo)
 - `app/Modules/Admin/Filament/Pages/Health/HealthCheckResults.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/HealthPageAccessTest.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/Pages/ViewHealthCheckTest.php`
 
 **Acceptance Criteria:**
 
@@ -136,7 +138,7 @@ Crear `HealthCheckBoard`: recibe la última ejecución guardada y devuelve el es
 
 ### TASK-005: Rediseñar el listado de Salud como tablero de estado
 
-Reescribir la vista propia: arriba el estado general con `status-summary` y la hora de la última ejecución; después las que necesitan atención, grandes y con su mensaje; al final las que están bien, en filas compactas por área. Se quitan el panel lateral «Ver detalles», las pestañas de filtro y los estilos del paquete; cada comprobación abre su página. La de Tareas programadas enlaza además a esa página. Se conservan «Ejecutar comprobaciones», la vista de una ejecución guardada (`?run=`) y el aviso de datos atrasados. Las pruebas del panel lateral y de los textos en inglés se cambian por las del comportamiento nuevo.
+Reescribir la vista propia: arriba el estado general con `status-summary` y la hora de la última ejecución; después las que necesitan atención, grandes y con su mensaje; al final las que están bien, en filas compactas por área. Se quitan el panel lateral «Ver detalles», las pestañas de filtro y los estilos del paquete; cada comprobación abre su página. La de Tareas programadas enlaza además a esa página. Se conservan «Ejecutar comprobaciones», la vista de una ejecución guardada (`?run=`) y el aviso de datos atrasados. Las pruebas del panel lateral se cambian por las del comportamiento nuevo.
 
 **Type:** feature · **Effort:** L · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 

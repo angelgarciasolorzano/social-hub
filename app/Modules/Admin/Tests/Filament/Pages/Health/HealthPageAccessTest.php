@@ -106,7 +106,7 @@ it('shows the translated names on the page cards', function (): void {
     Livewire::test(HealthCheckResults::class)->assertSeeText('Base de datos');
 });
 
-it('translates the fixed summaries and messages and keeps the ones with numbers or no translation', function (string $group, string $storedText, string $expectedText): void {
+it('translates the summaries and messages of the checks', function (string $group, string $storedText, string $expectedText): void {
     app()->setLocale('es');
 
     /** @var 'summaries'|'messages' $group */
@@ -114,9 +114,9 @@ it('translates the fixed summaries and messages and keeps the ones with numbers 
 })->with([
     'ok summary' => ['summaries', 'Ok', 'Correcto'],
     'two-word summary' => ['summaries', 'Not running', 'Detenido'],
-    'percentage summary' => ['summaries', '20%', '20%'],
+    'percentage summary' => ['summaries', '20%', '20 %'],
     'fixed message' => ['messages', 'Horizon is running, but the status is paused.', 'Horizon se está ejecutando, pero está en pausa.'],
-    'message with numbers' => ['messages', 'The disk is almost full (93% used).', 'The disk is almost full (93% used).'],
+    'message with numbers' => ['messages', 'The disk is almost full (93% used).', 'El disco está casi lleno: 93 % usado.'],
     'empty message' => ['messages', '', ''],
 ]);
 
@@ -143,7 +143,7 @@ it('shows the summaries and messages on the page cards in the panel language', f
     }
 
     Livewire::test(HealthCheckResults::class)
-        ->assertSeeText(['Correcto', '20%', 'Detenido', 'Horizon no se está ejecutando.', 'CustomCheck', 'Broken', 'Something custom broke.'])
+        ->assertSeeText(['Correcto', '20 %', 'Detenido', 'Horizon no se está ejecutando.', 'CustomCheck', 'Broken', 'Something custom broke.'])
         ->assertDontSeeText('Not running');
 });
 

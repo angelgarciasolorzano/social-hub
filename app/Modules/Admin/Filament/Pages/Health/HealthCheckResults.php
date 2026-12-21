@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\Health;
 
+use App\Modules\Admin\Services\HealthCheckTexts;
 use App\Modules\Admin\Services\MonitoringNavigationCounts;
-use App\Support\Translation\TranslatedText;
-use Illuminate\Support\Facades\Lang;
-use Illuminate\Support\Str;
 use Override;
 use ShuvroRoy\FilamentSpatieLaravelHealth\Pages\HealthCheckResults as PluginHealthCheckResults;
 use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResult;
@@ -15,10 +13,8 @@ use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResults;
 
 /**
  * The Health page of the laravel-health plugin, in the panel's language. `health:check` stores the checks'
- * labels, summaries and messages in English, so they are replaced when shown: the label by the check's name
- * with `admin/health.checks.*`, and the fixed summaries and messages with `summaries.*` and
- * `messages.*`, keyed by the stored text. A text with numbers or names in it, or with no translation, stays. Its
- * own view, a copy of the plugin's, links each card of the latest run to the check's detail page.
+ * labels, summaries and messages in English, so `HealthCheckTexts` translates them when shown. Its own view, a copy
+ * of the plugin's, links each card of the latest run to the check's detail page.
  */
 class HealthCheckResults extends PluginHealthCheckResults
 {
@@ -83,29 +79,19 @@ class HealthCheckResults extends PluginHealthCheckResults
      */
     public static function labelFor(string $checkName, string $storedLabel): string
     {
-        $translationKey = 'admin/health.checks.'.Str::snake($checkName);
-
-        return Lang::has($translationKey)
-            ? TranslatedText::of($translationKey)
-            : $storedLabel;
+        return resolve(HealthCheckTexts::class)->label($checkName, $storedLabel);
     }
 
     /**
-     * The panel's translation of a fixed summary or message the package stores in English, keyed by the text as
-     * `Str::slug($text, '_')` (`Not running` is `not_running`), or the stored text when it has none.
+     * A stored summary or message in the panel's language, or as it was stored when it has no translation
+     * (`HealthCheckTexts`).
      *
      * @param  'summaries'|'messages'  $group
      */
     public static function translatedText(string $group, string $storedText): string
     {
-        if ($storedText === '') {
-            return $storedText;
-        }
+        $healthCheckTexts = resolve(HealthCheckTexts::class);
 
-        $translationKey = "admin/health.{$group}.".Str::slug($storedText, '_');
-
-        return Lang::has($translationKey)
-            ? TranslatedText::of($translationKey)
-            : $storedText;
+        return $group === 'summaries' ? $healthCheckTexts->summary($storedText) : $healthCheckTexts->message($storedText);
     }
 }
