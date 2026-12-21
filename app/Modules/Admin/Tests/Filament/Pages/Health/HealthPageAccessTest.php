@@ -7,6 +7,7 @@ use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
 use App\Modules\Admin\Filament\Pages\Health\Pages\ViewHealthCheck;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Support\Translation\TranslatedText;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Spatie\Health\Checks\Check;
@@ -244,4 +245,59 @@ it('shows an empty state for a saved run that no longer exists', function (): vo
         ->test(HealthCheckResults::class)
         ->assertSeeText(__('admin/health.board.run_unavailable'))
         ->assertDontSeeHtml('data-check="Database"');
+});
+
+it('names the check that has failed the longest in the summary, with its age and a link to its detail', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $this->travelTo(now()->subDays(10));
+    storeHealthBoardRun([['Backups', 'failed', 'Failed', 'The backup disk could not be read.']], 'first-run');
+    $failingSince = now()->toImmutable();
+    $this->travelBack();
+    storeHealthBoardRun([['Database', 'ok', 'Ok', ''], ['Backups', 'failed', 'Failed', 'The backup disk could not be read.']]);
+
+    Livewire::test(HealthCheckResults::class)
+        ->assertSeeText([
+            '1 check needs attention',
+            'Backups, since '.$failingSince->translatedFormat(TranslatedText::of('admin/monitoring.digest.date_format')).' ('.$failingSince->diffForHumans().')',
+            __('admin/health.board.summary.view_problem'),
+        ])
+        ->assertSeeHtml('href="'.ViewHealthCheck::getUrl(['check' => 'Backups']).'"')
+        ->assertSeeHtml(['data-fact="uptime"', 'data-fact="closest_measurement"', 'data-fact="open_incidents"'])
+        ->assertDontSeeText('At zero');
+});
+
+it('lists the checks with problems in the last 24 hours first and counts the others', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeHealthBoardRun([
+        ['Database', 'ok', 'Ok', ''],
+        ['Cache', 'ok', 'Ok', ''],
+        ['UsedDiskSpace', 'warning', '93%', 'The disk is almost full (93% used).'],
+        ['Horizon', 'failed', 'Not running', 'Horizon is not running.'],
+    ]);
+
+    Livewire::test(HealthCheckResults::class)
+        ->assertSeeHtmlInOrder(['data-hours', 'data-hours-check="Horizon"', 'data-hours-check="UsedDiskSpace"'])
+        ->assertDontSeeHtml('data-hours-check="Database"')
+        ->assertSeeText(trans_choice('admin/health.board.hours.healthy', 2));
+});
+
+it('shows neither the figures nor the hours without results', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    Livewire::test(HealthCheckResults::class)
+        ->assertSeeText(__('admin/health.board.empty'))
+        ->assertDontSeeHtml(['data-fact=', 'data-hours', 'data-alert']);
+});
+
+it('shows a saved run without the history figures', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $batch = (string) Str::uuid();
+    storeHealthBoardRun([['Horizon', 'failed', 'Not running', 'Horizon is not running.']], $batch);
+
+    Livewire::withQueryParams(['run' => $batch])
+        ->test(HealthCheckResults::class)
+        ->assertSeeHtml('data-alert')
+        ->assertSeeText('1 check needs attention')
+        ->assertDontSeeHtml(['data-fact=', 'data-hours'])
+        ->assertDontSeeText(__('admin/health.board.summary.view_problem'));
 });
