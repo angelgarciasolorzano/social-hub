@@ -12,9 +12,9 @@
 
 <x-filament-panels::page>
     <x-filament::section icon="heroicon-o-cube" icon-color="primary">
-        <x-slot name="heading">{{ __('admin/monitoring.queue.detail.job_heading') }}</x-slot>
+        <x-slot name="heading">{{ __('admin/queue.detail.job_heading') }}</x-slot>
 
-        <x-slot name="description">{{ __('admin/monitoring.queue.detail.payload_notice') }}</x-slot>
+        <x-slot name="description">{{ __('admin/queue.detail.payload_notice') }}</x-slot>
 
         <dl class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             @foreach ($details as $detail)
@@ -32,12 +32,12 @@
     </x-filament::section>
 
     <x-filament::section icon="heroicon-o-exclamation-triangle" icon-color="danger">
-        <x-slot name="heading">{{ __('admin/monitoring.queue.detail.error_heading') }}</x-slot>
+        <x-slot name="heading">{{ __('admin/queue.detail.error_heading') }}</x-slot>
 
         <div class="flex flex-col gap-4">
             <div>
                 <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                    {{ __('admin/monitoring.queue.detail.message') }}
+                    {{ __('admin/queue.detail.message') }}
                 </p>
                 <p class="text-danger-600 dark:text-danger-400 mt-1 font-mono text-sm break-words">
                     {{ $error['message'] }}
@@ -46,7 +46,7 @@
 
             <details class="group">
                 <summary class="cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-200">
-                    {{ __('admin/monitoring.queue.detail.trace') }}
+                    {{ __('admin/queue.detail.trace') }}
                 </summary>
 
                 <pre class="mt-3 max-h-[60vh] overflow-auto rounded-lg bg-gray-950 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-gray-100 ring-1 ring-gray-950/10 dark:bg-black/40 dark:ring-white/10">{{ $error['trace'] }}</pre>

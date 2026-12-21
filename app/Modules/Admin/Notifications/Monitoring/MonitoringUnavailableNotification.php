@@ -36,7 +36,7 @@ class MonitoringUnavailableNotification extends Notification
             ->from(Config::string('health.notifications.mail.from.address'), Config::string('health.notifications.mail.from.name'))
             ->subject($this->subject())
             ->markdown('admin::email.monitoringIncident')
-            ->greeting(TranslatedText::of('admin/monitoring.incidents.notifications.greeting'))
+            ->greeting(TranslatedText::of('admin/incidents.notifications.greeting'))
             ->line($this->body());
     }
 
@@ -52,11 +52,11 @@ class MonitoringUnavailableNotification extends Notification
 
     private function subject(): string
     {
-        return TranslatedText::of('admin/monitoring.incidents.notifications.unavailable.subject', ['app' => Config::string('app.name')]);
+        return TranslatedText::of('admin/incidents.notifications.unavailable.subject', ['app' => Config::string('app.name')]);
     }
 
     private function body(): string
     {
-        return TranslatedText::of('admin/monitoring.incidents.notifications.unavailable.body');
+        return TranslatedText::of('admin/incidents.notifications.unavailable.body');
     }
 }

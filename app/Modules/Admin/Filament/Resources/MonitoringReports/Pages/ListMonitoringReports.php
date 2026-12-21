@@ -20,13 +20,13 @@ class ListMonitoringReports extends ListRecords
     #[Override]
     public function getTitle(): string
     {
-        return TranslatedText::of('admin/monitoring.reports.title');
+        return TranslatedText::of('admin/reports.title');
     }
 
     #[Override]
     public function getSubheading(): string
     {
-        return trans_choice('admin/monitoring.reports.description', MonitoringReport::RETENTION_DAYS);
+        return trans_choice('admin/reports.description', MonitoringReport::RETENTION_DAYS);
     }
 
     /**

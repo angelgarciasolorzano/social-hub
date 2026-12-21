@@ -34,7 +34,7 @@
                     </div>
 
                     <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
-                        <span class="sr-only">{{ __('admin/monitoring.health.detail.header.what_it_does') }}:</span>
+                        <span class="sr-only">{{ __('admin/health.detail.header.what_it_does') }}:</span>
                         {{ $header['description'] }}
                     </p>
                 </div>
@@ -43,19 +43,19 @@
             @if ($header['status'] === null)
                 <p class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
                     <x-filament::icon icon="heroicon-o-clock" class="size-5 shrink-0" aria-hidden="true" />
-                    {{ __('admin/monitoring.health.detail.empty') }}
+                    {{ __('admin/health.detail.empty') }}
                 </p>
             @else
                 <dl class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div>
                         <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                            {{ __('admin/monitoring.health.detail.header.status') }}
+                            {{ __('admin/health.detail.header.status') }}
                         </dt>
                         <dd class="mt-1 text-sm text-gray-950 dark:text-white">
                             {{ $header['summary'] ?? '—' }}
                             @if ($header['since'] !== null)
                                 <span class="block text-xs text-gray-500 dark:text-gray-400">
-                                    {{ __('admin/monitoring.health.detail.header.since', ['time' => $header['since']]) }}
+                                    {{ __('admin/health.detail.header.since', ['time' => $header['since']]) }}
                                 </span>
                             @endif
                         </dd>
@@ -63,7 +63,7 @@
 
                     <div>
                         <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                            {{ __('admin/monitoring.health.detail.header.last_run') }}
+                            {{ __('admin/health.detail.header.last_run') }}
                         </dt>
                         <dd class="mt-1 text-sm text-gray-950 dark:text-white">
                             {{ $header['lastRunAt'] }}
@@ -74,7 +74,7 @@
                     @if ($header['message'] !== null)
                         <div>
                             <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                                {{ __('admin/monitoring.health.detail.header.message') }}
+                                {{ __('admin/health.detail.header.message') }}
                             </dt>
                             <dd class="mt-1 text-sm text-gray-950 dark:text-white">{{ $header['message'] }}</dd>
                         </div>
@@ -90,7 +90,7 @@
 
     @if ($measurements !== [])
         <x-filament::section icon="heroicon-o-scale" icon-color="gray" compact>
-            <x-slot name="heading">{{ __('admin/monitoring.health.detail.measurements.heading') }}</x-slot>
+            <x-slot name="heading">{{ __('admin/health.detail.measurements.heading') }}</x-slot>
 
             <ul class="flex flex-col gap-4">
                 @foreach ($measurements as $measurement)
@@ -128,15 +128,15 @@
 
                         <p class="mt-1 flex flex-wrap gap-x-4 text-xs text-gray-500 dark:text-gray-400">
                             @if ($measurement['warningAt'] !== null)
-                                <span>{{ __('admin/monitoring.health.detail.measurements.warning_at', ['value' => $measurement['warningAt']]) }}</span>
+                                <span>{{ __('admin/health.detail.measurements.warning_at', ['value' => $measurement['warningAt']]) }}</span>
                             @endif
 
                             @if ($measurement['failureAt'] !== null)
-                                <span>{{ __('admin/monitoring.health.detail.measurements.failure_at', ['value' => $measurement['failureAt']]) }}</span>
+                                <span>{{ __('admin/health.detail.measurements.failure_at', ['value' => $measurement['failureAt']]) }}</span>
                             @endif
 
                             @if ($measurement['warningAt'] === null && $measurement['failureAt'] === null)
-                                <span>{{ __('admin/monitoring.health.detail.measurements.no_limit') }}</span>
+                                <span>{{ __('admin/health.detail.measurements.no_limit') }}</span>
                             @endif
                         </p>
                     </li>
@@ -147,7 +147,7 @@
 
     @if ($related !== [])
         <x-filament::section icon="heroicon-o-link" icon-color="gray" compact>
-            <x-slot name="heading">{{ __('admin/monitoring.health.detail.related.heading') }}</x-slot>
+            <x-slot name="heading">{{ __('admin/health.detail.related.heading') }}</x-slot>
 
             <ul class="flex flex-wrap gap-x-6 gap-y-2">
                 @foreach ($related as $link)

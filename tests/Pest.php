@@ -504,12 +504,16 @@ function validOtpFor(User $user): string
 }
 
 /**
- * Let a TOTP code be accepted again within its window; Fortify otherwise
- * rejects a replayed code.
+ * Let the user's TOTP code be accepted again within its window; Fortify otherwise
+ * rejects a replayed code. The key is the one of Fortify's `TwoFactorAuthenticationProvider`,
+ * which remembers the last code used with each secret.
  */
-function allowOtpReuse(string $otp): void
+function allowOtpReuse(User $user): void
 {
-    Cache::forget('fortify.2fa_codes.'.md5($otp));
+    /** @var string $encryptedSecret */
+    $encryptedSecret = $user->two_factor_secret;
+
+    Cache::forget('fortify.2fa_timestep.'.hash_hmac('sha256', decrypt($encryptedSecret), config()->string('app.key')));
 }
 
 /**

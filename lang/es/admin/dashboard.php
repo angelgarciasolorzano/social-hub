@@ -167,9 +167,9 @@ return [
             'action' => 'Abrir incidentes',
         ],
         'health_checks' => [
-            'heading' => 'Chequeos de salud',
-            'failed' => '{1} :count chequeo falló|[2,*] :count chequeos fallaron',
-            'warning' => '{1} :count chequeo tiene una advertencia|[2,*] :count chequeos tienen advertencias',
+            'heading' => 'Comprobaciones de salud',
+            'failed' => '{1} :count comprobación falló|[2,*] :count comprobaciones fallaron',
+            'warning' => '{1} :count comprobación tiene una advertencia|[2,*] :count comprobaciones tienen advertencias',
             'action' => 'Abrir salud',
         ],
         'scheduled_tasks' => [
@@ -191,19 +191,19 @@ return [
 
     'system_health' => [
         'heading' => 'Salud del sistema',
-        'description' => 'El último resultado de los chequeos de salud y de las tareas programadas.',
+        'description' => 'El último resultado de las comprobaciones de salud y de las tareas programadas.',
         'empty_heading' => 'Todavía no hay resultados de salud',
         'empty_description' => 'Los resultados aparecen aquí después de la primera comprobación.',
         'last_checked' => 'Última comprobación :time',
         'statuses' => [
-            'ok' => 'Correctos',
+            'ok' => 'Correctas',
             'warning' => 'Con advertencia',
             'failed' => 'Con fallos',
         ],
         'overall' => [
             'ok' => 'Todo funciona correctamente',
-            'warning' => 'Algunos chequeos tienen advertencias',
-            'failed' => 'Algunos chequeos fallaron',
+            'warning' => 'Algunas comprobaciones tienen advertencias',
+            'failed' => 'Algunas comprobaciones fallaron',
         ],
         'scheduled_tasks' => [
             'label' => 'Tareas programadas',

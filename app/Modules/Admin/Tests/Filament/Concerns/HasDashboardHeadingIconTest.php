@@ -36,6 +36,11 @@ it('puts the icon before the heading text', function (): void {
         ->toMatch('/<svg.*Content activity/s');
 });
 
+it('carries the class the theme uses to line the description up with the text', function (): void {
+    expect(dashboardHeadingOf('Content activity', Heroicon::OutlinedUsers)->toHtml())->toContain('class="admin-heading-with-icon ')
+        ->and(file_get_contents(resource_path('css/filament/admin/theme.css')))->toContain('.admin-heading-with-icon');
+});
+
 it('escapes the heading text', function (): void {
     expect(dashboardHeadingOf('<b>Bold</b>', Heroicon::OutlinedUsers)->toHtml())
         ->toContain('&lt;b&gt;Bold&lt;/b&gt;')

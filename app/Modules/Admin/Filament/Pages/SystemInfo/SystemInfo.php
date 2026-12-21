@@ -36,13 +36,13 @@ class SystemInfo extends Page
     #[Override]
     public function getTitle(): string
     {
-        return TranslatedText::of('admin/monitoring.system_info.title');
+        return TranslatedText::of('admin/system-info.title');
     }
 
     #[Override]
     public function getSubheading(): string
     {
-        return TranslatedText::of('admin/monitoring.system_info.description');
+        return TranslatedText::of('admin/system-info.description');
     }
 
     #[Override]
@@ -54,7 +54,7 @@ class SystemInfo extends Page
     #[Override]
     public static function getNavigationLabel(): string
     {
-        return TranslatedText::of('admin/monitoring.system_info.navigation_label');
+        return TranslatedText::of('admin/system-info.navigation_label');
     }
 
     public static function canAccess(): bool

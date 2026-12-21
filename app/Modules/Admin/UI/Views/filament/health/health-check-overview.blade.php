@@ -12,7 +12,7 @@
     /** @var HealthCheckOverview $this */
     $indicators = $this->getIndicators();
     $trendViewBox = $this->getTrendViewBox();
-    $trendLabel = __('admin/monitoring.health.detail.overview.main_measurement');
+    $trendLabel = __('admin/health.detail.overview.main_measurement');
 @endphp
 
 <x-filament-widgets::widget>

@@ -337,8 +337,8 @@ it('shows the monitoring sections in Spanish', function (): void {
     createNeedsAttentionTask('backup:clean', ['last_failed_at' => CarbonImmutable::now()->setTime(3, 2)]);
 
     Livewire::test(NeedsAttentionWidget::class)
-        ->assertSeeText('Chequeos de salud')
-        ->assertSeeText('2 chequeos tienen advertencias')
+        ->assertSeeText('Comprobaciones de salud')
+        ->assertSeeText('2 comprobaciones tienen advertencias')
         ->assertSeeText('1 tarea falló en su última ejecución')
         ->assertSeeText('Abrir tareas programadas');
 });

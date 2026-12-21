@@ -31,7 +31,7 @@ trait HandlesIncidentActions
             $hasChanged = $change($authenticatedUser);
         } catch (AuthorizationException) {
             Notification::make()
-                ->title(TranslatedText::of('admin/monitoring.incidents.not_allowed'))
+                ->title(TranslatedText::of('admin/incidents.not_allowed'))
                 ->danger()
                 ->send();
 
@@ -39,7 +39,7 @@ trait HandlesIncidentActions
         }
 
         $notification = Notification::make()
-            ->title(TranslatedText::of("admin/monitoring.incidents.{$textGroup}.".($hasChanged ? 'done' : 'unchanged')));
+            ->title(TranslatedText::of("admin/incidents.{$textGroup}.".($hasChanged ? 'done' : 'unchanged')));
 
         ($hasChanged ? $notification->success() : $notification->warning())->send();
 

@@ -90,5 +90,5 @@ it('shows up in the scheduled tasks with its translated name', function (Preferr
     $monitoredScheduledTask = MonitoredScheduledTask::query()->where('name', 'monitoring:send-weekly-digest')->sole();
 
     expect(ScheduledTasksTable::taskLabel($monitoredScheduledTask))
-        ->toBe(translatedTextIn($preferredLocale, 'admin/monitoring.scheduled_tasks.tasks.monitoring_send_weekly_digest'));
+        ->toBe(translatedTextIn($preferredLocale, 'admin/scheduled-tasks.tasks.monitoring_send_weekly_digest'));
 })->with([PreferredLocale::ENGLISH, PreferredLocale::SPANISH]);

@@ -120,9 +120,9 @@ class ViewHealthCheck extends Page
      */
     public static function checkDescription(string $checkName): string
     {
-        $descriptionKey = 'admin/monitoring.health.detail.descriptions.'.Str::snake($checkName);
+        $descriptionKey = 'admin/health.detail.descriptions.'.Str::snake($checkName);
 
-        return TranslatedText::of(Lang::has($descriptionKey) ? $descriptionKey : 'admin/monitoring.health.detail.descriptions.generic');
+        return TranslatedText::of(Lang::has($descriptionKey) ? $descriptionKey : 'admin/health.detail.descriptions.generic');
     }
 
     public function mount(string $check): void
@@ -145,8 +145,8 @@ class ViewHealthCheck extends Page
     public function getBreadcrumbs(): array
     {
         return [
-            HealthCheckResults::getUrl() => TranslatedText::of('admin/monitoring.health.navigation_label'),
-            TranslatedText::of('admin/monitoring.health.detail.breadcrumb'),
+            HealthCheckResults::getUrl() => TranslatedText::of('admin/health.navigation_label'),
+            TranslatedText::of('admin/health.detail.breadcrumb'),
         ];
     }
 
@@ -172,7 +172,7 @@ class ViewHealthCheck extends Page
             'summary' => $summary === '' ? null : $summary,
             'message' => $message === '' ? null : $message,
             'since' => $statusSince?->diffForHumans(),
-            'lastRunAt' => $lastRunAt?->translatedFormat(TranslatedText::of('admin/monitoring.scheduled_tasks.date_format')),
+            'lastRunAt' => $lastRunAt?->translatedFormat(TranslatedText::of('admin/scheduled-tasks.date_format')),
             'lastRunAgo' => $lastRunAt?->diffForHumans(),
         ];
     }
@@ -219,11 +219,11 @@ class ViewHealthCheck extends Page
         $links = [];
 
         if ($this->checkName === self::BACKUPS_CHECK && BackupManagement::canAccess()) {
-            $links[] = ['url' => BackupManagement::getUrl(), 'label' => TranslatedText::of('admin/monitoring.health.detail.related.backups'), 'icon' => 'heroicon-o-archive-box'];
+            $links[] = ['url' => BackupManagement::getUrl(), 'label' => TranslatedText::of('admin/health.detail.related.backups'), 'icon' => 'heroicon-o-archive-box'];
         }
 
         if (\in_array($this->checkName, self::SCHEDULE_CHECKS, true) && ScheduledTasks::canAccess()) {
-            $links[] = ['url' => ScheduledTasks::getUrl(), 'label' => TranslatedText::of('admin/monitoring.health.detail.related.scheduled_tasks'), 'icon' => 'heroicon-o-clock'];
+            $links[] = ['url' => ScheduledTasks::getUrl(), 'label' => TranslatedText::of('admin/health.detail.related.scheduled_tasks'), 'icon' => 'heroicon-o-clock'];
         }
 
         return $links;
@@ -255,7 +255,7 @@ class ViewHealthCheck extends Page
     public static function formatMeasurementValue(float $value, string $unit): string
     {
         return TranslatedText::of(
-            "admin/monitoring.health.detail.measurements.units.{$unit}",
+            "admin/health.detail.measurements.units.{$unit}",
             ['value' => (string) Number::format($value, maxPrecision: 2, locale: app()->getLocale())],
         );
     }
@@ -271,7 +271,7 @@ class ViewHealthCheck extends Page
     {
         return [
             Action::make('runChecks')
-                ->label(fn (): string => TranslatedText::of('admin/monitoring.health.detail.actions.run_checks'))
+                ->label(fn (): string => TranslatedText::of('admin/health.detail.actions.run_checks'))
                 ->icon('heroicon-m-arrow-path')
                 ->authorize(static function (): bool {
                     $authenticatedUser = Filament::auth()->user();
@@ -283,7 +283,7 @@ class ViewHealthCheck extends Page
                     Artisan::call(RunHealthChecksCommand::class);
 
                     Notification::make()
-                        ->title(TranslatedText::of('admin/monitoring.health.detail.actions.checks_ran'))
+                        ->title(TranslatedText::of('admin/health.detail.actions.checks_ran'))
                         ->success()
                         ->send();
                 }),

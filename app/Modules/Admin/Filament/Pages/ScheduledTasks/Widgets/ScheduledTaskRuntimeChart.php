@@ -11,6 +11,7 @@ use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\HtmlString;
 use Override;
 
@@ -26,9 +27,6 @@ class ScheduledTaskRuntimeChart extends ChartWidget
     private const string LINE_COLOR = '#0ea5e9';
 
     #[Override]
-    public ?string $filter = '7';
-
-    #[Override]
     protected static bool $isLazy = false;
 
     #[Override]
@@ -41,7 +39,7 @@ class ScheduledTaskRuntimeChart extends ChartWidget
     public function getHeading(): HtmlString
     {
         return self::dashboardHeading(
-            TranslatedText::of('admin/monitoring.scheduled_tasks.detail.charts.runtime.heading'),
+            TranslatedText::of('admin/scheduled-tasks.detail.charts.runtime.heading'),
             Heroicon::OutlinedClock,
         );
     }
@@ -49,34 +47,79 @@ class ScheduledTaskRuntimeChart extends ChartWidget
     #[Override]
     public function getDescription(): string
     {
-        return TranslatedText::of('admin/monitoring.scheduled_tasks.detail.charts.runtime.description');
+        return TranslatedText::of('admin/scheduled-tasks.detail.charts.runtime.description');
     }
 
     /**
-     * @return array{}|array{datasets: list<array{label: string, data: list<float>, borderColor: string, backgroundColor: string}>, labels: list<string>}
+     * The duration of each finished run in order, with an empty place for each day of the period without any, so the
+     * line breaks there instead of joining runs that are days apart.
+     *
+     * @return array{}|array{datasets: list<array{label: string, data: list<float|null>, borderColor: string, backgroundColor: string, spanGaps: bool}>, labels: list<string>}
      */
     #[Override]
     protected function getData(): array
     {
-        $runtimeSeries = resolve(ScheduledTaskStatistics::class)->runtimeSeries($this->chartTask(), $this->chartDays());
+        $days = $this->chartDays();
+        $runtimeSeries = resolve(ScheduledTaskStatistics::class)->runtimeSeries($this->chartTask(), $days);
 
         if ($runtimeSeries === []) {
             return [];
         }
 
-        $dateFormat = TranslatedText::of('admin/monitoring.scheduled_tasks.date_format');
+        $daysWithRuns = array_map(
+            static fn (array $point): string => CarbonImmutable::parse($point['at'])->toDateString(),
+            $runtimeSeries,
+        );
+        $places = $runtimeSeries;
+
+        for ($daysAgo = 0; $daysAgo < $days; $daysAgo++) {
+            $day = CarbonImmutable::today()->subDays($daysAgo);
+
+            if (! \in_array($day->toDateString(), $daysWithRuns, true)) {
+                $places[] = ['at' => $day->toIso8601String(), 'seconds' => null];
+            }
+        }
+
+        usort($places, static fn (array $first, array $second): int => $first['at'] <=> $second['at']);
+
+        $dayFormat = TranslatedText::of('admin/dashboard.chart_date_formats.day');
 
         return [
             'datasets' => [[
-                'label' => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.charts.runtime.dataset'),
-                'data' => array_column($runtimeSeries, 'seconds'),
+                'label' => TranslatedText::of('admin/scheduled-tasks.detail.charts.runtime.dataset'),
+                'data' => array_column($places, 'seconds'),
                 'borderColor' => self::LINE_COLOR,
                 'backgroundColor' => self::LINE_COLOR,
+                'spanGaps' => false,
             ]],
             'labels' => array_map(
-                static fn (array $point): string => CarbonImmutable::parse($point['at'])->translatedFormat($dateFormat),
-                $runtimeSeries,
+                static fn (array $place): string => CarbonImmutable::parse($place['at'])
+                    ->translatedFormat($place['seconds'] === null ? $dayFormat : $dayFormat.', H:i'),
+                $places,
             ),
+        ];
+    }
+
+    /**
+     * The unit goes on the axis, so the legend of the only line is left out. The numbers use the panel's language.
+     *
+     * @return array<string, mixed>
+     */
+    #[Override]
+    protected function getOptions(): array
+    {
+        return [
+            'locale' => App::getLocale(),
+            'plugins' => ['legend' => ['display' => false]],
+            'scales' => [
+                'y' => [
+                    'beginAtZero' => true,
+                    'title' => [
+                        'display' => true,
+                        'text' => TranslatedText::of('admin/scheduled-tasks.detail.charts.runtime.dataset'),
+                    ],
+                ],
+            ],
         ];
     }
 

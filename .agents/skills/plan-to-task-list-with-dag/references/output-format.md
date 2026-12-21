@@ -134,6 +134,8 @@ Before finishing, confirm:
 - no `[PLAN]` markers are written to disk
 - markdown and JSON task counts match
 - acceptance criteria are measurable
+- no task lists more than 3 files, except a large refactor whose description says why (20-30 files)
+- only the last task's `validateCommand` runs the full suite and `composer doctor`
 - at least one failure or edge path is covered where applicable
 - new file creation tasks have explicit export or registration ownership
 - public-surface work includes wrong-shape, wrong-routing, or failure-path validation where relevant

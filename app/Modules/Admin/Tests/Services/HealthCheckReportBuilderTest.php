@@ -37,10 +37,10 @@ it('has its sections in order, in the current language and with the name of the 
     storeHealthHistoryRun('DatabaseSize', 'ok', ['database_size' => 1.5], '2026-12-17 11:00:00');
 
     expect(checkReport('DatabaseSize')->title)->toBe(implode(': ', [
-        translatedTextIn($preferredLocale, 'admin/monitoring.reports.types.health_check'),
-        translatedTextIn($preferredLocale, 'admin/monitoring.health.checks.database_size'),
+        translatedTextIn($preferredLocale, 'admin/reports.types.health_check'),
+        translatedTextIn($preferredLocale, 'admin/health.checks.database_size'),
     ]))->and(array_keys(checkReportSections('DatabaseSize')))->toBe(array_map(
-        static fn (string $key): string => translatedTextIn($preferredLocale, "admin/monitoring.reports.document.sections.{$key}"),
+        static fn (string $key): string => translatedTextIn($preferredLocale, "admin/reports.document.sections.{$key}"),
         ['summary', 'measurements', 'trend', 'status_changes', 'incidents'],
     ));
 })->with([PreferredLocale::ENGLISH, PreferredLocale::SPANISH]);

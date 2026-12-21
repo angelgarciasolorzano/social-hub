@@ -15,7 +15,7 @@ enum MonitoringReportFormat: string
 
     public function label(): string
     {
-        return TranslatedText::of('admin/monitoring.reports.formats.'.$this->value);
+        return TranslatedText::of('admin/reports.formats.'.$this->value);
     }
 
     public function extension(): string

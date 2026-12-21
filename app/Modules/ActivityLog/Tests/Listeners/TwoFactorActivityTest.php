@@ -117,7 +117,7 @@ it('never stores the secret, the submitted code or the recovery codes', function
     /** @var list<string> $regeneratedRecoveryCodes */
     $regeneratedRecoveryCodes = $user->refresh()->recoveryCodes();
 
-    allowOtpReuse($otp);
+    allowOtpReuse($user);
     disableTwoFactorForActivityLog($this, $user, $otp)->assertRedirectBackWithoutErrors();
 
     $storedActivities = Activity::query()->get()->toJson();

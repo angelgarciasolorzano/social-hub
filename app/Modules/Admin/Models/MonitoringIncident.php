@@ -135,7 +135,7 @@ class MonitoringIncident extends Model
 
         return $this->subject === null
             ? $targetLabel
-            : TranslatedText::of('admin/monitoring.incidents.target_with_subject', ['target' => $targetLabel, 'subject' => $this->subject]);
+            : TranslatedText::of('admin/incidents.target_with_subject', ['target' => $targetLabel, 'subject' => $this->subject]);
     }
 
     /**

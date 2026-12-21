@@ -75,5 +75,5 @@ it('does not count a suspended login as a failed attempt', function (): void {
     $this->post(route('login.store'), suspendedLoginCredentials($user));
 
     Event::assertNotDispatched(Failed::class);
-    expect(RateLimiter::attempts(mb_strtolower($user->email).'|127.0.0.1'))->toBe(0);
+    expect(RateLimiter::attempts("user:{$user->id}|127.0.0.1"))->toBe(0);
 });

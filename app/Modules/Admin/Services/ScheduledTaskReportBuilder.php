@@ -58,7 +58,7 @@ final readonly class ScheduledTaskReportBuilder
             $this->reportContent->fact('fields.name', $monitoredScheduledTask->name),
             $this->reportContent->fact('fields.description', ScheduledTasksTable::taskDescription($monitoredScheduledTask)),
             $this->reportContent->fact('fields.schedule', ScheduledTasksTable::schedule($monitoredScheduledTask->cron_expression)),
-            $this->reportContent->fact('fields.status', TranslatedText::of("admin/monitoring.scheduled_tasks.statuses.{$status}")),
+            $this->reportContent->fact('fields.status', TranslatedText::of("admin/scheduled-tasks.statuses.{$status}")),
         ]);
     }
 
@@ -69,6 +69,7 @@ final readonly class ScheduledTaskReportBuilder
         return new ReportSectionData($this->reportContent->text('sections.statistics'), facts: [
             $this->reportContent->fact('fields.runs', $this->reportContent->number($scheduledTaskPeriodStatisticsData->runs)),
             $this->reportContent->fact('fields.failures', $this->reportContent->number($scheduledTaskPeriodStatisticsData->failures)),
+            $this->reportContent->fact('fields.missed', $this->reportContent->number($scheduledTaskPeriodStatisticsData->missed)),
             $this->reportContent->fact('fields.success_rate', $scheduledTaskPeriodStatisticsData->successRate === null
                 ? $this->reportContent->text('not_available')
                 : $this->reportContent->percentage($scheduledTaskPeriodStatisticsData->successRate)),
@@ -104,7 +105,7 @@ final readonly class ScheduledTaskReportBuilder
     }
 
     /**
-     * The finished and failed runs of each day.
+     * The finished and failed runs of each day, and the ones that never happened.
      */
     private function runsSection(MonitoredScheduledTask $monitoredScheduledTask, int $days): ReportSectionData
     {
@@ -112,8 +113,9 @@ final readonly class ScheduledTaskReportBuilder
         $dailyRunCounts = $this->scheduledTaskStatistics->dailyRunCounts($monitoredScheduledTask, $days);
         $finishedCounts = array_map(\floatval(...), array_column($dailyRunCounts, 'finished'));
         $failedCounts = array_map(\floatval(...), array_column($dailyRunCounts, 'failed'));
+        $missedCounts = array_map(\floatval(...), array_column($dailyRunCounts, 'missed'));
 
-        if (array_sum($finishedCounts) + array_sum($failedCounts) === 0.0) {
+        if (array_sum([...$finishedCounts, ...$failedCounts, ...$missedCounts]) === 0.0) {
             return $this->sectionWithoutData($title);
         }
 
@@ -124,6 +126,7 @@ final readonly class ScheduledTaskReportBuilder
             series: [
                 ['name' => $this->reportContent->text('fields.finished'), 'values' => $finishedCounts],
                 ['name' => $this->reportContent->text('fields.failures'), 'values' => $failedCounts],
+                ['name' => $this->reportContent->text('fields.missed'), 'values' => $missedCounts, 'muted' => true],
             ],
         )]);
     }
@@ -161,7 +164,7 @@ final readonly class ScheduledTaskReportBuilder
             $monitoredScheduledTaskLogItem->created_at === null
                 ? $this->reportContent->text('not_available')
                 : $this->reportContent->dateTime($monitoredScheduledTaskLogItem->created_at->toImmutable()),
-            TranslatedText::of("admin/monitoring.scheduled_tasks.history.results.{$monitoredScheduledTaskLogItem->type}"),
+            TranslatedText::of("admin/scheduled-tasks.history.results.{$monitoredScheduledTaskLogItem->type}"),
             is_numeric($runtime) ? ScheduledTasksTable::duration((float) $runtime) : self::NO_DURATION,
         ];
     }

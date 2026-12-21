@@ -7,6 +7,7 @@ namespace App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets;
 use App\Modules\Admin\Data\ScheduledTaskPeriodStatisticsData;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Concerns\DrawsTrendLines;
+use App\Modules\Admin\Filament\Concerns\FormatsLocalizedNumbers;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Tables\ScheduledTasksTable;
 use App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget;
 use App\Modules\Admin\Services\ScheduledTaskStatistics;
@@ -16,17 +17,16 @@ use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
-use Illuminate\Support\Facades\App;
-use Illuminate\Support\Number;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Reactive;
 use Override;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 
 /**
- * The indicator cards of one scheduled task's detail page, in the dashboard's style, over the last 7 or 30 days:
- * the success rate, the average and slow-run duration, the memory, the runs with their failures and the last
- * failure. Every figure comes from `ScheduledTaskStatistics`; a period without runs shows '—'. The task id is
- * locked and the task is read again on every request.
+ * The indicator cards of one scheduled task's detail page, in the dashboard's style, over the last 7 or 30 days
+ * (the page chooses the period and passes it in `days`): the success rate, the average and slow-run duration, the
+ * memory, the runs with their failures and the ones that never happened, and the last failure. Every figure comes from `ScheduledTaskStatistics`; a
+ * period without runs shows '—'. The task id is locked and the task is read again on every request.
  *
  * @phpstan-import-type Indicator from KeyIndicatorsWidget
  * @phpstan-import-type IndicatorFooter from KeyIndicatorsWidget
@@ -34,9 +34,10 @@ use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 class ScheduledTaskStatisticsOverview extends Widget
 {
     use DrawsTrendLines;
+    use FormatsLocalizedNumbers;
 
     /**
-     * The periods the switch offers, in days; the first one is the default.
+     * The periods the page offers, in days; the first one is the default.
      *
      * @var list<int>
      */
@@ -54,6 +55,7 @@ class ScheduledTaskStatisticsOverview extends Widget
     #[Locked]
     public int $taskId;
 
+    #[Reactive]
     public int $days = self::PERIODS[0];
 
     #[Override]
@@ -66,24 +68,11 @@ class ScheduledTaskStatisticsOverview extends Widget
     }
 
     /**
-     * The chosen period, or the default one when the request asked for any other.
+     * The chosen period, or the default one when the page passes any other.
      */
     public function period(): int
     {
         return \in_array($this->days, self::PERIODS, true) ? $this->days : self::PERIODS[0];
-    }
-
-    /**
-     * The switch's options: each period in days with its label.
-     *
-     * @return array<int, string>
-     */
-    public function periodOptions(): array
-    {
-        return array_combine(self::PERIODS, array_map(
-            static fn (int $days): string => TranslatedText::of("admin/monitoring.scheduled_tasks.detail.periods.last_{$days}_days"),
-            self::PERIODS,
-        ));
     }
 
     /**
@@ -97,7 +86,7 @@ class ScheduledTaskStatisticsOverview extends Widget
         $scheduledTaskStatistics = resolve(ScheduledTaskStatistics::class);
         $days = $this->period();
         $scheduledTaskPeriodStatisticsData = $scheduledTaskStatistics->forPeriod($monitoredScheduledTask, $days);
-        $periodLabel = $this->periodOptions()[$days];
+        $periodLabel = TranslatedText::of("admin/scheduled-tasks.detail.periods.last_{$days}_days");
 
         $runsTrend = array_map(
             static fn (array $dailyRunCount): float => (float) ($dailyRunCount['finished'] + $dailyRunCount['failed']),
@@ -122,20 +111,22 @@ class ScheduledTaskStatisticsOverview extends Widget
             return $this->emptyIndicator('success_rate', Heroicon::OutlinedCheckBadge, $periodLabel);
         }
 
-        $percentage = Number::percentage($statistics->successRate, maxPrecision: 1, locale: App::getLocale());
-
         return $this->indicator(
             key: 'success_rate',
             icon: Heroicon::OutlinedCheckBadge,
-            value: \is_string($percentage) ? $percentage : $statistics->successRate.'%',
+            value: self::formattedPercentage($statistics->successRate),
             caption: $periodLabel,
             footer: [
-                'text' => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.success_rate.caption', [
-                    'finished' => $this->number($statistics->runs - $statistics->failures),
-                    'runs' => $this->number($statistics->runs),
-                ]),
-                'tone' => $statistics->failures > 0 ? 'danger' : 'success',
-                'icon' => $statistics->failures > 0 ? Heroicon::OutlinedExclamationTriangle : Heroicon::OutlinedCheckCircle,
+                'text' => $this->withMissedRuns(TranslatedText::of('admin/scheduled-tasks.detail.statistics.success_rate.caption', [
+                    'finished' => self::formattedNumber($statistics->runs - $statistics->failures),
+                    'runs' => self::formattedNumber($statistics->runs),
+                ]), $statistics),
+                'tone' => match (true) {
+                    $statistics->failures > 0 => 'danger',
+                    $statistics->missed > 0 => 'warning',
+                    default => 'success',
+                },
+                'icon' => $statistics->failures > 0 || $statistics->missed > 0 ? Heroicon::OutlinedExclamationTriangle : Heroicon::OutlinedCheckCircle,
             ],
         );
     }
@@ -146,7 +137,7 @@ class ScheduledTaskStatisticsOverview extends Widget
     private function runtimeIndicator(ScheduledTaskPeriodStatisticsData $statistics, string $periodLabel): array
     {
         if ($statistics->averageRuntimeInSeconds === null || $statistics->p95RuntimeInSeconds === null) {
-            return $this->emptyIndicator('runtime', Heroicon::OutlinedClock, $periodLabel);
+            return $this->emptyIndicator('runtime', Heroicon::OutlinedClock, $periodLabel, hasRuns: $statistics->runs > 0);
         }
 
         return $this->indicator(
@@ -155,7 +146,7 @@ class ScheduledTaskStatisticsOverview extends Widget
             value: ScheduledTasksTable::duration($statistics->averageRuntimeInSeconds),
             caption: $periodLabel,
             footer: [
-                'text' => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.runtime.caption', [
+                'text' => TranslatedText::of('admin/scheduled-tasks.detail.statistics.runtime.caption', [
                     'p95' => ScheduledTasksTable::duration($statistics->p95RuntimeInSeconds),
                 ]),
                 'tone' => 'gray',
@@ -170,17 +161,17 @@ class ScheduledTaskStatisticsOverview extends Widget
     private function memoryIndicator(ScheduledTaskPeriodStatisticsData $statistics, string $periodLabel): array
     {
         if ($statistics->averageMemoryInBytes === null || $statistics->maxMemoryInBytes === null) {
-            return $this->emptyIndicator('memory', Heroicon::OutlinedCpuChip, $periodLabel);
+            return $this->emptyIndicator('memory', Heroicon::OutlinedCpuChip, $periodLabel, hasRuns: $statistics->runs > 0);
         }
 
         return $this->indicator(
             key: 'memory',
             icon: Heroicon::OutlinedCpuChip,
-            value: Number::fileSize($statistics->averageMemoryInBytes, maxPrecision: 1),
+            value: self::formattedFileSize($statistics->averageMemoryInBytes),
             caption: $periodLabel,
             footer: [
-                'text' => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.memory.caption', [
-                    'max' => Number::fileSize($statistics->maxMemoryInBytes, maxPrecision: 1),
+                'text' => TranslatedText::of('admin/scheduled-tasks.detail.statistics.memory.caption', [
+                    'max' => self::formattedFileSize($statistics->maxMemoryInBytes),
                 ]),
                 'tone' => 'gray',
                 'icon' => Heroicon::OutlinedArrowTrendingUp,
@@ -194,22 +185,38 @@ class ScheduledTaskStatisticsOverview extends Widget
      */
     private function runsIndicator(ScheduledTaskPeriodStatisticsData $statistics, string $periodLabel, array $runsTrend): array
     {
-        $hasFailures = $statistics->failures > 0;
-
         return $this->indicator(
             key: 'runs',
             icon: Heroicon::OutlinedPlayCircle,
-            value: $this->number($statistics->runs),
+            value: self::formattedNumber($statistics->runs),
             caption: $periodLabel,
             footer: [
-                'text' => trans_choice('admin/monitoring.scheduled_tasks.detail.statistics.runs.caption', $statistics->failures, [
-                    'count' => $this->number($statistics->failures),
-                ]),
-                'tone' => $hasFailures ? 'danger' : 'gray',
-                'icon' => $hasFailures ? Heroicon::OutlinedXCircle : Heroicon::OutlinedCheckCircle,
+                'text' => $this->withMissedRuns(trans_choice('admin/scheduled-tasks.detail.statistics.runs.caption', $statistics->failures, [
+                    'count' => self::formattedNumber($statistics->failures),
+                ]), $statistics),
+                'tone' => match (true) {
+                    $statistics->failures > 0 => 'danger',
+                    $statistics->missed > 0 => 'warning',
+                    default => 'gray',
+                },
+                'icon' => match (true) {
+                    $statistics->failures > 0 => Heroicon::OutlinedXCircle,
+                    $statistics->missed > 0 => Heroicon::OutlinedExclamationTriangle,
+                    default => Heroicon::OutlinedCheckCircle,
+                },
             ],
             trend: $runsTrend,
         );
+    }
+
+    /**
+     * The text followed by how many times the task was due and never ran, when there is any.
+     */
+    private function withMissedRuns(string $text, ScheduledTaskPeriodStatisticsData $statistics): string
+    {
+        return $statistics->missed === 0 ? $text : $text.' · '.trans_choice('admin/scheduled-tasks.detail.statistics.missed', $statistics->missed, [
+            'count' => self::formattedNumber($statistics->missed),
+        ]);
     }
 
     /**
@@ -223,10 +230,10 @@ class ScheduledTaskStatisticsOverview extends Widget
             return $this->indicator(
                 key: 'last_failure',
                 icon: Heroicon::OutlinedExclamationTriangle,
-                value: TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.empty'),
+                value: TranslatedText::of('admin/scheduled-tasks.detail.statistics.empty'),
                 caption: $periodLabel,
                 footer: [
-                    'text' => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.last_failure.none'),
+                    'text' => TranslatedText::of('admin/scheduled-tasks.detail.statistics.last_failure.none'),
                     'tone' => 'success',
                     'icon' => Heroicon::OutlinedCheckCircle,
                 ],
@@ -239,9 +246,9 @@ class ScheduledTaskStatisticsOverview extends Widget
             key: 'last_failure',
             icon: Heroicon::OutlinedExclamationTriangle,
             value: $lastFailedAt->diffForHumans(),
-            caption: $lastFailedAt->translatedFormat(TranslatedText::of('admin/monitoring.scheduled_tasks.date_format')),
+            caption: $lastFailedAt->translatedFormat(TranslatedText::of('admin/scheduled-tasks.date_format')),
             footer: [
-                'text' => $statistics->lastFailureMessage ?? TranslatedText::of('admin/monitoring.scheduled_tasks.statuses.failed'),
+                'text' => $statistics->lastFailureMessage ?? TranslatedText::of('admin/scheduled-tasks.statuses.failed'),
                 'tone' => 'danger',
                 'icon' => Heroicon::OutlinedXCircle,
             ],
@@ -249,19 +256,21 @@ class ScheduledTaskStatisticsOverview extends Widget
     }
 
     /**
-     * A card whose figure the period has no run to read from.
+     * A card without a figure: the period has no runs, or none of its runs recorded it.
      *
      * @return Indicator
      */
-    private function emptyIndicator(string $key, Heroicon $icon, string $periodLabel): array
+    private function emptyIndicator(string $key, Heroicon $icon, string $periodLabel, bool $hasRuns = false): array
     {
         return $this->indicator(
             key: $key,
             icon: $icon,
-            value: TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.empty'),
+            value: TranslatedText::of('admin/scheduled-tasks.detail.statistics.empty'),
             caption: $periodLabel,
             footer: [
-                'text' => TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.no_runs'),
+                'text' => TranslatedText::of($hasRuns
+                    ? "admin/scheduled-tasks.detail.statistics.{$key}.no_data"
+                    : 'admin/scheduled-tasks.detail.statistics.no_runs'),
                 'tone' => 'gray',
                 'icon' => Heroicon::OutlinedMinusCircle,
             ],
@@ -279,7 +288,7 @@ class ScheduledTaskStatisticsOverview extends Widget
     {
         return [
             'key' => $key,
-            'label' => TranslatedText::of("admin/monitoring.scheduled_tasks.detail.statistics.{$key}.title"),
+            'label' => TranslatedText::of("admin/scheduled-tasks.detail.statistics.{$key}.title"),
             'icon' => $icon,
             'value' => $value,
             'caption' => $caption,
@@ -289,12 +298,5 @@ class ScheduledTaskStatisticsOverview extends Widget
             'footer' => $footer,
             'actionLabel' => null,
         ];
-    }
-
-    private function number(int $count): string
-    {
-        $formattedCount = Number::format($count, locale: App::getLocale());
-
-        return \is_string($formattedCount) ? $formattedCount : (string) $count;
     }
 }

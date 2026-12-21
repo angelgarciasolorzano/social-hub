@@ -23,7 +23,7 @@ enum MonitoringTargetType: string
 
     public function label(): string
     {
-        return TranslatedText::of('admin/monitoring.incidents.target_types.'.$this->value);
+        return TranslatedText::of('admin/incidents.target_types.'.$this->value);
     }
 
     /**

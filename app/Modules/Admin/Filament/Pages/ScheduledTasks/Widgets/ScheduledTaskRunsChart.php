@@ -11,12 +11,14 @@ use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\HtmlString;
 use Override;
 
 /**
- * Stacked bars of the task's finished and failed runs per day over the last 7 or 30 days, in the dashboard's style.
- * The counts come from `ScheduledTaskStatistics::dailyRunCounts()`.
+ * Stacked bars of the task's finished and failed runs per day, and of the ones that never happened, over the last 7 or 30
+ * days, in the dashboard's style.
+ * The counts come from `ScheduledTaskStatistics::dailyRunCounts()`; a day without runs keeps its empty place.
  */
 class ScheduledTaskRunsChart extends ChartWidget
 {
@@ -29,10 +31,8 @@ class ScheduledTaskRunsChart extends ChartWidget
     private const array RESULT_COLORS = [
         'finished' => '#22c55e',
         'failed' => '#ef4444',
+        'missed' => '#f59e0b',
     ];
-
-    #[Override]
-    public ?string $filter = '7';
 
     #[Override]
     protected static bool $isLazy = false;
@@ -44,18 +44,10 @@ class ScheduledTaskRunsChart extends ChartWidget
     protected ?string $pollingInterval = null;
 
     #[Override]
-    protected ?array $options = [
-        'scales' => [
-            'x' => ['stacked' => true],
-            'y' => ['stacked' => true, 'beginAtZero' => true, 'ticks' => ['precision' => 0]],
-        ],
-    ];
-
-    #[Override]
     public function getHeading(): HtmlString
     {
         return self::dashboardHeading(
-            TranslatedText::of('admin/monitoring.scheduled_tasks.detail.charts.runs.heading'),
+            TranslatedText::of('admin/scheduled-tasks.detail.charts.runs.heading'),
             Heroicon::OutlinedChartBar,
         );
     }
@@ -63,7 +55,7 @@ class ScheduledTaskRunsChart extends ChartWidget
     #[Override]
     public function getDescription(): string
     {
-        return TranslatedText::of('admin/monitoring.scheduled_tasks.detail.charts.runs.description');
+        return TranslatedText::of('admin/scheduled-tasks.detail.charts.runs.description');
     }
 
     /**
@@ -74,7 +66,7 @@ class ScheduledTaskRunsChart extends ChartWidget
     {
         $dailyRunCounts = resolve(ScheduledTaskStatistics::class)->dailyRunCounts($this->chartTask(), $this->chartDays());
 
-        if (array_sum(array_column($dailyRunCounts, 'finished')) + array_sum(array_column($dailyRunCounts, 'failed')) === 0) {
+        if (array_all($dailyRunCounts, static fn (array $dailyRunCount): bool => $dailyRunCount['finished'] + $dailyRunCount['failed'] + $dailyRunCount['missed'] === 0)) {
             return [];
         }
 
@@ -83,7 +75,7 @@ class ScheduledTaskRunsChart extends ChartWidget
 
         foreach (self::RESULT_COLORS as $result => $color) {
             $datasets[] = [
-                'label' => TranslatedText::of("admin/monitoring.scheduled_tasks.detail.charts.runs.{$result}"),
+                'label' => TranslatedText::of("admin/scheduled-tasks.detail.charts.runs.{$result}"),
                 'data' => array_column($dailyRunCounts, $result),
                 'backgroundColor' => $color,
                 'borderColor' => $color,
@@ -96,6 +88,31 @@ class ScheduledTaskRunsChart extends ChartWidget
                 static fn (array $dailyRunCount): string => CarbonImmutable::parse($dailyRunCount['date'])->translatedFormat($dayFormat),
                 $dailyRunCounts,
             ),
+        ];
+    }
+
+    /**
+     * The numbers use the panel's language.
+     *
+     * @return array<string, mixed>
+     */
+    #[Override]
+    protected function getOptions(): array
+    {
+        return [
+            'locale' => App::getLocale(),
+            'scales' => [
+                'x' => ['stacked' => true],
+                'y' => [
+                    'stacked' => true,
+                    'beginAtZero' => true,
+                    'ticks' => ['precision' => 0],
+                    'title' => [
+                        'display' => true,
+                        'text' => TranslatedText::of('admin/scheduled-tasks.detail.charts.runs.axis'),
+                    ],
+                ],
+            ],
         ];
     }
 

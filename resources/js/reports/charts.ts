@@ -3,7 +3,7 @@ import { Chart } from "chart.js/auto";
 interface ReportChart {
   type: "line" | "bar";
   labels: string[];
-  series: { name: string; values: number[] }[];
+  series: { name: string; values: number[]; muted?: boolean }[];
   unit: string | null;
 }
 
@@ -15,6 +15,9 @@ declare global {
 
 /** The colors of the series, in order. They can be told apart with color blindness. */
 const SERIES_COLORS = ["#257de0", "#d9541e", "#009a7b"];
+
+/** The color of a series that counts something that did not happen. */
+const MUTED_COLOR = "#9ca3af";
 
 Chart.defaults.animation = false;
 Chart.defaults.devicePixelRatio = 3;
@@ -32,14 +35,18 @@ function drawChart(canvas: HTMLCanvasElement): void {
     type: chart.type,
     data: {
       labels: chart.labels,
-      datasets: chart.series.map((series, index) => ({
-        label: series.name,
-        data: series.values,
-        backgroundColor: SERIES_COLORS[index],
-        borderColor: SERIES_COLORS[index],
-        borderWidth: stacked ? 0 : 2,
-        pointRadius: 0,
-      })),
+      datasets: chart.series.map((series, index) => {
+        const color = series.muted ? MUTED_COLOR : SERIES_COLORS[index];
+
+        return {
+          label: series.name,
+          data: series.values,
+          backgroundColor: color,
+          borderColor: color,
+          borderWidth: stacked ? 0 : 2,
+          pointRadius: 0,
+        };
+      }),
     },
     options: {
       plugins: {

@@ -15,21 +15,21 @@ final class MonitoringReportRejectedException extends RuntimeException
 {
     public static function unknownTarget(): self
     {
-        return new self(TranslatedText::of('admin/monitoring.reports.rejections.unknown_target'));
+        return new self(TranslatedText::of('admin/reports.rejections.unknown_target'));
     }
 
     public static function invalidPeriod(): self
     {
-        return new self(TranslatedText::of('admin/monitoring.reports.rejections.invalid_period'));
+        return new self(TranslatedText::of('admin/reports.rejections.invalid_period'));
     }
 
     public static function tooManyPending(int $pendingCount): self
     {
-        return new self(trans_choice('admin/monitoring.reports.rejections.too_many_pending', $pendingCount));
+        return new self(trans_choice('admin/reports.rejections.too_many_pending', $pendingCount));
     }
 
     public static function missingFile(): self
     {
-        return new self(TranslatedText::of('admin/monitoring.reports.download.missing'));
+        return new self(TranslatedText::of('admin/reports.download.missing'));
     }
 }

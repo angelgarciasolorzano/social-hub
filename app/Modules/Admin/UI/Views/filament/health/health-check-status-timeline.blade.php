@@ -15,14 +15,12 @@
 
 <x-filament-widgets::widget>
     <x-filament::section icon="heroicon-o-clock" icon-color="gray">
-        <x-slot name="heading">{{ __('admin/monitoring.health.detail.timeline.heading') }}</x-slot>
+        <x-slot name="heading">{{ __('admin/health.detail.timeline.heading') }}</x-slot>
 
-        <x-slot name="description">{{ __('admin/monitoring.health.detail.timeline.description') }}</x-slot>
+        <x-slot name="description">{{ __('admin/health.detail.timeline.description') }}</x-slot>
 
         @if ($entries === [])
-            <p class="text-sm text-gray-500 dark:text-gray-400">
-                {{ __('admin/monitoring.health.detail.timeline.empty') }}
-            </p>
+            <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('admin/health.detail.timeline.empty') }}</p>
         @else
             <ol class="filament-spatie-health relative flex flex-col gap-5 border-s border-gray-200 ps-5 dark:border-white/10">
                 @foreach ($entries as $entry)
@@ -39,10 +37,10 @@
 
                             <span class="text-xs text-gray-500 dark:text-gray-400">
                                 @if ($entry['duration'] === null)
-                                    {{ __('admin/monitoring.health.detail.timeline.ongoing') }} ·
-                                    {{ __('admin/monitoring.health.detail.header.since', ['time' => $entry['startedAgo']]) }}
+                                    {{ __('admin/health.detail.timeline.ongoing') }} ·
+                                    {{ __('admin/health.detail.header.since', ['time' => $entry['startedAgo']]) }}
                                 @else
-                                    {{ __('admin/monitoring.health.detail.timeline.lasted', ['duration' => $entry['duration']]) }}
+                                    {{ __('admin/health.detail.timeline.lasted', ['duration' => $entry['duration']]) }}
                                 @endif
                             </span>
                         </div>

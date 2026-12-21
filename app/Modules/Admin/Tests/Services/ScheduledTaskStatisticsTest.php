@@ -126,14 +126,41 @@ it('counts the finished and failed runs of each day, the days without runs inclu
     statisticsRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 8 * 24);
 
     expect(scheduledTaskStatistics()->dailyRunCounts($monitoredScheduledTask, 7))->toBe([
-        ['date' => '2026-12-04', 'finished' => 0, 'failed' => 0],
-        ['date' => '2026-12-05', 'finished' => 0, 'failed' => 0],
-        ['date' => '2026-12-06', 'finished' => 0, 'failed' => 0],
-        ['date' => '2026-12-07', 'finished' => 0, 'failed' => 1],
-        ['date' => '2026-12-08', 'finished' => 0, 'failed' => 0],
-        ['date' => '2026-12-09', 'finished' => 0, 'failed' => 0],
-        ['date' => '2026-12-10', 'finished' => 2, 'failed' => 1],
+        ['date' => '2026-12-04', 'finished' => 0, 'failed' => 0, 'missed' => 0],
+        ['date' => '2026-12-05', 'finished' => 0, 'failed' => 0, 'missed' => 0],
+        ['date' => '2026-12-06', 'finished' => 0, 'failed' => 0, 'missed' => 0],
+        ['date' => '2026-12-07', 'finished' => 0, 'failed' => 1, 'missed' => 0],
+        ['date' => '2026-12-08', 'finished' => 0, 'failed' => 0, 'missed' => 0],
+        ['date' => '2026-12-09', 'finished' => 0, 'failed' => 0, 'missed' => 0],
+        ['date' => '2026-12-10', 'finished' => 2, 'failed' => 1, 'missed' => 0],
     ]);
+});
+
+it('counts apart the times the task was due and never ran, without changing the success rate', function (): void {
+    $monitoredScheduledTask = statisticsTask();
+    $monitoredScheduledTask->forceFill(['created_at' => CarbonImmutable::parse('2026-12-05 12:00:00', 'UTC')])->save();
+    $minutesAfterDue = static fn (string $day, int $minutes): CarbonImmutable => CarbonImmutable::parse("{$day} 03:30:00", 'UTC')->addMinutes($minutes);
+
+    foreach ([
+        [MonitoredScheduledTaskLogItem::TYPE_STARTING, $minutesAfterDue('2026-12-06', 0)],
+        [MonitoredScheduledTaskLogItem::TYPE_FINISHED, $minutesAfterDue('2026-12-06', 1)],
+        [MonitoredScheduledTaskLogItem::TYPE_SKIPPED, $minutesAfterDue('2026-12-08', 0)],
+    ] as [$type, $createdAt]) {
+        MonitoredScheduledTaskLogItem::query()->create(['monitored_scheduled_task_id' => $monitoredScheduledTask->id, 'type' => $type, 'meta' => [], 'created_at' => $createdAt]);
+    }
+
+    $scheduledTaskPeriodStatisticsData = scheduledTaskStatistics()->forPeriod($monitoredScheduledTask, 7);
+
+    expect([$scheduledTaskPeriodStatisticsData->runs, $scheduledTaskPeriodStatisticsData->missed, $scheduledTaskPeriodStatisticsData->successRate])->toBe([1, 3, 100.0])
+        ->and(array_column(scheduledTaskStatistics()->dailyRunCounts($monitoredScheduledTask, 7), 'missed', 'date'))->toBe([
+            '2026-12-04' => 0,
+            '2026-12-05' => 0,
+            '2026-12-06' => 0,
+            '2026-12-07' => 1,
+            '2026-12-08' => 0,
+            '2026-12-09' => 1,
+            '2026-12-10' => 1,
+        ]);
 });
 
 it('lists the duration of each finished run of the period, oldest first', function (): void {

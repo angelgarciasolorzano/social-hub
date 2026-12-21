@@ -101,9 +101,10 @@ composer phpstan   # Rector can introduce type issues
 composer test
 ```
 
-Clears the cached config and runs the Pest suite **in parallel**, excluding the `browser` group (SOC-59): `LARAVEL_PARALLEL_TESTING=1 php -d memory_limit=2G vendor/bin/pest --parallel --exclude-group=browser --passthru-php="'-d' 'memory_limit=1G'"`. `composer test:recreate` does the same after recreating every worker's database (`LARAVEL_PARALLEL_TESTING_RECREATE_DATABASES=1`).
+Clears the cached config and runs the Pest suite **in parallel**, excluding the `browser` group (SOC-59): `LARAVEL_PARALLEL_TESTING=1 php -d memory_limit=2G vendor/bin/pest --parallel --max-processes=5 --exclude-group=browser --passthru-php="'-d' 'memory_limit=1G'"`. `composer test:recreate` does the same after recreating every worker's database (`LARAVEL_PARALLEL_TESTING_RECREATE_DATABASES=1`).
 
-- ⚡ Laravel spreads the files over one process per core and creates one MySQL database per process (`social-hub-testing_test_1`, `_test_2`, …) that it reuses on later runs; the database user must be able to create databases (locally and in the CI MySQL service `root` does). To recreate them after changing migrations, run `composer test:recreate`; `composer test -- --recreate-databases` does not work, because Composer forwards the option to the first command of the script (`config:clear`)
+- 🌡️ `--max-processes=5` caps the workers (SOC-105): without it paratest starts one per core, 14 on the development Mac, which kept the whole machine busy. It is only a cap, so a machine with fewer cores, such as a CI runner, still uses one per core
+- ⚡ Laravel spreads the files over those processes and creates one MySQL database per process (`social-hub-testing_test_1`, `_test_2`, …) that it reuses on later runs; the database user must be able to create databases (locally and in the CI MySQL service `root` does). To recreate them after changing migrations, run `composer test:recreate`; `composer test -- --recreate-databases` does not work, because Composer forwards the option to the first command of the script (`config:clear`)
 - 🧠 Each paratest worker is a new PHP process that does not inherit the parent's `-d`, so the 1G limit is passed with `--passthru-php`. `artisan test -d …` does not work with `--parallel`: paratest does not accept that option
 - 🧠 The script calls Pest directly instead of `php artisan test --parallel` (SOC-83): `artisan test` starts the Pest coordinator as `[PHP_BINARY, vendor/pestphp/pest/bin/pest, --parallel]`, without the parent's `-d`, so the coordinator ran with PHP's default 128 MB and, past about 2 500 tests, died with `Allowed memory size … exhausted` while booting. Calling Pest directly gives the coordinator the 2G; `LARAVEL_PARALLEL_TESTING=1` (set with Composer's `@putenv`) is the variable `artisan test` sets so Laravel creates one database per worker
 - 🐞 To debug a failure, run it serially, where test order is stable: `php artisan test --compact <path>` or `vendor/bin/pest --compact <path>`. `phpunit.xml` sets `memory_limit` to 2G (SOC-92), which a serial run of the whole suite needs: with PHP's default 128 MB, a long serial run of the Filament tests died in `finfo` while checking an upload
@@ -166,7 +167,7 @@ Runs Laravel Doctor's diagnostics in a readable format for local development.
 - 🛡️ Applies no repairs automatically: it uses `--no-interaction` and has no `--fix`
 - ⚠️ Can fail when the locally configured services are not available
 
-**When:** as the last local gate of a backend task, after implementation, tests, formatters, static analysis, Rector and the other applicable checks. Do not run other gates after `composer doctor`.
+**When:** as the last local gate of the last task of a plan (not of each task), after implementation, tests, formatters, static analysis, Rector and the other applicable checks. Do not run other gates after `composer doctor`.
 
 ### `composer doctor-ci`
 
@@ -344,7 +345,7 @@ Each gate runs in its own GitHub Actions workflow, in parallel, with the same tr
 | `composer test:recreate`       | Same, recreating worker databases  | After changing migrations          |
 | `composer pint-ci`             | Read-only Pint, whole repo         | CI workflow gate                   |
 | `composer pint-fix`            | Format every PHP file              | When the whole repo needs it       |
-| `composer doctor`              | Local Laravel diagnostics          | Last local gate of a backend task  |
+| `composer doctor`              | Local Laravel diagnostics          | Last gate of a plan's last task    |
 | `composer doctor-ci`           | Doctor with GitHub annotations     | CI workflow gate                   |
 | `composer phpcpd`              | Experimental clone detection       | Evaluating duplication             |
 | `composer sloppy`              | Experimental debt analysis         | Evaluating (not in CI)             |

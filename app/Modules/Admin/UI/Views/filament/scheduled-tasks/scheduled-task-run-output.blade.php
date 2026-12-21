@@ -12,7 +12,7 @@
     @if ($isTruncated)
         <p class="text-warning-600 dark:text-warning-400 flex items-center gap-1.5 text-sm">
             <x-filament::icon icon="heroicon-o-scissors" class="size-4 shrink-0" aria-hidden="true" />
-            {{ __('admin/monitoring.scheduled_tasks.detail.output.truncated', ['count' => $outputLimit]) }}
+            {{ __('admin/scheduled-tasks.detail.output.truncated', ['count' => $outputLimit]) }}
         </p>
     @endif
 

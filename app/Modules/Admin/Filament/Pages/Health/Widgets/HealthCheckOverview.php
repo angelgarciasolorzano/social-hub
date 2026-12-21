@@ -140,8 +140,8 @@ class HealthCheckOverview extends Widget
     private function uptimeIndicator(string $key, ?float $uptimePercentage): array
     {
         if ($uptimePercentage === null) {
-            return $this->indicator($key, Heroicon::OutlinedSignal, TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.empty'), TranslatedText::of('admin/monitoring.health.detail.overview.uptime_description'), [
-                'text' => TranslatedText::of('admin/monitoring.health.detail.overview.no_runs'),
+            return $this->indicator($key, Heroicon::OutlinedSignal, TranslatedText::of('admin/scheduled-tasks.detail.statistics.empty'), TranslatedText::of('admin/health.detail.overview.uptime_description'), [
+                'text' => TranslatedText::of('admin/health.detail.overview.no_runs'),
                 'tone' => 'gray',
                 'icon' => Heroicon::OutlinedMinusCircle,
             ]);
@@ -158,11 +158,11 @@ class HealthCheckOverview extends Widget
             $key,
             Heroicon::OutlinedSignal,
             \is_string($formattedPercentage) ? $formattedPercentage : $uptimePercentage.'%',
-            TranslatedText::of('admin/monitoring.health.detail.overview.uptime_description'),
+            TranslatedText::of('admin/health.detail.overview.uptime_description'),
             [
                 'text' => TranslatedText::of($uptimePercentage >= 100.0
-                    ? 'admin/monitoring.health.detail.overview.all_runs_ok'
-                    : 'admin/monitoring.health.detail.overview.some_runs_failed'),
+                    ? 'admin/health.detail.overview.all_runs_ok'
+                    : 'admin/health.detail.overview.some_runs_failed'),
                 'tone' => $tone,
                 'icon' => $tone === 'success' ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedExclamationTriangle,
             ],
@@ -178,8 +178,8 @@ class HealthCheckOverview extends Widget
         $isFailing = $healthCheckMeasurementData->failureAt !== null && $healthCheckMeasurementData->value >= $healthCheckMeasurementData->failureAt;
         $isWarning = $healthCheckMeasurementData->warningAt !== null && $healthCheckMeasurementData->value >= $healthCheckMeasurementData->warningAt;
         $limitText = $healthCheckMeasurementData->failureAt === null
-            ? TranslatedText::of('admin/monitoring.health.detail.measurements.no_limit')
-            : TranslatedText::of('admin/monitoring.health.detail.measurements.failure_at', [
+            ? TranslatedText::of('admin/health.detail.measurements.no_limit')
+            : TranslatedText::of('admin/health.detail.measurements.failure_at', [
                 'value' => ViewHealthCheck::formatMeasurementValue($healthCheckMeasurementData->failureAt, $healthCheckMeasurementData->unit),
             ]);
 
@@ -206,18 +206,18 @@ class HealthCheckOverview extends Widget
     private function projectionIndicator(?int $projectionInDays): array
     {
         [$value, $footerKey, $tone] = match (true) {
-            $projectionInDays === null => [TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.empty'), 'no_growth', 'gray'],
-            $projectionInDays === 0 => [TranslatedText::of('admin/monitoring.health.detail.overview.now'), 'at_limit', 'danger'],
-            default => [trans_choice('admin/monitoring.health.detail.overview.days_to_limit', $projectionInDays, ['count' => $projectionInDays]), 'until_limit', 'warning'],
+            $projectionInDays === null => [TranslatedText::of('admin/scheduled-tasks.detail.statistics.empty'), 'no_growth', 'gray'],
+            $projectionInDays === 0 => [TranslatedText::of('admin/health.detail.overview.now'), 'at_limit', 'danger'],
+            default => [trans_choice('admin/health.detail.overview.days_to_limit', $projectionInDays, ['count' => $projectionInDays]), 'until_limit', 'warning'],
         };
 
         return $this->indicator(
             'projection',
             Heroicon::OutlinedCalendarDays,
             $value,
-            TranslatedText::of('admin/monitoring.health.detail.overview.projection_description'),
+            TranslatedText::of('admin/health.detail.overview.projection_description'),
             [
-                'text' => TranslatedText::of("admin/monitoring.health.detail.overview.{$footerKey}"),
+                'text' => TranslatedText::of("admin/health.detail.overview.{$footerKey}"),
                 'tone' => $tone,
                 'icon' => $projectionInDays === null ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedClock,
             ],
@@ -235,7 +235,7 @@ class HealthCheckOverview extends Widget
     {
         return [
             'key' => $key,
-            'label' => TranslatedText::of("admin/monitoring.health.detail.overview.{$key}"),
+            'label' => TranslatedText::of("admin/health.detail.overview.{$key}"),
             'icon' => $icon,
             'value' => $value,
             'caption' => $caption,

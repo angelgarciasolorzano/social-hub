@@ -25,7 +25,7 @@ class ResolveIncidentAction
     public static function make(): Action
     {
         return Action::make('resolveIncident')
-            ->label(TranslatedText::of('admin/monitoring.incidents.resolve.action'))
+            ->label(TranslatedText::of('admin/incidents.resolve.action'))
             ->icon(Heroicon::OutlinedCheckCircle)
             ->color('success')
             ->authorize('resolve')
@@ -33,11 +33,11 @@ class ResolveIncidentAction
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedCheckCircle)
             ->modalHeading(static fn (MonitoringIncident $record): string => TranslatedText::of(
-                'admin/monitoring.incidents.resolve.confirmation_heading',
+                'admin/incidents.resolve.confirmation_heading',
                 ['target' => $record->targetLabel()],
             ))
-            ->modalDescription(TranslatedText::of('admin/monitoring.incidents.resolve.confirmation_description'))
-            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.incidents.resolve.confirm'))
+            ->modalDescription(TranslatedText::of('admin/incidents.resolve.confirmation_description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/incidents.resolve.confirm'))
             ->action(static function (MonitoringIncident $record): void {
                 self::handleIncident(
                     static fn (User $user): bool => resolve(MonitoringIncidentManager::class)->resolve($user, $record),

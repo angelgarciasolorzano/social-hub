@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Enums\ScheduledTaskFrequency;
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +52,18 @@ function scheduledTaskMonitor(): ScheduledTaskMonitor
 {
     return resolve(ScheduledTaskMonitor::class);
 }
+
+it('tells how often a task is due from its schedule', function (string $cronExpression, ?ScheduledTaskFrequency $scheduledTaskFrequency): void {
+    expect(scheduledTaskMonitor()->frequency(monitoredTask(['cron_expression' => $cronExpression])))->toBe($scheduledTaskFrequency);
+})->with([
+    'every five minutes' => ['*/5 * * * *', ScheduledTaskFrequency::SeveralTimesADay],
+    'twice a day' => ['0 2,14 * * *', ScheduledTaskFrequency::SeveralTimesADay],
+    'daily, due at this very minute' => ['0 4 * * *', ScheduledTaskFrequency::Daily],
+    'working days' => ['0 3 * * 1-5', ScheduledTaskFrequency::LessThanDaily],
+    'weekly' => ['0 8 * * 1', ScheduledTaskFrequency::LessThanDaily],
+    'once a year' => ['0 0 1 1 *', ScheduledTaskFrequency::LessThanDaily],
+    'not valid' => ['not a schedule', null],
+]);
 
 it('marks a task as late once its due run and grace time are over without a start', function (): void {
     $monitoredScheduledTask = monitoredTask([
@@ -218,15 +231,36 @@ it('sums up the runs, failures, late tasks and the next task', function (): void
     $summary = scheduledTaskMonitor()->summary();
 
     expect($summary->monitoredCount)->toBe(3)
-        ->and($summary->neverRanCount)->toBe(1)
+        ->and($summary->statusCounts[ScheduledTaskMonitor::STATUS_NEVER_RAN])->toBe(1)
         ->and($summary->runsInLastDay)->toBe(2)
         ->and($summary->runsTrend)->toBe([0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 2.0])
         ->and($summary->failuresInLastWeek)->toBe(2)
-        ->and($summary->failedTaskCount)->toBe(2)
+        ->and($summary->runsInLastWeek)->toBe(4)
         ->and($summary->failuresTrend)->toBe([0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0])
-        ->and($summary->lateCount)->toBe(1)
-        ->and($summary->nextTaskName)->toBe('horizon:snapshot')
-        ->and($summary->nextRunAt)->toBe('2026-12-10T04:05:00+00:00');
+        ->and($summary->statusCounts[ScheduledTaskMonitor::STATUS_LATE])->toBe(1)
+        ->and($summary->nextRun)->toBe(['taskId' => $snapshot->id, 'taskName' => 'horizon:snapshot', 'at' => '2026-12-10T04:05:00+00:00'])
+        ->and($summary->lastFailure)->toBe(['taskId' => $snapshot->id, 'taskName' => 'horizon:snapshot', 'at' => '2026-12-10T03:50:01+00:00']);
+});
+
+it('counts every task in exactly one status, with the problems first', function (): void {
+    $finishedRun = ['last_started_at' => now()->setTime(3, 30), 'last_finished_at' => now()->setTime(3, 30, 5)];
+    monitoredTask($finishedRun);
+    monitoredTask(['name' => 'model:prune', ...$finishedRun]);
+    monitoredTask(['name' => 'backup:run', 'last_started_at' => now()->setTime(3, 30), 'last_failed_at' => now()->setTime(3, 30, 5)]);
+    monitoredTask(['name' => 'backup:clean', 'last_started_at' => now()->subDay()->setTime(3, 30), 'last_finished_at' => now()->subDay()->setTime(3, 30, 5)]);
+    monitoredTask(['name' => 'backup:monitor', 'last_started_at' => now()->setTime(3, 30)]);
+    monitoredTask(['name' => 'queue:prune', 'created_at' => now()->subMinutes(10)]);
+
+    $summary = scheduledTaskMonitor()->summary();
+
+    expect($summary->statusCounts)->toBe([
+        ScheduledTaskMonitor::STATUS_FAILED => 1,
+        ScheduledTaskMonitor::STATUS_LATE => 1,
+        ScheduledTaskMonitor::STATUS_RUNNING => 1,
+        ScheduledTaskMonitor::STATUS_SKIPPED => 0,
+        ScheduledTaskMonitor::STATUS_FINISHED => 2,
+        ScheduledTaskMonitor::STATUS_NEVER_RAN => 1,
+    ])->and(array_sum($summary->statusCounts))->toBe($summary->monitoredCount);
 });
 
 it('sums up with the same number of queries whatever the number of tasks', function (): void {
@@ -254,7 +288,33 @@ it('counts no tasks, runs or next task when nothing is monitored', function (): 
     $summary = scheduledTaskMonitor()->summary();
 
     expect($summary->monitoredCount)->toBe(0)
+        ->and($summary->statusCounts)->toBe(array_fill_keys(ScheduledTaskMonitor::STATUSES, 0))
         ->and($summary->runsTrend)->toBe(array_fill(0, 7, 0.0))
-        ->and($summary->nextTaskName)->toBeNull()
-        ->and($summary->nextRunAt)->toBeNull();
+        ->and($summary->nextRun)->toBeNull()
+        ->and($summary->lastFailure)->toBeNull()
+        ->and($summary->longestProblems)
+        ->toBeEmpty();
+});
+
+it('names the task that has been failing and the one that has been late the longest', function (): void {
+    $monitoredScheduledTask = monitoredTask(['name' => 'backup:run', 'last_started_at' => now()->setTime(3, 30), 'last_failed_at' => now()->setTime(3, 30, 5)]);
+    $failingForDays = monitoredTask(['name' => 'queue:prune', 'last_started_at' => now()->setTime(3, 30), 'last_failed_at' => now()->setTime(3, 30, 5)]);
+    monitoredTaskLogItem($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, '2026-12-07 03:30:05');
+    monitoredTaskLogItem($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, '2026-12-09 03:30:05');
+    monitoredTaskLogItem($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, '2026-12-10 03:30:05');
+    monitoredTaskLogItem($failingForDays, MonitoredScheduledTaskLogItem::TYPE_FAILED, '2026-12-08 03:30:05');
+    monitoredTaskLogItem($failingForDays, MonitoredScheduledTaskLogItem::TYPE_FAILED, '2026-12-10 03:30:05');
+    monitoredTask(['name' => 'model:prune', 'last_started_at' => now()->subDay()->setTime(3, 30), 'last_finished_at' => now()->subDay()->setTime(3, 30, 5)]);
+    $lateForDays = monitoredTask(['name' => 'backup:clean', 'last_started_at' => now()->subDays(3)->setTime(3, 30, 2), 'last_finished_at' => now()->subDays(3)->setTime(3, 30, 5)]);
+
+    expect(scheduledTaskMonitor()->summary()->longestProblems)->toBe([
+        ScheduledTaskMonitor::STATUS_FAILED => ['taskId' => $failingForDays->id, 'taskName' => 'queue:prune', 'at' => '2026-12-08T03:30:05+00:00'],
+        ScheduledTaskMonitor::STATUS_LATE => ['taskId' => $lateForDays->id, 'taskName' => 'backup:clean', 'at' => '2026-12-08T03:30:00+00:00'],
+    ]);
+});
+
+it('says when a failed task started failing even when the history does not hold the failure', function (): void {
+    $monitoredScheduledTask = monitoredTask(['last_started_at' => now()->setTime(3, 30), 'last_failed_at' => now()->setTime(3, 30, 5)]);
+
+    expect(scheduledTaskMonitor()->failingSince([$monitoredScheduledTask])[$monitoredScheduledTask->id]->toDateTimeString())->toBe('2026-12-10 03:30:05');
 });

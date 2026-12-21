@@ -54,7 +54,7 @@ class QueueThroughputChart extends ChartWidget
     public function getHeading(): HtmlString
     {
         return self::dashboardHeading(
-            TranslatedText::of('admin/monitoring.queue.throughput_chart.heading'),
+            TranslatedText::of('admin/queue.throughput_chart.heading'),
             Heroicon::OutlinedBolt,
         );
     }
@@ -62,12 +62,12 @@ class QueueThroughputChart extends ChartWidget
     #[Override]
     public function getDescription(): string
     {
-        return TranslatedText::of('admin/monitoring.queue.throughput_chart.description');
+        return TranslatedText::of('admin/queue.throughput_chart.description');
     }
 
     public function getEmptyStateHeading(): string
     {
-        return TranslatedText::of('admin/monitoring.queue.throughput_chart.empty');
+        return TranslatedText::of('admin/queue.throughput_chart.empty');
     }
 
     /**
@@ -84,7 +84,7 @@ class QueueThroughputChart extends ChartWidget
 
         return [
             'datasets' => [[
-                'label' => TranslatedText::of('admin/monitoring.queue.throughput_chart.dataset'),
+                'label' => TranslatedText::of('admin/queue.throughput_chart.dataset'),
                 'data' => array_column($throughputSeries, 'jobsPerMinute'),
                 'borderColor' => self::LINE_COLOR,
                 'backgroundColor' => self::LINE_COLOR,

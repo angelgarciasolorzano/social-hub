@@ -19,6 +19,6 @@ enum MonitoringReportStatus: string
 
     public function label(): string
     {
-        return TranslatedText::of('admin/monitoring.reports.statuses.'.$this->value);
+        return TranslatedText::of('admin/reports.statuses.'.$this->value);
     }
 }

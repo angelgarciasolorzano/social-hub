@@ -76,7 +76,7 @@ class HealthCheckStatusTimeline extends Widget
      */
     public function getEntries(): array
     {
-        $dateFormat = TranslatedText::of('admin/monitoring.scheduled_tasks.date_format');
+        $dateFormat = TranslatedText::of('admin/scheduled-tasks.date_format');
 
         return array_map(
             static function (array $statusPeriod) use ($dateFormat): array {

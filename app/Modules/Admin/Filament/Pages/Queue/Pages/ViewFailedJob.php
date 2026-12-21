@@ -79,8 +79,8 @@ class ViewFailedJob extends Page
     public function getBreadcrumbs(): array
     {
         return [
-            QueueMonitor::getUrl() => TranslatedText::of('admin/monitoring.queue.navigation_label'),
-            TranslatedText::of('admin/monitoring.queue.detail.breadcrumb'),
+            QueueMonitor::getUrl() => TranslatedText::of('admin/queue.navigation_label'),
+            TranslatedText::of('admin/queue.detail.breadcrumb'),
         ];
     }
 
@@ -94,7 +94,7 @@ class ViewFailedJob extends Page
         $failedJobDetailsData = resolve(FailedJobPayloadReader::class)->read($this->failedJob());
 
         return [
-            $this->row('job', $failedJobDetailsData->jobName ?? TranslatedText::of('admin/monitoring.queue.unknown_job'), monospace: true),
+            $this->row('job', $failedJobDetailsData->jobName ?? TranslatedText::of('admin/queue.unknown_job'), monospace: true),
             $this->row('uuid', $failedJobDetailsData->uuid, monospace: true),
             $this->row('queue', $failedJobDetailsData->queue),
             $this->row('connection', $failedJobDetailsData->connection),
@@ -103,8 +103,8 @@ class ViewFailedJob extends Page
             $this->row('attempts', $this->text($failedJobDetailsData->attempts)),
             $this->row('max_tries', $this->text($failedJobDetailsData->maxTries)),
             $this->row('max_exceptions', $this->text($failedJobDetailsData->maxExceptions)),
-            $this->row('timeout', $failedJobDetailsData->timeout === null ? null : TranslatedText::of('admin/monitoring.queue.seconds', ['seconds' => $failedJobDetailsData->timeout])),
-            $this->row('backoff', $failedJobDetailsData->backoff === null ? null : TranslatedText::of('admin/monitoring.queue.seconds', ['seconds' => str_replace(',', ', ', $failedJobDetailsData->backoff)])),
+            $this->row('timeout', $failedJobDetailsData->timeout === null ? null : TranslatedText::of('admin/queue.seconds', ['seconds' => $failedJobDetailsData->timeout])),
+            $this->row('backoff', $failedJobDetailsData->backoff === null ? null : TranslatedText::of('admin/queue.seconds', ['seconds' => str_replace(',', ', ', $failedJobDetailsData->backoff)])),
             $this->row('retry_until', $this->moment($failedJobDetailsData->retryUntil)),
             $this->row('handler', $failedJobDetailsData->handler, monospace: true),
         ];
@@ -162,8 +162,8 @@ class ViewFailedJob extends Page
     private function row(string $field, ?string $value, bool $monospace = false): array
     {
         return [
-            'label' => TranslatedText::of("admin/monitoring.queue.detail.fields.{$field}"),
-            'value' => $value ?? TranslatedText::of('admin/monitoring.queue.detail.not_set'),
+            'label' => TranslatedText::of("admin/queue.detail.fields.{$field}"),
+            'value' => $value ?? TranslatedText::of('admin/queue.detail.not_set'),
             'monospace' => $monospace && $value !== null,
         ];
     }
@@ -176,7 +176,7 @@ class ViewFailedJob extends Page
 
         $localMoment = $moment->setTimezone(config()->string('app.timezone'));
 
-        return $localMoment->translatedFormat(TranslatedText::of('admin/monitoring.queue.date_format')).' ('.$localMoment->diffForHumans().')';
+        return $localMoment->translatedFormat(TranslatedText::of('admin/queue.date_format')).' ('.$localMoment->diffForHumans().')';
     }
 
     private function text(?int $number): ?string

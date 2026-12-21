@@ -10,17 +10,21 @@ use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use Filament\Facades\Filament;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Reactive;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 
 /**
  * What the charts of a scheduled task's detail page share: the locked id of their task, read again on every
- * request; the filter between the last 7 and 30 days, the same periods as the indicator cards; the empty state and
- * the monitoring view they require.
+ * request; the period the page chooses and passes in `days`, as to the indicator cards; the empty state and the
+ * monitoring view they require.
  */
 trait DrawsScheduledTaskCharts
 {
     #[Locked]
     public int $taskId;
+
+    #[Reactive]
+    public int $days = ScheduledTaskStatisticsOverview::PERIODS[0];
 
     public static function canView(): bool
     {
@@ -32,33 +36,15 @@ trait DrawsScheduledTaskCharts
 
     public function getEmptyStateHeading(): string
     {
-        return TranslatedText::of('admin/monitoring.scheduled_tasks.detail.statistics.no_runs');
+        return TranslatedText::of('admin/scheduled-tasks.detail.statistics.no_runs');
     }
 
     /**
-     * The periods in days, with their labels.
-     *
-     * @return array<int, string>
-     */
-    protected function getFilters(): array
-    {
-        $filters = [];
-
-        foreach (ScheduledTaskStatisticsOverview::PERIODS as $days) {
-            $filters[$days] = TranslatedText::of("admin/monitoring.scheduled_tasks.detail.periods.last_{$days}_days");
-        }
-
-        return $filters;
-    }
-
-    /**
-     * The days of the chosen filter, or the default period when the request asked for any other.
+     * The period in days, or the default one when the page passes any other.
      */
     protected function chartDays(): int
     {
-        $days = (int) $this->filter;
-
-        return \in_array($days, ScheduledTaskStatisticsOverview::PERIODS, true) ? $days : ScheduledTaskStatisticsOverview::PERIODS[0];
+        return \in_array($this->days, ScheduledTaskStatisticsOverview::PERIODS, true) ? $this->days : ScheduledTaskStatisticsOverview::PERIODS[0];
     }
 
     protected function chartTask(): MonitoredScheduledTask

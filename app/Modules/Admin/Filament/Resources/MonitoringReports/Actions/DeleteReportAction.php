@@ -25,27 +25,27 @@ class DeleteReportAction
     public static function make(): Action
     {
         return Action::make('deleteReport')
-            ->label(TranslatedText::of('admin/monitoring.reports.delete.action'))
+            ->label(TranslatedText::of('admin/reports.delete.action'))
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
             ->authorize('delete')
             ->requiresConfirmation()
             ->modalIcon(Heroicon::OutlinedTrash)
-            ->modalHeading(TranslatedText::of('admin/monitoring.reports.delete.confirmation_heading'))
-            ->modalDescription(TranslatedText::of('admin/monitoring.reports.delete.confirmation_description'))
-            ->modalSubmitActionLabel(TranslatedText::of('admin/monitoring.reports.delete.confirm'))
+            ->modalHeading(TranslatedText::of('admin/reports.delete.confirmation_heading'))
+            ->modalDescription(TranslatedText::of('admin/reports.delete.confirmation_description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/reports.delete.confirm'))
             ->action(static function (MonitoringReport $record): void {
                 try {
                     $isDeleted = self::handleReport(static fn (User $user): bool => resolve(MonitoringReportManager::class)->delete($user, $record));
                 } catch (RuntimeException $runtimeException) {
                     report($runtimeException);
-                    self::notifyFailure(TranslatedText::of('admin/monitoring.reports.delete.failed'));
+                    self::notifyFailure(TranslatedText::of('admin/reports.delete.failed'));
 
                     return;
                 }
 
                 if ($isDeleted !== null) {
-                    Notification::make()->title(TranslatedText::of('admin/monitoring.reports.delete.done'))->success()->send();
+                    Notification::make()->title(TranslatedText::of('admin/reports.delete.done'))->success()->send();
                 }
             });
     }

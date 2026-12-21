@@ -39,17 +39,17 @@ class FailedJobsTable
 
     public static function configure(Table $table): Table
     {
-        $dateFormat = TranslatedText::of('admin/monitoring.queue.date_format');
+        $dateFormat = TranslatedText::of('admin/queue.date_format');
 
         return $table
             ->query(FailedJob::query())
-            ->heading(TranslatedText::of('admin/monitoring.queue.failed_jobs.heading'))
-            ->description(TranslatedText::of('admin/monitoring.queue.failed_jobs.description'))
+            ->heading(TranslatedText::of('admin/queue.failed_jobs.heading'))
+            ->description(TranslatedText::of('admin/queue.failed_jobs.description'))
             ->defaultSort('failed_at', 'desc')
             ->recordUrl(static fn (FailedJob $failedJob): string => ViewFailedJob::getUrl(['job' => $failedJob->uuid]))
             ->columns([
                 TextColumn::make('job')
-                    ->label(TranslatedText::of('admin/monitoring.queue.failed_jobs.columns.job'))
+                    ->label(TranslatedText::of('admin/queue.failed_jobs.columns.job'))
                     ->state(static fn (FailedJob $failedJob): string => self::jobLabel($failedJob))
                     ->description(static fn (FailedJob $failedJob): ?string => self::jobNamespace($failedJob))
                     ->tooltip(static fn (FailedJob $failedJob): ?string => $failedJob->jobName())
@@ -58,20 +58,20 @@ class FailedJobsTable
                     ->weight('medium')
                     ->searchable(query: static fn (Builder $query, string $search): Builder => self::searchJobName($query, $search)),
                 TextColumn::make('queue')
-                    ->label(TranslatedText::of('admin/monitoring.queue.failed_jobs.columns.queue'))
+                    ->label(TranslatedText::of('admin/queue.failed_jobs.columns.queue'))
                     ->badge()
                     ->color('gray')
                     ->sortable(),
                 TextColumn::make('connection')
-                    ->label(TranslatedText::of('admin/monitoring.queue.failed_jobs.columns.connection'))
+                    ->label(TranslatedText::of('admin/queue.failed_jobs.columns.connection'))
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('failed_at')
-                    ->label(TranslatedText::of('admin/monitoring.queue.failed_jobs.columns.failed_at'))
+                    ->label(TranslatedText::of('admin/queue.failed_jobs.columns.failed_at'))
                     ->since()
                     ->dateTimeTooltip($dateFormat)
                     ->sortable(),
                 TextColumn::make('exception')
-                    ->label(TranslatedText::of('admin/monitoring.queue.failed_jobs.columns.exception'))
+                    ->label(TranslatedText::of('admin/queue.failed_jobs.columns.exception'))
                     ->state(static fn (FailedJob $failedJob): string => $failedJob->exceptionMessage())
                     ->limit(self::EXCEPTION_LIMIT)
                     ->tooltip(static fn (FailedJob $failedJob): string => $failedJob->exceptionMessage())
@@ -80,18 +80,18 @@ class FailedJobsTable
             ])
             ->filters([
                 SelectFilter::make('queue')
-                    ->label(TranslatedText::of('admin/monitoring.queue.failed_jobs.filters.queue'))
+                    ->label(TranslatedText::of('admin/queue.failed_jobs.filters.queue'))
                     ->options(static fn (): array => self::queueOptions()),
                 SelectFilter::make('job')
-                    ->label(TranslatedText::of('admin/monitoring.queue.failed_jobs.filters.job'))
+                    ->label(TranslatedText::of('admin/queue.failed_jobs.filters.job'))
                     ->options(static fn (): array => self::jobOptions())
                     ->query(static fn (Builder $query, array $data): Builder => self::filterByJob($query, $data['value'] ?? null)),
                 SelectFilter::make('period')
-                    ->label(TranslatedText::of('admin/monitoring.queue.failed_jobs.filters.period'))
+                    ->label(TranslatedText::of('admin/queue.failed_jobs.filters.period'))
                     ->options(array_combine(
                         array_keys(self::PERIOD_HOURS),
                         array_map(
-                            static fn (string $period): string => TranslatedText::of("admin/monitoring.queue.failed_jobs.filters.periods.{$period}"),
+                            static fn (string $period): string => TranslatedText::of("admin/queue.failed_jobs.filters.periods.{$period}"),
                             array_keys(self::PERIOD_HOURS),
                         ),
                     ))
@@ -108,8 +108,8 @@ class FailedJobsTable
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25)
             ->emptyStateIcon(Heroicon::OutlinedCheckCircle)
-            ->emptyStateHeading(TranslatedText::of('admin/monitoring.queue.failed_jobs.empty_heading'))
-            ->emptyStateDescription(TranslatedText::of('admin/monitoring.queue.failed_jobs.empty_description'));
+            ->emptyStateHeading(TranslatedText::of('admin/queue.failed_jobs.empty_heading'))
+            ->emptyStateDescription(TranslatedText::of('admin/queue.failed_jobs.empty_description'));
     }
 
     /**
@@ -119,7 +119,7 @@ class FailedJobsTable
     {
         $jobName = $failedJob->jobName();
 
-        return $jobName === null ? TranslatedText::of('admin/monitoring.queue.unknown_job') : class_basename($jobName);
+        return $jobName === null ? TranslatedText::of('admin/queue.unknown_job') : class_basename($jobName);
     }
 
     /**

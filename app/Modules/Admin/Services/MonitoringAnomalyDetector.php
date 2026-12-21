@@ -80,7 +80,7 @@ final readonly class MonitoringAnomalyDetector
             return $this->taskState($monitoredScheduledTask, MonitoringState::Healthy);
         }
 
-        return $this->taskState($monitoredScheduledTask, MonitoringState::Warning, TranslatedText::of('admin/monitoring.incidents.anomalies.slow_task', [
+        return $this->taskState($monitoredScheduledTask, MonitoringState::Warning, TranslatedText::of('admin/incidents.anomalies.slow_task', [
             'runtime' => ScheduledTasksTable::duration($lastRuntime),
             'usual' => ScheduledTasksTable::duration((float) $usualRuntime),
         ]));
@@ -165,7 +165,7 @@ final readonly class MonitoringAnomalyDetector
             return $this->tableState($tableName, MonitoringState::Healthy);
         }
 
-        return $this->tableState($tableName, MonitoringState::Warning, TranslatedText::of('admin/monitoring.incidents.anomalies.table_growth', [
+        return $this->tableState($tableName, MonitoringState::Warning, TranslatedText::of('admin/incidents.anomalies.table_growth', [
             'table' => $tableName,
             'current' => (string) Number::format($currentGrowth, maxPrecision: 1, locale: app()->getLocale()),
             'previous' => (string) Number::format($previousGrowth, maxPrecision: 1, locale: app()->getLocale()),

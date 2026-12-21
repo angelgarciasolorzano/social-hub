@@ -18,7 +18,7 @@ enum MonitoringSeverity: string
 
     public function label(): string
     {
-        return TranslatedText::of('admin/monitoring.incidents.severities.'.$this->value);
+        return TranslatedText::of('admin/incidents.severities.'.$this->value);
     }
 
     /**

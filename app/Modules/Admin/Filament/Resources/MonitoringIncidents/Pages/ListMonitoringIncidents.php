@@ -20,13 +20,13 @@ class ListMonitoringIncidents extends ListRecords
     #[Override]
     public function getTitle(): string
     {
-        return TranslatedText::of('admin/monitoring.incidents.title');
+        return TranslatedText::of('admin/incidents.title');
     }
 
     #[Override]
     public function getSubheading(): string
     {
-        return TranslatedText::of('admin/monitoring.incidents.description');
+        return TranslatedText::of('admin/incidents.description');
     }
 
     /**

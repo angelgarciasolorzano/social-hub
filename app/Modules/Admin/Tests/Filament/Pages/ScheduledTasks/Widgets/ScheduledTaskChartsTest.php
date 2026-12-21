@@ -7,8 +7,10 @@ use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRunsCha
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRuntimeChart;
 use App\Modules\Admin\Services\ScheduledTaskStatistics;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\User\Enums\PreferredLocale;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\App;
 use Livewire\Livewire;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
@@ -44,14 +46,14 @@ function chartRun(MonitoredScheduledTask $monitoredScheduledTask, string $type, 
 }
 
 /**
- * The data the chart draws for the task and the filter.
+ * The data the chart draws for the task and the period.
  *
  * @param  class-string<ChartWidget>  $chart
  * @return array<string, mixed>
  */
-function chartData(string $chart, MonitoredScheduledTask $monitoredScheduledTask, string $filter): array
+function chartData(string $chart, MonitoredScheduledTask $monitoredScheduledTask, int $days): array
 {
-    $component = Livewire::test($chart, ['taskId' => $monitoredScheduledTask->id, 'filter' => $filter])->instance();
+    $component = Livewire::test($chart, ['taskId' => $monitoredScheduledTask->id, 'days' => $days])->instance();
 
     throw_unless($component instanceof ChartWidget, LogicException::class, 'The chart must be mounted.');
 
@@ -72,34 +74,46 @@ beforeEach(function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00', 'UTC'));
 });
 
-it('draws the duration of each finished run of the chosen period', function (string $filter, int $days): void {
+it('draws the duration of each finished run and leaves a gap on each day without any', function (): void {
     $monitoredScheduledTask = chartTask();
-    chartRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 2, ['runtime' => 3.5]);
-    chartRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 1, ['runtime' => 1.25]);
-    chartRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 10 * 24, ['runtime' => 9.0]);
+
+    foreach ([10 * 24 => 9.0, 3 * 24 => 2.0, 2 => 3.5, 1 => 1.25] as $hoursAgo => $runtime) {
+        chartRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, $hoursAgo, ['runtime' => $runtime]);
+    }
+
     chartRun(chartTask('horizon:snapshot'), MonitoredScheduledTaskLogItem::TYPE_FINISHED, 1, ['runtime' => 60.0]);
 
-    $runtimeSeries = resolve(ScheduledTaskStatistics::class)->runtimeSeries($monitoredScheduledTask, $days);
-    $chartData = chartData(ScheduledTaskRuntimeChart::class, $monitoredScheduledTask, $filter);
+    $lastWeek = chartData(ScheduledTaskRuntimeChart::class, $monitoredScheduledTask, 7);
+    $lastMonth = chartData(ScheduledTaskRuntimeChart::class, $monitoredScheduledTask, 30);
 
-    expect(data_get($chartData, 'datasets.0.data'))->toBe(array_column($runtimeSeries, 'seconds'))
-        ->and(data_get($chartData, 'labels'))->toBe(array_map(
-            static fn (array $point): string => CarbonImmutable::parse($point['at'])->translatedFormat('M j, Y H:i'),
-            $runtimeSeries,
-        ));
+    expect(data_get($lastWeek, 'datasets.0.data'))->toBe([null, null, null, 2.0, null, null, 3.5, 1.25])
+        ->and(data_get($lastWeek, 'labels'))->toBe(['Dec 4', 'Dec 5', 'Dec 6', 'Dec 7, 12:00', 'Dec 8', 'Dec 9', 'Dec 10, 10:00', 'Dec 10, 11:00'])
+        ->and(data_get($lastWeek, 'datasets.0.spanGaps'))->toBeFalse()
+        ->and(data_get($lastMonth, 'datasets.0.data'))->toHaveCount(31)->toContain(9.0);
+});
+
+it('writes the vertical axis and its title in the language of the panel', function (string $chart, string $titleKey, PreferredLocale $preferredLocale): void {
+    /** @var class-string<ScheduledTaskRuntimeChart|ScheduledTaskRunsChart> $chart */
+    App::setLocale($preferredLocale->value);
+    $component = Livewire::test($chart, ['taskId' => chartTask()->id])->instance();
+    $options = new ReflectionMethod($chart, 'getOptions')->invoke($component);
+
+    expect(data_get($options, 'scales.y.title.text'))
+        ->toBe(translatedTextIn($preferredLocale, 'admin/scheduled-tasks.detail.charts.'.$titleKey))
+        ->and(data_get($options, 'locale'))->toBe($preferredLocale->value);
 })->with([
-    'last 7 days' => ['7', 7],
-    'last 30 days' => ['30', 30],
-]);
+    'duration' => [ScheduledTaskRuntimeChart::class, 'runtime.dataset'],
+    'runs per day' => [ScheduledTaskRunsChart::class, 'runs.axis'],
+])->with(PreferredLocale::cases());
 
-it('draws the finished and failed runs of each day of the chosen period', function (string $filter, int $days): void {
+it('draws the finished and failed runs of each day of the chosen period', function (int $days): void {
     $monitoredScheduledTask = chartTask();
     chartRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 1);
     chartRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, 2);
     chartRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 10 * 24);
 
     $dailyRunCounts = resolve(ScheduledTaskStatistics::class)->dailyRunCounts($monitoredScheduledTask, $days);
-    $chartData = chartData(ScheduledTaskRunsChart::class, $monitoredScheduledTask, $filter);
+    $chartData = chartData(ScheduledTaskRunsChart::class, $monitoredScheduledTask, $days);
 
     expect(data_get($chartData, 'datasets.0.label'))->toBe('Finished')
         ->and(data_get($chartData, 'datasets.0.data'))->toBe(array_column($dailyRunCounts, 'finished'))
@@ -108,16 +122,26 @@ it('draws the finished and failed runs of each day of the chosen period', functi
         ->and(data_get($chartData, 'labels'))->toHaveCount($days)
         ->and(data_get($chartData, 'labels.'.($days - 1)))->toBe('Dec 10');
 })->with([
-    'last 7 days' => ['7', 7],
-    'last 30 days' => ['30', 30],
+    'last 7 days' => [7],
+    'last 30 days' => [30],
 ]);
 
-it('draws empty charts for a task without runs, with the default period for any other filter', function (string $chart): void {
+it('draws the runs that never happened, also for a task that never ran', function (): void {
+    $monitoredScheduledTask = chartTask();
+    $monitoredScheduledTask->forceFill(['created_at' => CarbonImmutable::now()->subDays(2)])->save();
+
+    $chartData = chartData(ScheduledTaskRunsChart::class, $monitoredScheduledTask, 7);
+
+    expect(data_get($chartData, 'datasets.2.label'))->toBe('Did not run')
+        ->and(data_get($chartData, 'datasets.2.data'))->toBe([0, 0, 0, 0, 0, 1, 1]);
+});
+
+it('draws empty charts for a task without runs, with the default period for any other one', function (string $chart): void {
     /** @var class-string<ScheduledTaskRuntimeChart|ScheduledTaskRunsChart> $chart */
     $monitoredScheduledTask = chartTask();
     chartRun($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 10 * 24, ['runtime' => 9.0]);
 
-    expect(chartData($chart, $monitoredScheduledTask, '365'))
+    expect(chartData($chart, $monitoredScheduledTask, 365))
         ->toBeEmpty();
 
     Livewire::test($chart, ['taskId' => $monitoredScheduledTask->id])

@@ -46,7 +46,7 @@ class MonitoringIncidentNotification extends Notification
             ->from(Config::string('health.notifications.mail.from.address'), Config::string('health.notifications.mail.from.name'))
             ->subject($this->text('subject'))
             ->markdown('admin::email.monitoringIncident')
-            ->greeting(TranslatedText::of('admin/monitoring.incidents.notifications.greeting'))
+            ->greeting(TranslatedText::of('admin/incidents.notifications.greeting'))
             ->line($this->text('body'));
 
         match ($this->monitoringIncidentNotice) {
@@ -59,7 +59,7 @@ class MonitoringIncidentNotification extends Notification
             $mailMessage->line('- '.$fact);
         }
 
-        $mailMessage->line(TranslatedText::of('admin/monitoring.incidents.notifications.details_in_panel'));
+        $mailMessage->line(TranslatedText::of('admin/incidents.notifications.details_in_panel'));
 
         return $mailMessage->action($this->actionLabel(), $this->panelUrl());
     }
@@ -91,7 +91,7 @@ class MonitoringIncidentNotification extends Notification
      */
     private function text(string $part): string
     {
-        return TranslatedText::of("admin/monitoring.incidents.notifications.{$this->monitoringIncidentNotice->value}.{$part}", [
+        return TranslatedText::of("admin/incidents.notifications.{$this->monitoringIncidentNotice->value}.{$part}", [
             'app' => Config::string('app.name'),
             'severity' => $this->monitoringIncident->severity->label(),
             'target' => $this->monitoringIncident->targetLabel(),
@@ -107,18 +107,18 @@ class MonitoringIncidentNotification extends Notification
     private function facts(): array
     {
         $facts = [
-            TranslatedText::of('admin/monitoring.incidents.notifications.severity', ['severity' => $this->monitoringIncident->severity->label()]),
-            TranslatedText::of('admin/monitoring.incidents.notifications.kind', ['kind' => $this->monitoringIncident->kind->label()]),
-            TranslatedText::of('admin/monitoring.incidents.notifications.opened_at', [
-                'date' => $this->monitoringIncident->opened_at->translatedFormat(TranslatedText::of('admin/monitoring.incidents.date_format').' T'),
+            TranslatedText::of('admin/incidents.notifications.severity', ['severity' => $this->monitoringIncident->severity->label()]),
+            TranslatedText::of('admin/incidents.notifications.kind', ['kind' => $this->monitoringIncident->kind->label()]),
+            TranslatedText::of('admin/incidents.notifications.opened_at', [
+                'date' => $this->monitoringIncident->opened_at->translatedFormat(TranslatedText::of('admin/incidents.date_format').' T'),
             ]),
         ];
 
         if ($this->monitoringIncidentNotice === MonitoringIncidentNotice::Resolved) {
-            $facts[] = TranslatedText::of('admin/monitoring.incidents.notifications.duration', ['duration' => $this->monitoringIncident->durationLabel()]);
+            $facts[] = TranslatedText::of('admin/incidents.notifications.duration', ['duration' => $this->monitoringIncident->durationLabel()]);
 
             if ($this->monitoringIncident->isStillFailing()) {
-                $facts[] = TranslatedText::of('admin/monitoring.incidents.detail.still_failing');
+                $facts[] = TranslatedText::of('admin/incidents.detail.still_failing');
             }
         }
 
@@ -132,7 +132,7 @@ class MonitoringIncidentNotification extends Notification
 
     private function actionLabel(): string
     {
-        return TranslatedText::of('admin/monitoring.incidents.notifications.action');
+        return TranslatedText::of('admin/incidents.notifications.action');
     }
 
     /**

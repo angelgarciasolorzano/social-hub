@@ -135,7 +135,7 @@ final readonly class SystemReportBuilder
     {
         $historyDays = Config::integer('schedule-monitor.delete_log_items_older_than_days');
         $paragraphs = $days > $historyDays
-            ? [trans_choice('admin/monitoring.reports.document.task_history_limit', $historyDays)]
+            ? [trans_choice('admin/reports.document.task_history_limit', $historyDays)]
             : [];
 
         $title = $this->reportContent->text('sections.failed_tasks');

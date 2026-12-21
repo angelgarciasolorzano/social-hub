@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Services;
 
 use App\Modules\Admin\Data\ScheduledTasksSummaryData;
+use App\Modules\Admin\Enums\ScheduledTaskFrequency;
 use Carbon\CarbonImmutable;
 use Cron\CronExpression;
 use DateTimeInterface;
+use Generator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
 
@@ -17,6 +20,8 @@ use Spatie\ScheduleMonitor\Models\MonitoredScheduledTaskLogItem;
  * each task (including late ones), its next and last due run, the duration of its last run, its recent runs and the
  * totals of the page's overview. The table, the overview, the run history, the health check and the dashboard read
  * it instead of working the state out on their own.
+ *
+ * @phpstan-import-type TaskMoment from ScheduledTasksSummaryData
  */
 final class ScheduledTaskMonitor
 {
@@ -58,6 +63,8 @@ final class ScheduledTaskMonitor
 
     public const int NEXT_RUNS_COUNT = 5;
 
+    private const int DUE_TIMES_CHUNK = 500;
+
     /**
      * The most characters of a run's output the history keeps in `meta.output`.
      */
@@ -83,6 +90,8 @@ final class ScheduledTaskMonitor
     /**
      * The status of the task: running while its last start has no end, late when it missed its last due run, and
      * otherwise the result of its last run (failed, skipped or finished), or never ran.
+     *
+     * @return value-of<self::STATUSES>
      */
     public function status(MonitoredScheduledTask $monitoredScheduledTask): string
     {
@@ -143,6 +152,64 @@ final class ScheduledTaskMonitor
     }
 
     /**
+     * The first run the late task missed: its first due time after it last started or was skipped, or since it was
+     * registered when it never did.
+     */
+    public function lateSince(MonitoredScheduledTask $monitoredScheduledTask): ?CarbonImmutable
+    {
+        $lastActivityAt = $this->latestOf($monitoredScheduledTask->last_started_at, $monitoredScheduledTask->last_skipped_at)
+            ?? $monitoredScheduledTask->created_at?->toImmutable();
+
+        return $lastActivityAt instanceof CarbonImmutable
+            ? $this->dueTimesFrom($monitoredScheduledTask, $lastActivityAt->addMinute(), 1)[0] ?? null
+            : $this->previousDueAt($monitoredScheduledTask);
+    }
+
+    /**
+     * When each of the given failed tasks started failing, keyed by task id and read in one query: its first failed run
+     * after the last one that finished, or its last failure when the history does not hold it.
+     *
+     * @param  list<MonitoredScheduledTask>  $monitoredScheduledTasks
+     * @return array<int, CarbonImmutable>
+     */
+    public function failingSince(array $monitoredScheduledTasks): array
+    {
+        if ($monitoredScheduledTasks === []) {
+            return [];
+        }
+
+        $logTable = (new MonitoredScheduledTaskLogItem)->getTable();
+
+        $firstFailures = MonitoredScheduledTaskLogItem::query()
+            ->whereIn('monitored_scheduled_task_id', array_column($monitoredScheduledTasks, 'id'))
+            ->where('type', MonitoredScheduledTaskLogItem::TYPE_FAILED)
+            ->whereNotExists(static fn (QueryBuilder $queryBuilder): QueryBuilder => $queryBuilder
+                ->from($logTable, 'later_runs')
+                ->whereColumn('later_runs.monitored_scheduled_task_id', $logTable.'.monitored_scheduled_task_id')
+                ->whereColumn('later_runs.id', '>', $logTable.'.id')
+                ->where('later_runs.type', MonitoredScheduledTaskLogItem::TYPE_FINISHED))
+            ->groupBy('monitored_scheduled_task_id')
+            ->toBase()
+            ->selectRaw('monitored_scheduled_task_id, MIN(created_at) as first_failed_at')
+            ->pluck('first_failed_at', 'monitored_scheduled_task_id');
+
+        $failingSince = [];
+
+        foreach ($monitoredScheduledTasks as $monitoredScheduledTask) {
+            $firstFailedAt = $firstFailures->get($monitoredScheduledTask->id);
+            $since = \is_string($firstFailedAt)
+                ? CarbonImmutable::parse($firstFailedAt)
+                : $monitoredScheduledTask->last_failed_at?->toImmutable();
+
+            if ($since instanceof CarbonImmutable) {
+                $failingSince[$monitoredScheduledTask->id] = $since;
+            }
+        }
+
+        return $failingSince;
+    }
+
+    /**
      * The next time the task is due, or null when its cron expression is not valid.
      */
     public function nextRunAt(MonitoredScheduledTask $monitoredScheduledTask): ?CarbonImmutable
@@ -184,6 +251,97 @@ final class ScheduledTaskMonitor
         return $cronExpression instanceof CronExpression
             ? $this->toApplicationTime($cronExpression->getPreviousRunDate(CarbonImmutable::now(), 0, true, $this->timezone($monitoredScheduledTask)))
             : null;
+    }
+
+    /**
+     * The last times the task was due, now included, oldest first and in the application time, read like
+     * `previousDueAt()`; an empty list when its cron expression is not valid.
+     *
+     * @return list<CarbonImmutable>
+     */
+    public function previousDueTimes(MonitoredScheduledTask $monitoredScheduledTask, int $count): array
+    {
+        $cronExpression = $this->cronExpression($monitoredScheduledTask);
+
+        if (! $cronExpression instanceof CronExpression) {
+            return [];
+        }
+
+        return array_reverse(array_values(array_map(
+            $this->toApplicationTime(...),
+            $cronExpression->getMultipleRunDates($count, CarbonImmutable::now(), true, true, $this->timezone($monitoredScheduledTask)),
+        )));
+    }
+
+    /**
+     * How often the task is due, counted over the seven days from today, or null when its cron expression is not
+     * valid.
+     */
+    public function frequency(MonitoredScheduledTask $monitoredScheduledTask): ?ScheduledTaskFrequency
+    {
+        if (! $this->cronExpression($monitoredScheduledTask) instanceof CronExpression) {
+            return null;
+        }
+
+        $startsAt = CarbonImmutable::today();
+        $endsAt = $startsAt->addWeek();
+        $dueTimesInAWeek = \count(array_filter(
+            $this->dueTimesFrom($monitoredScheduledTask, $startsAt, CarbonImmutable::DAYS_PER_WEEK + 1),
+            static fn (CarbonImmutable $dueAt): bool => $dueAt->lessThan($endsAt),
+        ));
+
+        return match (true) {
+            $dueTimesInAWeek > CarbonImmutable::DAYS_PER_WEEK => ScheduledTaskFrequency::SeveralTimesADay,
+            $dueTimesInAWeek === CarbonImmutable::DAYS_PER_WEEK => ScheduledTaskFrequency::Daily,
+            default => ScheduledTaskFrequency::LessThanDaily,
+        };
+    }
+
+    /**
+     * The first times the task is due from the given moment, that moment included, soonest first and in the
+     * application time; an empty list when its cron expression is not valid.
+     *
+     * @return list<CarbonImmutable>
+     */
+    public function dueTimesFrom(MonitoredScheduledTask $monitoredScheduledTask, CarbonImmutable $from, int $count): array
+    {
+        $cronExpression = $this->cronExpression($monitoredScheduledTask);
+
+        if (! $cronExpression instanceof CronExpression) {
+            return [];
+        }
+
+        return array_values(array_map(
+            $this->toApplicationTime(...),
+            $cronExpression->getMultipleRunDates($count, $from, false, true, $this->timezone($monitoredScheduledTask)),
+        ));
+    }
+
+    /**
+     * Every time the task was due from the given moment until now, both included, soonest first and in the
+     * application time; none when its cron expression is not valid. They are read in chunks, so a task that runs every
+     * few minutes does not hold a month of them in memory.
+     *
+     * @return Generator<int, CarbonImmutable>
+     */
+    public function dueTimesSince(MonitoredScheduledTask $monitoredScheduledTask, CarbonImmutable $from): Generator
+    {
+        $now = CarbonImmutable::now();
+        $chunkStartsAt = $from;
+
+        while (($dueTimes = $this->dueTimesFrom($monitoredScheduledTask, $chunkStartsAt, self::DUE_TIMES_CHUNK)) !== []) {
+            foreach ($dueTimes as $dueTime) {
+                if ($dueTime->greaterThan($now)) {
+                    return;
+                }
+
+                if ($dueTime->greaterThanOrEqualTo($from)) {
+                    yield $dueTime;
+                }
+
+                $chunkStartsAt = $dueTime->addMinute();
+            }
+        }
     }
 
     /**
@@ -266,12 +424,11 @@ final class ScheduledTaskMonitor
      */
     public function problemTaskCounts(): array
     {
-        $statuses = MonitoredScheduledTask::query()->get()
-            ->map(fn (MonitoredScheduledTask $monitoredScheduledTask): string => $this->status($monitoredScheduledTask));
+        $statusCounts = $this->statusCounts(MonitoredScheduledTask::query()->get());
 
         return [
-            'late' => $statuses->filter(static fn (string $status): bool => $status === self::STATUS_LATE)->count(),
-            'failed' => $statuses->filter(static fn (string $status): bool => $status === self::STATUS_FAILED)->count(),
+            'late' => $statusCounts[self::STATUS_LATE],
+            'failed' => $statusCounts[self::STATUS_FAILED],
         ];
     }
 
@@ -288,8 +445,11 @@ final class ScheduledTaskMonitor
         $dailyCounts = $this->dailyRunCounts($trendStartsAt);
 
         $builder = MonitoredScheduledTaskLogItem::query()
-            ->where('type', MonitoredScheduledTaskLogItem::TYPE_FAILED)
+            ->whereIn('type', self::RUN_RESULT_TYPES)
             ->where('created_at', '>=', $now->subDays(self::TREND_DAYS));
+        $failuresOfLastWeek = (clone $builder)->where('type', MonitoredScheduledTaskLogItem::TYPE_FAILED);
+        $lastFailure = (clone $failuresOfLastWeek)->latest('id')->first();
+        $lastFailedTask = $monitoredScheduledTasks->find($lastFailure?->monitored_scheduled_task_id);
 
         $nextTask = null;
         $nextRunAt = null;
@@ -305,19 +465,81 @@ final class ScheduledTaskMonitor
 
         return new ScheduledTasksSummaryData(
             monitoredCount: $monitoredScheduledTasks->count(),
-            neverRanCount: $monitoredScheduledTasks->whereNull('last_started_at')->count(),
+            statusCounts: $this->statusCounts($monitoredScheduledTasks),
             runsInLastDay: MonitoredScheduledTaskLogItem::query()
                 ->whereIn('type', self::RUN_RESULT_TYPES)
                 ->where('created_at', '>=', $now->subDay())
                 ->count(),
             runsTrend: $this->trend($dailyCounts, $trendStartsAt, self::RUN_RESULT_TYPES),
-            failuresInLastWeek: (clone $builder)->count(),
-            failedTaskCount: $builder->distinct()->count('monitored_scheduled_task_id'),
+            runsInLastWeek: $builder->count(),
+            failuresInLastWeek: $failuresOfLastWeek->count(),
             failuresTrend: $this->trend($dailyCounts, $trendStartsAt, [MonitoredScheduledTaskLogItem::TYPE_FAILED]),
-            lateCount: $monitoredScheduledTasks->filter(fn (MonitoredScheduledTask $monitoredScheduledTask): bool => $this->isLate($monitoredScheduledTask))->count(),
-            nextTaskName: $nextTask?->name,
-            nextRunAt: $nextRunAt?->toIso8601String(),
+            longestProblems: $this->longestProblems($monitoredScheduledTasks),
+            nextRun: $this->taskMoment($nextTask, $nextRunAt),
+            lastFailure: $this->taskMoment($lastFailedTask, $lastFailure?->created_at?->toImmutable()),
         );
+    }
+
+    /**
+     * The task that has been failing the longest and the one that has been late the longest, when there is one.
+     *
+     * @param  Collection<int, MonitoredScheduledTask>  $monitoredScheduledTasks
+     * @return array<string, TaskMoment>
+     */
+    private function longestProblems(Collection $monitoredScheduledTasks): array
+    {
+        $failedTasks = array_values($monitoredScheduledTasks->filter(fn (MonitoredScheduledTask $monitoredScheduledTask): bool => $this->status($monitoredScheduledTask) === self::STATUS_FAILED)->all());
+        $problemsSince = [self::STATUS_FAILED => $this->failingSince($failedTasks), self::STATUS_LATE => []];
+
+        foreach ($monitoredScheduledTasks as $monitoredScheduledTask) {
+            $lateSince = $this->status($monitoredScheduledTask) === self::STATUS_LATE ? $this->lateSince($monitoredScheduledTask) : null;
+
+            if ($lateSince instanceof CarbonImmutable) {
+                $problemsSince[self::STATUS_LATE][$monitoredScheduledTask->id] = $lateSince;
+            }
+        }
+
+        $longestProblems = [];
+
+        foreach ($problemsSince as $status => $sinceByTask) {
+            asort($sinceByTask);
+            $taskId = array_key_first($sinceByTask);
+            $taskMoment = $taskId === null ? null : $this->taskMoment($monitoredScheduledTasks->find($taskId), $sinceByTask[$taskId]);
+
+            if ($taskMoment !== null) {
+                $longestProblems[$status] = $taskMoment;
+            }
+        }
+
+        return $longestProblems;
+    }
+
+    /**
+     * @return TaskMoment|null
+     */
+    private function taskMoment(?MonitoredScheduledTask $monitoredScheduledTask, ?CarbonImmutable $at): ?array
+    {
+        return $monitoredScheduledTask instanceof MonitoredScheduledTask && $at instanceof CarbonImmutable
+            ? ['taskId' => $monitoredScheduledTask->id, 'taskName' => $monitoredScheduledTask->name, 'at' => $at->toIso8601String()]
+            : null;
+    }
+
+    /**
+     * How many of the given tasks are in each status, in the order of `STATUSES` and with zero for a status without
+     * tasks.
+     *
+     * @param  Collection<int, MonitoredScheduledTask>  $monitoredScheduledTasks
+     * @return array<value-of<self::STATUSES>, int>
+     */
+    private function statusCounts(Collection $monitoredScheduledTasks): array
+    {
+        $statusCounts = array_fill_keys(self::STATUSES, 0);
+
+        foreach ($monitoredScheduledTasks as $monitoredScheduledTask) {
+            $statusCounts[$this->status($monitoredScheduledTask)]++;
+        }
+
+        return $statusCounts;
     }
 
     /**

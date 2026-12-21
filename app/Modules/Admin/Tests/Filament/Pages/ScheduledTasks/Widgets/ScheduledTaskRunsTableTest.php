@@ -7,8 +7,10 @@ use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRunsTab
 use App\Modules\Admin\Services\ScheduledTaskMonitor;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
+use App\Modules\User\Enums\PreferredLocale;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Support\Facades\App;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -90,6 +92,31 @@ it('lists only the runs of its task, newest first, without the starts of ended r
         ->toBe(runsTableKeys([$runningRun, $skippedRun, $failedRun, $monitoredScheduledTaskLogItem]));
 });
 
+it('shows the error under the result only on the runs that have one, as escaped text', function (): void {
+    $monitoredScheduledTask = runsTableTask();
+    runsTableEntry($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 20);
+
+    expect(substr_count(runsTable($monitoredScheduledTask)->html(), 'fi-ta-text-description'))->toBe(1);
+
+    runsTableEntry($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FAILED, 10, [
+        'failure_message' => "<script>alert('x')</script>",
+    ]);
+
+    $testable = runsTable($monitoredScheduledTask)
+        ->assertSeeHtml('&lt;script&gt;alert(&#039;x&#039;)&lt;/script&gt;')
+        ->assertDontSeeHtml("<script>alert('x')</script>");
+
+    expect(substr_count($testable->html(), 'fi-ta-text-description'))->toBe(3);
+});
+
+it('writes the memory with the decimal comma in Spanish', function (): void {
+    App::setLocale(PreferredLocale::SPANISH->value);
+    $monitoredScheduledTask = runsTableTask();
+    runsTableEntry($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 20, ['memory' => 1_572_864]);
+
+    runsTable($monitoredScheduledTask)->assertSeeText('1,5 MB')->assertDontSeeText('1.5 MB');
+});
+
 it('narrows the runs by result and by origin', function (): void {
     $monitoredScheduledTask = runsTableTask();
     $monitoredScheduledTaskLogItem = runsTableEntry($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 30);
@@ -109,6 +136,67 @@ it('narrows the runs by result and by origin', function (): void {
     $testable->__call('filterTable', ['origin', 'scheduled']);
 
     expect(FilamentTableRecords::shownKeys($testable, MonitoredScheduledTaskLogItem::class))->toBe(runsTableKeys([$failedRun, $monitoredScheduledTaskLogItem]));
+});
+
+it('narrows the runs by duration, with each limit in one range only', function (string $range, array $expectedRuntimes): void {
+    $monitoredScheduledTask = runsTableTask();
+
+    foreach ([0.4, 1, 9.5, 10, 59.9, 60, 125] as $position => $runtime) {
+        runsTableEntry($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 60 - $position, ['runtime' => $runtime]);
+    }
+
+    runsTableEntry($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_SKIPPED, 5);
+
+    $testable = runsTable($monitoredScheduledTask);
+    $testable->__call('filterTable', ['duration', $range]);
+
+    $shownRuntimes = MonitoredScheduledTaskLogItem::query()
+        ->whereKey(FilamentTableRecords::shownKeys($testable, MonitoredScheduledTaskLogItem::class))
+        ->orderBy('id')
+        ->get()
+        ->map(static fn (MonitoredScheduledTaskLogItem $monitoredScheduledTaskLogItem): mixed => $monitoredScheduledTaskLogItem->meta['runtime'] ?? null)
+        ->all();
+
+    expect($shownRuntimes)->toEqual($expectedRuntimes);
+})->with([
+    'under a second' => ['under_1_second', [0.4]],
+    'one to ten seconds' => ['under_10_seconds', [1, 9.5]],
+    'ten to sixty seconds' => ['under_1_minute', [10, 59.9]],
+    'a minute or more' => ['over_1_minute', [60, 125]],
+]);
+
+it('narrows the runs by their output and by day, both days included', function (): void {
+    $monitoredScheduledTask = runsTableTask();
+    $monitoredScheduledTaskLogItem = runsTableEntry($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 3 * 1440, ['output' => 'Snapshot stored.']);
+    $emptyOutputRun = runsTableEntry($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 1440, ['output' => '']);
+    $runWithoutOutput = runsTableEntry($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 10);
+
+    $testable = runsTable($monitoredScheduledTask);
+    $testable->__call('filterTable', ['output', 'kept']);
+
+    expect(FilamentTableRecords::shownKeys($testable, MonitoredScheduledTaskLogItem::class))->toBe(runsTableKeys([$monitoredScheduledTaskLogItem]));
+
+    $testable->__call('filterTable', ['output', 'empty']);
+
+    expect(FilamentTableRecords::shownKeys($testable, MonitoredScheduledTaskLogItem::class))->toBe(runsTableKeys([$runWithoutOutput, $emptyOutputRun]));
+
+    $testable->__call('resetTableFilters', []);
+    $testable->__call('filterTable', ['created_at', ['created_from' => '2026-12-07', 'created_until' => '2026-12-09']]);
+    $testable->assertSeeText(['From: Dec 7, 2026', 'Until: Dec 9, 2026']);
+
+    expect(FilamentTableRecords::shownKeys($testable, MonitoredScheduledTaskLogItem::class))->toBe(runsTableKeys([$emptyOutputRun, $monitoredScheduledTaskLogItem]));
+});
+
+it('tells an empty history from filters without matches', function (): void {
+    $monitoredScheduledTask = runsTableTask();
+
+    runsTable($monitoredScheduledTask)->assertSeeText('This task has not run yet.');
+
+    runsTableEntry($monitoredScheduledTask, MonitoredScheduledTaskLogItem::TYPE_FINISHED, 10);
+    $testable = runsTable($monitoredScheduledTask);
+    $testable->__call('filterTable', ['type', MonitoredScheduledTaskLogItem::TYPE_FAILED]);
+
+    $testable->assertSeeText('No run matches the filters.')->assertDontSeeText('This task has not run yet.');
 });
 
 it('names the administrator who ran a manual run, or says unknown when it cannot', function (): void {

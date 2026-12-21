@@ -5,6 +5,11 @@ declare(strict_types=1);
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRunsChart;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRunsTable;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskRuntimeChart;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Widgets\ScheduledTaskStatisticsOverview;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Jobs\GenerateMonitoringReport;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Models\MonitoringReport;
@@ -14,6 +19,7 @@ use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
+use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
@@ -70,16 +76,21 @@ it('shows the header of the task to a monitoring reader', function (): void {
         ->assertOk()
         ->assertSeeText([
             'Activity log cleanup',
-            'Registered as: activity-log:purge',
+            'Technical details',
+            'Registered as',
+            'activity-log:purge',
             'Deletes the activity log entries older than the retention period',
             'Finished',
+            'Last run: Dec 10, 2026 03:00 (9 hours ago)',
             'Daily at 03:00',
             '0 3 * * *',
             'UTC',
             '5 minutes',
+            'After that it counts as late.',
             'Next runs',
         ])
-        ->assertSeeTextInOrder(['Dec 11, 2026 03:00', 'Dec 12, 2026 03:00', 'Dec 13, 2026 03:00', 'Dec 14, 2026 03:00', 'Dec 15, 2026 03:00']);
+        ->assertSeeTextInOrder(['Friday, Dec 11, 2026 03:00', 'Saturday, Dec 12, 2026 03:00', 'Sunday, Dec 13, 2026 03:00', 'Monday, Dec 14, 2026 03:00', 'Tuesday, Dec 15, 2026 03:00'])
+        ->assertSeeHtml(['data-value="activity-log:purge"', 'data-value="0 3 * * *"', 'aria-label="Copy Cron expression"']);
 });
 
 it('describes an unknown task with the generic text and its stored name', function (): void {
@@ -90,8 +101,7 @@ it('describes an unknown task with the generic text and its stored name', functi
 
     $this->get(viewScheduledTaskPageUrl($monitoredScheduledTask))
         ->assertOk()
-        ->assertSeeText(['reports:send', 'A task of the application scheduler.', '1 minute', 'No upcoming runs: its schedule is not valid.'])
-        ->assertDontSeeText('Registered as');
+        ->assertSeeText(['reports:send', 'A task of the application scheduler.', '1 minute', 'No upcoming runs: its schedule is not valid.', 'Not scheduled', 'It has not run yet.', 'There are no runs to show yet.']);
 });
 
 it('forbids the page without the monitoring view', function (): void {
@@ -165,7 +175,7 @@ it('links the backup tasks to Backups with the date of the last backup', functio
     storeBackupArchive((new RunDatabaseBackup)->filename, 'backup', CarbonImmutable::parse('2026-12-10 03:00:00', 'UTC'));
 
     Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask(['name' => $name])->id])
-        ->assertSeeText(['Related', 'Backups', 'Last backup: Dec 10, 2026 03:00', 'Open backups']);
+        ->assertSeeText(['Last backup: Dec 10, 2026 03:00', 'Open backups']);
 })->with(['database-backup', 'backup:monitor']);
 
 it('leaves out the backups link on other tasks and without the backups view', function (): void {
@@ -196,14 +206,151 @@ it('points to the health check only while the task is late or failed', function 
     $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask($attributes)->id]);
 
     $isFlagged
-        ? $testable->assertSeeText(['The scheduled tasks health check is reporting this task.', 'Open health'])
+        ? $testable->assertSeeText('Open its health check')
             ->assertSeeHtml('href="'.url('/admin/health/ScheduledTasks').'"')
-        : $testable->assertDontSeeText('Open health');
+        : $testable->assertDontSeeText('Open its health check')->assertDontSeeHtml('aria-label="Active problem"');
 })->with([
     'late' => [[], true],
     'failed' => [['last_started_at' => CarbonImmutable::parse('2026-12-10 03:00:00'), 'last_failed_at' => CarbonImmutable::parse('2026-12-10 03:00:05')], true],
+    'never ran' => [['created_at' => CarbonImmutable::parse('2026-12-10 11:00:00')], false],
     'finished' => [['last_started_at' => CarbonImmutable::parse('2026-12-10 03:00:00'), 'last_finished_at' => CarbonImmutable::parse('2026-12-10 03:00:05')], false],
 ]);
+
+it('tells since when the task fails, its last error and its incident, without repeating them', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoredScheduledTask = viewScheduledTaskPageTask([
+        'last_started_at' => CarbonImmutable::parse('2026-12-10 03:00:00'),
+        'last_failed_at' => CarbonImmutable::parse('2026-12-10 03:00:05'),
+    ]);
+
+    foreach ([['finished', '2026-12-08', null], ['failed', '2026-12-09', 'An older error'], ['failed', '2026-12-10', 'Disk is <b>full</b>']] as [$type, $day, $message]) {
+        MonitoredScheduledTaskLogItem::query()->create([
+            'monitored_scheduled_task_id' => $monitoredScheduledTask->id,
+            'type' => $type,
+            'meta' => ['failure_message' => $message],
+            'created_at' => CarbonImmutable::parse($day.' 03:00:05'),
+        ]);
+    }
+
+    $monitoringIncident = MonitoringFactories::incident()
+        ->forTarget(MonitoringTargetType::ScheduledTask, 'activity-log:purge')
+        ->createOne();
+
+    $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) $monitoredScheduledTask->id])
+        ->assertSeeText(['The last run failed', 'Since Dec 9, 2026 03:00 (1 day ago)', 'Open incident'])
+        ->assertSeeHtml('Disk is &lt;b&gt;full&lt;/b&gt;')
+        ->assertDontSeeText('There is an active incident.');
+
+    expect(substr_count($testable->html(), MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident])))->toBe(1);
+});
+
+it('marks in the strip the runs that failed and the ones that did not happen', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoredScheduledTask = viewScheduledTaskPageTask(['last_started_at' => CarbonImmutable::parse('2026-12-10 03:00:00'), 'last_finished_at' => CarbonImmutable::parse('2026-12-10 03:00:05')]);
+
+    foreach (['2026-12-08' => 'failed', '2026-12-10' => 'finished'] as $day => $result) {
+        foreach (['starting', $result] as $type) {
+            MonitoredScheduledTaskLogItem::query()->create([
+                'monitored_scheduled_task_id' => $monitoredScheduledTask->id,
+                'type' => $type,
+                'meta' => [],
+                'created_at' => CarbonImmutable::parse($day.' 03:00:01'),
+            ]);
+        }
+    }
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) $monitoredScheduledTask->id])
+        ->assertSeeText([
+            'The last 7 times it was due, the newest last.',
+            '1 of 7',
+            'Dec 8, 2026 03:00: Failed',
+            'Dec 9, 2026 03:00: Did not run',
+            'Dec 10, 2026 03:00: Finished Started at 03:00:01.',
+            'The scheduler did not start it within the 5 minutes of grace time.',
+        ])
+        ->assertDontSeeText(['No data', 'The last one']);
+});
+
+it('warns about the runs in a row that failed or did not happen, up to the latest with a result', function (array $results, string $count, string $warning): void {
+    /** @var array<string, string> $results */
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoredScheduledTask = viewScheduledTaskPageTask(['created_at' => CarbonImmutable::parse('2026-12-07 12:00:00')]);
+
+    foreach ($results as $day => $result) {
+        foreach (['starting', $result] as $type) {
+            MonitoredScheduledTaskLogItem::query()->create([
+                'monitored_scheduled_task_id' => $monitoredScheduledTask->id,
+                'type' => $type,
+                'meta' => [],
+                'created_at' => CarbonImmutable::parse($day.' 03:00:01'),
+            ]);
+        }
+    }
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) $monitoredScheduledTask->id])
+        ->assertSeeText([$count, $warning]);
+})->with([
+    'one failed' => [['2026-12-08' => 'finished', '2026-12-09' => 'finished', '2026-12-10' => 'failed'], '2 of 3', 'The last one failed'],
+    'two missed after a failure' => [['2026-12-08' => 'failed'], '0 of 3', 'The last 2 did not run'],
+]);
+
+it('leaves the run in progress out of the summary and keeps a gap in the history', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoredScheduledTask = viewScheduledTaskPageTask(['created_at' => CarbonImmutable::parse('2026-12-07 12:00:00')]);
+
+    foreach ([['2026-12-08', 'starting'], ['2026-12-08', 'finished'], ['2026-12-09', 'starting'], ['2026-12-10', 'starting']] as [$day, $type]) {
+        MonitoredScheduledTaskLogItem::query()->create([
+            'monitored_scheduled_task_id' => $monitoredScheduledTask->id,
+            'type' => $type,
+            'meta' => [],
+            'created_at' => CarbonImmutable::parse($day.' 03:00:01'),
+        ]);
+    }
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) $monitoredScheduledTask->id])
+        ->assertSeeText(['1 of 1', 'Dec 9, 2026 03:00: No data', 'Dec 10, 2026 03:00: Running']);
+});
+
+it('shows an empty strip for a task that was just registered', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask(['created_at' => CarbonImmutable::now()])->id])
+        ->assertSeeText('There are no runs to show yet.')
+        ->assertDontSeeText('No data');
+});
+
+it('passes the chosen period to the indicators and both charts, or 7 days for any other period', function (int $chosenDays, int $expectedDays): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask()->id])
+        ->set('days', $chosenDays)
+        ->assertSet('days', $expectedDays)
+        ->assertSeeText(['Last 7 days', 'Last 30 days']);
+
+    /** @var list<WidgetConfiguration> $widgets */
+    $widgets = new ReflectionMethod(ViewScheduledTask::class, 'getFooterWidgets')->invoke($testable->instance());
+    $daysByWidget = collect($widgets)->mapWithKeys(
+        static fn (WidgetConfiguration $widgetConfiguration): array => [$widgetConfiguration->widget => $widgetConfiguration->getProperties()['days'] ?? null],
+    );
+
+    expect($daysByWidget->all())->toBe([
+        ScheduledTaskStatisticsOverview::class => $expectedDays,
+        ScheduledTaskRuntimeChart::class => $expectedDays,
+        ScheduledTaskRunsChart::class => $expectedDays,
+        ScheduledTaskRunsTable::class => null,
+    ]);
+})->with([
+    '7 days' => [7, 7],
+    '30 days' => [30, 30],
+    'any other' => [365, 7],
+]);
+
+it('tells when a late task was due', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask()->id])
+        ->assertSeeText(['It did not run on time', 'It was due on Dec 10, 2026 03:00 (9 hours ago)']);
+});
 
 it('says a job keeps no output', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
@@ -226,15 +373,34 @@ it('silences one task and changes its severity, still showing it is late, withou
     $testable->__call('callAction', ['changeSeverity', ['severity' => 'warning']]);
 
     $testable
-        ->assertSeeText(['Late', 'Silenced until Dec 11, 2026 12:00 UTC', 'Storage migration', 'Warning'])
+        ->assertSeeText(['Late', 'Notices silenced until Dec 11, 2026 12:00 UTC', 'Storage migration', 'Warning'])
         ->assertDontSeeText('Critical');
 
     Livewire::test(ViewScheduledTask::class, ['task' => (string) $otherTask->id])
-        ->assertDontSeeText('Silenced until')
+        ->assertDontSeeText('Notices silenced until')
         ->__call('assertActionVisible', ['silenceNotices']);
 
     expect(resolve(MonitoringTargetSettings::class)->isSilenced(MonitoringTargetType::ScheduledTask, 'database-backup'))->toBeTrue()
         ->and(resolve(MonitoringTargetSettings::class)->isSilenced(MonitoringTargetType::ScheduledTask, 'backup:monitor'))->toBeFalse();
+});
+
+it('shows the active incident and the silence of the task together', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoredScheduledTask = viewScheduledTaskPageTask([
+        'last_started_at' => CarbonImmutable::parse('2026-12-10 03:00:00'),
+        'last_finished_at' => CarbonImmutable::parse('2026-12-10 03:00:05'),
+    ]);
+    MonitoringFactories::target()
+        ->forTarget(MonitoringTargetType::ScheduledTask, 'activity-log:purge')
+        ->silenced()
+        ->createOne(['silenced_by_user_id' => null]);
+    $monitoringIncident = MonitoringFactories::incident()
+        ->forTarget(MonitoringTargetType::ScheduledTask, 'activity-log:purge')
+        ->createOne();
+
+    Livewire::test(ViewScheduledTask::class, ['task' => (string) $monitoredScheduledTask->id])
+        ->assertSeeText(['There is an active incident.', 'Notices silenced until', 'Reason: Planned maintenance', 'Silenced by a deleted account'])
+        ->assertSeeHtml(MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident]));
 });
 
 it('shows a reader the silence of the task without actions', function (): void {
@@ -242,7 +408,7 @@ it('shows a reader the silence of the task without actions', function (): void {
     MonitoringFactories::target()->forTarget(MonitoringTargetType::ScheduledTask, 'activity-log:purge')->silenced()->createOne();
 
     $testable = Livewire::test(ViewScheduledTask::class, ['task' => (string) viewScheduledTaskPageTask()->id])
-        ->assertSeeText(['Silenced until', 'Planned maintenance']);
+        ->assertSeeText(['Notices silenced until', 'Planned maintenance']);
 
     foreach (['silenceNotices', 'unsilenceNotices', 'changeSeverity'] as $action) {
         $testable->__call('assertActionHidden', [$action]);

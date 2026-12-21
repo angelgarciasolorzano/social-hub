@@ -17,7 +17,7 @@ it('names every case in the current language', function (PreferredLocale $prefer
         'statuses' => MonitoringReportStatus::cases(),
     ] as $group => $cases) {
         foreach ($cases as $case) {
-            expect($case->label())->toBe(translatedTextIn($preferredLocale, "admin/monitoring.reports.{$group}.{$case->value}"));
+            expect($case->label())->toBe(translatedTextIn($preferredLocale, "admin/reports.{$group}.{$case->value}"));
         }
     }
 })->with([PreferredLocale::ENGLISH, PreferredLocale::SPANISH]);

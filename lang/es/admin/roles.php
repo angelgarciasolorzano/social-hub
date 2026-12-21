@@ -55,11 +55,11 @@ return [
             ],
             'admin_monitoring_reader' => [
                 'label' => 'Lector de monitoreo',
-                'description' => 'Ver los chequeos de salud y las tareas programadas.',
+                'description' => 'Ver las comprobaciones de salud y las tareas programadas.',
             ],
             'admin_monitoring_operator' => [
                 'label' => 'Operador de monitoreo',
-                'description' => 'Ver los chequeos de salud y las tareas programadas, ejecutar los chequeos a demanda y ejecutar al momento las tareas programadas seguras.',
+                'description' => 'Ver las comprobaciones de salud y las tareas programadas, ejecutar las comprobaciones a demanda y ejecutar al momento las tareas programadas seguras.',
             ],
             'admin_announcements_manager' => [
                 'label' => 'Gestor de anuncios',
@@ -149,8 +149,8 @@ return [
                 'description' => 'Abrir las páginas de salud y de tareas programadas.',
             ],
             'admin_monitoring_run_checks' => [
-                'label' => 'Ejecutar chequeos de salud y tareas seguras',
-                'description' => 'Ejecutar desde el panel todos los chequeos de salud, y las tareas programadas que no cambian datos, sin esperar su siguiente ejecución programada.',
+                'label' => 'Ejecutar comprobaciones de salud y tareas seguras',
+                'description' => 'Ejecutar desde el panel todas las comprobaciones de salud, y las tareas programadas que no cambian datos, sin esperar su siguiente ejecución programada.',
             ],
             'admin_announcements_view_any' => [
                 'label' => 'Listar anuncios',

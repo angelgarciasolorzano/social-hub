@@ -56,7 +56,7 @@ class MonitoringIncidentEvent extends Model
      */
     public function description(): string
     {
-        $translationKey = 'admin/monitoring.incidents.timeline.events.'.$this->type->value;
+        $translationKey = 'admin/incidents.timeline.events.'.$this->type->value;
 
         if ($this->type->isDoneByAdministrator() && $this->user === null) {
             return TranslatedText::of($translationKey.'_by_deleted_user');
