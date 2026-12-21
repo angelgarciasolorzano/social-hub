@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 /**
  * Texts of the health page, its check detail page and the fixed summaries and messages that the checks of
- * laravel-health store in English (keyed by `Str::slug($text, '_')`).
+ * laravel-health store in English (keyed by `Str::slug($text, '_')`). The `*_patterns` are the ones with numbers
+ * or names in them.
  */
 return [
     'navigation_label' => 'Health',
@@ -68,6 +69,58 @@ return [
         'could_not_reach_the_reverb_server' => 'Could not reach the Reverb server.',
         'an_exception_occurred_when_checking_the_reverb_server' => 'An error occurred while checking the Reverb server.',
     ],
+    'summary_patterns' => [
+        'memory_used' => ':value MB used',
+    ],
+    'message_patterns' => [
+        'disk_almost_full' => 'The disk is almost full: :percentage % used.',
+        'redis_memory_failure' => 'Redis uses :usage MB of memory. The failure limit is :limit MB.',
+        'redis_memory_warning' => 'Redis uses :usage MB of memory. The warning limit is :limit MB.',
+        'database_too_big' => 'The database is :size GB, over its limit of :limit GB.',
+        'tables_too_big' => '{1} This table is too big: :tables.|[2,*] These tables are too big: :tables.',
+        'schedule_late' => 'The scheduler last ran more than :minutes min ago.',
+        'cache_error' => 'An error occurred with the application cache: :error',
+        'redis_error' => 'An error occurred when connecting to Redis: :error',
+        'database_error' => 'Could not connect to the database: :error',
+        'debug_mode' => 'The debug mode should be :expected, but it is :actual.',
+        'environment' => 'The environment should be :expected, but it is :actual.',
+        'reverb_connection_missing' => 'The :connection connection does not exist or does not use Reverb.',
+        'reverb_setting_missing' => ':setting is missing in the :connection connection.',
+        'reverb_package_missing' => 'The :package package, needed to check the Reverb server, is missing.',
+        'reverb_credentials_rejected' => 'The Reverb server rejected the credentials of the :connection connection.',
+        'reverb_status_code' => 'The Reverb server answered with an unexpected code: :code.',
+        'late_tasks' => '{1} :count late task.|[2,*] :count late tasks.',
+        'failed_tasks' => '{1} :count failed task.|[2,*] :count failed tasks.',
+    ],
+    'statuses' => [
+        'ok' => 'Healthy',
+        'warning' => 'Warning',
+        'failed' => 'Failed',
+        'crashed' => 'Could not be checked',
+        'skipped' => 'Skipped',
+        'no_data' => 'No data',
+    ],
+    'areas' => [
+        'storage' => 'Database and storage',
+        'processes' => 'Processes and services',
+        'backups' => 'Backups',
+        'application' => 'Application',
+    ],
+    'board' => [
+        'heading' => 'Overall state',
+        'all_healthy' => 'Everything is healthy',
+        'problems' => '{1} :count check needs attention|[2,*] :count checks need attention',
+        'last_run' => 'Last run: :time',
+        'saved_run' => 'Saved run of :date',
+        'stale' => 'The results are out of date: the checks should run every minute.',
+        'needs_attention' => 'Need attention',
+        'healthy' => 'The rest, by area',
+        'area_count' => '{1} :count check|[2,*] :count checks',
+        'open_check' => 'View the detail of :check',
+        'open_scheduled_tasks' => 'View the scheduled tasks',
+        'empty' => 'There are no results yet. They appear when the checks run, every minute.',
+        'run_unavailable' => 'This run is no longer stored.',
+    ],
     'detail' => [
         'title' => ':check',
         'breadcrumb' => 'Detail',
@@ -117,6 +170,28 @@ return [
                 'count' => ':value',
             ],
         ],
+        'problem' => [
+            'failed' => 'This check is failing',
+            'warning' => 'This check has a warning',
+            'crashed' => 'This check could not be run',
+            'open_incident' => 'View the incident',
+        ],
+        'gauges' => [
+            'heading' => 'Current measurement',
+            'description' => 'Value of the latest run against its failure limit',
+            'warning' => 'Warning',
+            'projection_days' => '{1} Reaches the limit in :count day|[2,*] Reaches the limit in :count days',
+            'projection_far' => 'More than a year to reach the limit',
+            'projection_reached' => 'Already at the limit',
+        ],
+        'availability' => [
+            'heading' => 'Uptime',
+            'description' => 'One mark per day, last :days days',
+            'last_24_hours' => 'Last 24 hours',
+            'day_percentage' => ':percentage % healthy',
+            'day_failures' => '{1} :count failed run|[2,*] :count failed runs',
+            'day_warnings' => '{1} :count run with a warning|[2,*] :count runs with a warning',
+        ],
         'overview' => [
             'uptime_24_hours' => 'Uptime (24 h)',
             'uptime_7_days' => 'Uptime (7 days)',
@@ -139,6 +214,10 @@ return [
             'ongoing' => 'Ongoing',
             'lasted' => 'For :duration',
             'empty' => 'No runs in the last 7 days.',
+            'repeated' => '{1} :count time|[2,*] :count times',
+            'between' => 'From :from to :until',
+            'total_duration' => 'Total time',
+            'message' => 'Message',
         ],
         'trends' => [
             'heading' => 'Growth',
@@ -146,6 +225,8 @@ return [
             'failure_limit' => 'Failure limit',
             'failure_limit_of' => 'Failure limit · :measurement',
             'empty' => 'No values stored in this period.',
+            'limit_far' => 'The failure limit, :limit, is far away and is not drawn.',
+            'limits_far' => 'The failure limits that are far away are not drawn.',
         ],
         'periods' => [
             'last_7_days' => 'Last 7 days',

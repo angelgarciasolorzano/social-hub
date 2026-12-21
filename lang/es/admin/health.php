@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 /**
  * Texts of the health page, its check detail page and the fixed summaries and messages that the checks of
- * laravel-health store in English (keyed by `Str::slug($text, '_')`).
+ * laravel-health store in English (keyed by `Str::slug($text, '_')`). The `*_patterns` are the ones with numbers
+ * or names in them.
  */
 return [
     'navigation_label' => 'Salud',
@@ -68,6 +69,58 @@ return [
         'could_not_reach_the_reverb_server' => 'No se pudo conectar con el servidor de Reverb.',
         'an_exception_occurred_when_checking_the_reverb_server' => 'Ocurrió un error al revisar el servidor de Reverb.',
     ],
+    'summary_patterns' => [
+        'memory_used' => ':value MB usados',
+    ],
+    'message_patterns' => [
+        'disk_almost_full' => 'El disco está casi lleno: :percentage % usado.',
+        'redis_memory_failure' => 'Redis usa :usage MB de memoria. El límite de fallo es :limit MB.',
+        'redis_memory_warning' => 'Redis usa :usage MB de memoria. El límite de advertencia es :limit MB.',
+        'database_too_big' => 'La base de datos mide :size GB y pasa su límite de :limit GB.',
+        'tables_too_big' => '{1} Esta tabla es demasiado grande: :tables.|[2,*] Estas tablas son demasiado grandes: :tables.',
+        'schedule_late' => 'El programador de tareas se ejecutó por última vez hace más de :minutes min.',
+        'cache_error' => 'Ocurrió un error con la caché de la aplicación: :error',
+        'redis_error' => 'Ocurrió un error al conectarse a Redis: :error',
+        'database_error' => 'No se pudo conectar a la base de datos: :error',
+        'debug_mode' => 'El modo debug debería estar en :expected, pero está en :actual.',
+        'environment' => 'El entorno debería ser :expected, pero es :actual.',
+        'reverb_connection_missing' => 'La conexión :connection no existe o no usa Reverb.',
+        'reverb_setting_missing' => 'Falta :setting en la conexión :connection.',
+        'reverb_package_missing' => 'Falta el paquete :package, necesario para revisar el servidor de Reverb.',
+        'reverb_credentials_rejected' => 'El servidor de Reverb rechazó las credenciales de la conexión :connection.',
+        'reverb_status_code' => 'El servidor de Reverb respondió con un código inesperado: :code.',
+        'late_tasks' => '{1} :count tarea atrasada.|[2,*] :count tareas atrasadas.',
+        'failed_tasks' => '{1} :count tarea fallida.|[2,*] :count tareas fallidas.',
+    ],
+    'statuses' => [
+        'ok' => 'Bien',
+        'warning' => 'Con advertencia',
+        'failed' => 'Con fallos',
+        'crashed' => 'Error al revisar',
+        'skipped' => 'Omitida',
+        'no_data' => 'Sin datos',
+    ],
+    'areas' => [
+        'storage' => 'Base de datos y almacenamiento',
+        'processes' => 'Procesos y servicios',
+        'backups' => 'Respaldos',
+        'application' => 'Aplicación',
+    ],
+    'board' => [
+        'heading' => 'Estado general',
+        'all_healthy' => 'Todo está bien',
+        'problems' => '{1} :count comprobación necesita atención|[2,*] :count comprobaciones necesitan atención',
+        'last_run' => 'Última ejecución: :time',
+        'saved_run' => 'Ejecución guardada del :date',
+        'stale' => 'Los resultados están atrasados: las comprobaciones deberían ejecutarse cada minuto.',
+        'needs_attention' => 'Necesitan atención',
+        'healthy' => 'El resto, por área',
+        'area_count' => '{1} :count comprobación|[2,*] :count comprobaciones',
+        'open_check' => 'Ver el detalle de :check',
+        'open_scheduled_tasks' => 'Ver las tareas programadas',
+        'empty' => 'Todavía no hay resultados. Aparecen cuando se ejecutan las comprobaciones, cada minuto.',
+        'run_unavailable' => 'Esta ejecución ya no está guardada.',
+    ],
     'detail' => [
         'title' => ':check',
         'breadcrumb' => 'Detalle',
@@ -117,6 +170,28 @@ return [
                 'count' => ':value',
             ],
         ],
+        'problem' => [
+            'failed' => 'Esta comprobación falla',
+            'warning' => 'Esta comprobación tiene una advertencia',
+            'crashed' => 'Esta comprobación no se pudo revisar',
+            'open_incident' => 'Ver el incidente',
+        ],
+        'gauges' => [
+            'heading' => 'Medición actual',
+            'description' => 'Valor de la última ejecución frente a su límite de fallo',
+            'warning' => 'Advertencia',
+            'projection_days' => '{1} Llega al límite en :count día|[2,*] Llega al límite en :count días',
+            'projection_far' => 'Más de un año para llegar al límite',
+            'projection_reached' => 'Ya está en el límite',
+        ],
+        'availability' => [
+            'heading' => 'Disponibilidad',
+            'description' => 'Un cuadro por día, últimos :days días',
+            'last_24_hours' => 'Últimas 24 horas',
+            'day_percentage' => ':percentage % bien',
+            'day_failures' => '{1} :count ejecución con fallos|[2,*] :count ejecuciones con fallos',
+            'day_warnings' => '{1} :count ejecución con advertencia|[2,*] :count ejecuciones con advertencia',
+        ],
         'overview' => [
             'uptime_24_hours' => 'Disponibilidad (24 h)',
             'uptime_7_days' => 'Disponibilidad (7 días)',
@@ -139,6 +214,10 @@ return [
             'ongoing' => 'En curso',
             'lasted' => 'Durante :duration',
             'empty' => 'No hubo corridas en los últimos 7 días.',
+            'repeated' => '{1} :count vez|[2,*] :count veces',
+            'between' => 'Del :from al :until',
+            'total_duration' => 'Tiempo total',
+            'message' => 'Mensaje',
         ],
         'trends' => [
             'heading' => 'Crecimiento',
@@ -146,6 +225,8 @@ return [
             'failure_limit' => 'Límite de fallo',
             'failure_limit_of' => 'Límite de fallo · :measurement',
             'empty' => 'No hay valores guardados en este período.',
+            'limit_far' => 'El límite de fallo, :limit, queda lejos y no se dibuja.',
+            'limits_far' => 'Los límites de fallo que quedan lejos no se dibujan.',
         ],
         'periods' => [
             'last_7_days' => 'Últimos 7 días',
