@@ -8,6 +8,8 @@ Salud pasa a leerse como un tablero de estado: el estado general arriba, lo que 
 
 Ampliación v2 (TASK-020 a TASK-027): la vista principal sigue el patrón de Tareas programadas, con un resumen de cifras, las marcas por hora de las últimas 24 horas, tarjetas de atención con contexto y una lista única por área.
 
+Ampliación v3 (TASK-028 a TASK-036): el detalle suma una descripción bajo el título, una tarjeta de Disponibilidad con tres cifras y su tendencia, una línea de tiempo con el tiempo en cada estado, un filtro y una lista corta, y tooltips en la gráfica y en el medidor.
+
 Un solo PR. Una tarea a la vez; al terminar cada una se resumen los cambios y las validaciones, y se pausa para revisión. Las tareas que cambian una página incluyen capturas: ahí se aprueba el diseño. Cada tarea PHP pasa Pint en sus archivos, Rector (clear-cache, dry, apply), PHPStan y solo sus propias pruebas, en secuencia. La suite completa y `composer doctor` corren únicamente en la última tarea.
 
 ## Scope Challenge
@@ -613,6 +615,193 @@ Ampliación v2. Ajustar la prueba de navegador de Salud al listado nuevo, con lo
 
 **validateCommand:** `composer test && composer doctor`
 
+### TASK-028: Textos del rediseño del detalle
+
+Ampliación v3, a partir del boceto aprobado. Agregar en los dos idiomas los textos nuevos del detalle: la frecuencia que sigue a la descripción bajo el título; en Disponibilidad la descripción larga, la cifra de 30 días, la tendencia contra el periodo anterior (más, menos, igual), las ejecuciones con fallos en 24 horas, los días con fallos y la caída más larga, y las ejecuciones correctas de un día; en Cambios de estado la descripción larga, el tiempo en cada estado, el filtro «Todos / Solo problemas», los títulos «Hoy» y «Ayer» y «Mostrar N más»; el tooltip de la gráfica («% de su límite de falla») y el del medidor. Los conteos van con `trans_choice`.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
+
+**Depends on:** ninguna
+
+**writeScope:**
+
+- `lang/en/admin/health.php`
+- `lang/es/admin/health.php`
+
+**Acceptance Criteria:**
+
+- Los dos idiomas tienen las mismas claves y pasan las pruebas de paridad y de textos.
+- Borde: los textos con conteo usan formas de singular y plural en los dos idiomas.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php tests/Feature/Translation`
+
+### TASK-029: Descripción bajo el título del detalle
+
+Ampliación v3. El detalle muestra bajo el título, con `HasPageDescription`, qué hace la comprobación (`detail.descriptions.*`, o el texto genérico) y cada cuánto se ejecuta. La cabecera deja de repetir esa descripción y queda con el estado, desde cuándo, la última ejecución, los enlaces relacionados y el problema.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-028
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Health/Pages/ViewHealthCheck.php`
+- `app/Modules/Admin/UI/Views/filament/health/view-health-check.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/Pages/ViewHealthCheckTest.php`
+
+**Acceptance Criteria:**
+
+- El detalle de Cola muestra bajo el título qué hace la comprobación y que se ejecuta cada minuto, en el idioma del panel.
+- La descripción no aparece dos veces en la página.
+- Borde: una comprobación sin descripción propia muestra el texto genérico bajo el título.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/Pages/ViewHealthCheckTest.php`
+
+### TASK-030: Tiempo en cada estado y caída más larga
+
+Ampliación v3. `HealthCheckStatusGroups` suma un resumen de un periodo: cuántos segundos pasó la comprobación en cada estado (desde su primera ejecución del periodo hasta ahora, el periodo en curso incluido) y su caída más larga (el grupo con fallos de más duración, con su inicio). Lee los mismos cambios de estado que la línea de tiempo, sin límite de entradas.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P0 · **Review:** claude
+
+**Depends on:** ninguna
+
+**writeScope:**
+
+- `app/Modules/Admin/Services/HealthCheckStatusGroups.php`
+- `app/Modules/Admin/Tests/Services/HealthCheckStatusGroupsTest.php`
+
+**Acceptance Criteria:**
+
+- Con 6 días bien y 8 horas con fallos, el resumen da esos segundos a cada estado.
+- La caída más larga es el grupo con fallos de más duración, aunque haya otros más recientes.
+- Borde: sin ejecuciones en el periodo el resumen está vacío y no hay caída más larga.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/HealthCheckStatusGroupsTest.php`
+
+### TASK-031: Tarjeta de Disponibilidad más completa
+
+Ampliación v3. La tarjeta de Disponibilidad lleva la descripción larga y tres cifras: 24 horas (con cuántas ejecuciones fallaron en ellas), 7 días y 30 días, estas dos con su tendencia contra el periodo anterior (`HealthCheckAvailability::percentage()`). Debajo, los días con fallos de los 30 y la caída más larga de los 7 (TASK-030). El tooltip de cada día suma sus ejecuciones correctas al porcentaje y a las fallidas.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-028, TASK-030
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Health/Widgets/HealthCheckOverview.php`
+- `app/Modules/Admin/UI/Views/filament/health/health-check-overview.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckOverviewTest.php`
+
+**Acceptance Criteria:**
+
+- Con 98 % en 7 días y 97,6 % la semana anterior, la cifra de 7 días dice que subió 0,4 puntos.
+- El tooltip de un día con fallos dice su porcentaje, sus ejecuciones correctas y las fallidas.
+- Borde: sin datos del periodo anterior la cifra no muestra tendencia, y sin caídas no muestra la más larga.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckOverviewTest.php`
+
+### TASK-032: Cambios de estado: resumen, filtro y lista corta
+
+Ampliación v3. La línea de tiempo lleva la descripción larga, arriba una barra con el tiempo en cada estado (TASK-030, con el texto de cada parte), un filtro «Todos / Solo problemas» con el conteo de cada uno y las entradas agrupadas por día («Hoy», «Ayer», la fecha). Muestra las 5 más recientes y un botón «Mostrar N más» que suma de a 10, en el componente Livewire del widget; el filtro vuelve a 5.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-028, TASK-030
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Health/Widgets/HealthCheckStatusTimeline.php`
+- `app/Modules/Admin/UI/Views/filament/health/health-check-status-timeline.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckStatusTimelineTest.php`
+
+**Acceptance Criteria:**
+
+- Con 17 cambios se ven 5 y el botón dice «Mostrar 12 más»; al usarlo se ven 15.
+- «Solo problemas» deja solo las entradas con fallo o advertencia y su conteo coincide.
+- Borde: con 5 entradas o menos no hay botón, y sin entradas se ve el estado vacío sin barra ni filtro.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckStatusTimelineTest.php`
+
+### TASK-033: Tooltip en la línea de la gráfica de medición
+
+Ampliación v3. La gráfica de medición muestra el tooltip al pasar por cualquier punto del eje (modo índice, sin tener que tocar el punto), con una guía vertical, la fecha, el valor con su unidad y qué parte de su límite de falla es. Las líneas de los límites no salen en el tooltip.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-028
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Health/Widgets/HealthCheckTrendChart.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckTrendChartTest.php`
+
+**Acceptance Criteria:**
+
+- Las opciones de la gráfica usan el modo índice sin intersección y dejan fuera del tooltip las líneas de límite.
+- El tooltip dice el valor con su unidad y su porcentaje del límite de falla.
+- Borde: una medida sin límite de falla muestra solo el valor.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckTrendChartTest.php`
+
+### TASK-034: Tooltip en el medidor
+
+Ampliación v3. El medidor compartido muestra al pasar el cursor un tooltip de Filament (`x-tooltip`) con el valor, la advertencia, el límite y la proyección, los mismos datos que ya dice como texto. Sin límite no hay barra y tampoco tooltip.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-028
+
+**writeScope:**
+
+- `app/Modules/Admin/UI/Views/components/monitoring/gauge.blade.php`
+- `app/Modules/Admin/Tests/Filament/Components/Monitoring/GaugeTest.php`
+
+**Acceptance Criteria:**
+
+- El medidor con límite lleva el tooltip con el valor, la advertencia, el límite y la proyección.
+- El tooltip escapa los textos.
+- Borde: un medidor sin límite no lleva tooltip.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Components/Monitoring/GaugeTest.php`
+
+### TASK-035: Documentar y probar en navegador el detalle
+
+Ampliación v3. Actualizar en `admin.md` el detalle: la descripción bajo el título, la tarjeta de Disponibilidad, el resumen y la lista corta de Cambios de estado y los tooltips. La prueba de navegador del detalle revisa que «Mostrar más» y el filtro no hagan desplazar la página hacia los lados, en claro y oscuro, español e inglés, escritorio y móvil.
+
+**Type:** test · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-029, TASK-031, TASK-032, TASK-033, TASK-034
+
+**writeScope:**
+
+- `docs/architecture/modules/admin.md`
+- `app/Modules/Admin/Tests/Browser/HealthLayoutTest.php`
+
+**Acceptance Criteria:**
+
+- A 1400 px y a 375 px el detalle no se desplaza hacia los lados, tampoco al usar «Mostrar más».
+- Borde: no hay errores de JavaScript en el detalle de una comprobación sin historial.
+
+**validateCommand:** `npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/HealthLayoutTest.php`
+
+### TASK-036: Comprobación final de la ampliación v3
+
+Última tarea de la ampliación v3: reemplaza a TASK-027 como cierre del plan. Ejecutar en orden y sin paralelo: Pint, Rector, PHPStan, comprobaciones del frontend, pruebas de navegador, `composer test` y, al final de todo, `composer doctor`. No cambia archivos; si algo falla, se corrige en los archivos de la tarea que lo causó y se repite.
+
+**Type:** chore · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-035
+
+**writeScope:**
+
+
+**Acceptance Criteria:**
+
+- La suite completa y `composer doctor` terminan con código 0.
+- Borde: si algo falla, el plan no se da por terminado hasta repetir la suite y el doctor.
+
+**validateCommand:** `composer test && composer doctor`
+
 ## Failure Modes
 
 - Un paquete cambia un mensaje y el patrón deja de reconocerlo: sale en inglés, sin error. TASK-002 fija los textos de la versión instalada.
@@ -621,6 +810,7 @@ Ampliación v2. Ajustar la prueba de navegador de Salud al listado nuevo, con lo
 - La gráfica sin límite da una falsa sensación de urgencia: la unidad va en el eje y el límite, en la descripción y en el medidor.
 - El diseño no convence al verlo: se corrige en la misma tarea; un cambio de estructura se agrega como tarea nueva a este plan.
 - La consulta de las marcas por hora se vuelve lenta con 24 horas de ejecuciones por minuto de todas las comprobaciones: TASK-020 agrupa en la base de datos con un número fijo de consultas y lo prueba.
+- La línea de tiempo crece sin límite con muchos cambios de estado: TASK-032 muestra 5 y suma de a 10, y TASK-030 resume el tiempo de cada estado sin el límite de entradas.
 
 ## Ship Cut
 
@@ -628,6 +818,7 @@ Ampliación v2. Ajustar la prueba de navegador de Salud al listado nuevo, con lo
 - Tras TASK-008: cabecera nueva en el detalle. No cortar entre TASK-010 y TASK-011, porque el valor y la proyección ya no estarían en las tarjetas.
 - Tras TASK-014: SOC-106 completo sin la ampliación. TASK-015 y TASK-016 se pueden quitar sin afectar lo demás.
 - Tras TASK-023: resumen y «Últimas 24 horas» completos. TASK-024 se puede posponer sin romper la página.
+- Tras TASK-032: descripción, Disponibilidad y Cambios de estado completos. TASK-033 y TASK-034 (tooltips) se pueden posponer.
 
 ## Test Coverage Map
 
@@ -639,17 +830,19 @@ Ampliación v2. Ajustar la prueba de navegador de Salud al listado nuevo, con lo
 - Incidentes y PDF: TASK-015 y TASK-016.
 - Diseño en navegador: TASK-018. Suite completa y doctor: TASK-019.
 - Ampliación v2: datos en TASK-020 y TASK-021, textos en TASK-022 y TASK-025, página en TASK-023 y TASK-024, navegador en TASK-026, suite y doctor en TASK-027.
+- Ampliación v3: textos en TASK-028, datos en TASK-030, detalle en TASK-029, TASK-031 y TASK-032, tooltips en TASK-033 y TASK-034, navegador y documentación en TASK-035, suite y doctor en TASK-036.
 
 ## Execution Summary
 
-- Tareas: 27.
-- Orden de ejecución: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-022 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027.
+- Tareas: 36.
+- Orden de ejecución: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-022 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-033 → TASK-034 → TASK-035 → TASK-036.
 - Ruta crítica: TASK-001 → TASK-002 → TASK-004 → TASK-005 → TASK-017 → TASK-018 → TASK-019.
 - Ruta crítica de la ampliación v2: TASK-020 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027.
-- Capa 1: TASK-001, TASK-006, TASK-009, TASK-013, TASK-020, TASK-021, TASK-022.
-- Capa 2: TASK-002, TASK-003, TASK-007, TASK-012, TASK-023.
-- Capa 3: TASK-004, TASK-008, TASK-010, TASK-014, TASK-015, TASK-016, TASK-024.
-- Capa 4: TASK-005, TASK-011, TASK-025.
+- Ruta crítica de la ampliación v3: TASK-030 → TASK-031 → TASK-035 → TASK-036.
+- Capa 1: TASK-001, TASK-006, TASK-009, TASK-013, TASK-020, TASK-021, TASK-022, TASK-028, TASK-030.
+- Capa 2: TASK-002, TASK-003, TASK-007, TASK-012, TASK-023, TASK-029, TASK-031, TASK-032, TASK-033, TASK-034.
+- Capa 3: TASK-004, TASK-008, TASK-010, TASK-014, TASK-015, TASK-016, TASK-024, TASK-035.
+- Capa 4: TASK-005, TASK-011, TASK-025, TASK-036.
 - Capa 5: TASK-017, TASK-026.
 - Capa 6: TASK-018, TASK-027.
 - Capa 7: TASK-019.
@@ -740,6 +933,35 @@ Ampliación v2. Ajustar la prueba de navegador de Salud al listado nuevo, con lo
   ],
   "TASK-027": [
     "TASK-026"
+  ],
+  "TASK-028": [],
+  "TASK-029": [
+    "TASK-028"
+  ],
+  "TASK-030": [],
+  "TASK-031": [
+    "TASK-028",
+    "TASK-030"
+  ],
+  "TASK-032": [
+    "TASK-028",
+    "TASK-030"
+  ],
+  "TASK-033": [
+    "TASK-028"
+  ],
+  "TASK-034": [
+    "TASK-028"
+  ],
+  "TASK-035": [
+    "TASK-029",
+    "TASK-031",
+    "TASK-032",
+    "TASK-033",
+    "TASK-034"
+  ],
+  "TASK-036": [
+    "TASK-035"
   ]
 }
 ```

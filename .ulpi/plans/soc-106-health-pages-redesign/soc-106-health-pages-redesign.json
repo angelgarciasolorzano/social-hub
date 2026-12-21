@@ -8,9 +8,9 @@
   },
   "planningMode": "EXPANSION",
   "reviewDefault": "claude",
-  "revision": "v2",
+  "revision": "v3",
   "executionStyle": "Un solo PR. Una tarea a la vez; al terminar cada una se resumen los cambios y las validaciones, y se pausa para revisión. Las tareas que cambian una página incluyen capturas: ahí se aprueba el diseño. Cada tarea PHP pasa Pint en sus archivos, Rector (clear-cache, dry, apply), PHPStan y solo sus propias pruebas, en secuencia. La suite completa y `composer doctor` corren únicamente en la última tarea.",
-  "overview": "Salud pasa a leerse como un tablero de estado: el estado general arriba, lo que necesita atención primero y lo demás agrupado por área. El detalle se lee como un instrumento: una cabecera única, un medidor con valor, límite y proyección, o la disponibilidad por día si la comprobación no mide nada. Los mensajes guardados en inglés se traducen también en Incidentes y en el PDF. Ampliación v2 (TASK-020 a TASK-027): la vista principal sigue el patrón de Tareas programadas, con un resumen de cifras, las marcas por hora de las últimas 24 horas, tarjetas de atención con contexto y una lista única por área.",
+  "overview": "Salud pasa a leerse como un tablero de estado: el estado general arriba, lo que necesita atención primero y lo demás agrupado por área. El detalle se lee como un instrumento: una cabecera única, un medidor con valor, límite y proyección, o la disponibilidad por día si la comprobación no mide nada. Los mensajes guardados en inglés se traducen también en Incidentes y en el PDF. Ampliación v2 (TASK-020 a TASK-027): la vista principal sigue el patrón de Tareas programadas, con un resumen de cifras, las marcas por hora de las últimas 24 horas, tarjetas de atención con contexto y una lista única por área. Ampliación v3 (TASK-028 a TASK-036): el detalle suma una descripción bajo el título, una tarjeta de Disponibilidad con tres cifras y su tendencia, una línea de tiempo con el tiempo en cada estado, un filtro y una lista corta, y tooltips en la gráfica y en el medidor.",
   "scopeChallenge": [
     "Modo EXPANSION y revisión claude, elegidos por el usuario el 2026-12-21.",
     "El panel lateral «Ver detalles» se quita, decidido por el usuario: el detalle queda como único lugar.",
@@ -54,13 +54,15 @@
     "La página se vuelve lenta por leer 7 días de ejecuciones por minuto: TASK-007 lee una sola vez el historial de proyección.",
     "La gráfica sin límite da una falsa sensación de urgencia: la unidad va en el eje y el límite, en la descripción y en el medidor.",
     "El diseño no convence al verlo: se corrige en la misma tarea; un cambio de estructura se agrega como tarea nueva a este plan.",
-    "La consulta de las marcas por hora se vuelve lenta con 24 horas de ejecuciones por minuto de todas las comprobaciones: TASK-020 agrupa en la base de datos con un número fijo de consultas y lo prueba."
+    "La consulta de las marcas por hora se vuelve lenta con 24 horas de ejecuciones por minuto de todas las comprobaciones: TASK-020 agrupa en la base de datos con un número fijo de consultas y lo prueba.",
+    "La línea de tiempo crece sin límite con muchos cambios de estado: TASK-032 muestra 5 y suma de a 10, y TASK-030 resume el tiempo de cada estado sin el límite de entradas."
   ],
   "shipCut": [
     "Tras TASK-005: listado completo y textos en español.",
     "Tras TASK-008: cabecera nueva en el detalle. No cortar entre TASK-010 y TASK-011, porque el valor y la proyección ya no estarían en las tarjetas.",
     "Tras TASK-014: SOC-106 completo sin la ampliación. TASK-015 y TASK-016 se pueden quitar sin afectar lo demás.",
-    "Tras TASK-023: resumen y «Últimas 24 horas» completos. TASK-024 se puede posponer sin romper la página."
+    "Tras TASK-023: resumen y «Últimas 24 horas» completos. TASK-024 se puede posponer sin romper la página.",
+    "Tras TASK-032: descripción, Disponibilidad y Cambios de estado completos. TASK-033 y TASK-034 (tooltips) se pueden posponer."
   ],
   "testCoverageMap": [
     "Textos e idiomas: TASK-001, TASK-002 y TASK-017.",
@@ -70,7 +72,8 @@
     "Componente compartido: TASK-006.",
     "Incidentes y PDF: TASK-015 y TASK-016.",
     "Diseño en navegador: TASK-018. Suite completa y doctor: TASK-019.",
-    "Ampliación v2: datos en TASK-020 y TASK-021, textos en TASK-022 y TASK-025, página en TASK-023 y TASK-024, navegador en TASK-026, suite y doctor en TASK-027."
+    "Ampliación v2: datos en TASK-020 y TASK-021, textos en TASK-022 y TASK-025, página en TASK-023 y TASK-024, navegador en TASK-026, suite y doctor en TASK-027.",
+    "Ampliación v3: textos en TASK-028, datos en TASK-030, detalle en TASK-029, TASK-031 y TASK-032, tooltips en TASK-033 y TASK-034, navegador y documentación en TASK-035, suite y doctor en TASK-036."
   ],
   "tasks": [
     {
@@ -837,6 +840,257 @@
       ],
       "validateCommand": "composer test && composer doctor",
       "review": "claude"
+    },
+    {
+      "id": "TASK-028",
+      "title": "Textos del rediseño del detalle",
+      "description": "Ampliación v3, a partir del boceto aprobado. Agregar en los dos idiomas los textos nuevos del detalle: la frecuencia que sigue a la descripción bajo el título; en Disponibilidad la descripción larga, la cifra de 30 días, la tendencia contra el periodo anterior (más, menos, igual), las ejecuciones con fallos en 24 horas, los días con fallos y la caída más larga, y las ejecuciones correctas de un día; en Cambios de estado la descripción larga, el tiempo en cada estado, el filtro «Todos / Solo problemas», los títulos «Hoy» y «Ayer» y «Mostrar N más»; el tooltip de la gráfica («% de su límite de falla») y el del medidor. Los conteos van con `trans_choice`.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToCreate": [],
+      "filesToModify": [
+        "lang/en/admin/health.php",
+        "lang/es/admin/health.php"
+      ],
+      "writeScope": [
+        "lang/en/admin/health.php",
+        "lang/es/admin/health.php"
+      ],
+      "acceptanceCriteria": [
+        "Los dos idiomas tienen las mismas claves y pasan las pruebas de paridad y de textos.",
+        "Borde: los textos con conteo usan formas de singular y plural en los dos idiomas."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php tests/Feature/Translation",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-029",
+      "title": "Descripción bajo el título del detalle",
+      "description": "Ampliación v3. El detalle muestra bajo el título, con `HasPageDescription`, qué hace la comprobación (`detail.descriptions.*`, o el texto genérico) y cada cuánto se ejecuta. La cabecera deja de repetir esa descripción y queda con el estado, desde cuándo, la última ejecución, los enlaces relacionados y el problema.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-028"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Pages/Health/Pages/ViewHealthCheck.php",
+        "app/Modules/Admin/UI/Views/filament/health/view-health-check.blade.php",
+        "app/Modules/Admin/Tests/Filament/Pages/Health/Pages/ViewHealthCheckTest.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Pages/Health/Pages/ViewHealthCheck.php",
+        "app/Modules/Admin/UI/Views/filament/health/view-health-check.blade.php",
+        "app/Modules/Admin/Tests/Filament/Pages/Health/Pages/ViewHealthCheckTest.php"
+      ],
+      "acceptanceCriteria": [
+        "El detalle de Cola muestra bajo el título qué hace la comprobación y que se ejecuta cada minuto, en el idioma del panel.",
+        "La descripción no aparece dos veces en la página.",
+        "Borde: una comprobación sin descripción propia muestra el texto genérico bajo el título."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/Pages/ViewHealthCheckTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-030",
+      "title": "Tiempo en cada estado y caída más larga",
+      "description": "Ampliación v3. `HealthCheckStatusGroups` suma un resumen de un periodo: cuántos segundos pasó la comprobación en cada estado (desde su primera ejecución del periodo hasta ahora, el periodo en curso incluido) y su caída más larga (el grupo con fallos de más duración, con su inicio). Lee los mismos cambios de estado que la línea de tiempo, sin límite de entradas.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Services/HealthCheckStatusGroups.php",
+        "app/Modules/Admin/Tests/Services/HealthCheckStatusGroupsTest.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Services/HealthCheckStatusGroups.php",
+        "app/Modules/Admin/Tests/Services/HealthCheckStatusGroupsTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Con 6 días bien y 8 horas con fallos, el resumen da esos segundos a cada estado.",
+        "La caída más larga es el grupo con fallos de más duración, aunque haya otros más recientes.",
+        "Borde: sin ejecuciones en el periodo el resumen está vacío y no hay caída más larga."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Services/HealthCheckStatusGroupsTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-031",
+      "title": "Tarjeta de Disponibilidad más completa",
+      "description": "Ampliación v3. La tarjeta de Disponibilidad lleva la descripción larga y tres cifras: 24 horas (con cuántas ejecuciones fallaron en ellas), 7 días y 30 días, estas dos con su tendencia contra el periodo anterior (`HealthCheckAvailability::percentage()`). Debajo, los días con fallos de los 30 y la caída más larga de los 7 (TASK-030). El tooltip de cada día suma sus ejecuciones correctas al porcentaje y a las fallidas.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-028",
+        "TASK-030"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Pages/Health/Widgets/HealthCheckOverview.php",
+        "app/Modules/Admin/UI/Views/filament/health/health-check-overview.blade.php",
+        "app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckOverviewTest.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Pages/Health/Widgets/HealthCheckOverview.php",
+        "app/Modules/Admin/UI/Views/filament/health/health-check-overview.blade.php",
+        "app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckOverviewTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Con 98 % en 7 días y 97,6 % la semana anterior, la cifra de 7 días dice que subió 0,4 puntos.",
+        "El tooltip de un día con fallos dice su porcentaje, sus ejecuciones correctas y las fallidas.",
+        "Borde: sin datos del periodo anterior la cifra no muestra tendencia, y sin caídas no muestra la más larga."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckOverviewTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-032",
+      "title": "Cambios de estado: resumen, filtro y lista corta",
+      "description": "Ampliación v3. La línea de tiempo lleva la descripción larga, arriba una barra con el tiempo en cada estado (TASK-030, con el texto de cada parte), un filtro «Todos / Solo problemas» con el conteo de cada uno y las entradas agrupadas por día («Hoy», «Ayer», la fecha). Muestra las 5 más recientes y un botón «Mostrar N más» que suma de a 10, en el componente Livewire del widget; el filtro vuelve a 5.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-028",
+        "TASK-030"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Pages/Health/Widgets/HealthCheckStatusTimeline.php",
+        "app/Modules/Admin/UI/Views/filament/health/health-check-status-timeline.blade.php",
+        "app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckStatusTimelineTest.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Pages/Health/Widgets/HealthCheckStatusTimeline.php",
+        "app/Modules/Admin/UI/Views/filament/health/health-check-status-timeline.blade.php",
+        "app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckStatusTimelineTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Con 17 cambios se ven 5 y el botón dice «Mostrar 12 más»; al usarlo se ven 15.",
+        "«Solo problemas» deja solo las entradas con fallo o advertencia y su conteo coincide.",
+        "Borde: con 5 entradas o menos no hay botón, y sin entradas se ve el estado vacío sin barra ni filtro."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckStatusTimelineTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-033",
+      "title": "Tooltip en la línea de la gráfica de medición",
+      "description": "Ampliación v3. La gráfica de medición muestra el tooltip al pasar por cualquier punto del eje (modo índice, sin tener que tocar el punto), con una guía vertical, la fecha, el valor con su unidad y qué parte de su límite de falla es. Las líneas de los límites no salen en el tooltip.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-028"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Pages/Health/Widgets/HealthCheckTrendChart.php",
+        "app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckTrendChartTest.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Pages/Health/Widgets/HealthCheckTrendChart.php",
+        "app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckTrendChartTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Las opciones de la gráfica usan el modo índice sin intersección y dejan fuera del tooltip las líneas de límite.",
+        "El tooltip dice el valor con su unidad y su porcentaje del límite de falla.",
+        "Borde: una medida sin límite de falla muestra solo el valor."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/Widgets/HealthCheckTrendChartTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-034",
+      "title": "Tooltip en el medidor",
+      "description": "Ampliación v3. El medidor compartido muestra al pasar el cursor un tooltip de Filament (`x-tooltip`) con el valor, la advertencia, el límite y la proyección, los mismos datos que ya dice como texto. Sin límite no hay barra y tampoco tooltip.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-028"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/UI/Views/components/monitoring/gauge.blade.php",
+        "app/Modules/Admin/Tests/Filament/Components/Monitoring/GaugeTest.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/UI/Views/components/monitoring/gauge.blade.php",
+        "app/Modules/Admin/Tests/Filament/Components/Monitoring/GaugeTest.php"
+      ],
+      "acceptanceCriteria": [
+        "El medidor con límite lleva el tooltip con el valor, la advertencia, el límite y la proyección.",
+        "El tooltip escapa los textos.",
+        "Borde: un medidor sin límite no lleva tooltip."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Components/Monitoring/GaugeTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-035",
+      "title": "Documentar y probar en navegador el detalle",
+      "description": "Ampliación v3. Actualizar en `admin.md` el detalle: la descripción bajo el título, la tarjeta de Disponibilidad, el resumen y la lista corta de Cambios de estado y los tooltips. La prueba de navegador del detalle revisa que «Mostrar más» y el filtro no hagan desplazar la página hacia los lados, en claro y oscuro, español e inglés, escritorio y móvil.",
+      "type": "test",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-029",
+        "TASK-031",
+        "TASK-032",
+        "TASK-033",
+        "TASK-034"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "docs/architecture/modules/admin.md",
+        "app/Modules/Admin/Tests/Browser/HealthLayoutTest.php"
+      ],
+      "writeScope": [
+        "docs/architecture/modules/admin.md",
+        "app/Modules/Admin/Tests/Browser/HealthLayoutTest.php"
+      ],
+      "acceptanceCriteria": [
+        "A 1400 px y a 375 px el detalle no se desplaza hacia los lados, tampoco al usar «Mostrar más».",
+        "Borde: no hay errores de JavaScript en el detalle de una comprobación sin historial."
+      ],
+      "validateCommand": "npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/HealthLayoutTest.php",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-036",
+      "title": "Comprobación final de la ampliación v3",
+      "description": "Última tarea de la ampliación v3: reemplaza a TASK-027 como cierre del plan. Ejecutar en orden y sin paralelo: Pint, Rector, PHPStan, comprobaciones del frontend, pruebas de navegador, `composer test` y, al final de todo, `composer doctor`. No cambia archivos; si algo falla, se corrige en los archivos de la tarea que lo causó y se repite.",
+      "type": "chore",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-035"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [],
+      "writeScope": [],
+      "acceptanceCriteria": [
+        "La suite completa y `composer doctor` terminan con código 0.",
+        "Borde: si algo falla, el plan no se da por terminado hasta repetir la suite y el doctor."
+      ],
+      "validateCommand": "composer test && composer doctor",
+      "review": "claude"
     }
   ],
   "dependencies": {
@@ -922,10 +1176,39 @@
     ],
     "TASK-027": [
       "TASK-026"
+    ],
+    "TASK-028": [],
+    "TASK-029": [
+      "TASK-028"
+    ],
+    "TASK-030": [],
+    "TASK-031": [
+      "TASK-028",
+      "TASK-030"
+    ],
+    "TASK-032": [
+      "TASK-028",
+      "TASK-030"
+    ],
+    "TASK-033": [
+      "TASK-028"
+    ],
+    "TASK-034": [
+      "TASK-028"
+    ],
+    "TASK-035": [
+      "TASK-029",
+      "TASK-031",
+      "TASK-032",
+      "TASK-033",
+      "TASK-034"
+    ],
+    "TASK-036": [
+      "TASK-035"
     ]
   },
   "executionSummary": {
-    "taskCount": 27,
+    "taskCount": 36,
     "executionOrder": [
       "TASK-001",
       "TASK-002",
@@ -953,7 +1236,16 @@
       "TASK-024",
       "TASK-025",
       "TASK-026",
-      "TASK-027"
+      "TASK-027",
+      "TASK-028",
+      "TASK-029",
+      "TASK-030",
+      "TASK-031",
+      "TASK-032",
+      "TASK-033",
+      "TASK-034",
+      "TASK-035",
+      "TASK-036"
     ],
     "criticalPath": [
       "TASK-001",
@@ -972,14 +1264,21 @@
         "TASK-013",
         "TASK-020",
         "TASK-021",
-        "TASK-022"
+        "TASK-022",
+        "TASK-028",
+        "TASK-030"
       ],
       [
         "TASK-002",
         "TASK-003",
         "TASK-007",
         "TASK-012",
-        "TASK-023"
+        "TASK-023",
+        "TASK-029",
+        "TASK-031",
+        "TASK-032",
+        "TASK-033",
+        "TASK-034"
       ],
       [
         "TASK-004",
@@ -988,12 +1287,14 @@
         "TASK-014",
         "TASK-015",
         "TASK-016",
-        "TASK-024"
+        "TASK-024",
+        "TASK-035"
       ],
       [
         "TASK-005",
         "TASK-011",
-        "TASK-025"
+        "TASK-025",
+        "TASK-036"
       ],
       [
         "TASK-017",
@@ -1014,6 +1315,12 @@
       "TASK-025",
       "TASK-026",
       "TASK-027"
+    ],
+    "detailExtensionCriticalPath": [
+      "TASK-030",
+      "TASK-031",
+      "TASK-035",
+      "TASK-036"
     ]
   }
 }
