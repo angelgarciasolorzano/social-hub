@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\LayoutScripts;
+use App\Modules\User\Enums\PreferredLocale;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+const HEALTH_DESKTOP = [1400, 900];
+const HEALTH_MOBILE = [375, 812];
+const HEALTH_DISK_MESSAGE = 'The disk is almost full (95% used).';
+
+/**
+ * Store a day of hourly runs of the disk, the table sizes and Redis, the latest one a single batch in which the
+ * disk fails. Horizon never ran.
+ */
+function storeHealthLayoutHistory(): void
+{
+    foreach (range(24, 1) as $hoursAgo) {
+        $createdAt = now()->subHours($hoursAgo)->toDateTimeString();
+        $isLatest = $hoursAgo === 1;
+
+        $healthCheckResultHistoryItems = [
+            storeHealthHistoryRun('UsedDiskSpace', $isLatest ? 'failed' : 'ok', ['disk_space_used_percentage' => $isLatest ? 95 : 60 + $hoursAgo % 5], $createdAt, $isLatest ? HEALTH_DISK_MESSAGE : ''),
+            storeHealthHistoryRun('DatabaseTableSize', 'ok', [
+                'activity_log' => ['name' => 'activity_log', 'actualSize' => 300 - $hoursAgo, 'maxSize' => 500],
+                'health_check_result_history_items' => ['name' => 'health_check_result_history_items', 'actualSize' => 70, 'maxSize' => 100],
+            ], $createdAt),
+            storeHealthHistoryRun('Redis', 'ok', [], $createdAt),
+        ];
+
+        $batch = (string) Str::uuid();
+
+        foreach ($healthCheckResultHistoryItems as $healthCheckResultHistoryItem) {
+            $healthCheckResultHistoryItem->forceFill(['batch' => $batch])->save();
+        }
+    }
+}
+
+it('fits the Health pages on a desktop and a phone', function (PreferredLocale $preferredLocale, bool $isDark): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+
+    AdminFilamentTestContext::configure($testCase);
+    $user = AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminMonitoringReader, AdminRole::AdminMonitoringOperator);
+    $user->saveAppAuthenticationSecret('filament-test-secret');
+    $user->forceFill(['preferred_locale' => $preferredLocale])->save();
+    storeHealthLayoutHistory();
+
+    $text = static fn (string $key): string => translatedTextIn($preferredLocale, 'admin/health.'.$key);
+    $diskMessage = str_replace(':percentage', '95', $text('message_patterns.disk_almost_full'));
+    $pages = [
+        '/admin/health-check-results' => $text('board.needs_attention'),
+        '/admin/health/UsedDiskSpace' => $text('detail.problem.failed'),
+        '/admin/health/DatabaseTableSize' => $text('detail.gauges.heading'),
+        '/admin/health/Redis' => $text('detail.availability.heading'),
+        '/admin/health/Horizon' => $text('detail.empty'),
+    ];
+
+    foreach ([HEALTH_DESKTOP, HEALTH_MOBILE] as [$width, $height]) {
+        foreach ($pages as $path => $shownText) {
+            $visit = visit($path);
+            $page = ($isDark ? $visit->inDarkMode() : $visit->inLightMode())->resize($width, $height)
+                ->assertSee($shownText)
+                ->assertNoJavaScriptErrors();
+
+            expect($page->script('document.documentElement.classList.contains("dark")'))->toBe($isDark)
+                ->and($page->script(LayoutScripts::PAGE_OVERFLOW))->toBeLessThanOrEqual(0, "{$path} at {$width}px");
+
+            if ([$width, $height] !== HEALTH_DESKTOP) {
+                continue;
+            }
+
+            $textsInView = match ($path) {
+                '/admin/health-check-results' => [$text('checks.used_disk_space'), $diskMessage],
+                '/admin/health/UsedDiskSpace' => [$text('statuses.failed'), $text('detail.problem.failed'), $diskMessage, $text('detail.actions.run_checks')],
+                default => [],
+            };
+
+            expect($page->script(LayoutScripts::textsOutOfView($textsInView)))->toBe([], $path);
+        }
+    }
+})->with(PreferredLocale::cases())->with(['light' => false, 'dark' => true]);
