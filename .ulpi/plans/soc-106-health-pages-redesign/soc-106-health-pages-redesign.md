@@ -6,6 +6,8 @@ Issue: [SOC-106](https://linear.app/social-hub-ang/issue/SOC-106/improvement-red
 
 Salud pasa a leerse como un tablero de estado: el estado general arriba, lo que necesita atención primero y lo demás agrupado por área. El detalle se lee como un instrumento: una cabecera única, un medidor con valor, límite y proyección, o la disponibilidad por día si la comprobación no mide nada. Los mensajes guardados en inglés se traducen también en Incidentes y en el PDF.
 
+Ampliación v2 (TASK-020 a TASK-027): la vista principal sigue el patrón de Tareas programadas, con un resumen de cifras, las marcas por hora de las últimas 24 horas, tarjetas de atención con contexto y una lista única por área.
+
 Un solo PR. Una tarea a la vez; al terminar cada una se resumen los cambios y las validaciones, y se pausa para revisión. Las tareas que cambian una página incluyen capturas: ahí se aprueba el diseño. Cada tarea PHP pasa Pint en sus archivos, Rector (clear-cache, dry, apply), PHPStan y solo sus propias pruebas, en secuencia. La suite completa y `composer doctor` corren únicamente en la última tarea.
 
 ## Scope Challenge
@@ -446,6 +448,171 @@ Crear una prueba de navegador para el listado y tres detalles (una medida, varia
 
 **validateCommand:** `composer test && composer doctor`
 
+### TASK-020: Marcas por hora de las últimas 24 horas
+
+Ampliación v2, a partir del boceto aprobado. Servicio nuevo que, con un número fijo de consultas agrupadas sobre el historial (índice `check_name, created_at`, como `HealthCheckAvailability`), da para cada comprobación una marca por hora de las últimas 24: el peor estado de esa hora (falla antes que advertencia y que bien; `crashed` cuenta como falla y `skipped` no cuenta), con el formato que toma una fila de marcas (hora, estado con etiqueta, ícono y tono). Una hora sin ejecuciones es `NoData`. Ordena primero las comprobaciones que tuvieron algún problema y dice cuántas estuvieron bien todo el día.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** ninguna
+
+**writeScope:**
+
+- `app/Modules/Admin/Services/HealthCheckHourlyMarks.php` (nuevo)
+- `app/Modules/Admin/Tests/Services/HealthCheckHourlyMarksTest.php` (nuevo)
+
+**Acceptance Criteria:**
+
+- Una comprobación que falló entre las 10:00 y las 10:59 tiene esa marca en falla y las demás horas en bien.
+- Carga las 24 horas de todas las comprobaciones con el mismo número de consultas para 3 y para 13 comprobaciones.
+- Borde: una hora sin ejecuciones es «Sin datos», y una comprobación sin ejecuciones en 24 horas no rompe el resultado.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/HealthCheckHourlyMarksTest.php`
+
+### TASK-021: Cifras del resumen de Salud
+
+Ampliación v2. Servicio nuevo con las cifras del resumen: el problema más antiguo de las que necesitan atención (comprobación y desde cuándo, con `HealthCheckHistory::statusSince()`), la disponibilidad del conjunto en 24 horas y 7 días (ejecuciones OK sobre las que cuentan, sin las omitidas), la medida de la última ejecución más cerca de su límite de falla (con `HealthCheckMeasurements`; la proyección se queda en el detalle) y los incidentes sin resolver de comprobaciones (cuántos y de cuáles). Lee la ejecución que recibe y el historial; no corre ninguna comprobación.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** ninguna
+
+**writeScope:**
+
+- `app/Modules/Admin/Services/HealthBoardSummary.php` (nuevo)
+- `app/Modules/Admin/Tests/Services/HealthBoardSummaryTest.php` (nuevo)
+
+**Acceptance Criteria:**
+
+- Con dos comprobaciones fallando, el problema más antiguo es el que lleva más tiempo en su estado.
+- La medida más cerca del límite es la de mayor porcentaje de su límite de falla; una medida sin límite no cuenta.
+- Borde: sin ejecuciones, sin medidas o sin incidentes, cada cifra es nula y no hay error.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/HealthBoardSummaryTest.php`
+
+### TASK-022: Textos del resumen nuevo de Salud
+
+Ampliación v2. Agregar en los dos idiomas los textos del rediseño: la descripción de la página; la sección Resumen (título, descripción con el número de comprobaciones y la última ejecución, la alerta del problema más antiguo y las tres cifras); «Últimas 24 horas» (título, descripción, «hace 24 h», «ahora» y cuántas comprobaciones no tuvieron problemas); las tarjetas de atención (desde cuándo, última ejecución, ver incidente) y «Todas las comprobaciones». Los conteos van con `trans_choice`. Las claves viejas que el rediseño deje sin uso se quitan en TASK-025.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** ninguna
+
+**writeScope:**
+
+- `lang/en/admin/health.php`
+- `lang/es/admin/health.php`
+
+**Acceptance Criteria:**
+
+- Los dos idiomas tienen las mismas claves y la prueba de paridad pasa.
+- Borde: los textos con conteo dicen «1 comprobación» y «2 comprobaciones» en español, y «1 check» y «2 checks» en inglés.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php`
+
+### TASK-023: Resumen y «Últimas 24 horas» en la página Salud
+
+Ampliación v2. La página pasa a secciones con ícono, título y descripción, como Tareas programadas, con una descripción bajo el título (`HasPageDescription`) y «Ejecutar comprobaciones» como botón secundario. El resumen muestra la alerta con el problema más antiguo y su enlace al detalle, la barra de estados y tres cifras: la disponibilidad con su línea de las 24 horas, la medida más cerca de su límite y los incidentes abiertos. Se quita la línea «En cero». Debajo, «Últimas 24 horas»: una fila por comprobación con problemas, con su marca por hora (cada marca dice su hora y su estado, sin depender del color), y una línea con cuántas estuvieron bien. Una ejecución guardada (`?run=`) muestra solo el resumen de esa ejecución, sin las cifras del historial. Se revisa con capturas en Chrome.
+
+**Type:** feature · **Effort:** L · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-020, TASK-021, TASK-022
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Health/HealthCheckResults.php`
+- `app/Modules/Admin/UI/Views/filament/health/health-check-results.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/HealthPageAccessTest.php`
+
+**Acceptance Criteria:**
+
+- Con Respaldos fallando desde hace 10 días, la alerta lo nombra con su antigüedad y enlaza a su detalle.
+- «Últimas 24 horas» muestra primero las comprobaciones con problemas y cuenta las demás.
+- Borde: sin ninguna ejecución se ve el aviso vacío, sin cifras, y una ejecución guardada no muestra las cifras del historial.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/HealthPageAccessTest.php`
+
+### TASK-024: Tarjetas de atención y lista de todas las comprobaciones
+
+Ampliación v2. Las tarjetas de «Necesitan atención» pasan a fondo neutro con una franja del color del estado a la izquierda, y suman desde cuándo, la última ejecución, el enlace a su incidente abierto y el de la página relacionada (Respaldos, Tareas programadas). «El resto, por área» pasa a «Todas las comprobaciones»: una sola lista a lo ancho agrupada por área, sin el hueco de las dos columnas, y las comprobaciones que miden algo llevan una barra contra su límite de falla, ámbar desde el de advertencia. Se revisa con capturas en Chrome.
+
+**Type:** feature · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-023
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Health/HealthCheckResults.php`
+- `app/Modules/Admin/UI/Views/filament/health/health-check-results.blade.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/HealthPageAccessTest.php`
+
+**Acceptance Criteria:**
+
+- La tarjeta de Respaldos dice desde cuándo falla y enlaza a su incidente y a la página de Respaldos.
+- El espacio en disco al 19 % muestra su barra al 19 %, y una comprobación que no mide nada no muestra barra.
+- Borde: una comprobación sin incidente abierto no muestra ese enlace, y un administrador sin acceso a Respaldos no ve el enlace a esa página.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health/HealthPageAccessTest.php`
+
+### TASK-025: Quitar los textos viejos del listado y documentar el rediseño
+
+Ampliación v2. Borrar de los dos idiomas las claves del listado que el rediseño dejó sin uso, después de buscar cada una en `app`, `resources` y las pruebas. Actualizar en `admin.md` la descripción de la página Salud: el resumen con sus cifras, «Últimas 24 horas», las tarjetas de atención, la lista por área y los dos servicios nuevos.
+
+**Type:** docs · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-024
+
+**writeScope:**
+
+- `lang/en/admin/health.php`
+- `lang/es/admin/health.php`
+- `docs/architecture/modules/admin.md`
+
+**Acceptance Criteria:**
+
+- Los dos idiomas siguen con las mismas claves y las pruebas de Salud pasan.
+- Borde: no se borra una clave que se arma con una variable, como las de `descriptions`, `units` o los nombres de las medidas.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Filament/Pages/Health/`
+
+### TASK-026: Probar el rediseño del listado en navegador
+
+Ampliación v2. Ajustar la prueba de navegador de Salud al listado nuevo, con los scripts de `Tests/Support/LayoutScripts`: claro y oscuro, español e inglés, escritorio y móvil.
+
+**Type:** test · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-025
+
+**writeScope:**
+
+- `app/Modules/Admin/Tests/Browser/HealthLayoutTest.php`
+
+**Acceptance Criteria:**
+
+- A 1400 px y a 375 px el listado no se desplaza hacia los lados, tampoco la fila de marcas por hora.
+- A 1400 × 900 se ven sin desplazarse la alerta con el problema más antiguo y las tres cifras del resumen.
+- Borde: no hay errores de JavaScript con una comprobación sin historial.
+
+**validateCommand:** `npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/HealthLayoutTest.php`
+
+### TASK-027: Comprobación final de la ampliación
+
+Última tarea de la ampliación v2: reemplaza a TASK-019 como cierre del plan. Ejecutar en orden y sin paralelo: Pint, Rector, PHPStan, comprobaciones del frontend, pruebas de navegador, `composer test` y, al final de todo, `composer doctor`. No cambia archivos; si algo falla, se corrige en los archivos de la tarea que lo causó y se repite.
+
+**Type:** chore · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-026
+
+**writeScope:**
+
+
+**Acceptance Criteria:**
+
+- La suite completa y `composer doctor` terminan con código 0.
+- Borde: si algo falla, el plan no se da por terminado hasta repetir la suite y el doctor.
+
+**validateCommand:** `composer test && composer doctor`
+
 ## Failure Modes
 
 - Un paquete cambia un mensaje y el patrón deja de reconocerlo: sale en inglés, sin error. TASK-002 fija los textos de la versión instalada.
@@ -453,12 +620,14 @@ Crear una prueba de navegador para el listado y tres detalles (una medida, varia
 - La página se vuelve lenta por leer 7 días de ejecuciones por minuto: TASK-007 lee una sola vez el historial de proyección.
 - La gráfica sin límite da una falsa sensación de urgencia: la unidad va en el eje y el límite, en la descripción y en el medidor.
 - El diseño no convence al verlo: se corrige en la misma tarea; un cambio de estructura se agrega como tarea nueva a este plan.
+- La consulta de las marcas por hora se vuelve lenta con 24 horas de ejecuciones por minuto de todas las comprobaciones: TASK-020 agrupa en la base de datos con un número fijo de consultas y lo prueba.
 
 ## Ship Cut
 
 - Tras TASK-005: listado completo y textos en español.
 - Tras TASK-008: cabecera nueva en el detalle. No cortar entre TASK-010 y TASK-011, porque el valor y la proyección ya no estarían en las tarjetas.
 - Tras TASK-014: SOC-106 completo sin la ampliación. TASK-015 y TASK-016 se pueden quitar sin afectar lo demás.
+- Tras TASK-023: resumen y «Últimas 24 horas» completos. TASK-024 se puede posponer sin romper la página.
 
 ## Test Coverage Map
 
@@ -469,18 +638,20 @@ Crear una prueba de navegador para el listado y tres detalles (una medida, varia
 - Componente compartido: TASK-006.
 - Incidentes y PDF: TASK-015 y TASK-016.
 - Diseño en navegador: TASK-018. Suite completa y doctor: TASK-019.
+- Ampliación v2: datos en TASK-020 y TASK-021, textos en TASK-022 y TASK-025, página en TASK-023 y TASK-024, navegador en TASK-026, suite y doctor en TASK-027.
 
 ## Execution Summary
 
-- Tareas: 19.
-- Orden de ejecución: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019.
+- Tareas: 27.
+- Orden de ejecución: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-022 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027.
 - Ruta crítica: TASK-001 → TASK-002 → TASK-004 → TASK-005 → TASK-017 → TASK-018 → TASK-019.
-- Capa 1: TASK-001, TASK-006, TASK-009, TASK-013.
-- Capa 2: TASK-002, TASK-003, TASK-007, TASK-012.
-- Capa 3: TASK-004, TASK-008, TASK-010, TASK-014, TASK-015, TASK-016.
-- Capa 4: TASK-005, TASK-011.
-- Capa 5: TASK-017.
-- Capa 6: TASK-018.
+- Ruta crítica de la ampliación v2: TASK-020 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027.
+- Capa 1: TASK-001, TASK-006, TASK-009, TASK-013, TASK-020, TASK-021, TASK-022.
+- Capa 2: TASK-002, TASK-003, TASK-007, TASK-012, TASK-023.
+- Capa 3: TASK-004, TASK-008, TASK-010, TASK-014, TASK-015, TASK-016, TASK-024.
+- Capa 4: TASK-005, TASK-011, TASK-025.
+- Capa 5: TASK-017, TASK-026.
+- Capa 6: TASK-018, TASK-027.
 - Capa 7: TASK-019.
 
 ## Task Dependencies
@@ -549,6 +720,26 @@ Crear una prueba de navegador para el listado y tres detalles (una medida, varia
   ],
   "TASK-019": [
     "TASK-018"
+  ],
+  "TASK-020": [],
+  "TASK-021": [],
+  "TASK-022": [],
+  "TASK-023": [
+    "TASK-020",
+    "TASK-021",
+    "TASK-022"
+  ],
+  "TASK-024": [
+    "TASK-023"
+  ],
+  "TASK-025": [
+    "TASK-024"
+  ],
+  "TASK-026": [
+    "TASK-025"
+  ],
+  "TASK-027": [
+    "TASK-026"
   ]
 }
 ```
