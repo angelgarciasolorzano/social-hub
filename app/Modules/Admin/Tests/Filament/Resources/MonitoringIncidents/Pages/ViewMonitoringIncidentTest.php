@@ -83,6 +83,36 @@ it('shows a stored message with HTML as text', function (): void {
         ->assertDontSeeHtml($message);
 });
 
+it("shows the message of a health check in the panel's language, with its numbers", function (): void {
+    $message = 'The disk is almost full (92.5% used).';
+    $monitoringIncident = MonitoringFactories::incident()
+        ->forTarget(MonitoringTargetType::HealthCheck, 'UsedDiskSpace')
+        ->createOne(['message' => $message]);
+    $monitoringIncident->events()->create(['type' => MonitoringIncidentEventType::Opened, 'message' => $message]);
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    app()->setLocale('es');
+
+    $html = Livewire::test(ViewMonitoringIncident::class, ['record' => $monitoringIncident->id])
+        ->assertSeeText('El disco está casi lleno: 92,5 % usado.')
+        ->assertDontSeeText($message)
+        ->html();
+
+    expect(substr_count($html, 'El disco está casi lleno: 92,5 % usado.'))->toBe(2);
+});
+
+it('shows the message of a scheduled task as it was stored', function (): void {
+    $message = 'The disk is almost full (92.5% used).';
+    $monitoringIncident = MonitoringFactories::incident()
+        ->forTarget(MonitoringTargetType::ScheduledTask, 'backup:run')
+        ->createOne(['message' => $message]);
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    app()->setLocale('es');
+
+    Livewire::test(ViewMonitoringIncident::class, ['record' => $monitoringIncident->id])
+        ->assertSeeText($message)
+        ->assertDontSeeText('El disco está casi lleno');
+});
+
 it('offers no link to a target that no longer exists', function (): void {
     $monitoringIncident = MonitoringFactories::incident()->forTarget(MonitoringTargetType::ScheduledTask, 'old:task')->createOne();
 

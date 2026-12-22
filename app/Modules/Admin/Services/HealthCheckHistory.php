@@ -99,6 +99,24 @@ final readonly class HealthCheckHistory
      */
     public function uptimePercentage(string $checkName, int $hours): ?float
     {
+        $runsByStatus = $this->runCounts($checkName, $hours);
+        $runs = array_sum($runsByStatus);
+
+        if ($runs === 0) {
+            return null;
+        }
+
+        return round(($runsByStatus[self::STATUS_OK] ?? 0) / $runs * 100, 1);
+    }
+
+    /**
+     * How many of the check's runs in the last hours ended in each status, keyed by the stored status. Skipped runs
+     * are left out.
+     *
+     * @return array<string, int>
+     */
+    public function runCounts(string $checkName, int $hours): array
+    {
         /** @var array<string, int|string> $runsByStatus */
         $runsByStatus = $this->runsOf($checkName)
             ->where('created_at', '>=', CarbonImmutable::now()->subHours($hours))
@@ -109,13 +127,7 @@ final readonly class HealthCheckHistory
             ->pluck('runs', 'status')
             ->all();
 
-        $runs = array_sum(array_map(intval(...), $runsByStatus));
-
-        if ($runs === 0) {
-            return null;
-        }
-
-        return round((int) ($runsByStatus[self::STATUS_OK] ?? 0) / $runs * 100, 1);
+        return array_map(intval(...), $runsByStatus);
     }
 
     /**

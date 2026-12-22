@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\Health\Widgets;
 
-use App\Modules\Admin\Data\HealthCheckMeasurementData;
 use App\Modules\Admin\Enums\AdminPermission;
-use App\Modules\Admin\Filament\Concerns\DrawsTrendLines;
-use App\Modules\Admin\Filament\Pages\Health\Pages\ViewHealthCheck;
-use App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget;
+use App\Modules\Admin\Enums\HealthCheckStatus;
+use App\Modules\Admin\Services\HealthCheckAvailability;
 use App\Modules\Admin\Services\HealthCheckHistory;
-use App\Modules\Admin\Services\HealthCheckMeasurements;
-use App\Modules\Admin\Services\HealthCheckTrends;
+use App\Modules\Admin\Services\HealthCheckStatusGroups;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterval;
 use Filament\Facades\Filament;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
@@ -21,37 +20,44 @@ use Illuminate\Support\Facades\App;
 use Illuminate\Support\Number;
 use Livewire\Attributes\Locked;
 use Override;
-use Spatie\Health\Models\HealthCheckResultHistoryItem;
 
 /**
- * The indicator cards of one health check's detail page, in the dashboard's style: the share of OK runs over the
- * last 24 hours and 7 days, then, for a check that measures something, its measurement closest to its limit with
- * its last 7 days, and in how many days it reaches its failure limit at the pace of the last 30 days. A check that
- * measures nothing shows only the two uptime cards; a period without runs shows '—'. The check's name is locked.
+ * The uptime of one health check's detail page: the share of OK runs over the last 24 hours, 7 days and 30 days, the
+ * failed runs of the 24 hours and how the 7 and 30 days compare with the same days before them, then one mark per day
+ * of the last 30 days with its share and its healthy, failed and warned runs, how many of those days had failures and
+ * the longest outage of the last 7 days. The 7 and 30 days count whole days, today included, from the daily
+ * summaries and the history. A day without runs that count shows as 'No data', never as a failure, and a period
+ * without them shows '—' and no comparison. The check's name is locked.
  *
- * @phpstan-import-type Indicator from KeyIndicatorsWidget
- * @phpstan-import-type IndicatorFooter from KeyIndicatorsWidget
+ * @phpstan-import-type AvailabilityDay from HealthCheckAvailability
+ *
+ * @phpstan-type FigureNote array{text: string, tone: 'success'|'danger'|'warning'|'gray'}
+ * @phpstan-type UptimeFigure array{label: string, value: string, footer: array{text: string, tone: 'success'|'danger'|'warning'|'gray', icon: Heroicon}, note: FigureNote|null}
+ * @phpstan-type DayMark array{date: string, result: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}, details: list<string>}
  */
 class HealthCheckOverview extends Widget
 {
-    use DrawsTrendLines;
-
     /**
-     * The days of history the measurement card's line draws.
+     * The days the strip shows, today included.
      */
-    public const int TREND_DAYS = 7;
+    public const int STRIP_DAYS = 30;
 
     /**
-     * The days of history the projection reads.
+     * The days of the shorter figure that compares with the days before it, today included.
      */
-    public const int PROJECTION_DAYS = 30;
+    private const int WEEK_DAYS = 7;
 
     /**
-     * The uptime, in percent, from which a card shows as healthy; below `WARNING_UPTIME` it shows as failing.
+     * The uptime, in percent, from which a figure shows as healthy; below `WARNING_UPTIME` it shows as failing.
      */
     private const float HEALTHY_UPTIME = 99.0;
 
     private const float WARNING_UPTIME = 95.0;
+
+    /**
+     * The parts a duration is written with, such as '2 hours 10 minutes'.
+     */
+    private const int DURATION_PARTS = 2;
 
     #[Override]
     protected static bool $isLazy = false;
@@ -65,6 +71,13 @@ class HealthCheckOverview extends Widget
     #[Locked]
     public string $checkName;
 
+    /**
+     * The days of the strip and of the period before it, the oldest first, read once per request.
+     *
+     * @var list<AvailabilityDay>|null
+     */
+    private ?array $availabilityDays = null;
+
     #[Override]
     public static function canView(): bool
     {
@@ -75,76 +88,190 @@ class HealthCheckOverview extends Widget
     }
 
     /**
-     * The cards, in the order the page shows them.
+     * The uptime of the last 24 hours, 7 days and 30 days, in that order.
      *
-     * @return list<Indicator>
+     * @return list<UptimeFigure>
      */
-    public function getIndicators(): array
+    public function uptimeFigures(): array
     {
-        $healthCheckHistory = resolve(HealthCheckHistory::class);
+        $runCounts = resolve(HealthCheckHistory::class)->runCounts($this->checkName, 24);
+        $runs = array_sum($runCounts);
+        $failedRuns = $this->failedRuns($runCounts);
+        $days = $this->availabilityDays();
+        $weekPercentage = $this->percentageOf(\array_slice($days, -self::WEEK_DAYS));
+        $monthPercentage = $this->percentageOf(\array_slice($days, -self::STRIP_DAYS));
 
-        $indicators = [
-            $this->uptimeIndicator('uptime_24_hours', $healthCheckHistory->uptimePercentage($this->checkName, 24)),
-            $this->uptimeIndicator('uptime_7_days', $healthCheckHistory->uptimePercentage($this->checkName, self::TREND_DAYS * 24)),
+        return [
+            $this->uptimeFigure('uptime_24_hours', $runs === 0 ? null : round(($runCounts[HealthCheckStatus::Ok->value] ?? 0) / $runs * 100, 1), $runs === 0 ? null : [
+                'text' => trans_choice('admin/health.detail.overview.failed_runs', $failedRuns, ['count' => $failedRuns]),
+                'tone' => $failedRuns > 0 ? 'danger' : 'gray',
+            ]),
+            $this->uptimeFigure('uptime_7_days', $weekPercentage, $this->trend(
+                $weekPercentage,
+                $this->percentageOf(\array_slice($days, -2 * self::WEEK_DAYS, self::WEEK_DAYS)),
+            )),
+            $this->uptimeFigure('uptime_30_days', $monthPercentage, $this->trend(
+                $monthPercentage,
+                $this->percentageOf(\array_slice($days, 0, self::STRIP_DAYS)),
+            )),
         ];
-
-        $mainMeasurement = $this->mainMeasurement($healthCheckHistory->latest($this->checkName));
-
-        if (! $mainMeasurement instanceof HealthCheckMeasurementData) {
-            return $indicators;
-        }
-
-        $healthCheckTrends = resolve(HealthCheckTrends::class);
-        $trend = array_map(
-            static fn (array $point): float => $point['value'],
-            $healthCheckTrends->series($this->checkName, self::TREND_DAYS)[$mainMeasurement->key] ?? [],
-        );
-        $projection = $healthCheckTrends->projection(
-            $mainMeasurement,
-            $healthCheckTrends->series($this->checkName, self::PROJECTION_DAYS)[$mainMeasurement->key] ?? [],
-        );
-
-        $indicators[] = $this->measurementIndicator($mainMeasurement, \count($trend) > 1 ? $trend : null);
-        $indicators[] = $this->projectionIndicator($projection);
-
-        return $indicators;
     }
 
     /**
-     * The measurement of the latest run that uses the largest share of its limit, or the first one when none has a
-     * limit; null when the check measures nothing or has not run.
+     * One mark per day of the last `STRIP_DAYS` days, the oldest first, in the shape the run strip expects.
+     *
+     * @return list<DayMark>
      */
-    private function mainMeasurement(?HealthCheckResultHistoryItem $latest): ?HealthCheckMeasurementData
+    public function dayMarks(): array
     {
-        if (! $latest instanceof HealthCheckResultHistoryItem) {
-            return null;
-        }
+        $dateFormat = TranslatedText::of('admin/monitoring.digest.date_format');
 
-        $measurements = resolve(HealthCheckMeasurements::class)->forResult($this->checkName, $latest->meta);
-
-        if ($measurements === []) {
-            return null;
-        }
-
-        usort(
-            $measurements,
-            static fn (HealthCheckMeasurementData $first, HealthCheckMeasurementData $second): int => ($second->usedRatio() ?? -1.0) <=> ($first->usedRatio() ?? -1.0),
+        return array_map(
+            fn (array $day): array => $this->dayMark($day, $dateFormat),
+            \array_slice($this->availabilityDays(), -self::STRIP_DAYS),
         );
-
-        return $measurements[0];
     }
 
     /**
-     * @return Indicator
+     * How many days of the strip had failures, and the longest outage of the last 7 days or that there was none.
+     *
+     * @return list<string>
      */
-    private function uptimeIndicator(string $key, ?float $uptimePercentage): array
+    public function footnotes(): array
     {
+        $daysWithFailures = \count(array_filter(
+            \array_slice($this->availabilityDays(), -self::STRIP_DAYS),
+            fn (array $day): bool => $this->failedRuns($day['statusCounts']) > 0,
+        ));
+        $longestOutage = resolve(HealthCheckStatusGroups::class)->summary($this->checkName, self::WEEK_DAYS)['longestOutage'];
+
+        return [
+            trans_choice('admin/health.detail.availability.days_with_failures', $daysWithFailures, ['count' => $daysWithFailures]),
+            $longestOutage === null
+                ? TranslatedText::of('admin/health.detail.availability.no_outages')
+                : TranslatedText::of('admin/health.detail.availability.longest_outage', [
+                    'duration' => CarbonInterval::seconds(max(60, $longestOutage['durationSeconds']))->cascade()->forHumans(['parts' => self::DURATION_PARTS]),
+                ]),
+        ];
+    }
+
+    /**
+     * @return list<AvailabilityDay>
+     */
+    private function availabilityDays(): array
+    {
+        $today = CarbonImmutable::today();
+
+        return $this->availabilityDays ??= resolve(HealthCheckAvailability::class)
+            ->days($this->checkName, $today->subDays(2 * self::STRIP_DAYS - 1), $today);
+    }
+
+    /**
+     * The share of OK runs over the days, from 0 to 100 with one decimal, or null when no run counts.
+     *
+     * @param  list<AvailabilityDay>  $days
+     */
+    private function percentageOf(array $days): ?float
+    {
+        $runs = 0;
+        $okRuns = 0;
+
+        foreach ($days as $day) {
+            $runs += array_sum($day['statusCounts']) - ($day['statusCounts'][HealthCheckStatus::Skipped->value] ?? 0);
+            $okRuns += $day['statusCounts'][HealthCheckStatus::Ok->value] ?? 0;
+        }
+
+        return $runs > 0 ? round($okRuns / $runs * 100, 1) : null;
+    }
+
+    /**
+     * How the period compares with the one before it, in percentage points, or null when either has no runs.
+     *
+     * @return FigureNote|null
+     */
+    private function trend(?float $percentage, ?float $previousPercentage): ?array
+    {
+        if ($percentage === null || $previousPercentage === null) {
+            return null;
+        }
+
+        $points = round($percentage - $previousPercentage, 1);
+
+        if ($points === 0.0) {
+            return ['text' => TranslatedText::of('admin/health.detail.overview.trend_same'), 'tone' => 'gray'];
+        }
+
+        return [
+            'text' => trans_choice($points > 0 ? 'admin/health.detail.overview.trend_up' : 'admin/health.detail.overview.trend_down', abs($points) === 1.0 ? 1 : 2, [
+                'points' => (string) Number::format(abs($points), maxPrecision: 1, locale: App::getLocale()),
+            ]),
+            'tone' => $points > 0 ? 'success' : 'danger',
+        ];
+    }
+
+    /**
+     * @param  array<string, int>  $statusCounts
+     */
+    private function failedRuns(array $statusCounts): int
+    {
+        return ($statusCounts[HealthCheckStatus::Failed->value] ?? 0) + ($statusCounts[HealthCheckStatus::Crashed->value] ?? 0);
+    }
+
+    /**
+     * @param  AvailabilityDay  $day
+     * @return DayMark
+     */
+    private function dayMark(array $day, string $dateFormat): array
+    {
+        $statusCounts = $day['statusCounts'];
+        $failedRuns = $this->failedRuns($statusCounts);
+        $warnedRuns = $statusCounts[HealthCheckStatus::Warning->value] ?? 0;
+        $healthyRuns = $statusCounts[HealthCheckStatus::Ok->value] ?? 0;
+        $healthCheckStatus = match (true) {
+            $day['percentage'] === null => ($statusCounts[HealthCheckStatus::Skipped->value] ?? 0) > 0 ? HealthCheckStatus::Skipped : HealthCheckStatus::NoData,
+            $failedRuns > 0 => HealthCheckStatus::Failed,
+            $warnedRuns > 0 => HealthCheckStatus::Warning,
+            default => HealthCheckStatus::Ok,
+        };
+
+        $details = $day['percentage'] === null ? [] : [TranslatedText::of('admin/health.detail.availability.day_percentage', [
+            'percentage' => (string) Number::format($day['percentage'], maxPrecision: 1, locale: App::getLocale()),
+        ])];
+
+        if ($healthyRuns > 0) {
+            $details[] = trans_choice('admin/health.detail.availability.day_healthy_runs', $healthyRuns, ['count' => $healthyRuns]);
+        }
+
+        if ($failedRuns > 0) {
+            $details[] = trans_choice('admin/health.detail.availability.day_failures', $failedRuns, ['count' => $failedRuns]);
+        }
+
+        if ($warnedRuns > 0) {
+            $details[] = trans_choice('admin/health.detail.availability.day_warnings', $warnedRuns, ['count' => $warnedRuns]);
+        }
+
+        return [
+            'date' => $day['date']->translatedFormat($dateFormat),
+            'result' => ['label' => $healthCheckStatus->label(), 'icon' => $healthCheckStatus->icon(), 'tone' => $healthCheckStatus->tone()],
+            'details' => $details,
+        ];
+    }
+
+    /**
+     * @param  FigureNote|null  $note
+     * @return UptimeFigure
+     */
+    private function uptimeFigure(string $key, ?float $uptimePercentage, ?array $note): array
+    {
+        $label = TranslatedText::of("admin/health.detail.overview.{$key}");
+
         if ($uptimePercentage === null) {
-            return $this->indicator($key, Heroicon::OutlinedSignal, TranslatedText::of('admin/scheduled-tasks.detail.statistics.empty'), TranslatedText::of('admin/health.detail.overview.uptime_description'), [
-                'text' => TranslatedText::of('admin/health.detail.overview.no_runs'),
-                'tone' => 'gray',
-                'icon' => Heroicon::OutlinedMinusCircle,
-            ]);
+            return [
+                'label' => $label,
+                'value' => TranslatedText::of('admin/scheduled-tasks.detail.statistics.empty'),
+                'footer' => ['text' => TranslatedText::of('admin/health.detail.overview.no_runs'), 'tone' => 'gray', 'icon' => Heroicon::OutlinedMinusCircle],
+                'note' => null,
+            ];
         }
 
         $formattedPercentage = Number::percentage($uptimePercentage, maxPrecision: 1, locale: App::getLocale());
@@ -154,96 +281,17 @@ class HealthCheckOverview extends Widget
             default => 'danger',
         };
 
-        return $this->indicator(
-            $key,
-            Heroicon::OutlinedSignal,
-            \is_string($formattedPercentage) ? $formattedPercentage : $uptimePercentage.'%',
-            TranslatedText::of('admin/health.detail.overview.uptime_description'),
-            [
+        return [
+            'label' => $label,
+            'value' => \is_string($formattedPercentage) ? $formattedPercentage : $uptimePercentage.'%',
+            'footer' => [
                 'text' => TranslatedText::of($uptimePercentage >= 100.0
                     ? 'admin/health.detail.overview.all_runs_ok'
                     : 'admin/health.detail.overview.some_runs_failed'),
                 'tone' => $tone,
                 'icon' => $tone === 'success' ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedExclamationTriangle,
             ],
-        );
-    }
-
-    /**
-     * @param  list<float>|null  $trend
-     * @return Indicator
-     */
-    private function measurementIndicator(HealthCheckMeasurementData $healthCheckMeasurementData, ?array $trend): array
-    {
-        $isFailing = $healthCheckMeasurementData->failureAt !== null && $healthCheckMeasurementData->value >= $healthCheckMeasurementData->failureAt;
-        $isWarning = $healthCheckMeasurementData->warningAt !== null && $healthCheckMeasurementData->value >= $healthCheckMeasurementData->warningAt;
-        $limitText = $healthCheckMeasurementData->failureAt === null
-            ? TranslatedText::of('admin/health.detail.measurements.no_limit')
-            : TranslatedText::of('admin/health.detail.measurements.failure_at', [
-                'value' => ViewHealthCheck::formatMeasurementValue($healthCheckMeasurementData->failureAt, $healthCheckMeasurementData->unit),
-            ]);
-
-        return $this->indicator(
-            'main_measurement',
-            Heroicon::OutlinedScale,
-            ViewHealthCheck::formatMeasurementValue($healthCheckMeasurementData->value, $healthCheckMeasurementData->unit),
-            TranslatedText::of($healthCheckMeasurementData->label, ['table' => (string) $healthCheckMeasurementData->subject]),
-            [
-                'text' => $limitText,
-                'tone' => $isFailing ? 'danger' : ($isWarning ? 'warning' : 'gray'),
-                'icon' => $isFailing || $isWarning ? Heroicon::OutlinedExclamationTriangle : Heroicon::OutlinedArrowTrendingUp,
-            ],
-            $trend,
-        );
-    }
-
-    /**
-     * In how many days the main measurement reaches its failure limit: now, a number of days, or '—' when it does not
-     * grow.
-     *
-     * @return Indicator
-     */
-    private function projectionIndicator(?int $projectionInDays): array
-    {
-        [$value, $footerKey, $tone] = match (true) {
-            $projectionInDays === null => [TranslatedText::of('admin/scheduled-tasks.detail.statistics.empty'), 'no_growth', 'gray'],
-            $projectionInDays === 0 => [TranslatedText::of('admin/health.detail.overview.now'), 'at_limit', 'danger'],
-            default => [trans_choice('admin/health.detail.overview.days_to_limit', $projectionInDays, ['count' => $projectionInDays]), 'until_limit', 'warning'],
-        };
-
-        return $this->indicator(
-            'projection',
-            Heroicon::OutlinedCalendarDays,
-            $value,
-            TranslatedText::of('admin/health.detail.overview.projection_description'),
-            [
-                'text' => TranslatedText::of("admin/health.detail.overview.{$footerKey}"),
-                'tone' => $tone,
-                'icon' => $projectionInDays === null ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedClock,
-            ],
-        );
-    }
-
-    /**
-     * One card in the shape the dashboard's indicator card expects.
-     *
-     * @param  IndicatorFooter  $footer
-     * @param  list<float>|null  $trend
-     * @return Indicator
-     */
-    private function indicator(string $key, Heroicon $icon, string $value, string $caption, array $footer, ?array $trend = null): array
-    {
-        return [
-            'key' => $key,
-            'label' => TranslatedText::of("admin/health.detail.overview.{$key}"),
-            'icon' => $icon,
-            'value' => $value,
-            'caption' => $caption,
-            'url' => null,
-            'trend' => $trend,
-            'trendPoints' => $trend === null ? null : self::trendPoints($trend),
-            'footer' => $footer,
-            'actionLabel' => null,
+            'note' => $note,
         ];
     }
 }

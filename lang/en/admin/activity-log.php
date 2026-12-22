@@ -148,6 +148,7 @@ return [
             'backup_created' => 'Backup Created',
             'backup_downloaded' => 'Backup Downloaded',
             'scheduled_task_run_manually' => 'Scheduled Task Run Manually',
+            'health_checks_run' => 'Health Checks Run',
             'failed_job_retried' => 'Failed Job Retried',
             'failed_job_forgotten' => 'Failed Job Discarded',
             'monitoring_incident_acknowledged' => 'Monitoring Incident Acknowledged',

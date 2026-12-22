@@ -148,6 +148,7 @@ return [
             'backup_created' => 'Respaldo creado',
             'backup_downloaded' => 'Respaldo descargado',
             'scheduled_task_run_manually' => 'Tarea programada ejecutada manualmente',
+            'health_checks_run' => 'Comprobaciones de salud ejecutadas',
             'failed_job_retried' => 'Trabajo fallido reintentado',
             'failed_job_forgotten' => 'Trabajo fallido descartado',
             'monitoring_incident_acknowledged' => 'Incidente de monitoreo tomado',

@@ -6,18 +6,20 @@ namespace App\Modules\Admin\Services;
 
 use App\Modules\Admin\Models\HealthCheckDailySummary;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
 use stdClass;
 
 /**
- * How often each health check was OK between two days, for periods longer than the 7 days the health check history
+ * How often each health check was OK between two days, in all or day by day, for periods longer than the 7 days the health check history
  * keeps. Each day is counted once per check: from its daily summary when it has one, and from the history
  * otherwise. Today always comes from the history, because a summary of it would be incomplete.
  *
  * Like `HealthCheckHistory::uptimePercentage()`, skipped runs do not count.
  *
  * @phpstan-type DailyStatusCounts array<string, array<string, array<string, int>>>
+ * @phpstan-type AvailabilityDay array{date: CarbonImmutable, percentage: float|null, statusCounts: array<string, int>}
  */
 final readonly class HealthCheckAvailability
 {
@@ -47,25 +49,13 @@ final readonly class HealthCheckAvailability
      */
     public function percentages(CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
     {
-        $countsByCheck = $this->historyCounts($firstDay, $lastDay);
-
-        foreach ($this->summaryCounts($firstDay, $lastDay) as $checkName => $countsByDay) {
-            $countsByCheck[$checkName] = array_replace($countsByCheck[$checkName] ?? [], $countsByDay);
-        }
-
         $percentages = [];
 
-        foreach ($countsByCheck as $checkName => $countsByDay) {
-            $runs = 0;
-            $okRuns = 0;
+        foreach ($this->dailyCounts($firstDay, $lastDay) as $checkName => $countsByDay) {
+            $percentage = $this->percentageOf(...array_values($countsByDay));
 
-            foreach ($countsByDay as $counts) {
-                $runs += array_sum($counts) - ($counts[self::STATUS_SKIPPED] ?? 0);
-                $okRuns += $counts[self::STATUS_OK] ?? 0;
-            }
-
-            if ($runs > 0) {
-                $percentages[$checkName] = round($okRuns / $runs * 100, 1);
+            if ($percentage !== null) {
+                $percentages[$checkName] = $percentage;
             }
         }
 
@@ -73,15 +63,71 @@ final readonly class HealthCheckAvailability
     }
 
     /**
-     * The runs of each check per day and status in the daily summaries, without today's.
+     * Every day between the two, both included and the oldest first, with the check's runs in each status and the
+     * share of them that were OK. A day without runs that count has no percentage, rather than 0.
+     *
+     * @return list<AvailabilityDay>
+     */
+    public function days(string $checkName, CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
+    {
+        $countsByDay = $this->dailyCounts($firstDay, $lastDay, $checkName)[$checkName] ?? [];
+        $days = [];
+
+        for ($day = $firstDay->startOfDay(); $day->lte($lastDay); $day = $day->addDay()) {
+            $statusCounts = $countsByDay[$day->toDateString()] ?? [];
+            $days[] = ['date' => $day, 'percentage' => $this->percentageOf($statusCounts), 'statusCounts' => $statusCounts];
+        }
+
+        return $days;
+    }
+
+    /**
+     * The runs of each check per day and status: from the daily summary of a day when it has one, and from the history
+     * otherwise, so no day counts twice. Only the given check's when one is given.
      *
      * @return DailyStatusCounts
      */
-    private function summaryCounts(CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
+    private function dailyCounts(CarbonImmutable $firstDay, CarbonImmutable $lastDay, ?string $checkName = null): array
+    {
+        $countsByCheck = $this->historyCounts($firstDay, $lastDay, $checkName);
+
+        foreach ($this->summaryCounts($firstDay, $lastDay, $checkName) as $summarizedCheckName => $countsByDay) {
+            $countsByCheck[$summarizedCheckName] = array_replace($countsByCheck[$summarizedCheckName] ?? [], $countsByDay);
+        }
+
+        return $countsByCheck;
+    }
+
+    /**
+     * The share of OK runs in the given counts of runs per status, from 0 to 100 with one decimal, or null when no
+     * run counts.
+     *
+     * @param  array<string, int>  ...$statusCounts
+     */
+    private function percentageOf(array ...$statusCounts): ?float
+    {
+        $runs = 0;
+        $okRuns = 0;
+
+        foreach ($statusCounts as $statusCount) {
+            $runs += array_sum($statusCount) - ($statusCount[self::STATUS_SKIPPED] ?? 0);
+            $okRuns += $statusCount[self::STATUS_OK] ?? 0;
+        }
+
+        return $runs > 0 ? round($okRuns / $runs * 100, 1) : null;
+    }
+
+    /**
+     * The runs of each check (or only the given one) per day and status in the daily summaries, without today's.
+     *
+     * @return DailyStatusCounts
+     */
+    private function summaryCounts(CarbonImmutable $firstDay, CarbonImmutable $lastDay, ?string $checkName): array
     {
         $counts = [];
 
         $summaries = HealthCheckDailySummary::query()
+            ->when($checkName !== null, static fn (Builder $builder): Builder => $builder->where('check_name', $checkName))
             ->whereBetween('date', [$firstDay->toDateString(), $lastDay->toDateString()])
             ->where('date', '<', CarbonImmutable::today()->toDateString())
             ->get(['id', 'check_name', 'date', 'status_counts']);
@@ -94,16 +140,17 @@ final readonly class HealthCheckAvailability
     }
 
     /**
-     * The runs of each check per day and status in the health check history.
+     * The runs of each check (or only the given one) per day and status in the health check history.
      *
      * @return DailyStatusCounts
      */
-    private function historyCounts(CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
+    private function historyCounts(CarbonImmutable $firstDay, CarbonImmutable $lastDay, ?string $checkName): array
     {
         $counts = [];
 
         /** @var Collection<int, object{check_name: string, day: string, status: string, runs: int|string}&stdClass> $rows */
         $rows = HealthCheckResultHistoryItem::query()
+            ->when($checkName !== null, static fn (Builder $builder): Builder => $builder->where('check_name', $checkName))
             ->where('created_at', '>=', $firstDay->startOfDay())
             ->where('created_at', '<', $lastDay->addDay()->startOfDay())
             ->toBase()

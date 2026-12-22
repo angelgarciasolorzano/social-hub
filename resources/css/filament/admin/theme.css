@@ -19,3 +19,12 @@
 .fi-ta-header:has(.admin-heading-with-icon) {
   @apply px-6;
 }
+
+/* In a chart with an icon in its heading, the filter keeps clear of a long description: more space when it wraps under it, lined up with the text. */
+.fi-wi-chart .fi-section-header:has(.admin-heading-with-icon) > .fi-section-header-content {
+  @apply gap-y-5;
+
+  & > .fi-section-header-after-ctn {
+    @apply ms-9;
+  }
+}

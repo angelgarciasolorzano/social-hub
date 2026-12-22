@@ -13,11 +13,13 @@ use App\Modules\Admin\Models\MonitoringTarget;
 use App\Modules\Admin\Services\MonitoringTargetSettings;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
+use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Health\Commands\RunHealthChecksCommand;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
 use Tests\TestCase;
@@ -39,7 +41,7 @@ beforeEach(function (): void {
     ]);
 });
 
-it('shows the status, since when, the last run and the measurement against its limits from the stored history', function (): void {
+it('shows the status, the problem since when, the last run and the measurement against its limits from the stored history', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
         ->saveAppAuthenticationSecret('filament-test-secret');
 
@@ -52,17 +54,75 @@ it('shows the status, since when, the last run and the measurement against its l
         ->assertOk()
         ->assertSeeText([
             'Disk space',
+            'Warning',
             'Measures how full the server disk is',
-            'Since 3 hours ago',
-            'Dec 14, 2026 11:00',
-            'The disk is almost full (72% used).',
+            'Last run: Dec 14, 2026 11:00 (1 hour ago)',
+            'This check has a warning',
+            'Dec 14, 2026 09:00 (3 hours ago)',
+            'The disk is almost full: 72 % used.',
+            'Current measurement',
             'Disk used',
             '72 %',
-            'Warning at 70 %',
-            'Fails at 90 %',
-        ]);
+            'Warning',
+            '70 %',
+            'Limit',
+            '90 %',
+        ])
+        ->assertDontSeeText(['Measurements', 'Warning at 70 %']);
 
     expect(HealthCheckResultHistoryItem::query()->count())->toBe($storedRuns);
+});
+
+it('says under the title what the check does and how often it runs, only once', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeHealthHistoryRun('Queue', 'ok', [], '2026-12-14 11:00:00');
+    $description = TranslatedText::of('admin/health.detail.descriptions.queue');
+
+    $html = Livewire::test(ViewHealthCheck::class, ['check' => 'Queue'])
+        ->assertSeeText($description.' '.TranslatedText::of('admin/health.detail.frequency'))
+        ->html();
+
+    expect(substr_count($html, e($description)))->toBe(1);
+});
+
+it('says the generic description under the title of a check without one of its own', function (): void {
+    expect(ViewHealthCheck::checkDescription('SomeOtherCheck'))->toBe(TranslatedText::of('admin/health.detail.descriptions.generic'));
+});
+
+it('shows since when a healthy check is well, without a problem', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeHealthHistoryRun('Database', 'failed', [], '2026-12-14 08:00:00', 'Down');
+    storeHealthHistoryRun('Database', 'ok', [], '2026-12-14 09:00:00');
+
+    Livewire::test(ViewHealthCheck::class, ['check' => 'Database'])
+        ->assertSeeText(['Healthy', 'Since 3 hours ago', 'Last run:'])
+        ->assertDontSeeText('This check is failing');
+});
+
+it('says that a check could not be run, without repeating its status when nothing explains it', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    app()->setLocale('es');
+    storeHealthHistoryRun('Backups', 'crashed', [], '2026-12-14 11:00:00')->forceFill(['short_summary' => 'Crashed'])->save();
+
+    $component = Livewire::test(ViewHealthCheck::class, ['check' => 'Backups'])
+        ->assertSeeText('Esta comprobación no se pudo revisar')
+        ->instance();
+    assert($component instanceof ViewHealthCheck);
+
+    expect($component->header()['problem'])->toMatchArray(['title' => 'Esta comprobación no se pudo revisar', 'detail' => null]);
+});
+
+it('links the incident of the problem next to it and leaves only the others below', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeHealthHistoryRun('Redis', 'failed', [], '2026-12-14 11:00:00', 'Redis is down');
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    $html = Livewire::test(ViewHealthCheck::class, ['check' => 'Redis'])
+        ->assertSeeText(['This check is failing', 'Redis is down', 'View the incident'])
+        ->assertDontSeeText('active incident')
+        ->html();
+
+    expect(substr_count($html, MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident])))->toBe(1);
 });
 
 it('describes a check without results with the empty state and no measurements', function (): void {
@@ -71,8 +131,8 @@ it('describes a check without results with the empty state and no measurements',
 
     $this->get(viewHealthCheckPageUrl('Database'))
         ->assertOk()
-        ->assertSeeText(['Database', 'Checks that the application can connect to its database.', 'This check has no stored results yet.'])
-        ->assertDontSeeText('Measurements');
+        ->assertSeeText(['Database', 'Checks that the application can connect to its database.', 'No data', 'This check has no stored results yet.'])
+        ->assertDontSeeText(['Measurements', 'Current measurement']);
 });
 
 it('forbids the page without the monitoring view', function (): void {
@@ -104,6 +164,8 @@ it('offers run the checks to a monitoring operator only', function (): void {
         ->__call('callAction', [TestAction::make('runChecks')])
         ->__call('assertNotified', ['The health checks ran.']);
 
+    expect(Activity::query()->sole()->properties?->only(['source', 'check'])->all())->toEqual(['source' => 'detail', 'check' => 'Database']);
+
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
 
     Livewire::test(ViewHealthCheck::class, ['check' => 'Database'])
@@ -114,7 +176,7 @@ it('links the backups check to Backups only with the backups view', function ():
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader, AdminRole::AdminBackupsReader);
 
     Livewire::test(ViewHealthCheck::class, ['check' => 'Backups'])
-        ->assertSeeText(['Related', 'Open backups']);
+        ->assertSeeText('Open backups');
 
     Livewire::test(ViewHealthCheck::class, ['check' => 'Database'])
         ->assertDontSeeText('Open backups');
@@ -139,7 +201,7 @@ it('keeps the check locked against a change from the browser', function (): void
         ->toThrow('Cannot update locked property: [checkName]');
 });
 
-it('mounts the cards, the growth chart and the timeline of its own check, in that order', function (): void {
+it('puts the gauges first, then the growth, the uptime and the status changes of its own check', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
         ->saveAppAuthenticationSecret('filament-test-secret');
 
@@ -148,11 +210,11 @@ it('mounts the cards, the growth chart and the timeline of its own check, in tha
 
     $this->get(viewHealthCheckPageUrl('UsedDiskSpace'))
         ->assertOk()
-        ->assertSeeTextInOrder(['Uptime (24 h)', 'Projection', 'Growth', 'Status changes'])
+        ->assertSeeTextInOrder(['Current measurement', 'Disk used', 'Growth', 'One mark per day', 'Status changes'])
         ->assertDontSeeText('Redis is down');
 });
 
-it('leaves the growth chart out on a check that measures nothing', function (): void {
+it('puts the uptime first on a check that measures nothing, without gauges or growth chart', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
         ->saveAppAuthenticationSecret('filament-test-secret');
 
@@ -160,8 +222,31 @@ it('leaves the growth chart out on a check that measures nothing', function (): 
 
     $this->get(viewHealthCheckPageUrl('Database'))
         ->assertOk()
-        ->assertSeeTextInOrder(['Uptime (24 h)', 'Uptime (7 days)', 'Status changes'])
-        ->assertDontSeeText('Growth');
+        ->assertSeeTextInOrder(['One mark per day', 'Uptime (24 h)', 'Uptime (7 days)', 'Status changes'])
+        ->assertDontSeeText(['Current measurement', 'Growth']);
+});
+
+it('shows one gauge per table of the table size check', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    storeHealthHistoryRun('DatabaseTableSize', 'ok', [
+        'activity_log' => ['name' => 'activity_log', 'actualSize' => 400, 'maxSize' => 1000],
+        'jobs' => ['name' => 'jobs', 'actualSize' => 50, 'maxSize' => 500],
+    ], '2026-12-14 11:00:00');
+
+    Livewire::test(ViewHealthCheck::class, ['check' => 'DatabaseTableSize'])
+        ->assertSeeTextInOrder(['Current measurement', 'activity_log', '400 MB', '1,000 MB', 'jobs', '50 MB', '500 MB']);
+});
+
+it('leaves out the gauges and the growth chart when the latest run stored no measurement', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+    storeHealthHistoryRun('UsedDiskSpace', 'ok', ['disk_space_used_percentage' => 60], '2026-12-14 10:00:00');
+    storeHealthHistoryRun('UsedDiskSpace', 'crashed', [], '2026-12-14 11:00:00');
+
+    $this->get(viewHealthCheckPageUrl('UsedDiskSpace'))
+        ->assertOk()
+        ->assertSeeText(['One mark per day', 'Status changes'])
+        ->assertDontSeeText(['Current measurement', 'Growth']);
 });
 
 it('silences the notices with a reason, still showing the status, and turns them back on', function (): void {

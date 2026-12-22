@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
+use App\Modules\Admin\Tests\Support\LayoutScripts;
 use App\Modules\User\Enums\PreferredLocale;
 use Illuminate\Support\Facades\Artisan;
 use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
@@ -13,24 +14,6 @@ use Tests\TestCase;
 const SCHEDULED_TASKS_DESKTOP = [1400, 900];
 const SCHEDULED_TASKS_MOBILE = [375, 812];
 const SCHEDULED_TASKS_FAILURE_MESSAGE = 'SQLSTATE[HY000] [2002] Connection refused (Connection: redis, Host: 127.0.0.1, Port: 6379)';
-
-/** How many pixels the page scrolls sideways. */
-const PAGE_OVERFLOW_SCRIPT = 'document.documentElement.scrollWidth - window.innerWidth';
-
-/** How many pixels the table of tasks scrolls sideways, or null without a table. */
-const TABLE_OVERFLOW_SCRIPT = '(() => { const table = document.querySelector("main .fi-ta-content-ctn"); return table === null ? null : table.scrollWidth - table.clientWidth; })()';
-
-/**
- * The texts, out of the given ones, that are not whole on the screen without scrolling.
- *
- * @param  list<string>  $texts
- */
-function textsOutOfViewScript(array $texts): string
-{
-    return '(() => '.json_encode($texts, JSON_THROW_ON_ERROR).'.filter((text) => ! [...document.querySelectorAll("main *")].some((element) => {'
-        .' const box = element.getBoundingClientRect();'
-        .' return element.textContent.trim() === text && box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight; })))()';
-}
 
 /**
  * Register the application's scheduled tasks, the Horizon metrics one failed a minute ago.
@@ -77,21 +60,21 @@ it('fits the scheduled tasks pages on a desktop and a phone', function (Preferre
                 ->assertNoJavaScriptErrors();
 
             expect($page->script('document.documentElement.classList.contains("dark")'))->toBe($isDark)
-                ->and($page->script(PAGE_OVERFLOW_SCRIPT))->toBeLessThanOrEqual(0, "{$path} at {$width}px");
+                ->and($page->script(LayoutScripts::PAGE_OVERFLOW))->toBeLessThanOrEqual(0, "{$path} at {$width}px");
 
             if ([$width, $height] !== SCHEDULED_TASKS_DESKTOP) {
                 continue;
             }
 
             if ($path === $detailPath) {
-                expect($page->script(textsOutOfViewScript([
+                expect($page->script(LayoutScripts::textsOutOfView([
                     $text('statuses.failed'),
                     $text('detail.problem.failed'),
                     SCHEDULED_TASKS_FAILURE_MESSAGE,
                     $text('run_now.action'),
                 ])))->toBe([]);
             } else {
-                expect($page->script(TABLE_OVERFLOW_SCRIPT))->toBe(0);
+                expect($page->script(LayoutScripts::TABLE_OVERFLOW))->toBe(0);
             }
         }
     }
