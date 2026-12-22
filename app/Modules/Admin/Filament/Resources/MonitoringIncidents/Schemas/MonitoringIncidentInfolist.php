@@ -5,26 +5,27 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Resources\MonitoringIncidents\Schemas;
 
 use App\Modules\Admin\Enums\MonitoringIncidentEventType;
-use App\Modules\Admin\Enums\MonitoringIncidentKind;
 use App\Modules\Admin\Enums\MonitoringIncidentStatus;
-use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Tables\MonitoringIncidentsTable;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Models\MonitoringIncidentEvent;
 use App\Modules\Admin\Services\HealthCheckTexts;
 use App\Support\Translation\TranslatedText;
-use Filament\Actions\Action;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * The detail of an incident: its summary with a link to the check or task, what it last reported and everything
- * that happened to it, oldest first. The stored messages are shown as plain text.
+ * The detail of an incident: a header with its status, what that means now and only the facts that apply, with a
+ * link to the check or task; what it last reported, when it reported something; and everything that happened to it,
+ * oldest first. The stored messages are shown as plain text.
+ *
+ * @phpstan-type IncidentHeader array{icon: Heroicon, status: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'}, description: string, severity: array{label: string, color: string}, context: string, facts: list<array{label: string, value: string}>, stillFailing: string|null, target: array{label: string, url: string}|null}
  */
 class MonitoringIncidentInfolist
 {
@@ -35,9 +36,10 @@ class MonitoringIncidentInfolist
         return $schema
             ->columns(1)
             ->components([
-                self::summarySection($dateFormat),
+                View::make('admin::filament.incidents.incident-header'),
                 Section::make(TranslatedText::of('admin/incidents.detail.message_heading'))
                     ->icon(Heroicon::OutlinedChatBubbleBottomCenterText)
+                    ->visible(static fn (MonitoringIncident $record): bool => $record->message !== null)
                     ->schema([
                         TextEntry::make('message')
                             ->hiddenLabel()
@@ -73,86 +75,110 @@ class MonitoringIncidentInfolist
             ]);
     }
 
-    private static function summarySection(string $dateFormat): Section
+    /**
+     * What the header of the detail shows: the status with what it means now, the severity, the type and problem,
+     * only the facts that apply (when it started, how long it lasted, when someone resolved it and when it recovered),
+     * the notice of a problem still there after someone resolved it, and the link to its check or task.
+     *
+     * @return IncidentHeader
+     */
+    public static function header(MonitoringIncident $monitoringIncident): array
     {
-        return Section::make(TranslatedText::of('admin/incidents.detail.summary_heading'))
-            ->description(static fn (MonitoringIncident $record): ?string => $record->isStillFailing()
-                ? TranslatedText::of('admin/incidents.detail.still_failing')
-                : null)
-            ->icon(Heroicon::OutlinedExclamationTriangle)
-            ->headerActions([self::openTargetAction()])
-            ->schema([
-                TextEntry::make('target')
-                    ->label(TranslatedText::of('admin/incidents.detail.fields.target'))
-                    ->state(static fn (MonitoringIncident $record): string => $record->targetLabel())
-                    ->weight('medium'),
-                TextEntry::make('status')
-                    ->label(TranslatedText::of('admin/incidents.detail.fields.status'))
-                    ->badge()
-                    ->formatStateUsing(static fn (MonitoringIncidentStatus $state): string => $state->label())
-                    ->color(static fn (MonitoringIncidentStatus $state): string => MonitoringIncidentsTable::statusColor($state)),
-                TextEntry::make('severity')
-                    ->label(TranslatedText::of('admin/incidents.detail.fields.severity'))
-                    ->badge()
-                    ->formatStateUsing(static fn (MonitoringSeverity $state): string => $state->label())
-                    ->color(static fn (MonitoringSeverity $state): string => MonitoringIncidentsTable::severityColor($state)),
-                TextEntry::make('kind')
-                    ->label(TranslatedText::of('admin/incidents.detail.fields.kind'))
-                    ->formatStateUsing(static fn (MonitoringIncidentKind $state): string => $state->label()),
-                TextEntry::make('opened_at')
-                    ->label(TranslatedText::of('admin/incidents.detail.fields.opened_at'))
-                    ->dateTime($dateFormat),
-                TextEntry::make('resolved_at')
-                    ->label(TranslatedText::of('admin/incidents.detail.fields.resolved_at'))
-                    ->dateTime($dateFormat)
-                    ->placeholder(TranslatedText::of('admin/incidents.detail.not_yet')),
-                TextEntry::make('recovered_at')
-                    ->label(TranslatedText::of('admin/incidents.detail.fields.recovered_at'))
-                    ->dateTime($dateFormat)
-                    ->placeholder(TranslatedText::of('admin/incidents.detail.not_yet')),
-                TextEntry::make('duration')
-                    ->label(TranslatedText::of('admin/incidents.detail.fields.duration'))
-                    ->state(static fn (MonitoringIncident $record): string => $record->durationLabel()),
-                TextEntry::make('acknowledged_by')
-                    ->label(TranslatedText::of('admin/incidents.detail.fields.acknowledged_by'))
-                    ->state(static fn (MonitoringIncident $record): ?string => MonitoringIncidentsTable::reviewerLabel($record))
-                    ->placeholder(TranslatedText::of('admin/incidents.nobody')),
-                TextEntry::make('resolved_by')
-                    ->label(TranslatedText::of('admin/incidents.detail.fields.resolved_by'))
-                    ->state(static fn (MonitoringIncident $record): ?string => self::resolverLabel($record))
-                    ->placeholder(TranslatedText::of('admin/incidents.detail.not_yet')),
-            ])
-            ->columns(['default' => 1, 'sm' => 2, 'lg' => 5]);
+        $dateFormat = TranslatedText::of('admin/incidents.date_format');
+        $targetUrl = $monitoringIncident->target_type->detailUrl($monitoringIncident->target_key);
+
+        return [
+            'icon' => self::statusIcon($monitoringIncident),
+            'status' => [
+                'label' => $monitoringIncident->status->label(),
+                'icon' => self::statusIcon($monitoringIncident),
+                'tone' => match ($monitoringIncident->status) {
+                    MonitoringIncidentStatus::Open => 'danger',
+                    MonitoringIncidentStatus::Acknowledged => 'warning',
+                    MonitoringIncidentStatus::Resolved => 'success',
+                },
+            ],
+            'description' => self::statusSentence($monitoringIncident, $dateFormat),
+            'severity' => [
+                'label' => $monitoringIncident->severity->label(),
+                'color' => MonitoringIncidentsTable::severityColor($monitoringIncident->severity),
+            ],
+            'context' => $monitoringIncident->target_type->label().' · '.$monitoringIncident->kind->label(),
+            'facts' => self::facts($monitoringIncident, $dateFormat),
+            'stillFailing' => $monitoringIncident->isStillFailing()
+                ? TranslatedText::of('admin/incidents.detail.header.still_failing.'.$monitoringIncident->target_type->value)
+                : null,
+            'target' => $targetUrl === null ? null : [
+                'label' => TranslatedText::of(match ($monitoringIncident->target_type) {
+                    MonitoringTargetType::HealthCheck => 'admin/incidents.detail.open_health_check',
+                    MonitoringTargetType::ScheduledTask => 'admin/incidents.detail.open_scheduled_task',
+                }),
+                'url' => $targetUrl,
+            ],
+        ];
+    }
+
+    private static function statusIcon(MonitoringIncident $monitoringIncident): Heroicon
+    {
+        return match ($monitoringIncident->status) {
+            MonitoringIncidentStatus::Open => Heroicon::OutlinedBellAlert,
+            MonitoringIncidentStatus::Acknowledged => Heroicon::OutlinedEye,
+            MonitoringIncidentStatus::Resolved => $monitoringIncident->wasResolvedByHand() ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedArrowUturnLeft,
+        };
     }
 
     /**
-     * The link to the page of the check or task, hidden when it no longer exists.
+     * What the status means now: how long nobody took it, who reviews it and since when, or how it ended.
      */
-    private static function openTargetAction(): Action
+    private static function statusSentence(MonitoringIncident $monitoringIncident, string $dateFormat): string
     {
-        return Action::make('openTarget')
-            ->label(static fn (MonitoringIncident $record): string => TranslatedText::of(match ($record->target_type) {
-                MonitoringTargetType::HealthCheck => 'admin/incidents.detail.open_health_check',
-                MonitoringTargetType::ScheduledTask => 'admin/incidents.detail.open_scheduled_task',
-            }))
-            ->icon(Heroicon::OutlinedArrowRight)
-            ->color('gray')
-            ->url(static fn (MonitoringIncident $record): ?string => $record->target_type->detailUrl($record->target_key))
-            ->visible(static fn (MonitoringIncident $record): bool => $record->target_type->detailUrl($record->target_key) !== null);
-    }
+        $duration = $monitoringIncident->durationLabel();
 
-    /**
-     * Who resolved the incident or that it resolved on its own; null while it is not resolved.
-     */
-    private static function resolverLabel(MonitoringIncident $monitoringIncident): ?string
-    {
-        if ($monitoringIncident->status !== MonitoringIncidentStatus::Resolved) {
-            return null;
+        if ($monitoringIncident->status === MonitoringIncidentStatus::Open) {
+            return TranslatedText::of('admin/incidents.detail.header.waiting', ['duration' => $duration]);
         }
 
-        return $monitoringIncident->wasResolvedByHand()
-            ? $monitoringIncident->resolvedBy->name ?? TranslatedText::of('admin/common.deleted_user')
-            : TranslatedText::of('admin/incidents.detail.automatically');
+        if ($monitoringIncident->status === MonitoringIncidentStatus::Acknowledged) {
+            $since = $monitoringIncident->acknowledged_at?->diffForHumans() ?? '';
+
+            return $monitoringIncident->acknowledgedBy === null
+                ? TranslatedText::of('admin/incidents.inbox.reviewed_by_deleted_user', ['since' => $since])
+                : TranslatedText::of('admin/incidents.inbox.reviewed_by', ['name' => $monitoringIncident->acknowledgedBy->name, 'since' => $since]);
+        }
+
+        if (! $monitoringIncident->wasResolvedByHand()) {
+            return TranslatedText::of('admin/incidents.detail.header.recovered', [
+                'date' => $monitoringIncident->recovered_at?->translatedFormat($dateFormat) ?? '',
+                'duration' => $duration,
+            ]);
+        }
+
+        return $monitoringIncident->resolvedBy === null
+            ? TranslatedText::of('admin/incidents.detail.header.resolved_by_deleted_user', ['duration' => $duration])
+            : TranslatedText::of('admin/incidents.detail.header.resolved', ['name' => $monitoringIncident->resolvedBy->name, 'duration' => $duration]);
+    }
+
+    /**
+     * When it started and how long it lasted, plus when someone resolved it and when it recovered, once they happened.
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    private static function facts(MonitoringIncident $monitoringIncident, string $dateFormat): array
+    {
+        $facts = [
+            ['label' => TranslatedText::of('admin/incidents.detail.header.facts.started'), 'value' => $monitoringIncident->opened_at->translatedFormat($dateFormat)],
+            ['label' => TranslatedText::of('admin/incidents.detail.header.facts.duration'), 'value' => $monitoringIncident->durationLabel()],
+        ];
+
+        if ($monitoringIncident->wasResolvedByHand() && $monitoringIncident->resolved_at !== null) {
+            $facts[] = ['label' => TranslatedText::of('admin/incidents.detail.fields.resolved_at'), 'value' => $monitoringIncident->resolved_at->translatedFormat($dateFormat)];
+
+            if ($monitoringIncident->recovered_at !== null) {
+                $facts[] = ['label' => TranslatedText::of('admin/incidents.detail.fields.recovered_at'), 'value' => $monitoringIncident->recovered_at->translatedFormat($dateFormat)];
+            }
+        }
+
+        return $facts;
     }
 
     /**

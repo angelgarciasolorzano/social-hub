@@ -39,7 +39,7 @@ function openIncidentPage(TestCase $testCase, int $incidentId, AdminRole ...$adm
     return $testCase->get(MonitoringIncidentResource::getUrl('view', ['record' => $incidentId], isAbsolute: false));
 }
 
-it('shows the summary, the timeline in order and a link to the check', function (): void {
+it('shows the header, the timeline in order and a link to the check', function (): void {
     $user = createUserNamed('Ana López');
     $monitoringIncident = MonitoringFactories::incident()->resolvedByHand()->createOne([
         'opened_at' => now()->subMinutes(90),
@@ -54,13 +54,13 @@ it('shows the summary, the timeline in order and a link to the check', function 
 
     openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
         ->assertOk()
-        ->assertSeeText(['Incident: Redis', 'Critical', '1 hour 30 minutes', 'Could not connect to Redis.'])
-        ->assertSeeText('It was resolved by hand, but the problem is still there.')
+        ->assertSeeText(['Incident: Redis', 'Resolved', 'Ana López resolved it · lasted 1 hour 30 minutes', 'Critical', 'Health check · Failure', 'Could not connect to Redis.'])
+        ->assertSeeText('The check is still failing: if it gets worse, this incident opens again.')
         ->assertSeeTextInOrder(['The incident opened', 'Ana López started reviewing it', 'Ana López resolved it'])
         ->assertSeeHtml(ViewHealthCheck::getUrl(['check' => 'Redis']));
 });
 
-it('says who resolved the incident', function (string $state, string $expectedText): void {
+it('says how the incident ended', function (string $state, string $expectedText): void {
     $monitoringIncidentFactory = MonitoringFactories::incident();
     $monitoringIncident = match ($state) {
         'on its own' => $monitoringIncidentFactory->resolved()->createOne(),
@@ -69,9 +69,49 @@ it('says who resolved the incident', function (string $state, string $expectedTe
 
     openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)->assertSeeText($expectedText);
 })->with([
-    'on its own' => ['on its own', 'Resolved on its own'],
-    'a deleted account' => ['deleted', 'Deleted user'],
+    'on its own' => ['on its own', 'Recovered on its own on Dec 16, 2026 12:00 · lasted 10 minutes'],
+    'a deleted account' => ['deleted', 'A deleted account resolved it · lasted 10 minutes'],
 ]);
+
+it('shows of an open incident only the facts that apply, without placeholders', function (): void {
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
+        ->assertOk()
+        ->assertSeeText(['Open', 'Nobody has reviewed it for 10 minutes', 'Started', 'Dec 16, 2026 11:50', 'Duration'])
+        ->assertDontSeeText(['Not yet', 'Nobody yet', 'Recovered', 'Under review'])
+        ->assertDontSeeHtml('data-incident-still-failing');
+});
+
+it('says who reviews an incident under review and since when', function (): void {
+    $monitoringIncident = MonitoringFactories::incident()->acknowledged()->createOne([
+        'acknowledged_at' => now()->subMinutes(30),
+        'acknowledged_by_user_id' => createUserNamed('Ana López')->id,
+    ]);
+
+    openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
+        ->assertSeeText('Ana López is reviewing it · started 30 minutes ago');
+});
+
+it('says when someone resolved an incident and when its problem went away later', function (): void {
+    $monitoringIncident = MonitoringFactories::incident()->resolvedByHand()->createOne([
+        'opened_at' => now()->subHours(2),
+        'resolved_at' => now()->subHour(),
+        'recovered_at' => now(),
+    ]);
+
+    openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
+        ->assertSeeTextInOrder(['Started', 'Dec 16, 2026 10:00', 'Duration', 'Resolved', 'Dec 16, 2026 11:00', 'Recovered', 'Dec 16, 2026 12:00'])
+        ->assertDontSeeHtml('data-incident-still-failing');
+});
+
+it('leaves out the last message section when there is no message', function (bool $hasMessage): void {
+    $monitoringIncident = MonitoringFactories::incident()->createOne(['message' => $hasMessage ? 'Could not connect to Redis.' : null]);
+
+    $testResponse = openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)->assertOk();
+
+    $hasMessage ? $testResponse->assertSeeText('Last message') : $testResponse->assertDontSeeText('Last message');
+})->with(['with a message' => true, 'without one' => false]);
 
 it('shows a stored message with HTML as text', function (): void {
     $message = '<script>alert("x")</script><b>Broken</b>';

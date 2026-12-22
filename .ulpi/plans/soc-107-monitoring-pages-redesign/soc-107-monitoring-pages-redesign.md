@@ -369,7 +369,7 @@ Crear `MonitoringIncidentTimeline` (servicio): devuelve las entradas que recibe 
 
 ### TASK-017: Cabecera del detalle del incidente con solo los datos que aplican
 
-El detalle destaca estado, gravedad y duración en una cabecera (`<x-admin::monitoring.status-header>`), y oculta los campos que aún no aplican (revisado por, resuelto, recuperado) en lugar de mostrar «Todavía no» o «Nadie todavía». «Último mensaje» se oculta cuando no hay ninguno.
+El detalle destaca estado, gravedad y duración en una cabecera (`<x-admin::monitoring.status-header>`), y oculta los campos que aún no aplican (revisado por, resuelto, recuperado) en lugar de mostrar «Todavía no» o «Nadie todavía». «Último mensaje» se oculta cuando no hay ninguno. Hecho el 2026-12-22: la sección «Resumen» se reemplazó por `View::make("admin::filament.incidents.incident-header")` (vista nueva, cuarto archivo; TASK-018 puede reutilizar la carpeta), que dibuja `<x-admin::monitoring.status-header>` con los datos de `MonitoringIncidentInfolist::header()`: estado con ícono y tono (abierto en rojo, en revisión en ámbar, resuelto en verde, con la flecha de vuelta si se recuperó solo), la frase de cada estado (cuánto lleva sin revisar, quién lo revisa y desde cuándo, quién lo resolvió o cuándo se recuperó y cuánto duró), gravedad, tipo · problema, los datos Empezó y Duración más Resuelto y Recuperado solo cuando pasaron, el aviso ámbar de `isStillFailing()` por tipo de objetivo y el enlace a la comprobación o tarea. «Último mensaje» se oculta sin mensaje. `ViewMonitoringIncident.php` no necesitó cambios. 14 pruebas del detalle.
 
 **Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 
