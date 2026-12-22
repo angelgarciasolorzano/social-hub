@@ -316,7 +316,7 @@ Preparar un mockup HTML de Incidentes y del detalle de un incidente y mostrarlo 
 
 ### TASK-014: Textos nuevos de Incidentes
 
-Agregar a los dos idiomas los textos del mockup aprobado: las tres bandejas, la cabecera del detalle (estado, gravedad, duración), la cronología (empezó el problema, se abrió el incidente, revisión, resolución, recuperación) y los vacíos. Las claves sobrantes se quitan en TASK-019.
+Agregar a los dos idiomas los textos del mockup aprobado: las tres bandejas, la cabecera del detalle (estado, gravedad, duración), la cronología (empezó el problema, se abrió el incidente, revisión, resolución, recuperación) y los vacíos. Las claves sobrantes se quitan en TASK-019. Hecho el 2026-12-22: `inbox.*` (pestañas, contador con `trans_choice`, quién lo revisa o resolvió, cómo terminó, vacíos por pestaña y «siguen en revisión» en singular y plural), `detail.header.*` (frase de cada estado, aviso «sigue fallando» por tipo de objetivo y los datos Empezó, Duración y Último mensaje) y `timeline.events.started` y `opened_after`. «Cronología» como título y el cambio de `timeline.heading` quedan para TASK-018. 69 pruebas de traducciones pasan.
 
 **Type:** feature · **Priority:** P0 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

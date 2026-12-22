@@ -59,6 +59,34 @@ return [
     'silenced_until' => 'Silenced until :date',
     'empty_heading' => 'No incidents',
     'empty_description' => 'Problems of the health checks and the scheduled tasks appear here.',
+    'inbox' => [
+        'tabs' => [
+            'waiting' => 'Waiting for someone',
+            'waiting_short' => 'Waiting',
+            'reviewing' => 'In review',
+            'resolved' => 'Resolved',
+        ],
+        'count' => '{0} No incidents|{1} One incident|[2,*] :count incidents',
+        'started' => 'Started',
+        'reviewed_by' => ':name has been reviewing it since :since',
+        'reviewed_by_deleted_user' => 'A deleted account has been reviewing it since :since',
+        'resolved_by' => ':name resolved it',
+        'resolved_by_deleted_user' => 'A deleted account resolved it',
+        'lasted' => 'Lasted :duration',
+        'outcomes' => [
+            'recovered' => 'Recovered on its own',
+            'still_failing' => 'The problem is still there',
+        ],
+        'empty' => [
+            'waiting_heading' => 'Nothing is waiting for someone',
+            'waiting_description' => 'When a health check or a scheduled task fails, the incident appears here.',
+            'reviewing_heading' => 'Nobody is reviewing an incident',
+            'reviewing_description' => 'Incidents someone starts reviewing appear here.',
+            'resolved_heading' => 'No resolved incidents yet',
+            'resolved_description' => 'Incidents resolved by hand or that recovered on their own appear here.',
+            'still_reviewing' => '{1} One incident is still in review.|[2,*] :count incidents are still in review.',
+        ],
+    ],
     'acknowledge' => [
         'action' => 'I\'m on it',
         'confirmation_heading' => 'Review the incident of :target?',
@@ -93,6 +121,21 @@ return [
             'acknowledged_by' => 'Reviewed by',
             'resolved_by' => 'Resolved by',
         ],
+        'header' => [
+            'waiting' => 'Nobody has reviewed it for :duration',
+            'recovered' => 'Recovered on its own on :date · lasted :duration',
+            'resolved' => ':name resolved it · lasted :duration',
+            'resolved_by_deleted_user' => 'A deleted account resolved it · lasted :duration',
+            'still_failing' => [
+                'health_check' => 'The check is still failing: if it gets worse, this incident opens again.',
+                'scheduled_task' => 'The scheduled task is still failing: if it gets worse, this incident opens again.',
+            ],
+            'facts' => [
+                'started' => 'Started',
+                'duration' => 'Duration',
+                'last_message' => 'Last message',
+            ],
+        ],
         'not_yet' => 'Not yet',
         'automatically' => 'Resolved on its own',
         'still_failing' => 'It was resolved by hand, but the problem is still there.',
@@ -102,6 +145,8 @@ return [
     'timeline' => [
         'heading' => 'Timeline',
         'events' => [
+            'started' => 'The problem started',
+            'opened_after' => ':after later',
             'opened' => 'The incident opened',
             'escalated' => 'The severity went up to :severity',
             'acknowledged' => ':name started reviewing it',

@@ -59,6 +59,34 @@ return [
     'silenced_until' => 'Silenciado hasta el :date',
     'empty_heading' => 'No hay incidentes',
     'empty_description' => 'Los problemas de las comprobaciones de salud y de las tareas programadas aparecerán aquí.',
+    'inbox' => [
+        'tabs' => [
+            'waiting' => 'Esperan a alguien',
+            'waiting_short' => 'Esperan',
+            'reviewing' => 'En revisión',
+            'resolved' => 'Resueltos',
+        ],
+        'count' => '{0} Ningún incidente|{1} Un incidente|[2,*] :count incidentes',
+        'started' => 'Empezó',
+        'reviewed_by' => 'Lo revisa :name desde :since',
+        'reviewed_by_deleted_user' => 'Lo revisa una cuenta eliminada desde :since',
+        'resolved_by' => 'Lo resolvió :name',
+        'resolved_by_deleted_user' => 'Lo resolvió una cuenta eliminada',
+        'lasted' => 'Duró :duration',
+        'outcomes' => [
+            'recovered' => 'Se recuperó solo',
+            'still_failing' => 'El problema sigue',
+        ],
+        'empty' => [
+            'waiting_heading' => 'Nada espera a alguien',
+            'waiting_description' => 'Cuando una comprobación de salud o una tarea programada falle, el incidente aparecerá aquí.',
+            'reviewing_heading' => 'Nadie está revisando un incidente',
+            'reviewing_description' => 'Los incidentes que alguien empiece a revisar aparecerán aquí.',
+            'resolved_heading' => 'Todavía no hay incidentes resueltos',
+            'resolved_description' => 'Los incidentes resueltos a mano o que se recuperaron solos aparecerán aquí.',
+            'still_reviewing' => '{1} Un incidente sigue en revisión.|[2,*] :count incidentes siguen en revisión.',
+        ],
+    ],
     'acknowledge' => [
         'action' => 'Lo estoy revisando',
         'confirmation_heading' => '¿Revisar el incidente de :target?',
@@ -93,6 +121,21 @@ return [
             'acknowledged_by' => 'Lo revisa',
             'resolved_by' => 'Lo resolvió',
         ],
+        'header' => [
+            'waiting' => 'Lleva :duration sin que nadie lo revise',
+            'recovered' => 'Se recuperó solo el :date · duró :duration',
+            'resolved' => 'Lo resolvió :name · duró :duration',
+            'resolved_by_deleted_user' => 'Lo resolvió una cuenta eliminada · duró :duration',
+            'still_failing' => [
+                'health_check' => 'La comprobación sigue fallando: si empeora, este incidente se vuelve a abrir.',
+                'scheduled_task' => 'La tarea programada sigue fallando: si empeora, este incidente se vuelve a abrir.',
+            ],
+            'facts' => [
+                'started' => 'Empezó',
+                'duration' => 'Duración',
+                'last_message' => 'Último mensaje',
+            ],
+        ],
         'not_yet' => 'Todavía no',
         'automatically' => 'Se resolvió solo',
         'still_failing' => 'Se resolvió a mano, pero el problema sigue.',
@@ -102,6 +145,8 @@ return [
     'timeline' => [
         'heading' => 'Línea de tiempo',
         'events' => [
+            'started' => 'Empezó el problema',
+            'opened_after' => ':after después',
             'opened' => 'Se abrió el incidente',
             'escalated' => 'La gravedad subió a :severity',
             'acknowledged' => ':name empezó a revisarlo',
