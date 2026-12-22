@@ -28,8 +28,6 @@ return [
         'count' => '{0} Ningún reporte|{1} :count reporte|[2,*] :count reportes',
         'description' => 'Los más recientes primero, con su estado, su periodo y cuándo se borran.',
         'refreshing' => 'Se actualiza sola mientras uno se genera.',
-        'requested_by' => 'Pedido por :name :since',
-        'requested_by_you' => 'Pedido por ti :since',
         'deleted_on' => 'Se borra :when',
         'pending_notice' => 'Se está generando. Te avisamos cuando esté listo.',
         'failed_notice' => 'No se pudo generar. Bórralo y pide otro; si vuelve a fallar, revisa la cola de trabajos.',
@@ -44,7 +42,13 @@ return [
     ],
     'period_days' => '{1} Último :count día|[2,*] Últimos :count días',
     'columns' => [
-        'type' => 'Reporte',
+        'report' => 'Reporte',
+        'status' => 'Estado',
+        'period' => 'Periodo',
+        'requester_picture' => 'Foto',
+        'requester_picture_alt' => 'Foto de perfil de :name',
+        'requested_by' => 'Pedido por',
+        'requested_at' => 'Pedido',
     ],
     'filters' => [
         'type' => 'Reporte',

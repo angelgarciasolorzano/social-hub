@@ -28,8 +28,6 @@ return [
         'count' => '{0} No reports|{1} :count report|[2,*] :count reports',
         'description' => 'Newest first, with their status, period and when they are deleted.',
         'refreshing' => 'Refreshes itself while one is being generated.',
-        'requested_by' => 'Requested by :name :since',
-        'requested_by_you' => 'Requested by you :since',
         'deleted_on' => 'Deleted :when',
         'pending_notice' => 'It is being generated. You will be notified when it is ready.',
         'failed_notice' => 'It could not be generated. Delete it and request another; if it fails again, check the job queue.',
@@ -44,7 +42,13 @@ return [
     ],
     'period_days' => '{1} Last :count day|[2,*] Last :count days',
     'columns' => [
-        'type' => 'Report',
+        'report' => 'Report',
+        'status' => 'Status',
+        'period' => 'Period',
+        'requester_picture' => 'Picture',
+        'requester_picture_alt' => 'Profile picture of :name',
+        'requested_by' => 'Requested by',
+        'requested_at' => 'Requested',
     ],
     'filters' => [
         'type' => 'Report',

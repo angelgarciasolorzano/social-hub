@@ -14,19 +14,14 @@ const REPORTS_DESKTOP = [1400, 900];
 const REPORTS_MOBILE = [375, 812];
 
 /**
- * The reports whose document is wider than its row.
+ * Whether the notice of the failed report has a color of its own, so the theme's build has its class.
  */
-const REPORTS_OVERFLOWING_DOCUMENTS = '[...document.querySelectorAll("[data-report-document]")].filter((document) => document.scrollWidth > document.clientWidth).length';
+const REPORTS_FAILED_NOTICE_IS_PAINTED = '(() => { const notice = document.querySelector("[data-report-failed-notice]"); return notice !== null && getComputedStyle(notice).color !== getComputedStyle(notice.parentElement).color; })()';
 
 /**
- * Whether the actions of the first report sit below its text, as on a phone, instead of beside it.
+ * The profile pictures of who asked for each report that did not load.
  */
-const REPORTS_ACTIONS_BELOW_TEXT = '(() => { const document_ = document.querySelector("[data-report-document]"); const action = document_.closest(".fi-ta-record").querySelector(".fi-ta-actions"); return action.getBoundingClientRect().top >= document_.getBoundingClientRect().bottom; })()';
-
-/**
- * Whether the notice of the failed report has a color, so the theme's build has its class.
- */
-const REPORTS_FAILED_NOTICE_IS_PAINTED = '[...document.querySelectorAll("[data-report-notice]")].some((notice) => getComputedStyle(notice).color !== getComputedStyle(notice.previousElementSibling).color)';
+const REPORTS_BROKEN_PICTURES = '[...document.querySelectorAll(".fi-ta-image img")].filter((image) => ! image.complete || image.naturalWidth === 0).length';
 
 /**
  * How much wider than the window of the form its content is.
@@ -43,7 +38,7 @@ const REPORTS_FORM_ASKS_FOR_TARGET = 'document.querySelector(".fi-modal-window [
  */
 const REPORTS_CHOOSE_HEALTH_CHECK = 'document.querySelector(".fi-modal-window input[type=radio][value=health_check]").click()';
 
-it('shows the reports as documents and the form with what each type includes', function (PreferredLocale $preferredLocale, bool $isDark): void {
+it('shows the reports in a table without overflowing the page, and the form with what each type includes', function (PreferredLocale $preferredLocale, bool $isDark): void {
     /** @var TestCase $testCase */
     $testCase = $this;
 
@@ -74,10 +69,12 @@ it('shows the reports as documents and the form with what each type includes', f
 
         expect($page->script('document.documentElement.classList.contains("dark")'))->toBe($isDark)
             ->and($page->script(LayoutScripts::PAGE_OVERFLOW))->toBeLessThanOrEqual(0, $label)
-            ->and($page->script(LayoutScripts::TABLE_OVERFLOW))->toBeLessThanOrEqual(0, $label)
-            ->and($page->script(REPORTS_OVERFLOWING_DOCUMENTS))->toBe(0, $label)
             ->and($page->script(REPORTS_FAILED_NOTICE_IS_PAINTED))->toBeTrue($label)
-            ->and($page->script(REPORTS_ACTIONS_BELOW_TEXT))->toBe([$width, $height] === REPORTS_MOBILE, $label);
+            ->and($page->script(REPORTS_BROKEN_PICTURES))->toBe(0, $label);
+
+        if ([$width, $height] === REPORTS_DESKTOP) {
+            expect($page->script(LayoutScripts::TABLE_OVERFLOW))->toBeLessThanOrEqual(0, $label);
+        }
 
         $page->click($text('request.new_action'))
             ->assertNoJavaScriptErrors();

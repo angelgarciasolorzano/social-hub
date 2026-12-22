@@ -7,27 +7,35 @@ namespace App\Modules\Admin\Filament\Resources\MonitoringReports\Tables;
 use App\Modules\Admin\Enums\MonitoringReportStatus;
 use App\Modules\Admin\Enums\MonitoringReportType;
 use App\Modules\Admin\Filament\Concerns\HasDashboardHeadingIcon;
+use App\Modules\Admin\Filament\Pages\Health\Pages\ViewHealthCheck;
+use App\Modules\Admin\Filament\Pages\ScheduledTasks\Pages\ViewScheduledTask;
+use App\Modules\Admin\Filament\Pages\SystemInfo\SystemInfo;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\DeleteReportAction;
 use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\DownloadReportAction;
+use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Admin\Models\MonitoringReport;
+use App\Modules\User\Enums\UserImageType;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
-use Filament\Facades\Filament;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\Layout\Stack;
-use Filament\Tables\Columns\ViewColumn;
+use Filament\Tables\Columns\ImageColumn;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Number;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 
 /**
- * The monitoring reports of every administrator, newest first, each one drawn as a document: the icon of its type,
- * its name, its status and a line with its period, size, who asked for it and when it is deleted. The heading counts
- * them after a document icon, and the description says how they are ordered; while one is still being generated, it
- * also says the table refreshes itself, so that it shows when it is ready.
- *
- * @phpstan-type ReportDocument array{icon: Heroicon, name: string, status: array{label: string, color: string, icon: Heroicon, spins: bool}, details: list<string>, notice: string|null, isFailed: bool}
+ * The monitoring reports of every administrator, newest first, in Filament's own columns: the report with the icon of
+ * its type and a line under it (its size and when it is deleted, or what being generated or having failed means),
+ * linked to the page it is about; its status; its period; who asked for it, with their profile picture and a link to
+ * their profile; and when. The heading counts them after a document icon, and the description says how they are
+ * ordered; while one is still being generated, it also says the table refreshes itself, so that it shows when it is
+ * ready.
  */
 class MonitoringReportsTable
 {
@@ -47,23 +55,81 @@ class MonitoringReportsTable
         'scheduled_task' => Heroicon::OutlinedClock,
     ];
 
+    /**
+     * The icon of each status, on its badge.
+     *
+     * @var array<string, Heroicon>
+     */
+    private const array STATUS_ICONS = [
+        'pending' => Heroicon::ArrowPath,
+        'ready' => Heroicon::CheckCircle,
+        'failed' => Heroicon::XCircle,
+    ];
+
     public static function configure(Table $table): Table
     {
         $dateFormat = TranslatedText::of('admin/reports.date_format');
 
+        /** @var array<string, int>|null $scheduledTaskIds */
+        $scheduledTaskIds = null;
+
         return $table
-            ->modifyQueryUsing(static fn (Builder $query): Builder => $query->with('requestedBy'))
+            ->modifyQueryUsing(static fn (Builder $query): Builder => $query->with(['requestedBy:id,name', 'requestedBy.media']))
             ->defaultSort(static fn (Builder $query): Builder => $query->latest()->orderByDesc('id'))
             ->poll(static fn (): ?string => self::hasPendingReports() ? self::POLLING_INTERVAL : null)
             ->heading(static fn (): ?HtmlString => self::heading())
             ->description(static fn (): ?string => self::description())
             ->columns([
-                Stack::make([
-                    ViewColumn::make('document')
-                        ->label(TranslatedText::of('admin/reports.columns.type'))
-                        ->view('admin::filament.reports.report-document')
-                        ->tooltip(static fn (MonitoringReport $monitoringReport): ?string => $monitoringReport->created_at?->translatedFormat($dateFormat)),
-                ]),
+                TextColumn::make('name')
+                    ->label(TranslatedText::of('admin/reports.columns.report'))
+                    ->state(static fn (MonitoringReport $monitoringReport): string => $monitoringReport->name())
+                    ->icon(static fn (MonitoringReport $monitoringReport): Heroicon => self::TYPE_ICONS[$monitoringReport->type->value])
+                    ->iconColor('gray')
+                    ->weight(FontWeight::Medium)
+                    ->description(static fn (MonitoringReport $monitoringReport): string|HtmlString => self::note($monitoringReport))
+                    ->url(static function (MonitoringReport $monitoringReport) use (&$scheduledTaskIds): ?string {
+                        if ($scheduledTaskIds === null) {
+                            /** @var array<string, int> $taskIds */
+                            $taskIds = MonitoredScheduledTask::query()->pluck('id', 'name')->all();
+                            $scheduledTaskIds = $taskIds;
+                        }
+
+                        return self::subjectUrl($monitoringReport, $scheduledTaskIds);
+                    })
+                    ->wrap()
+                    ->extraCellAttributes(['class' => 'min-w-64']),
+                TextColumn::make('status')
+                    ->label(TranslatedText::of('admin/reports.columns.status'))
+                    ->badge()
+                    ->formatStateUsing(static fn (MonitoringReportStatus $state): string => $state->label())
+                    ->color(static fn (MonitoringReportStatus $state): string => self::statusColor($state))
+                    ->icon(static fn (MonitoringReportStatus $state): Heroicon => self::STATUS_ICONS[$state->value]),
+                TextColumn::make('period_days')
+                    ->label(TranslatedText::of('admin/reports.columns.period'))
+                    ->formatStateUsing(static fn (int $state): string => trans_choice('admin/reports.period_days', $state)),
+                ImageColumn::make('requester_picture')
+                    ->label(TranslatedText::of('admin/reports.columns.requester_picture'))
+                    ->state(static fn (MonitoringReport $monitoringReport): ?string => $monitoringReport->requestedBy instanceof User
+                        ? url($monitoringReport->requestedBy->getFirstMediaUrl(UserImageType::PROFILE_PICTURE->value()))
+                        : null)
+                    ->defaultImageUrl(asset(User::DEFAULT_PROFILE_PICTURE_PATH))
+                    ->imageSize(32)
+                    ->circular()
+                    ->alt(static fn (MonitoringReport $monitoringReport): string => TranslatedText::of('admin/reports.columns.requester_picture_alt', [
+                        'name' => $monitoringReport->requestedBy->name ?? TranslatedText::of('admin/common.deleted_user'),
+                    ])),
+                TextColumn::make('requestedBy.name')
+                    ->label(TranslatedText::of('admin/reports.columns.requested_by'))
+                    ->placeholder(TranslatedText::of('admin/common.deleted_user'))
+                    ->url(static fn (MonitoringReport $monitoringReport): ?string => $monitoringReport->requestedBy instanceof User && UserResource::canView($monitoringReport->requestedBy)
+                        ? UserResource::getUrl('view', ['record' => $monitoringReport->requestedBy])
+                        : null)
+                    ->color(static fn (MonitoringReport $monitoringReport): ?string => $monitoringReport->requestedBy instanceof User && UserResource::canView($monitoringReport->requestedBy) ? 'primary' : null),
+                TextColumn::make('created_at')
+                    ->label(TranslatedText::of('admin/reports.columns.requested_at'))
+                    ->since()
+                    ->dateTimeTooltip($dateFormat)
+                    ->sortable(),
             ])
             ->filters([
                 SelectFilter::make('type')
@@ -95,57 +161,58 @@ class MonitoringReportsTable
     }
 
     /**
-     * What the view of a row draws: the icon of the type, the name, the status, the details line and, while it is
-     * being generated or after it failed, what that means.
-     *
-     * @return ReportDocument
+     * The line under the name of a report: while it is generated, that a notice comes when it is ready; after it
+     * failed, what to do, in the danger color; once ready, its size and when it is deleted.
      */
-    public static function document(MonitoringReport $monitoringReport): array
+    public static function note(MonitoringReport $monitoringReport): string|HtmlString
     {
-        $status = $monitoringReport->status;
-        $requestedAt = $monitoringReport->created_at?->diffForHumans() ?? '';
-        $details = [trans_choice('admin/reports.period_days', $monitoringReport->period_days)];
+        return match ($monitoringReport->status) {
+            MonitoringReportStatus::Pending => TranslatedText::of('admin/reports.list.pending_notice'),
+            MonitoringReportStatus::Failed => new HtmlString('<span data-report-failed-notice class="text-danger-600 dark:text-danger-400">'.e(TranslatedText::of('admin/reports.list.failed_notice')).'</span>'),
+            MonitoringReportStatus::Ready => self::readyNote($monitoringReport),
+        };
+    }
 
-        $size = $monitoringReport->size;
+    /**
+     * The page a report is about: the system page, the incidents, or the detail of its check or task while that
+     * still exists. The ids of the monitored tasks come in once for the whole page, by name.
+     *
+     * @param  array<string, int>  $scheduledTaskIds
+     */
+    public static function subjectUrl(MonitoringReport $monitoringReport, array $scheduledTaskIds): ?string
+    {
+        $targetKey = $monitoringReport->target_key;
 
-        if ($status === MonitoringReportStatus::Ready && \is_int($size)) {
-            $details[] = Number::fileSize($size, maxPrecision: 1);
+        return match ($monitoringReport->type) {
+            MonitoringReportType::System => SystemInfo::getUrl(),
+            MonitoringReportType::Incidents => MonitoringIncidentResource::getUrl(),
+            MonitoringReportType::HealthCheck => $targetKey !== null && ViewHealthCheck::isRegisteredCheck($targetKey)
+                ? ViewHealthCheck::getUrl(['check' => $targetKey])
+                : null,
+            MonitoringReportType::ScheduledTask => $targetKey !== null && isset($scheduledTaskIds[$targetKey])
+                ? ViewScheduledTask::getUrl(['task' => $scheduledTaskIds[$targetKey]])
+                : null,
+        };
+    }
+
+    /**
+     * The size of a ready report, when it is known, and when it is deleted.
+     */
+    private static function readyNote(MonitoringReport $monitoringReport): string
+    {
+        $parts = [];
+
+        if (\is_int($monitoringReport->size)) {
+            $parts[] = Number::fileSize($monitoringReport->size, maxPrecision: 1);
         }
 
-        $details[] = $monitoringReport->requested_by_user_id !== null && $monitoringReport->requested_by_user_id === Filament::auth()->id()
-            ? TranslatedText::of('admin/reports.list.requested_by_you', ['since' => $requestedAt])
-            : TranslatedText::of('admin/reports.list.requested_by', [
-                'name' => $monitoringReport->requestedBy->name ?? TranslatedText::of('admin/common.deleted_user'),
-                'since' => $requestedAt,
-            ]);
-
-        if ($status !== MonitoringReportStatus::Pending && $monitoringReport->created_at !== null) {
-            $details[] = TranslatedText::of('admin/reports.list.deleted_on', [
+        if ($monitoringReport->created_at !== null) {
+            $parts[] = TranslatedText::of('admin/reports.list.deleted_on', [
                 'when' => $monitoringReport->created_at->addDays(MonitoringReport::RETENTION_DAYS)->diffForHumans(),
             ]);
         }
 
-        return [
-            'icon' => self::TYPE_ICONS[$monitoringReport->type->value],
-            'name' => $monitoringReport->name(),
-            'status' => [
-                'label' => $status->label(),
-                'color' => self::statusColor($status),
-                'icon' => match ($status) {
-                    MonitoringReportStatus::Pending => Heroicon::ArrowPath,
-                    MonitoringReportStatus::Ready => Heroicon::CheckCircle,
-                    MonitoringReportStatus::Failed => Heroicon::XCircle,
-                },
-                'spins' => $status === MonitoringReportStatus::Pending,
-            ],
-            'details' => $details,
-            'notice' => match ($status) {
-                MonitoringReportStatus::Pending => TranslatedText::of('admin/reports.list.pending_notice'),
-                MonitoringReportStatus::Failed => TranslatedText::of('admin/reports.list.failed_notice'),
-                MonitoringReportStatus::Ready => null,
-            },
-            'isFailed' => $status === MonitoringReportStatus::Failed,
-        ];
+        return implode(' · ', $parts);
     }
 
     /**
