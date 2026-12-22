@@ -199,7 +199,7 @@ it('shows the description, then the header with the job flow, the queues and the
         ->assertOk()
         ->assertSeeTextInOrder([
             'How background jobs move along: what is waiting, what is running, what finished and what failed.',
-            'Running', 'Pending', 'In progress', 'Completed', 'Failed', 'Queues', 'Processes', 'Jobs per minute', 'Failed jobs', 'RunDatabaseBackup',
+            'Running', 'Pending', 'In progress', 'Completed', 'Failed', 'Queues', 'What is waiting in each queue and how long it has waited against its limit.', 'Jobs per minute', 'Failed jobs', 'RunDatabaseBackup',
         ]);
 });
 

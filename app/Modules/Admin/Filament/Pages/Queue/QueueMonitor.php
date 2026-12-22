@@ -8,7 +8,7 @@ use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Pages\Queue\Tables\FailedJobsTable;
 use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueOverview;
 use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueThroughputChart;
-use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueWorkloadTable;
+use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueWorkloadList;
 use App\Modules\Admin\Services\MonitoringNavigationCounts;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
@@ -113,7 +113,7 @@ class QueueMonitor extends Page implements HasTable
     {
         return [
             QueueOverview::class,
-            QueueWorkloadTable::class,
+            QueueWorkloadList::class,
             QueueThroughputChart::class,
         ];
     }

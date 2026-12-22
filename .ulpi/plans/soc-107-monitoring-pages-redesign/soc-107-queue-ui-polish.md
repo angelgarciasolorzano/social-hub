@@ -226,7 +226,7 @@ Crear `QueueWorkloadList` (un `Widget` con vista Blade, como `QueueOverview`) qu
 
 ### TASK-012: La Cola usa la lista de colas
 
-Cambiar `QueueWorkloadTable` por `QueueWorkloadList` en los widgets de `QueueMonitor`, en el mismo lugar, y ajustar las pruebas de la página que leen la tarjeta de colas.
+Cambiar `QueueWorkloadTable` por `QueueWorkloadList` en los widgets de `QueueMonitor`, en el mismo lugar, y ajustar las pruebas de la página que leen la tarjeta de colas. Hecho el 2026-12-22: `getHeaderWidgets()` usa `QueueWorkloadList` entre `QueueOverview` y `QueueThroughputChart`; la prueba de orden de la página ya no espera el encabezado «Processes» de la tabla sino la descripción de la tarjeta. 13 pruebas de la página pasan.
 
 **Type:** refactor · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

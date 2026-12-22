@@ -349,7 +349,7 @@
     {
       "id": "TASK-012",
       "title": "La Cola usa la lista de colas",
-      "description": "Cambiar `QueueWorkloadTable` por `QueueWorkloadList` en los widgets de `QueueMonitor`, en el mismo lugar, y ajustar las pruebas de la página que leen la tarjeta de colas.",
+      "description": "Cambiar `QueueWorkloadTable` por `QueueWorkloadList` en los widgets de `QueueMonitor`, en el mismo lugar, y ajustar las pruebas de la página que leen la tarjeta de colas. Hecho el 2026-12-22: `getHeaderWidgets()` usa `QueueWorkloadList` entre `QueueOverview` y `QueueThroughputChart`; la prueba de orden de la página ya no espera el encabezado «Processes» de la tabla sino la descripción de la tarjeta. 13 pruebas de la página pasan.",
       "type": "refactor",
       "priority": "P1",
       "effort": "S",
