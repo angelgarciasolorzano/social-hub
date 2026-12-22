@@ -191,7 +191,7 @@ Pasar todas las comprobaciones en secuencia: Pint, Rector (clear-cache, dry, app
 
 ### TASK-010: Textos de la lista de colas
 
-Agregar a los dos idiomas los textos del layout de lista aprobado: «Sin espera», «límite :limit», «sin límite», «sobre su límite» como frase corta, las etiquetas de las cifras en minúscula («pendientes», «en proceso», «procesos») y la etiqueta del punto de estado para lectores de pantalla (dentro, cerca, sobre el límite, sin límite). No se borra ninguna clave todavía; las de la tabla se quitan en TASK-014.
+Agregar a los dos idiomas los textos del layout de lista aprobado: «Sin espera», «límite :limit», «sin límite», «sobre su límite» como frase corta, las etiquetas de las cifras en minúscula («pendientes», «en proceso», «procesos») y la etiqueta del punto de estado para lectores de pantalla (dentro, cerca, sobre el límite, sin límite). No se borra ninguna clave todavía; las de la tabla se quitan en TASK-014. Hecho el 2026-12-22: bajo `workload`, `no_wait`, `limit`, `without_limit`, `over_limit_wait`, `figures.{pending,processing,processes}` y `tones.{over,near,within,none}`, en los dos idiomas.
 
 **Type:** feature · **Priority:** P0 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 
