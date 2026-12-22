@@ -18,6 +18,21 @@ return [
         'health_check' => 'Comprobación de salud',
         'incidents' => 'Incidentes',
     ],
+    'type_descriptions' => [
+        'system' => 'Servicios, versiones, disponibilidad de las comprobaciones, incidentes y tareas con fallos.',
+        'incidents' => 'Todos los incidentes del período con su gravedad, duración y cómo terminaron.',
+        'health_check' => 'La disponibilidad de una comprobación, sus cambios de estado y sus mediciones.',
+        'scheduled_task' => 'Las ejecuciones de una tarea, su duración y sus fallos. Hasta 30 días: es lo que guarda su historial.',
+    ],
+    'list' => [
+        'count' => '{0} Ningún reporte|{1} :count reporte|[2,*] :count reportes',
+        'refreshing' => 'Se actualiza sola mientras uno se genera',
+        'requested_by' => 'Pedido por :name :since',
+        'requested_by_you' => 'Pedido por ti :since',
+        'deleted_on' => 'Se borra :when',
+        'pending_notice' => 'Se está generando. Te avisamos cuando esté listo.',
+        'failed_notice' => 'No se pudo generar. Bórralo y pide otro; si vuelve a fallar, revisa la cola de trabajos.',
+    ],
     'formats' => [
         'pdf' => 'PDF',
     ],
@@ -40,8 +55,8 @@ return [
         'type' => 'Reporte',
         'status' => 'Estado',
     ],
-    'empty_heading' => 'No hay reportes',
-    'empty_description' => 'Pide uno aquí o con «Exportar» en las páginas de monitoreo.',
+    'empty_heading' => 'Todavía no hay reportes',
+    'empty_description' => 'Pide uno del sistema, de los incidentes, de una comprobación o de una tarea, aquí o con «Exportar» en las páginas de monitoreo. Se genera en segundo plano y te avisamos cuando esté listo.',
     'request' => [
         'action' => 'Exportar',
         'new_action' => 'Nuevo reporte',

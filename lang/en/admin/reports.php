@@ -18,6 +18,21 @@ return [
         'health_check' => 'Health check',
         'incidents' => 'Incidents',
     ],
+    'type_descriptions' => [
+        'system' => 'Services, versions, availability of the health checks, incidents and failed tasks.',
+        'incidents' => 'Every incident of the period with its severity, duration and how it ended.',
+        'health_check' => 'The availability of a health check, its status changes and its measurements.',
+        'scheduled_task' => 'The runs of a task, how long they took and their failures. Up to 30 days: that is what its history keeps.',
+    ],
+    'list' => [
+        'count' => '{0} No reports|{1} :count report|[2,*] :count reports',
+        'refreshing' => 'Refreshes itself while one is being generated',
+        'requested_by' => 'Requested by :name :since',
+        'requested_by_you' => 'Requested by you :since',
+        'deleted_on' => 'Deleted :when',
+        'pending_notice' => 'It is being generated. You will be notified when it is ready.',
+        'failed_notice' => 'It could not be generated. Delete it and request another; if it fails again, check the job queue.',
+    ],
     'formats' => [
         'pdf' => 'PDF',
     ],
@@ -40,8 +55,8 @@ return [
         'type' => 'Report',
         'status' => 'Status',
     ],
-    'empty_heading' => 'No reports',
-    'empty_description' => 'Request one here or with "Export" on the monitoring pages.',
+    'empty_heading' => 'No reports yet',
+    'empty_description' => 'Request one of the system, the incidents, a health check or a scheduled task, here or with "Export" on the monitoring pages. It is generated in the background and you are notified when it is ready.',
     'request' => [
         'action' => 'Export',
         'new_action' => 'New report',

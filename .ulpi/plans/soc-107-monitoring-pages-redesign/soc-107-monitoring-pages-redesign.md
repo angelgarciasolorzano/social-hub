@@ -589,7 +589,7 @@ Preparar un mockup HTML de Reportes y del PDF y mostrarlo en el chat (widget o a
 
 ### TASK-028: Textos nuevos de Reportes
 
-Agregar a los dos idiomas qué incluye cada tipo de reporte y los textos de la lista como documentos (tipo, período, borrado).
+Agregar a los dos idiomas qué incluye cada tipo de reporte y los textos de la lista como documentos (tipo, período, borrado). Hecho el 2026-12-22: `type_descriptions.{system,incidents,health_check,scheduled_task}` y `list.{count, refreshing, requested_by, requested_by_you, deleted_on, pending_notice, failed_notice}`; el estado vacío ahora dice qué se puede pedir y que se avisa al terminar. Mismas claves y parámetros en es y en; 103 pruebas de traducciones y Reportes pasan.
 
 **Type:** feature · **Priority:** P0 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 
