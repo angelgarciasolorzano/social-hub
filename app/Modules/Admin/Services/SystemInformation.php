@@ -10,11 +10,13 @@ use Carbon\CarbonImmutable;
 use Composer\InstalledVersions;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Config;
+use Spatie\Health\Models\HealthCheckResultHistoryItem;
 
 /**
- * Describes what the application runs with: versions, environment, drivers, cached files and the state of Reverb and
- * Horizon. That state is the last stored result of their health checks, so nothing here connects to a service. It
- * only names drivers: never a host, a user, a password, a server path or a key.
+ * Describes what the application runs with: the state of Reverb and Horizon first, then versions, environment,
+ * drivers and cached files. That state is the last stored result of their health checks, so nothing here connects to
+ * a service. It only names drivers: never a host, a user, a password, a server path or a key, which is why a service
+ * shows only the known message of its check (`HealthCheckTexts::knownMessage()`), never the raw error.
  *
  * @phpstan-import-type SystemInformationRow from SystemInformationData
  */
@@ -37,6 +39,13 @@ final readonly class SystemInformation
     ];
 
     /**
+     * The stored statuses of a run that count as a problem of the service.
+     *
+     * @var list<string>
+     */
+    private const array PROBLEM_STATUSES = ['warning', 'failed', 'crashed'];
+
+    /**
      * The health check that watches each service.
      *
      * @var array<string, string>
@@ -51,23 +60,50 @@ final readonly class SystemInformation
      */
     public function __construct(
         private HealthCheckHistory $healthCheckHistory,
+        private HealthCheckTexts $healthCheckTexts,
         private array $packages = self::PACKAGES,
     ) {}
 
     /**
-     * Every group in the order the page and the report show them.
+     * Every group in the order the page and the report show them, the services first.
      *
      * @return list<SystemInformationData>
      */
     public function groups(): array
     {
         return [
+            $this->group('services', $this->serviceRows()),
             $this->group('versions', $this->versionRows()),
             $this->group('environment', $this->environmentRows()),
             $this->group('drivers', $this->driverRows()),
             $this->group('optimization', $this->optimizationRows()),
-            $this->group('services', $this->serviceRows()),
         ];
+    }
+
+    /**
+     * How the services group stands, read from its rows: how many services there are, how many work, the names of
+     * the ones with a warning or failing, and whether any was checked at all. A service whose check never ran is
+     * neither working nor a problem.
+     *
+     * @return array{total: int, healthy: int, withProblems: list<string>, hasData: bool}
+     */
+    public function servicesSummary(SystemInformationData $systemInformationData): array
+    {
+        $healthy = 0;
+        $withProblems = [];
+        $hasData = false;
+
+        foreach ($systemInformationData->rows as $row) {
+            $hasData = $hasData || $row['checkedAt'] !== null;
+
+            if ($row['tone'] === SystemInformationData::TONE_SUCCESS) {
+                $healthy++;
+            } elseif (\in_array($row['tone'], [SystemInformationData::TONE_WARNING, SystemInformationData::TONE_DANGER], true)) {
+                $withProblems[] = $row['label'];
+            }
+        }
+
+        return ['total' => \count($systemInformationData->rows), 'healthy' => $healthy, 'withProblems' => $withProblems, 'hasData' => $hasData];
     }
 
     /**
@@ -90,6 +126,8 @@ final readonly class SystemInformation
             'value' => $value,
             'tone' => $tone,
             'checkedAt' => $checkedAt,
+            'problemSince' => null,
+            'message' => null,
         ];
     }
 
@@ -230,7 +268,8 @@ final readonly class SystemInformation
     }
 
     /**
-     * The state of a service in the last stored run of its check; a skipped run says nothing about it.
+     * The state of a service in the last stored run of its check; a skipped run says nothing about it. While it has
+     * a problem, since when and the known message of the check, if it has one.
      *
      * @return SystemInformationRow
      */
@@ -245,6 +284,16 @@ final readonly class SystemInformation
             default => ['no_data', SystemInformationData::TONE_NEUTRAL],
         };
 
-        return $this->row($key, $this->valueText($value), $tone, $latestRun?->created_at->toImmutable());
+        $row = $this->row($key, $this->valueText($value), $tone, $latestRun?->created_at->toImmutable());
+
+        if (! $latestRun instanceof HealthCheckResultHistoryItem || ! \in_array($latestRun->status, self::PROBLEM_STATUSES, true)) {
+            return $row;
+        }
+
+        return [
+            ...$row,
+            'problemSince' => $this->healthCheckHistory->streakSince($checkName, self::PROBLEM_STATUSES),
+            'message' => $latestRun->notification_message === '' ? null : $this->healthCheckTexts->knownMessage($latestRun->notification_message),
+        ];
     }
 }

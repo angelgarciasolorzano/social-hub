@@ -69,11 +69,12 @@ it('covers the last days with today among them and says who asked for it', funct
         ->and(systemReport(generatedBy: null)->generatedBy)->toBeNull();
 });
 
-it('lists the versions and the environment of the system information page', function (): void {
+it('lists the services and then the versions and the environment of the system information page', function (): void {
     $tables = systemReportSection('system')->tables;
 
     expect($tables)->toHaveCount(5)
-        ->and($tables[0]['rows'])->toContain(['PHP', PHP_VERSION]);
+        ->and($tables[0]['headings'][0])->toBe(translatedTextIn(PreferredLocale::ENGLISH, 'admin/system-info.groups.services'))
+        ->and($tables[1]['rows'])->toContain(['PHP', PHP_VERSION]);
 });
 
 it('lists the availability of every check, the worst one first', function (): void {

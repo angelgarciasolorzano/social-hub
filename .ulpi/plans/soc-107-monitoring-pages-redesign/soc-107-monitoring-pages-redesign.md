@@ -487,7 +487,7 @@ Agregar a los dos idiomas los textos de la ficha técnica del mockup (títulos d
 
 ### TASK-023: Servicios primero en la información del sistema
 
-`SystemInformation::groups()` devuelve Servicios primero y suma un resumen de cuántos están bien; versiones, entorno, drivers y archivos en caché siguen con las mismas filas y tonos.
+`SystemInformation::groups()` devuelve Servicios primero y suma un resumen de cuántos están bien; versiones, entorno, drivers y archivos en caché siguen con las mismas filas y tonos. Hecho el 2026-12-22: `groups()` da Servicios primero (el reporte del sistema también); `servicesSummary()` cuenta el total, los que funcionan, los nombres de los que tienen advertencia o fallo y si alguno se comprobó, leyendo las filas sin otra consulta; cada servicio con problema suma `problemSince` (racha de advertencia o fallo, `streakSince()`) y `message` solo con `HealthCheckTexts::knownMessage()`, para no mostrar hosts ni rutas de un error crudo. Archivos: `SystemInformation`, `SystemInformationData` (forma de la fila), `SystemInformationTest` y, como cuarto archivo, `SystemReportBuilderTest` por el orden nuevo del reporte. 137 pruebas pasan.
 
 **Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

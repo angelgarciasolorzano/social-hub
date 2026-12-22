@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Data\SystemInformationData;
 use App\Modules\Admin\Services\HealthCheckHistory;
+use App\Modules\Admin\Services\HealthCheckTexts;
 use App\Modules\Admin\Services\SystemInformation;
 use App\Modules\User\Enums\PreferredLocale;
 use Carbon\CarbonImmutable;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\File;
 /**
  * The rows of one group, keyed by their key.
  *
- * @return array<string, array{key: string, label: string, value: string, tone: string, checkedAt: CarbonImmutable|null}>
+ * @return array<string, array{key: string, label: string, value: string, tone: string, checkedAt: CarbonImmutable|null, problemSince: CarbonImmutable|null, message: string|null}>
  */
 function systemInformationRows(string $groupKey, ?SystemInformation $systemInformation = null): array
 {
@@ -28,6 +29,14 @@ function systemInformationRows(string $groupKey, ?SystemInformation $systemInfor
     return [];
 }
 
+/**
+ * The services group, the first one.
+ */
+function systemInformationServices(): SystemInformationData
+{
+    return resolve(SystemInformation::class)->groups()[0];
+}
+
 function systemInformationText(string $key): string
 {
     return translatedTextIn(PreferredLocale::ENGLISH, "admin/system-info.{$key}");
@@ -37,7 +46,7 @@ beforeEach(function (): void {
     App::setLocale(PreferredLocale::ENGLISH->value);
 });
 
-it('gives the groups in order and in the current language', function (PreferredLocale $preferredLocale): void {
+it('gives the services first and then the other groups, in the current language', function (PreferredLocale $preferredLocale): void {
     App::setLocale($preferredLocale->value);
 
     $labels = array_column(array_map(
@@ -45,7 +54,7 @@ it('gives the groups in order and in the current language', function (PreferredL
         resolve(SystemInformation::class)->groups(),
     ), 'label', 'key');
 
-    expect(array_keys($labels))->toBe(['versions', 'environment', 'drivers', 'optimization', 'services'])
+    expect(array_keys($labels))->toBe(['services', 'versions', 'environment', 'drivers', 'optimization'])
         ->and($labels['versions'])->toBe(translatedTextIn($preferredLocale, 'admin/system-info.groups.versions'));
 })->with(PreferredLocale::cases());
 
@@ -58,7 +67,7 @@ it('gives the installed versions', function (): void {
 });
 
 it('says a package is not installed instead of failing', function (): void {
-    $systemInformation = new SystemInformation(resolve(HealthCheckHistory::class), ['horizon' => 'social-hub/missing-package']);
+    $systemInformation = new SystemInformation(resolve(HealthCheckHistory::class), resolve(HealthCheckTexts::class), ['horizon' => 'social-hub/missing-package']);
 
     expect(systemInformationRows('versions', $systemInformation)['horizon']['value'])->toBe(systemInformationText('values.not_installed'));
 });
@@ -132,6 +141,60 @@ it('reads the state of a service from the last stored run of its check', functio
     'crashed' => ['crashed', 'failing', SystemInformationData::TONE_DANGER],
     'skipped' => ['skipped', 'no_data', SystemInformationData::TONE_NEUTRAL],
 ]);
+
+it('tells since when a service has a problem and only the known message of its check', function (): void {
+    storeHealthHistoryRun('Horizon', 'ok', [], '2026-12-14 10:00:00');
+    storeHealthHistoryRun('Horizon', 'warning', [], '2026-12-14 11:00:00');
+    storeHealthHistoryRun('Horizon', 'failed', [], '2026-12-14 12:00:00', 'Horizon is not running.');
+    storeHealthHistoryRun('Reverb', 'crashed', [], '2026-12-14 12:00:00', 'Connection refused (Connection: reverb, Host: secret-reverb-host, Port: 8080)');
+
+    $rows = systemInformationRows('services');
+
+    expect($rows['horizon']['problemSince']?->toDateTimeString())->toBe('2026-12-14 11:00:00')
+        ->and($rows['horizon']['message'])->toBe(translatedTextIn(PreferredLocale::ENGLISH, 'admin/health.messages.horizon_is_not_running'))
+        ->and($rows['horizon']['checkedAt']?->toDateTimeString())->toBe('2026-12-14 12:00:00')
+        ->and($rows['reverb']['problemSince']?->toDateTimeString())->toBe('2026-12-14 12:00:00')
+        ->and($rows['reverb']['message'])->toBeNull()
+        ->and(json_encode($rows, JSON_THROW_ON_ERROR))->not->toContain('secret-reverb-host');
+});
+
+it('leaves the problem details empty for a working service and for every other row', function (): void {
+    storeHealthHistoryRun('Reverb', 'failed', [], '2026-12-14 11:00:00', 'Horizon is not running.');
+    storeHealthHistoryRun('Reverb', 'ok', [], '2026-12-14 12:00:00', 'Horizon is not running.');
+
+    $reverb = systemInformationRows('services')['reverb'];
+    $phpRow = systemInformationRows('versions')['php'];
+
+    expect([$reverb['problemSince'], $reverb['message'], $phpRow['problemSince'], $phpRow['message']])->each->toBeNull();
+});
+
+it('sums up the services: how many work, which have problems and whether any was checked', function (string $reverbStatus, ?string $horizonStatus, int $healthy, array $withProblems, bool $hasData): void {
+    storeHealthHistoryRun('Reverb', $reverbStatus, [], '2026-12-14 12:00:00');
+
+    if ($horizonStatus !== null) {
+        storeHealthHistoryRun('Horizon', $horizonStatus, [], '2026-12-14 12:00:00');
+    }
+
+    $summary = resolve(SystemInformation::class)->servicesSummary(systemInformationServices());
+    /** @var list<string> $withProblems */
+    expect($summary)->toBe([
+        'total' => 2,
+        'healthy' => $healthy,
+        'withProblems' => array_map(static fn (string $key): string => systemInformationText("rows.{$key}"), $withProblems),
+        'hasData' => $hasData,
+    ]);
+})->with([
+    'both working' => ['ok', 'ok', 2, [], true],
+    'one failing' => ['failed', 'ok', 1, ['reverb'], true],
+    'one crashed and one warning' => ['crashed', 'warning', 0, ['reverb', 'horizon'], true],
+    'one never checked' => ['ok', null, 1, [], true],
+    'only skipped runs' => ['skipped', 'skipped', 0, [], true],
+]);
+
+it('sums up no data when no service was checked', function (): void {
+    expect(resolve(SystemInformation::class)->servicesSummary(systemInformationServices()))
+        ->toBe(['total' => 2, 'healthy' => 0, 'withProblems' => [], 'hasData' => false]);
+});
 
 it('has no data for a service whose check never ran', function (string $service): void {
     $row = systemInformationRows('services')[$service];
