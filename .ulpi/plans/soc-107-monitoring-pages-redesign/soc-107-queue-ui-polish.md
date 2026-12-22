@@ -243,7 +243,7 @@ Cambiar `QueueWorkloadTable` por `QueueWorkloadList` en los widgets de `QueueMon
 
 ### TASK-013: Borrar la tabla de colas
 
-Borrar `QueueWorkloadTable`, su celda `queue-wait.blade.php` y su prueba, que ya no se usan desde TASK-012, comprobando con grep que nada las nombra.
+Borrar `QueueWorkloadTable`, su celda `queue-wait.blade.php` y su prueba, que ya no se usan desde TASK-012, comprobando con grep que nada las nombra. Hecho el 2026-12-22: los tres archivos borrados; solo `admin.md` los nombra todavía y se actualiza en TASK-015. Las 59 pruebas de la Cola pasan, con Rector y PHPStan limpios.
 
 **Type:** chore · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

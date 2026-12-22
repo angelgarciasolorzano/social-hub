@@ -377,7 +377,7 @@
     {
       "id": "TASK-013",
       "title": "Borrar la tabla de colas",
-      "description": "Borrar `QueueWorkloadTable`, su celda `queue-wait.blade.php` y su prueba, que ya no se usan desde TASK-012, comprobando con grep que nada las nombra.",
+      "description": "Borrar `QueueWorkloadTable`, su celda `queue-wait.blade.php` y su prueba, que ya no se usan desde TASK-012, comprobando con grep que nada las nombra. Hecho el 2026-12-22: los tres archivos borrados; solo `admin.md` los nombra todavía y se actualiza en TASK-015. Las 59 pruebas de la Cola pasan, con Rector y PHPStan limpios.",
       "type": "chore",
       "priority": "P2",
       "effort": "S",
