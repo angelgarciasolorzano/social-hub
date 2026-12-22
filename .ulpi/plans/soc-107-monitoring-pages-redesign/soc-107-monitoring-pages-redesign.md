@@ -676,7 +676,7 @@ Quitar las claves de Reportes sin uso y actualizar la sección de Reportes en `a
 
 ### TASK-033: Probar Reportes y el PDF en navegador
 
-Crear la prueba de navegador de Reportes (lista y formulario) y ampliar la del PDF con una tabla corta que no se parte.
+Crear la prueba de navegador de Reportes (lista y formulario) y ampliar la del PDF con una tabla corta que no se parte. Hecho el 2026-12-22: `ReportsLayoutTest` recorre es y en, claro y oscuro, a 1400 y 375 px: lista sin desborde de página, tabla ni documentos, contador, nota de actualización, avisos de pendiente y fallido (este con color), acciones debajo del texto solo en móvil; formulario con las cuatro descripciones a la vista, sin desborde, sin destino para Sistema y con destino al elegir Comprobación. `MonitoringReportPdfTest` cuenta los encabezados de tabla por página en el PDF real (fondo gris de la primera celda en el stream de cada página): con 85 + 14 filas da [0, 1, 1, 1, 1]; sin el arreglo da 2 en la cuarta página, comprobado quitándolo un momento. 6 pruebas, 212 comprobaciones. También se nombró la prueba nueva en `admin.md` (tercer archivo).
 
 **Type:** test · **Priority:** P2 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 
