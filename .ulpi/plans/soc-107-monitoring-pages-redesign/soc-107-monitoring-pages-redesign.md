@@ -123,7 +123,7 @@ Nuevo `QueueJobFlowData` y `QueueMetrics::jobFlow(QueueMetricsData)`: pendientes
 
 ### TASK-004: Cortes de día y huecos en la serie de trabajos por minuto
 
-`QueueMetrics::throughputSeries()` marca cada punto que empieza un día nuevo y cada hueco: dos instantáneas separadas por más del doble de `SNAPSHOT_INTERVAL_MINUTES` ya no se unen; entre ellas va un punto vacío (`jobsPerMinute: null`). El formato de cada punto sigue siendo `{at, jobsPerMinute}` más `startsDay`.
+`QueueMetrics::throughputSeries()` marca cada punto que empieza un día nuevo y cada hueco: dos instantáneas separadas por más del doble de `SNAPSHOT_INTERVAL_MINUTES` ya no se unen; entre ellas va un punto vacío (`jobsPerMinute: null`). El formato de cada punto sigue siendo `{at, jobsPerMinute}` más `startsDay`. Hecho el 2026-12-22: el punto vacío va un intervalo después del último dato, `startsDay` usa `app.timezone` y el tipo de datos de `QueueThroughputChart::getData()` acepta `null` para que PHPStan pase (el resto de la gráfica es de TASK-005).
 
 **Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

@@ -71,7 +71,7 @@ class QueueThroughputChart extends ChartWidget
     }
 
     /**
-     * @return array{}|array{datasets: list<array{label: string, data: list<float>, borderColor: string, backgroundColor: string}>, labels: list<string>}
+     * @return array{}|array{datasets: list<array{label: string, data: list<float|null>, borderColor: string, backgroundColor: string}>, labels: list<string>}
      */
     #[Override]
     protected function getData(): array

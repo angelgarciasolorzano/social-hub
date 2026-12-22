@@ -132,9 +132,12 @@ final readonly class QueueMetrics
 
     /**
      * The jobs processed per minute at each snapshot `horizon:snapshot` kept, oldest first, adding up every measured
-     * queue; empty when Redis does not answer.
+     * queue; empty when Redis does not answer. When two snapshots are more than two intervals apart, an empty point
+     * (`jobsPerMinute` null) goes between them, one interval after the first, so a chart leaves a gap instead of
+     * joining them. `startsDay` marks the first snapshot of a new day in the panel's timezone; the first point of the
+     * series and the empty points never start one.
      *
-     * @return list<array{at: CarbonImmutable, jobsPerMinute: float}>
+     * @return list<array{at: CarbonImmutable, jobsPerMinute: float|null, startsDay: bool}>
      */
     public function throughputSeries(): array
     {
@@ -168,10 +171,27 @@ final readonly class QueueMetrics
 
         $series = [];
         $previousTime = null;
+        $timezone = config()->string('app.timezone');
+        $gapSeconds = 2 * self::SNAPSHOT_INTERVAL_MINUTES * 60;
 
         foreach ($throughputByTime as $time => $throughput) {
+            $at = CarbonImmutable::createFromTimestamp($time);
+
+            if ($previousTime !== null && $time - $previousTime > $gapSeconds) {
+                $series[] = [
+                    'at' => CarbonImmutable::createFromTimestamp($previousTime + self::SNAPSHOT_INTERVAL_MINUTES * 60),
+                    'jobsPerMinute' => null,
+                    'startsDay' => false,
+                ];
+            }
+
             $minutes = $previousTime === null ? self::SNAPSHOT_INTERVAL_MINUTES : max(1, ($time - $previousTime) / 60);
-            $series[] = ['at' => CarbonImmutable::createFromTimestamp($time), 'jobsPerMinute' => round($throughput / $minutes, 1)];
+            $series[] = [
+                'at' => $at,
+                'jobsPerMinute' => round($throughput / $minutes, 1),
+                'startsDay' => $previousTime !== null
+                    && ! CarbonImmutable::createFromTimestamp($previousTime)->setTimezone($timezone)->isSameDay($at->setTimezone($timezone)),
+            ];
             $previousTime = $time;
         }
 

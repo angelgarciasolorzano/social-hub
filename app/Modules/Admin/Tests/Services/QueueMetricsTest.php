@@ -148,6 +148,64 @@ it('adds up the snapshots of every queue into jobs per minute', function (): voi
     ]);
 });
 
+/**
+ * Fake Horizon's snapshots of one queue at the given moments, each with the given throughput.
+ *
+ * @param  array<int, int>  $throughputByTime
+ */
+function fakeSnapshots(array $throughputByTime): void
+{
+    $snapshots = [];
+
+    foreach ($throughputByTime as $time => $throughput) {
+        $snapshots[] = (object) ['throughput' => $throughput, 'time' => $time];
+    }
+
+    HorizonRepositories::fakeMetrics(function (MockInterface $mock) use ($snapshots): void {
+        $mock->allows('measuredQueues')->andReturn(['default']);
+        $mock->allows('snapshotsForQueue')->with('default')->andReturn($snapshots);
+    });
+}
+
+it('joins snapshots up to two intervals apart without empty points or new days', function (): void {
+    fakeSnapshots([1765702800 => 50, 1765703100 => 100, 1765703700 => 40]);
+
+    $series = resolve(QueueMetrics::class)->throughputSeries();
+
+    expect(array_column($series, 'jobsPerMinute'))->toBe([10.0, 20.0, 4.0])
+        ->and(array_column($series, 'startsDay'))->toBe([false, false, false]);
+});
+
+it('leaves an empty point between two snapshots more than two intervals apart', function (): void {
+    fakeSnapshots([1765702800 => 50, 1765703100 => 100, 1765704300 => 200]);
+
+    $series = resolve(QueueMetrics::class)->throughputSeries();
+
+    expect(array_map(static fn (array $point): array => [$point['at']->getTimestamp(), $point['jobsPerMinute']], $series))->toBe([
+        [1765702800, 10.0],
+        [1765703100, 20.0],
+        [1765703400, null],
+        [1765704300, 10.0],
+    ]);
+});
+
+it("marks the first snapshot of each day in the panel's timezone", function (): void {
+    config(['app.timezone' => 'America/Mexico_City']);
+    $beforeMidnight = CarbonImmutable::parse('2026-12-21 23:55', 'America/Mexico_City')->getTimestamp();
+    fakeSnapshots([$beforeMidnight => 5, $beforeMidnight + 300 => 5, $beforeMidnight + 600 => 5]);
+
+    $series = resolve(QueueMetrics::class)->throughputSeries();
+
+    expect(array_column($series, 'startsDay'))->toBe([false, true, false]);
+});
+
+it('has an empty throughput series when Horizon measured no queue', function (): void {
+    HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('measuredQueues')->andReturn([]));
+
+    expect(resolve(QueueMetrics::class)->throughputSeries())
+        ->toBeEmpty();
+});
+
 it('has no throughput series when Redis does not answer', function (): void {
     Exceptions::fake();
     HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('measuredQueues')->andThrow(new RedisException('Connection refused')));
