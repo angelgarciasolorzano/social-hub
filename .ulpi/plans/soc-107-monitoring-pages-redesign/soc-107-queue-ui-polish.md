@@ -51,7 +51,7 @@ Agregar a los dos idiomas los textos nuevos del mockup aprobado: la fila «Usado
 
 ### TASK-002: Barra de espera en tres tonos
 
-La barra de «Espera / límite» toma el tono del estado de la cola: verde dentro del límite, ámbar cuando la espera pasa el 75 % del límite y rojo con el ícono de alerta y «sobre su límite» cuando lo supera. Una espera de 0 s muestra un mínimo visible en verde, no una barra vacía. Sin límite, la barra queda vacía y el texto lo dice. El umbral del 75 % vive en una constante de `QueueWorkloadTable`.
+La barra de «Espera / límite» toma el tono del estado de la cola: verde dentro del límite, ámbar cuando la espera pasa el 75 % del límite y rojo con el ícono de alerta y «sobre su límite» cuando lo supera. Una espera de 0 s muestra un mínimo visible en verde, no una barra vacía. Sin límite, la barra queda vacía y el texto lo dice. El umbral del 75 % vive en una constante de `QueueWorkloadTable`. Hecho el 2026-12-22: `waitAgainstLimit()` devuelve también `tone` (within, near, over, none); las constantes `NEAR_WAIT_LIMIT_PERCENT` (75) y `MIN_WAIT_BAR_PERCENT` (3) viven en el widget; la vista pinta la barra en success, warning o danger y marca `data-wait-tone`; dataset de pruebas con 0 s, 75 % exacto, 77 % y sobre el límite, más una cola sin límite.
 
 **Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

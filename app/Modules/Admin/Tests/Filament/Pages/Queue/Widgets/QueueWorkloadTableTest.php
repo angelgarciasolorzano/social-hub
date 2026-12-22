@@ -55,7 +55,7 @@ it('shows one row per queue with its pending and running jobs, its wait against 
 
     $testable = Livewire::test(QueueWorkloadTable::class)
         ->assertSeeText(['Queues', 'In progress', 'Wait / limit', 'default', '12', '1 min 30 s / 1 min', 'Over its limit', 'silent', '5 s · no limit'])
-        ->assertSeeHtml(['data-wait-over-limit="true"', 'style="width: 100%"'])
+        ->assertSeeHtml(['data-wait-over-limit="true"', 'data-wait-tone="over"', 'style="width: 100%"'])
         ->assertDontSeeHtml('data-single-queue');
 
     $records = FilamentTableRecords::table($testable)->getTableRecords();
@@ -85,6 +85,26 @@ it('shows a single queue as a card with its figures instead of a table of one ro
         ->assertSeeHtml(['data-single-queue="default"', 'data-wait-over-limit="false"', 'style="width: 50%"'])
         ->assertSeeTextInOrder(['Pending', '4', 'In progress', '1', 'Processes', '2', 'Wait / limit', '30 s of 1 min'])
         ->assertDontSeeText('Over its limit');
+});
+
+it('colors the wait bar by how close the wait is to the limit', function (int $waitSeconds, string $tone, string $width): void {
+    queueWorkloadHorizon([['name' => 'default', 'length' => 1, 'wait' => $waitSeconds, 'processes' => 1], ['name' => 'silent', 'length' => 0, 'wait' => 0, 'processes' => 1]]);
+
+    Livewire::test(QueueWorkloadTable::class)
+        ->assertSeeHtml(['data-wait-tone="'.$tone.'"', 'style="width: '.$width.'"']);
+})->with([
+    'no wait yet, still a visible bar' => [0, 'within', '3%'],
+    'exactly at the near share' => [45, 'within', '75%'],
+    'past the near share' => [46, 'near', '77%'],
+    'over the limit' => [90, 'over', '100%'],
+]);
+
+it('draws no bar for a queue without a limit', function (): void {
+    queueWorkloadHorizon([['name' => 'silent', 'length' => 2, 'wait' => 5, 'processes' => 1], ['name' => 'silent', 'length' => 0, 'wait' => 0, 'processes' => 1]]);
+
+    Livewire::test(QueueWorkloadTable::class)
+        ->assertSeeHtml('data-wait-tone="none"')
+        ->assertDontSeeHtml('style="width:');
 });
 
 it('shows the empty state without queues', function (): void {
