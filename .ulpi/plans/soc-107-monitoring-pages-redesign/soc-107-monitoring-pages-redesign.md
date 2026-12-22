@@ -301,6 +301,19 @@ Preparar un mockup HTML de Incidentes y del detalle de un incidente y mostrarlo 
 
 **validateCommand:** `test -z "$(git ls-files --others --exclude-standard | grep -i mockup)"`
 
+**Diseño aprobado:**
+
+- Aprobado por el usuario el 2026-12-22.
+- Bandeja con tres pestañas y su contador: «Esperan a alguien» (abiertos; contador en rojo cuando hay alguno), «En revisión» (reconocidos) y «Resueltos»; abre en la primera si tiene incidentes y si no en «En revisión». Dentro de cada pestaña no hay columna ni filtro de estado.
+- Cada fila: lo afectado con su ícono y, debajo, tipo · problema · último mensaje y el aviso de silenciado en la misma línea; gravedad como insignia, cuándo empezó, duración y la acción de la pestaña («Lo estoy revisando» o «Resolver»).
+- «En revisión» dice quién lo revisa y desde cuándo; «Resueltos» dice cómo terminó: «Se recuperó solo» (verde) o «El problema sigue» (ámbar, `isStillFailing()`).
+- Bandeja vacía: escudo verde, «Nada espera a alguien», qué aparecerá ahí y cuántos siguen en revisión.
+- Detalle: cabecera con ícono de color según el estado, nombre, gravedad, estado, una frase («lleva 18 min sin que nadie lo revise», «Lo revisa Ana López desde hace 40 min», «Se recuperó solo a las 19:12 · duró 25 min», «Lo resolvió Ana López · duró 52 min») y las acciones (revisar o resolver, ver lo afectado).
+- Solo los datos que aplican: Empezó, Duración y Último mensaje (este solo si hay); nada de «Todavía no» ni «Nadie todavía».
+- Resuelto a mano con el problema aún presente: aviso ámbar «La comprobación sigue fallando: si empeora, este incidente se vuelve a abrir.» (no se abre otro mientras conserve su `active_key`).
+- Cronología con ícono por evento: «Empezó el problema» con su mensaje, «Se abrió el incidente · N min después» (sin la espera si fue en el mismo minuto), subidas de gravedad, revisión, resolución y recuperación, cada una con su hora.
+- Móvil: pestañas abreviadas y desplazables, y cada incidente como tarjeta (nombre, gravedad, problema y hace cuánto, acción).
+
 ### TASK-014: Textos nuevos de Incidentes
 
 Agregar a los dos idiomas los textos del mockup aprobado: las tres bandejas, la cabecera del detalle (estado, gravedad, duración), la cronología (empezó el problema, se abrió el incidente, revisión, resolución, recuperación) y los vacíos. Las claves sobrantes se quitan en TASK-019.
