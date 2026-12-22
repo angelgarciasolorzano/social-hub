@@ -86,7 +86,7 @@ Quitar la tarjeta de cifras grandes de una sola cola: la tarjeta «Colas» muest
 
 ### TASK-004: Ícono rojo en Trabajos fallidos
 
-`HasDashboardHeadingIcon::dashboardHeading()` acepta un color opcional (por omisión `primary`, como hoy) y la tabla de trabajos fallidos lo usa con un ícono de alerta en `danger`, como el mockup original.
+`HasDashboardHeadingIcon::dashboardHeading()` acepta un color opcional (por omisión `primary`, como hoy) y la tabla de trabajos fallidos lo usa con un ícono de alerta en `danger`, como el mockup original. Hecho el 2026-12-22: `dashboardHeading()` toma `$color` (`primary` o `danger`) y elige las clases de una constante con los nombres completos, para que Tailwind las encuentre; `FailedJobsTable` usa el trait y expone `heading()` con `OutlinedExclamationTriangle` en `danger`; pruebas del color por omisión y del encabezado de fallidos.
 
 **Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

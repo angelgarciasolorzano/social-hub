@@ -119,7 +119,7 @@
     {
       "id": "TASK-004",
       "title": "Ícono rojo en Trabajos fallidos",
-      "description": "`HasDashboardHeadingIcon::dashboardHeading()` acepta un color opcional (por omisión `primary`, como hoy) y la tabla de trabajos fallidos lo usa con un ícono de alerta en `danger`, como el mockup original.",
+      "description": "`HasDashboardHeadingIcon::dashboardHeading()` acepta un color opcional (por omisión `primary`, como hoy) y la tabla de trabajos fallidos lo usa con un ícono de alerta en `danger`, como el mockup original. Hecho el 2026-12-22: `dashboardHeading()` toma `$color` (`primary` o `danger`) y elige las clases de una constante con los nombres completos, para que Tailwind las encuentre; `FailedJobsTable` usa el trait y expone `heading()` con `OutlinedExclamationTriangle` en `danger`; pruebas del color por omisión y del encabezado de fallidos.",
       "type": "feature",
       "priority": "P1",
       "effort": "S",
