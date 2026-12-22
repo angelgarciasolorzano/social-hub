@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 /**
- * Texts of the system page: versions, environment, drivers, cached files and services.
+ * Texts of the system page: services first, then the technical sheet with versions, environment, drivers and cached files.
  */
 return [
     'title' => 'Sistema',
     'navigation_label' => 'Sistema',
-    'description' => 'Versiones, entorno y drivers con los que corre la aplicación.',
+    'description' => 'Servicios, versiones, entorno y drivers con los que corre la aplicación.',
     'groups' => [
         'versions' => 'Versiones',
         'environment' => 'Entorno',
@@ -50,6 +50,25 @@ return [
         'healthy' => 'Funciona',
         'warning' => 'Con una advertencia',
         'failing' => 'Con fallos',
+    ],
+    'services' => [
+        'all_healthy' => '{1} El servicio funciona|[2,*] Los :count servicios funcionan',
+        'all_healthy_description' => 'Tiempo real y cola al día según su última comprobación.',
+        'with_problems' => '{1} :problems de :count servicio con problemas|[2,*] :problems de :count servicios con problemas',
+        'with_problems_description' => '{1} :names tiene problemas: revisa su comprobación.|[2,*] :names tienen problemas: revisa sus comprobaciones.',
+        'no_data' => 'Todavía no hay comprobaciones de los servicios',
+        'no_data_description' => 'Aparecen aquí después de la primera ejecución de las comprobaciones de salud.',
+        'descriptions' => [
+            'reverb' => 'Notificaciones en tiempo real',
+            'horizon' => 'Procesa la cola de trabajos',
+        ],
+        'problem_since' => ':message · desde :since',
+        'view_check' => 'Ver comprobación',
+    ],
+    'sheet' => [
+        'heading' => 'Ficha técnica',
+        'local_environment' => 'Entorno local',
+        'optimize_hint' => 'En producción conviene generarlos con :command.',
     ],
     'checked_at' => 'Última revisión: :date',
 ];

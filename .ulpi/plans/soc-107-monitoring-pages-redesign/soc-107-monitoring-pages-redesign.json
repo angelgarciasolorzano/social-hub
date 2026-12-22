@@ -720,7 +720,7 @@
     {
       "id": "TASK-022",
       "title": "Textos nuevos de Sistema",
-      "description": "Agregar a los dos idiomas los textos de la ficha técnica del mockup (títulos de la ficha y de Servicios, resumen de servicios).",
+      "description": "Agregar a los dos idiomas los textos de la ficha técnica del mockup (títulos de la ficha y de Servicios, resumen de servicios). Hecho el 2026-12-22: `services.{all_healthy, all_healthy_description, with_problems, with_problems_description (uno o varios), no_data, no_data_description, descriptions.{reverb,horizon}, problem_since, view_check}` y `sheet.{heading, local_environment, optimize_hint}` (el comando va como parámetro `:command`), en es y en con los mismos parámetros; la descripción de la página ahora nombra los servicios. 118 pruebas de traducciones y Sistema pasan.",
       "type": "feature",
       "priority": "P0",
       "effort": "XS",
