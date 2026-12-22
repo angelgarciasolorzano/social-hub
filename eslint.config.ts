@@ -116,7 +116,6 @@ export default defineConfig([
     ".ai/**",
     ".claude/**",
     ".codex/**",
-    ".windsurf/**",
     ".github/**",
     ".vscode/**",
   ]),

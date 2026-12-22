@@ -9,6 +9,14 @@ Before editing files for a substantial task:
 - Multiple matches: prefer the most specific local skill for the package or concern you are changing; load additional skills only when the task spans multiple packages or concerns.
 <!-- intent-skills:end -->
 
+## Agent Skill Security
+
+Follow [`docs/development/agent-skills.md`](docs/development/agent-skills.md):
+
+- Before you install or update an agent skill, review its source and its files. Never do it unless the user asked for it.
+- Before **each use** of a skill or command that runs a package with `@latest` (`shadcn`, `modern-web-guidance`, `react-doctor`, `@tanstack/intent` or any other), check that the published version is not compromised. If it is new, review it first; if you cannot check it, do not run it and tell the user.
+- Check `shadcn` before you load its skill, because loading it already runs `npx shadcn@latest info`.
+
 <laravel-boost-guidelines>
 === .ai/rector/core rules ===
 

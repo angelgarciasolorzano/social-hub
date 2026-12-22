@@ -4,10 +4,6 @@
       "command": "php",
       "args": ["artisan", "boost:mcp"]
     },
-    "miniMax-docs": {
-      "url": "https://platform.minimax.io/docs/mcp",
-      "type": "http"
-    },
     "inertia-docs": {
       "url": "https://inertiajs.com/docs/mcp",
       "type": "http"
