@@ -17,13 +17,12 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
-use Illuminate\Contracts\View\View;
 use Override;
 
 /**
  * The queues Horizon works, from `QueueMetrics`: for each one its pending jobs, the jobs running, how long a new job
  * waits against its limit (a bar that is green within the limit, amber past `NEAR_WAIT_LIMIT_PERCENT` of it and red,
- * with an icon and a text, once the wait is over the limit) and its processes. With a single queue a table of one row says little, so the widget shows that queue as a card instead.
+ * with an icon and a text, once the wait is over the limit) and its processes, as a table even with a single queue.
  * When Horizon's Redis does not answer, or there is no queue, the table is empty and says so.
  *
  * @phpstan-type QueueRow array{name: string, pending: int, processing: int|null, waitSeconds: int, processes: int, waitLimitSeconds: int|null, exceedsWaitLimit: bool}
@@ -50,8 +49,6 @@ class QueueWorkloadTable extends TableWidget
 
     private const string WAIT_VIEW = 'admin::filament.queue.queue-wait';
 
-    private const string SINGLE_QUEUE_VIEW = 'admin::filament.queue.queue-single';
-
     private ?QueueMetricsData $queueMetricsData = null;
 
     private ?QueueJobFlowData $queueJobFlowData = null;
@@ -77,7 +74,6 @@ class QueueWorkloadTable extends TableWidget
             ))
             ->description(TranslatedText::of('admin/queue.workload.queue_description'))
             ->records(fn (): array => $this->workloadRecords())
-            ->content(fn (): ?View => $this->singleQueueCard())
             ->columns([
                 TextColumn::make('name')
                     ->label(TranslatedText::of('admin/queue.workload.columns.name'))
@@ -137,21 +133,6 @@ class QueueWorkloadTable extends TableWidget
                 ['wait' => $wait, 'limit' => QueueOverview::duration($queue['waitLimitSeconds'])],
             ),
         ];
-    }
-
-    /**
-     * The only queue as a card, or nothing when there are none or several, so the table shows its rows or its empty
-     * state.
-     */
-    private function singleQueueCard(): ?View
-    {
-        $records = $this->workloadRecords();
-
-        if (\count($records) !== 1) {
-            return null;
-        }
-
-        return view(self::SINGLE_QUEUE_VIEW, ['queue' => array_first($records)]);
     }
 
     /**

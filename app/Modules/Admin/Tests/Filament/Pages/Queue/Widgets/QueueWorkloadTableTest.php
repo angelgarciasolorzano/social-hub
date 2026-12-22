@@ -78,13 +78,17 @@ it('keeps two rows for queues of the same name on different connections', functi
     expect(FilamentTableRecords::table($testable)->getTableRecords())->toHaveCount(2);
 });
 
-it('shows a single queue as a card with its figures instead of a table of one row', function (): void {
+it('shows a single queue as a table of one row with every column', function (): void {
     queueWorkloadHorizon([['name' => 'default', 'length' => 4, 'wait' => 30, 'processes' => 2]], ['default' => 1]);
 
-    Livewire::test(QueueWorkloadTable::class)
-        ->assertSeeHtml(['data-single-queue="default"', 'data-wait-over-limit="false"', 'style="width: 50%"'])
-        ->assertSeeTextInOrder(['Pending', '4', 'In progress', '1', 'Processes', '2', 'Wait / limit', '30 s of 1 min'])
-        ->assertDontSeeText('Over its limit');
+    $testable = Livewire::test(QueueWorkloadTable::class);
+
+    $testable->assertSeeTextInOrder(['Queue', 'Pending', 'In progress', 'Wait / limit', 'Processes', 'default', '4', '1', '30 s / 1 min', '2'])
+        ->assertSeeHtml(['data-wait-tone="within"', 'style="width: 50%"'])
+        ->assertDontSeeHtml('data-single-queue')
+        ->assertDontSeeText(['30 s of 1 min', 'Over its limit']);
+
+    expect(FilamentTableRecords::table($testable)->getTableRecords())->toHaveCount(1);
 });
 
 it('colors the wait bar by how close the wait is to the limit', function (int $waitSeconds, string $tone, string $width): void {

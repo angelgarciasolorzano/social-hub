@@ -69,7 +69,7 @@ La barra de «Espera / límite» toma el tono del estado de la cola: verde dentr
 
 ### TASK-003: Colas como tabla también con una sola cola
 
-Quitar la tarjeta de cifras grandes de una sola cola: la tarjeta «Colas» muestra siempre la tabla compacta del mockup original, con el nombre de la cola como insignia. Se borra `queue-single.blade.php` y la rama de una sola cola de `QueueWorkloadTable`; el estado vacío y el de Redis sin respuesta no cambian.
+Quitar la tarjeta de cifras grandes de una sola cola: la tarjeta «Colas» muestra siempre la tabla compacta del mockup original, con el nombre de la cola como insignia. Se borra `queue-single.blade.php` y la rama de una sola cola de `QueueWorkloadTable`; el estado vacío y el de Redis sin respuesta no cambian. Hecho el 2026-12-22: se quitaron `SINGLE_QUEUE_VIEW`, `singleQueueCard()` y el `content()` de la tabla; la prueba de una sola cola ahora espera la tabla de una fila con todas sus columnas. La lectura en frase (`inSentence`, `single_wait`) quedó sin uso y se quita en TASK-009 para no pasar de 3 archivos.
 
 **Type:** refactor · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 
@@ -119,13 +119,30 @@ Rediseñar la tarjeta «Datos del trabajo» del detalle de un fallido según el 
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Pages/ViewFailedJobTest.php`
 
+### TASK-009: Quitar la lectura en frase de la espera
+
+Agregada el 2026-12-22 al cerrar TASK-003: la tarjeta de una sola cola era la única que leía la espera como frase («30 s de 1 min»). Quitar el parámetro `inSentence` de `QueueWorkloadTable::waitAgainstLimit()` y de `queue-wait.blade.php`, con su relleno condicional, para que la celda tenga una sola forma. La clave `workload.single_wait` se borra en TASK-006.
+
+**Type:** refactor · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-003
+
+**Acceptance Criteria:**
+
+- [ ] Nada en `app/` menciona `inSentence` ni `single_wait`.
+- [ ] Borde: la celda sigue mostrando «30 s / 1 min» y sus tonos; las pruebas del widget pasan sin cambios.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/Widgets/QueueWorkloadTable.php`, `app/Modules/Admin/UI/Views/filament/queue/queue-wait.blade.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadTableTest.php`
+
 ### TASK-006: Limpiar textos que quedaron sin uso
 
 Quitar de los dos idiomas las claves que dejaron de usarse con TASK-003 y TASK-005 (la vista de una sola cola y la lectura vieja de intentos), comprobando con grep que nadie las lee.
 
 **Type:** chore · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 
-**Depends on:** TASK-003, TASK-005
+**Depends on:** TASK-005, TASK-009
 
 **Acceptance Criteria:**
 
@@ -177,13 +194,14 @@ Cada tarea es usable por sí sola: si el trabajo se detiene, la Cola queda con l
 
 ## Execution Summary
 
-- Tareas: 8
-- Orden: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008
-- Camino crítico: TASK-002 → TASK-003 → TASK-006 → TASK-008
+- Tareas: 9
+- Orden: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-009 → TASK-006 → TASK-007 → TASK-008
+- Camino crítico: TASK-002 → TASK-003 → TASK-009 → TASK-006 → TASK-008
 - Capa 0: TASK-001, TASK-002, TASK-004
 - Capa 1: TASK-003, TASK-005
-- Capa 2: TASK-006, TASK-007
-- Capa 3: TASK-008
+- Capa 2: TASK-009, TASK-007
+- Capa 3: TASK-006
+- Capa 4: TASK-008
 
 ## Task Dependencies
 
@@ -194,6 +212,7 @@ Cada tarea es usable por sí sola: si el trabajo se detiene, la Cola queda con l
 | TASK-003 | TASK-002 |
 | TASK-004 | — |
 | TASK-005 | TASK-001 |
-| TASK-006 | TASK-003, TASK-005 |
+| TASK-009 | TASK-003 |
+| TASK-006 | TASK-005, TASK-009 |
 | TASK-007 | TASK-003, TASK-004, TASK-005 |
 | TASK-008 | TASK-006, TASK-007 |

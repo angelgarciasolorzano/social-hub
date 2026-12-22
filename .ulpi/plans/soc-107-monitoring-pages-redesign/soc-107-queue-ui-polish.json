@@ -88,7 +88,7 @@
     {
       "id": "TASK-003",
       "title": "Colas como tabla también con una sola cola",
-      "description": "Quitar la tarjeta de cifras grandes de una sola cola: la tarjeta «Colas» muestra siempre la tabla compacta del mockup original, con el nombre de la cola como insignia. Se borra `queue-single.blade.php` y la rama de una sola cola de `QueueWorkloadTable`; el estado vacío y el de Redis sin respuesta no cambian.",
+      "description": "Quitar la tarjeta de cifras grandes de una sola cola: la tarjeta «Colas» muestra siempre la tabla compacta del mockup original, con el nombre de la cola como insignia. Se borra `queue-single.blade.php` y la rama de una sola cola de `QueueWorkloadTable`; el estado vacío y el de Redis sin respuesta no cambian. Hecho el 2026-12-22: se quitaron `SINGLE_QUEUE_VIEW`, `singleQueueCard()` y el `content()` de la tabla; la prueba de una sola cola ahora espera la tabla de una fila con todas sus columnas. La lectura en frase (`inSentence`, `single_wait`) quedó sin uso y se quita en TASK-009 para no pasar de 3 archivos.",
       "type": "refactor",
       "priority": "P1",
       "effort": "S",
@@ -176,6 +176,34 @@
       "review": "claude"
     },
     {
+      "id": "TASK-009",
+      "title": "Quitar la lectura en frase de la espera",
+      "description": "Agregada el 2026-12-22 al cerrar TASK-003: la tarjeta de una sola cola era la única que leía la espera como frase («30 s de 1 min»). Quitar el parámetro `inSentence` de `QueueWorkloadTable::waitAgainstLimit()` y de `queue-wait.blade.php`, con su relleno condicional, para que la celda tenga una sola forma. La clave `workload.single_wait` se borra en TASK-006.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-003"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Pages/Queue/Widgets/QueueWorkloadTable.php",
+        "app/Modules/Admin/UI/Views/filament/queue/queue-wait.blade.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Pages/Queue/Widgets/QueueWorkloadTable.php",
+        "app/Modules/Admin/UI/Views/filament/queue/queue-wait.blade.php"
+      ],
+      "acceptanceCriteria": [
+        "Nada en `app/` menciona `inSentence` ni `single_wait`.",
+        "Borde: la celda sigue mostrando «30 s / 1 min» y sus tonos; las pruebas del widget pasan sin cambios."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadTableTest.php",
+      "review": "claude"
+    },
+    {
       "id": "TASK-006",
       "title": "Limpiar textos que quedaron sin uso",
       "description": "Quitar de los dos idiomas las claves que dejaron de usarse con TASK-003 y TASK-005 (la vista de una sola cola y la lectura vieja de intentos), comprobando con grep que nadie las lee.",
@@ -184,8 +212,8 @@
       "effort": "S",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-003",
-        "TASK-005"
+        "TASK-005",
+        "TASK-009"
       ],
       "filesToCreate": [],
       "filesToModify": [
@@ -269,9 +297,12 @@
     "TASK-005": [
       "TASK-001"
     ],
+    "TASK-009": [
+      "TASK-003"
+    ],
     "TASK-006": [
-      "TASK-003",
-      "TASK-005"
+      "TASK-005",
+      "TASK-009"
     ],
     "TASK-007": [
       "TASK-003",
@@ -284,13 +315,14 @@
     ]
   },
   "executionSummary": {
-    "taskCount": 8,
+    "taskCount": 9,
     "executionOrder": [
       "TASK-001",
       "TASK-002",
       "TASK-003",
       "TASK-004",
       "TASK-005",
+      "TASK-009",
       "TASK-006",
       "TASK-007",
       "TASK-008"
@@ -298,6 +330,7 @@
     "criticalPath": [
       "TASK-002",
       "TASK-003",
+      "TASK-009",
       "TASK-006",
       "TASK-008"
     ],
@@ -312,8 +345,11 @@
         "TASK-005"
       ],
       [
-        "TASK-006",
+        "TASK-009",
         "TASK-007"
+      ],
+      [
+        "TASK-006"
       ],
       [
         "TASK-008"
