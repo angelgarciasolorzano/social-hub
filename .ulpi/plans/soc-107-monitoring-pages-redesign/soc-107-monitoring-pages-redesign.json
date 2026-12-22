@@ -110,7 +110,19 @@
         "Borde: el mockup queda en el scratchpad o en un artifact privado, nunca como archivo del repositorio."
       ],
       "validateCommand": "test -z \"$(git ls-files --others --exclude-standard | grep -i mockup)\"",
-      "review": "claude"
+      "review": "claude",
+      "approvedDesign": [
+        "Aprobado por el usuario el 2026-12-22.",
+        "Cabecera: el estado de Horizon una sola vez como insignia (Activo, En pausa, Detenido, Sin conexión) y a su lado el contexto: desde cuándo, procesos y supervisores, y hace cuánto se midió.",
+        "Recorrido en cuatro pasos con flecha: Pendientes (colas y espera máxima), En proceso (de N procesos), Terminados (última hora y por minuto) y Fallidos (última hora, en rojo, enlace a la tabla de la misma página).",
+        "Colas: tabla con Cola, Pendientes, En proceso, Espera / límite (barra contra el límite; al pasarlo, color de advertencia, icono y texto) y Procesos; «sin límite» cuando no tiene.",
+        "Una sola cola: tarjeta con pendientes, espera de su límite y procesos, sin tabla.",
+        "Detenido: cuánto lleva detenido, cuántos esperan y qué hacer (`php artisan horizon` o revisar el supervisor). Sin conexión: Redis no responde, no hay datos de la cola y los fallidos sí se muestran.",
+        "Gráfica: hueco sombreado «Sin datos» donde faltan mediciones y línea punteada con la fecha corta en el cambio de día; eje con unidad «/min».",
+        "Trabajos fallidos: trabajo, mensaje, cola y hace cuánto, los más recientes primero.",
+        "Móvil: el recorrido en cuadrícula de 2 × 2 y el contexto acortado.",
+        "Detalle del fallido: título con la clase del trabajo y acciones Reintentar y Olvidar; tarjeta con borde de peligro y tres columnas (Qué falló: excepción y mensaje; Dónde: primer archivo y línea de la app; Qué hacer: intentos agotados y qué pasa al reintentar); después Datos del trabajo en tres grupos (Ejecución, Intentos, Identificador) y la traza completa plegada."
+      ]
     },
     {
       "id": "TASK-002",
