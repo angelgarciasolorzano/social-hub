@@ -8,7 +8,7 @@ Issue: SOC-107 (subtarea de SOC-104) · Modo: **EXPANSION** · Revisión por def
 
 Pulido de la Cola tras revisarla en el navegador, según el mockup aprobado el 2026-12-22: la tarjeta «Colas» vuelve a la tabla compacta del mockup original también con una sola cola y su barra de espera toma tres tonos; la tabla de trabajos fallidos lleva un ícono rojo; en el detalle de un fallido, «Datos del trabajo» pasa a grupos con ícono y color, filas etiqueta-valor y una barra de intentos, y «Traza completa» deja el ícono gris.
 
-**Forma de trabajo:** En la rama soc-107-improvement-redesign-the-queue-incidents-system-and, dentro de gitbutler/workspace (sin cambiar de rama; el usuario hace los commits). Una tarea a la vez; al terminar se resume y se pausa. Cada tarea PHP pasa Pint, Rector (clear-cache, dry, apply), PHPStan y solo sus propias pruebas, en secuencia. La suite completa y `composer doctor` corren solo en TASK-008.
+**Forma de trabajo:** En la rama soc-107-improvement-redesign-the-queue-incidents-system-and, dentro de gitbutler/workspace (sin cambiar de rama; el usuario hace los commits). Una tarea a la vez; al terminar se resume y se pausa. Cada tarea PHP pasa Pint, Rector (clear-cache, dry, apply), PHPStan y solo sus propias pruebas, en secuencia. La suite completa y `composer doctor` corren solo en los cierres de cada ronda: TASK-008 (primera ronda, hecha) y TASK-016 (lista de colas).
 
 ## Diseño aprobado
 
@@ -16,6 +16,7 @@ Pulido de la Cola tras revisarla en el navegador, según el mockup aprobado el 2
 - Trabajos fallidos: ícono de alerta en rojo (`danger`) en el encabezado; el resto de la tabla sin cambios.
 - Datos del trabajo: ícono `info`; grupos con ícono propio (Ejecución `info`, Intentos `warning`, Identificador `violet`: el color del panel es el mismo ámbar que `warning`, cambio hecho en TASK-007); «Usados 3 de 3» con barra; fechas con «hace…»; «Sin definir» tenue; sin botón de copiar el ID.
 - Traza completa: ícono con color (`info`) en vez de gris.
+- Segunda ronda (aprobada el 2026-12-22): la tarjeta «Colas» deja la tabla de Filament y pasa a una lista propia; cada cola es una franja con punto de estado (verde, ámbar, rojo o gris sin límite) y nombre, la espera con su texto, el límite a la derecha y la barra a todo su ancho, y tres cifras con su etiqueta debajo y los ceros en gris; las colas van de la más urgente a la menos; sin espera, «Sin espera» en verde; en móvil la franja se apila.
 
 ## Non-Goals
 
@@ -188,20 +189,147 @@ Pasar todas las comprobaciones en secuencia: Pint, Rector (clear-cache, dry, app
 
 **validateCommand:** `composer test && composer test:browser && composer doctor`
 
+### TASK-010: Textos de la lista de colas
+
+Agregar a los dos idiomas los textos del layout de lista aprobado: «Sin espera», «límite :limit», «sin límite», «sobre su límite» como frase corta, las etiquetas de las cifras en minúscula («pendientes», «en proceso», «procesos») y la etiqueta del punto de estado para lectores de pantalla (dentro, cerca, sobre el límite, sin límite). No se borra ninguna clave todavía; las de la tabla se quitan en TASK-014.
+
+**Type:** feature · **Priority:** P0 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-008
+
+**Acceptance Criteria:**
+
+- [ ] Las claves nuevas existen en `es` y `en` con los mismos nombres.
+- [ ] Borde: las pruebas de paridad y de textos fijos siguen pasando.
+
+**writeScope:** `lang/es/admin/queue.php`, `lang/en/admin/queue.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-011: Widget QueueWorkloadList con su vista propia
+
+Crear `QueueWorkloadList` (un `Widget` con vista Blade, como `QueueOverview`) que muestra cada cola como una franja: punto de estado y nombre; la espera con su texto, el límite a la derecha y la barra a todo su ancho; y las tres cifras con su etiqueta debajo, los ceros en gris. Las colas van de la más urgente a la menos (sobre el límite, cerca, dentro, sin límite; dentro de cada tono, la mayor espera primero). Sin espera, «Sin espera» en verde con la barra vacía. En móvil la franja se apila. El tono y los umbrales (75 %) pasan de `QueueWorkloadTable` a este widget; el estado vacío y el de Redis sin respuesta se dibujan en la vista. Todavía no se usa en la página (TASK-012).
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-010
+
+**Acceptance Criteria:**
+
+- [ ] Cada cola sale con su punto, su tono (`data-queue-tone`), su texto de espera y sus tres cifras, en orden de urgencia.
+- [ ] Borde: sin espera no hay barra llena y dice «Sin espera»; sin límite, punto gris y «sin límite»; dos colas con el mismo nombre en dos conexiones siguen siendo dos franjas.
+- [ ] Borde: sin colas o con Redis sin respuesta se ven sus estados vacíos, y sin el permiso de monitoreo el widget no se muestra.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/Widgets/QueueWorkloadList.php`, `app/Modules/Admin/UI/Views/filament/queue/queue-workload-list.blade.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadListTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadListTest.php`
+
+### TASK-012: La Cola usa la lista de colas
+
+Cambiar `QueueWorkloadTable` por `QueueWorkloadList` en los widgets de `QueueMonitor`, en el mismo lugar, y ajustar las pruebas de la página que leen la tarjeta de colas.
+
+**Type:** refactor · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-011
+
+**Acceptance Criteria:**
+
+- [ ] La página muestra la lista de colas en el lugar de la tabla, entre el resumen y la gráfica.
+- [ ] Borde: con Redis sin respuesta la página sigue listando los trabajos fallidos.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/QueueMonitor.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/QueueMonitorPageTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/QueueMonitorPageTest.php`
+
+### TASK-013: Borrar la tabla de colas
+
+Borrar `QueueWorkloadTable`, su celda `queue-wait.blade.php` y su prueba, que ya no se usan desde TASK-012, comprobando con grep que nada las nombra.
+
+**Type:** chore · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-012
+
+**Acceptance Criteria:**
+
+- [ ] Nada en `app/` ni `resources/` nombra `QueueWorkloadTable` ni `queue-wait`.
+- [ ] Borde: las pruebas de la página de la Cola y de la lista siguen pasando.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/Widgets/QueueWorkloadTable.php` (se borra), `app/Modules/Admin/UI/Views/filament/queue/queue-wait.blade.php` (se borra), `app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadTableTest.php` (se borra)
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue`
+
+### TASK-014: Quitar los textos de la tabla
+
+Quitar de los dos idiomas las claves que solo usaba la tabla (encabezados de columnas y lecturas «:wait / :limit»), comprobando con grep que nadie las lee.
+
+**Type:** chore · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-013
+
+**Acceptance Criteria:**
+
+- [ ] Ninguna clave quitada aparece en `app/` ni en `resources/`.
+- [ ] Borde: las pruebas de paridad y de textos fijos siguen pasando.
+
+**writeScope:** `lang/es/admin/queue.php`, `lang/en/admin/queue.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-015: Prueba de navegador y documentación de la lista
+
+Ajustar `QueueLayoutTest` a la lista: una franja por cola, en orden de urgencia, con su punto y su barra pintados, sin desbordar en 375 px y con la franja apilada en móvil. Actualizar la viñeta de la Cola en `admin.md`.
+
+**Type:** docs · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-013
+
+**Acceptance Criteria:**
+
+- [ ] La prueba de navegador pasa en los escenarios de una cola, varias colas y Horizon detenido.
+- [ ] Borde: ningún escenario deja desbordamiento horizontal en 375 px.
+
+**writeScope:** `app/Modules/Admin/Tests/Browser/QueueLayoutTest.php`, `docs/architecture/modules/admin.md`
+
+**validateCommand:** `npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/QueueLayoutTest.php`
+
+### TASK-016: Cierre de la lista de colas
+
+Pasar otra vez todas las comprobaciones en secuencia: Pint, Rector (clear-cache, dry, apply), PHPStan, Prettier, ESLint, tipos, `build` y `build:ssr`, la suite completa, la de navegador y al final `composer doctor`. Cierra la segunda ronda; TASK-040 del plan original las vuelve a correr al final de todo SOC-107.
+
+**Type:** test · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-014, TASK-015
+
+**Acceptance Criteria:**
+
+- [ ] `composer test` y `composer test:browser` pasan.
+- [ ] `composer doctor` termina con 0 como última comprobación.
+- [ ] Borde: si una comprobación falla, el plan no se cierra hasta repetir la suite y el doctor.
+
+**writeScope:** ninguno (sin archivos del repositorio)
+
+**validateCommand:** `composer test && composer test:browser && composer doctor`
+
 ## Ship Cut
 
 Cada tarea es usable por sí sola: si el trabajo se detiene, la Cola queda con las mejoras hechas y el resto como hoy.
 
 ## Execution Summary
 
-- Tareas: 9
-- Orden: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-009 → TASK-006 → TASK-007 → TASK-008
-- Camino crítico: TASK-002 → TASK-003 → TASK-009 → TASK-006 → TASK-008
+- Tareas: 16
+- Orden: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-009 → TASK-006 → TASK-007 → TASK-008 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016
+- Camino crítico: TASK-002 → TASK-003 → TASK-009 → TASK-006 → TASK-008 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-016
 - Capa 0: TASK-001, TASK-002, TASK-004
 - Capa 1: TASK-003, TASK-005
 - Capa 2: TASK-009, TASK-007
 - Capa 3: TASK-006
 - Capa 4: TASK-008
+- Capa 5: TASK-010
+- Capa 6: TASK-011
+- Capa 7: TASK-012
+- Capa 8: TASK-013
+- Capa 9: TASK-014, TASK-015
+- Capa 10: TASK-016
 
 ## Task Dependencies
 
@@ -216,3 +344,10 @@ Cada tarea es usable por sí sola: si el trabajo se detiene, la Cola queda con l
 | TASK-006 | TASK-005, TASK-009 |
 | TASK-007 | TASK-003, TASK-004, TASK-005 |
 | TASK-008 | TASK-006, TASK-007 |
+| TASK-010 | TASK-008 |
+| TASK-011 | TASK-010 |
+| TASK-012 | TASK-011 |
+| TASK-013 | TASK-012 |
+| TASK-014 | TASK-013 |
+| TASK-015 | TASK-013 |
+| TASK-016 | TASK-014, TASK-015 |
