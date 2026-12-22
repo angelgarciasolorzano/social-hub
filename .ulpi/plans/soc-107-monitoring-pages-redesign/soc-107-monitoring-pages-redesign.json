@@ -704,7 +704,18 @@
         "Borde: el mockup queda en el scratchpad o en un artifact privado, nunca como archivo del repositorio."
       ],
       "validateCommand": "test -z \"$(git ls-files --others --exclude-standard | grep -i mockup)\"",
-      "review": "claude"
+      "review": "claude",
+      "approvedDesign": [
+        "Aprobado por el usuario el 2026-12-22 (tercera versión: la primera con un borde por grupo de la ficha).",
+        "Cabecera: título, descripción «Servicios, versiones, entorno y drivers con los que corre la aplicación.» y la acción Nuevo reporte.",
+        "Servicios primero, en su propia tarjeta: una línea de resumen con ícono y color («Los 2 servicios funcionan» en verde, «1 de 2 servicios con fallos» en rojo) y debajo qué significa.",
+        "Una tarjeta por servicio (Reverb: notificaciones en tiempo real; Horizon: procesa la cola de trabajos) con su ícono, la insignia con texto (Funciona, Con una advertencia, Con fallos, Sin datos), «Revisado hace…» y el enlace «Ver comprobación» al detalle de su comprobación de salud; en escritorio dos columnas, en móvil una.",
+        "Servicio caído: su tarjeta con borde y fondo de peligro, y el último mensaje de su comprobación con desde cuándo falla.",
+        "Ficha técnica: una tarjeta titulada «Ficha técnica» con los cuatro grupos (Versiones, Entorno, Drivers, Archivos en caché), cada uno en su propio recuadro con borde y esquinas redondeadas, encabezado con ícono en el color primario sobre un fondo suave, y filas etiqueta / valor separadas por líneas; dos columnas en escritorio y una en móvil.",
+        "Las filas y los tonos de cada grupo no cambian: valores neutros como texto y los demás como insignia con texto.",
+        "Caché sin generar en producción: las cuatro filas en ámbar y una nota «En producción conviene generarlos con `php artisan optimize`.» dentro del recuadro de caché.",
+        "Entorno local: «Sin caché» y «Modo debug: Activado» como texto neutro y la marca «Entorno local» junto al título de la ficha."
+      ]
     },
     {
       "id": "TASK-022",
