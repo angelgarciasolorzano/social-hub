@@ -141,7 +141,7 @@ Nuevo `QueueJobFlowData` y `QueueMetrics::jobFlow(QueueMetricsData)`: pendientes
 
 ### TASK-005: Gráfica de trabajos por minuto con cortes visibles
 
-`QueueThroughputChart` deja huecos donde la serie trae puntos vacíos (`spanGaps: false`) y marca el cambio de día en las etiquetas del eje (la fecha solo en el primer punto de cada día), como pide la issue y como ya hacen las gráficas de SOC-105.
+`QueueThroughputChart` deja huecos donde la serie trae puntos vacíos (`spanGaps: false`) y marca el cambio de día en las etiquetas del eje (la fecha solo en el primer punto de cada día), como pide la issue y como ya hacen las gráficas de SOC-105. Hecho el 2026-12-22: el hueco lleva una columna gris «Sin datos» (segundo conjunto en un eje oculto), el primer punto del día muestra hora y fecha corta en dos líneas con una línea de cuadrícula más marcada (Chart.js 4 no permite punteada solo una línea; la descripción dice «más marcada»), el eje muestra «/min» y el tooltip omite valores vacíos.
 
 **Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

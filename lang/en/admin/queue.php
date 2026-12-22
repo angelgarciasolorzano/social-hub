@@ -117,7 +117,7 @@ return [
         'empty_description' => 'Horizon is not working any queue right now.',
     ],
     'throughput_chart' => [
-        'gaps_description' => 'One measurement every 5 minutes. Gaps are periods without measurements; the dashed line marks a new day.',
+        'gaps_description' => 'One measurement every 5 minutes. Gaps are periods without measurements; the stronger line marks a new day.',
         'no_data' => 'No data',
         'axis_unit' => ':count/min',
         'day_format' => 'D M j',

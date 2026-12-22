@@ -117,7 +117,7 @@ return [
         'empty_description' => 'Horizon no está trabajando ninguna cola en este momento.',
     ],
     'throughput_chart' => [
-        'gaps_description' => 'Una medición cada 5 minutos. Los huecos son períodos sin mediciones; la línea punteada marca el cambio de día.',
+        'gaps_description' => 'Una medición cada 5 minutos. Los huecos son períodos sin mediciones; la línea más marcada señala el cambio de día.',
         'no_data' => 'Sin datos',
         'axis_unit' => ':count/min',
         'day_format' => 'D j M',
