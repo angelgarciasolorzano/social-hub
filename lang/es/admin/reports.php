@@ -26,7 +26,8 @@ return [
     ],
     'list' => [
         'count' => '{0} Ningún reporte|{1} :count reporte|[2,*] :count reportes',
-        'refreshing' => 'Se actualiza sola mientras uno se genera',
+        'description' => 'Los más recientes primero, con su estado, su periodo y cuándo se borran.',
+        'refreshing' => 'Se actualiza sola mientras uno se genera.',
         'requested_by' => 'Pedido por :name :since',
         'requested_by_you' => 'Pedido por ti :since',
         'deleted_on' => 'Se borra :when',

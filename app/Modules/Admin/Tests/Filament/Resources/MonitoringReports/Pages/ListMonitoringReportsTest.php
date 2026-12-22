@@ -73,7 +73,7 @@ it('lists every report newest first with what it is about and when it is deleted
         ->assertOk()
         ->assertSeeText([
             '2 reports',
-            'Refreshes itself while one is being generated',
+            'Newest first, with their status, period and when they are deleted. Refreshes itself while one is being generated.',
             'Health check: Redis',
             'Generating',
             'Last 30 days · Requested by Deleted user 0 seconds ago',
@@ -82,7 +82,8 @@ it('lists every report newest first with what it is about and when it is deleted
             'Ready',
             'Requested by Ana López 3 days ago · Deleted 3 weeks from now',
         ])
-        ->assertSeeText('· 2 KB ·');
+        ->assertSeeText('· 2 KB ·')
+        ->assertSeeHtml('admin-heading-with-icon');
 });
 
 it('says what to do with a failed report and that it was requested by you', function (): void {
@@ -92,7 +93,7 @@ it('says what to do with a failed report and that it was requested by you', func
 
     $this->get(MonitoringReportResource::getUrl(isAbsolute: false))
         ->assertOk()
-        ->assertSeeText(['1 report', 'Failed', 'Requested by you 1 day ago · Deleted 4 weeks from now', 'It could not be generated. Delete it and request another; if it fails again, check the job queue.'])
+        ->assertSeeText(['1 report', 'Newest first, with their status, period and when they are deleted.', 'Failed', 'Requested by you 1 day ago · Deleted 4 weeks from now', 'It could not be generated. Delete it and request another; if it fails again, check the job queue.'])
         ->assertDontSeeText(['Refreshes itself while one is being generated', 'KB']);
 });
 
@@ -102,7 +103,7 @@ it('shows only the empty state without reports', function (): void {
     $this->get(MonitoringReportResource::getUrl(isAbsolute: false))
         ->assertOk()
         ->assertSeeText(['No reports yet', translatedTextIn(PreferredLocale::ENGLISH, 'admin/reports.empty_description')])
-        ->assertDontSeeText(['0 reports', 'Refreshes itself']);
+        ->assertDontSeeText(['0 reports', 'Newest first', 'Refreshes itself']);
 });
 
 it('narrows the list by type and status', function (string $filter, string $value, string $expectedType): void {

@@ -26,7 +26,8 @@ return [
     ],
     'list' => [
         'count' => '{0} No reports|{1} :count report|[2,*] :count reports',
-        'refreshing' => 'Refreshes itself while one is being generated',
+        'description' => 'Newest first, with their status, period and when they are deleted.',
+        'refreshing' => 'Refreshes itself while one is being generated.',
         'requested_by' => 'Requested by :name :since',
         'requested_by_you' => 'Requested by you :since',
         'deleted_on' => 'Deleted :when',

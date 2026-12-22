@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages;
 
 use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Enums\MonitoringReportType;
+use App\Modules\Admin\Filament\Concerns\HasPageDescription;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\RequestReportAction;
 use App\Modules\Admin\Models\MonitoringIncident;
@@ -15,6 +16,7 @@ use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use Override;
 
 /**
@@ -23,6 +25,8 @@ use Override;
  */
 class ListMonitoringIncidents extends ListRecords
 {
+    use HasPageDescription;
+
     public const string WAITING_TAB = 'waiting';
 
     public const string REVIEWING_TAB = 'reviewing';
@@ -57,9 +61,9 @@ class ListMonitoringIncidents extends ListRecords
     }
 
     #[Override]
-    public function getSubheading(): string
+    public function getSubheading(): HtmlString
     {
-        return TranslatedText::of('admin/incidents.description');
+        return self::pageDescription(TranslatedText::of('admin/incidents.description'));
     }
 
     /**

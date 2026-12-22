@@ -7,6 +7,7 @@ namespace App\Modules\Admin\Filament\Pages\SystemInfo;
 use App\Modules\Admin\Data\SystemInformationData;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\MonitoringReportType;
+use App\Modules\Admin\Filament\Concerns\HasPageDescription;
 use App\Modules\Admin\Filament\Pages\Health\Pages\ViewHealthCheck;
 use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\RequestReportAction;
 use App\Modules\Admin\Services\SystemInformation;
@@ -18,6 +19,7 @@ use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\HtmlString;
 use Override;
 
 /**
@@ -33,6 +35,8 @@ use Override;
  */
 class SystemInfo extends Page
 {
+    use HasPageDescription;
+
     /**
      * The command that generates the cached files, shown as code in the hint of the technical sheet.
      */
@@ -85,9 +89,9 @@ class SystemInfo extends Page
     }
 
     #[Override]
-    public function getSubheading(): string
+    public function getSubheading(): HtmlString
     {
-        return TranslatedText::of('admin/system-info.description');
+        return self::pageDescription(TranslatedText::of('admin/system-info.description'));
     }
 
     #[Override]

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Filament\Pages\Queue;
 
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Filament\Concerns\HasPageDescription;
 use App\Modules\Admin\Filament\Pages\Queue\Tables\FailedJobsTable;
 use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueOverview;
 use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueThroughputChart;
@@ -22,6 +23,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\HtmlString;
 use Override;
 
 /**
@@ -32,6 +34,7 @@ use Override;
  */
 class QueueMonitor extends Page implements HasTable
 {
+    use HasPageDescription;
     use InteractsWithTable;
 
     #[Override]
@@ -53,9 +56,9 @@ class QueueMonitor extends Page implements HasTable
      * What the page shows: how the background jobs move along, from waiting to finished or failed.
      */
     #[Override]
-    public function getSubheading(): string
+    public function getSubheading(): HtmlString
     {
-        return TranslatedText::of('admin/queue.description');
+        return self::pageDescription(TranslatedText::of('admin/queue.description'));
     }
 
     #[Override]

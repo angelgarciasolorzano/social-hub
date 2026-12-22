@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Filament\Resources\MonitoringReports\Tables;
 
 use App\Modules\Admin\Enums\MonitoringReportStatus;
 use App\Modules\Admin\Enums\MonitoringReportType;
+use App\Modules\Admin\Filament\Concerns\HasDashboardHeadingIcon;
 use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\DeleteReportAction;
 use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\DownloadReportAction;
 use App\Modules\Admin\Models\MonitoringReport;
@@ -17,17 +18,21 @@ use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Number;
 
 /**
  * The monitoring reports of every administrator, newest first, each one drawn as a document: the icon of its type,
- * its name, its status and a line with its period, size, who asked for it and when it is deleted. While one is still
- * being generated, the table says so and refreshes itself so that it shows when it is ready.
+ * its name, its status and a line with its period, size, who asked for it and when it is deleted. The heading counts
+ * them after a document icon, and the description says how they are ordered; while one is still being generated, it
+ * also says the table refreshes itself, so that it shows when it is ready.
  *
  * @phpstan-type ReportDocument array{icon: Heroicon, name: string, status: array{label: string, color: string, icon: Heroicon, spins: bool}, details: list<string>, notice: string|null, isFailed: bool}
  */
 class MonitoringReportsTable
 {
+    use HasDashboardHeadingIcon;
+
     private const string POLLING_INTERVAL = '5s';
 
     /**
@@ -50,8 +55,8 @@ class MonitoringReportsTable
             ->modifyQueryUsing(static fn (Builder $query): Builder => $query->with('requestedBy'))
             ->defaultSort(static fn (Builder $query): Builder => $query->latest()->orderByDesc('id'))
             ->poll(static fn (): ?string => self::hasPendingReports() ? self::POLLING_INTERVAL : null)
-            ->heading(static fn (): ?string => self::heading())
-            ->description(static fn (): ?string => self::hasPendingReports() ? TranslatedText::of('admin/reports.list.refreshing') : null)
+            ->heading(static fn (): ?HtmlString => self::heading())
+            ->description(static fn (): ?string => self::description())
             ->columns([
                 Stack::make([
                     ViewColumn::make('document')
@@ -144,13 +149,31 @@ class MonitoringReportsTable
     }
 
     /**
-     * How many reports there are, or nothing while there is none, so the empty state stands alone.
+     * How many reports there are, after a document icon, or nothing while there is none, so the empty state stands
+     * alone.
      */
-    private static function heading(): ?string
+    private static function heading(): ?HtmlString
     {
         $reportCount = MonitoringReport::query()->count();
 
-        return $reportCount === 0 ? null : trans_choice('admin/reports.list.count', $reportCount);
+        return $reportCount === 0
+            ? null
+            : self::dashboardHeading(trans_choice('admin/reports.list.count', $reportCount), Heroicon::OutlinedDocumentText);
+    }
+
+    /**
+     * How the reports are ordered and what each one shows, and that the table refreshes itself while one is being
+     * generated; nothing while there is none, as the heading.
+     */
+    private static function description(): ?string
+    {
+        if (! MonitoringReport::query()->exists()) {
+            return null;
+        }
+
+        $description = TranslatedText::of('admin/reports.list.description');
+
+        return self::hasPendingReports() ? $description.' '.TranslatedText::of('admin/reports.list.refreshing') : $description;
     }
 
     private static function hasPendingReports(): bool
