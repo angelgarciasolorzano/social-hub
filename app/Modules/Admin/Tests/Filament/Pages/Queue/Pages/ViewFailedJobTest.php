@@ -98,7 +98,7 @@ it('gives every group of the job data its icon and color, and the trace a colore
 
     $this->get(ViewFailedJob::getUrl(['job' => $failedJob->uuid], isAbsolute: false))
         ->assertOk()
-        ->assertSeeHtmlInOrder(['data-failed-job-group="info"', 'text-info-500', 'data-failed-job-group="warning"', 'text-warning-500', 'data-failed-job-group="primary"', 'text-primary-500'])
+        ->assertSeeHtmlInOrder(['data-failed-job-group="info"', 'text-info-500', 'data-failed-job-group="warning"', 'text-warning-500', 'data-failed-job-group="violet"', 'text-violet-500'])
         ->assertSeeHtml('aria-label="Attempts used: 3 of 3"')
         ->assertSeeHtmlInOrder(['fi-color-info', 'Job data', 'fi-color-info', 'Full trace']);
 });

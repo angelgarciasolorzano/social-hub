@@ -21,9 +21,29 @@ const QUEUE_DESKTOP = [1400, 900];
 const QUEUE_MOBILE = [375, 812];
 
 /**
- * Whether the queues are shown as the card of a single queue.
+ * How many rows the queues table has, counted by their wait cell.
  */
-const QUEUE_SINGLE_CARD = 'document.querySelector("[data-single-queue]") !== null';
+const QUEUE_TABLE_ROWS = 'document.querySelectorAll("[data-wait-tone]").length';
+
+/**
+ * The tones of the wait bars whose color did not reach the page, so the theme's build is missing its class.
+ */
+const QUEUE_UNPAINTED_WAIT_BARS = '[...document.querySelectorAll("[data-wait-tone] [aria-hidden] > div")].filter((bar) => getComputedStyle(bar).backgroundColor === "rgba(0, 0, 0, 0)").map((bar) => bar.closest("[data-wait-tone]").dataset.waitTone)';
+
+/**
+ * Whether the failed jobs heading draws its warning icon in red, not in the panel's primary color.
+ */
+const QUEUE_FAILED_JOBS_ICON_IS_RED = '(() => { const icon = [...document.querySelectorAll(".admin-heading-with-icon svg")].find((svg) => svg.classList.contains("text-danger-500")); return icon !== undefined && getComputedStyle(icon).color !== getComputedStyle(document.querySelector(".admin-heading-with-icon svg.text-primary-500")).color; })()';
+
+/**
+ * How far the failed jobs table, the last table of the page, overflows its box.
+ */
+const QUEUE_FAILED_JOBS_OVERFLOW = '(() => { const tables = document.querySelectorAll("main .fi-ta-content-ctn"); const table = tables[tables.length - 1]; return table === undefined ? null : table.scrollWidth - table.clientWidth; })()';
+
+/**
+ * The colors of the icons of the job data groups, one per group, as the page paints them.
+ */
+const QUEUE_DATA_GROUP_ICON_COLORS = '[...document.querySelectorAll("[data-failed-job-group] h3 svg")].map((icon) => getComputedStyle(icon).color)';
 
 /**
  * Fake Horizon with the given queues, running or stopped, and an hour of snapshots, with or without a cut in the
@@ -102,16 +122,20 @@ it('fits the queue page and the failed job detail on a desktop and a phone', fun
 
             expect($page->script('document.documentElement.classList.contains("dark")'))->toBe($isDark)
                 ->and($page->script(LayoutScripts::PAGE_OVERFLOW))->toBeLessThanOrEqual(0, "{$scenario} at {$width}px")
-                ->and($page->script(QUEUE_SINGLE_CARD))->toBe(count($workload) === 1, $scenario);
+                ->and($page->script(QUEUE_TABLE_ROWS))->toBe(count($workload), $scenario)
+                ->and($page->script(QUEUE_UNPAINTED_WAIT_BARS))->toBe([], $scenario)
+                ->and($page->script(QUEUE_FAILED_JOBS_ICON_IS_RED))->toBeTrue($scenario);
 
             if ([$width, $height] === QUEUE_DESKTOP) {
-                expect($page->script(LayoutScripts::textsOutOfView([
-                    $status,
-                    $text('flow.pending.title'),
-                    $text('flow.processing.title'),
-                    $text('flow.completed.title'),
-                    $text('flow.failed.title'),
-                ])))->toBe([], $scenario);
+                expect($page->script(QUEUE_FAILED_JOBS_OVERFLOW))->toBeLessThanOrEqual(0, $scenario)
+                    ->and($page->script(LayoutScripts::textsOutOfView([
+                        $status,
+                        $text('flow.pending.title'),
+                        $text('flow.processing.title'),
+                        $text('flow.completed.title'),
+                        $text('flow.failed.title'),
+                    ])))
+                    ->toBe([], $scenario);
             }
         }
     }
@@ -127,7 +151,12 @@ it('fits the queue page and the failed job detail on a desktop and a phone', fun
             ->assertSee($text('detail.full_trace'))
             ->assertNoJavaScriptErrors();
 
-        expect($page->script(LayoutScripts::PAGE_OVERFLOW))->toBeLessThanOrEqual(0, "failed job detail at {$width}px");
+        /** @var list<string> $groupIconColors */
+        $groupIconColors = $page->script(QUEUE_DATA_GROUP_ICON_COLORS);
+
+        expect($page->script(LayoutScripts::PAGE_OVERFLOW))->toBeLessThanOrEqual(0, "failed job detail at {$width}px")
+            ->and($groupIconColors)->toHaveCount(3)
+            ->and(array_unique($groupIconColors))->toHaveCount(3, 'each group of the job data has its own color');
 
         if ([$width, $height] === QUEUE_DESKTOP) {
             expect($page->script(LayoutScripts::textsOutOfView([

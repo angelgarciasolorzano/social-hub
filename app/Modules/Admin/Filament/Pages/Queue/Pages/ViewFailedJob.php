@@ -28,7 +28,7 @@ use Override;
 /**
  * @phpstan-type AttemptsProgress array{percent: int, isExhausted: bool, label: string}
  * @phpstan-type DetailRow array{label: string, value: string, hint: string|null, monospace: bool, isSet: bool, progress: AttemptsProgress|null}
- * @phpstan-type DataGroup array{label: string, icon: string, color: 'info'|'warning'|'primary', isStacked: bool, rows: list<DetailRow>}
+ * @phpstan-type DataGroup array{label: string, icon: string, color: 'info'|'warning'|'violet', isStacked: bool, rows: list<DetailRow>}
  * @phpstan-type Diagnosis array{exceptionClass: string, message: string, place: string|null, outlook: string|null, retry: string|null}
  *
  * The detail page of one failed job, at `/admin/queue/failed/{uuid}`. It opens with the diagnosis: what failed, where
@@ -122,7 +122,8 @@ class ViewFailedJob extends Page
 
     /**
      * The job's details that are safe to show, in three groups: where and when it ran, its attempts and limits, and
-     * what identifies it. Each group has its icon and color; the identifiers are long, so their values go under their
+     * what identifies it. Each group has its icon and its own color (violet for the identifier, since the panel's
+     * primary color is the same amber as the attempts' warning); the identifiers are long, so their values go under their
      * labels instead of beside them. A date carries how long ago it was as a hint, and the attempts a bar.
      *
      * @return list<DataGroup>
@@ -145,7 +146,7 @@ class ViewFailedJob extends Page
                 $this->row('backoff', $failedJobDetailsData->backoff === null ? null : TranslatedText::of('admin/queue.seconds', ['seconds' => str_replace(',', ', ', $failedJobDetailsData->backoff)])),
                 $this->row('retry_until', $this->date($failedJobDetailsData->retryUntil), hint: $this->ago($failedJobDetailsData->retryUntil)),
             ]),
-            $this->group('identifier', 'heroicon-o-finger-print', 'primary', rows: [
+            $this->group('identifier', 'heroicon-o-finger-print', 'violet', rows: [
                 $this->row('job', $failedJobDetailsData->jobName ?? TranslatedText::of('admin/queue.unknown_job'), monospace: true),
                 $this->row('uuid', $failedJobDetailsData->uuid, monospace: true),
                 $this->row('handler', $failedJobDetailsData->handler, monospace: true),
@@ -220,7 +221,7 @@ class ViewFailedJob extends Page
     }
 
     /**
-     * @param  'info'|'warning'|'primary'  $color
+     * @param  'info'|'warning'|'violet'  $color
      * @param  list<DetailRow>  $rows
      * @return DataGroup
      */

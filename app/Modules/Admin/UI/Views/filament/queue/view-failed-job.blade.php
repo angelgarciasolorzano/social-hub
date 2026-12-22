@@ -78,7 +78,7 @@
                                 'size-5 shrink-0',
                                 'text-info-500 dark:text-info-400' => $dataGroup['color'] === 'info',
                                 'text-warning-500 dark:text-warning-400' => $dataGroup['color'] === 'warning',
-                                'text-primary-500 dark:text-primary-400' => $dataGroup['color'] === 'primary',
+                                'text-violet-500 dark:text-violet-400' => $dataGroup['color'] === 'violet',
                             ])
                             aria-hidden="true"
                         />

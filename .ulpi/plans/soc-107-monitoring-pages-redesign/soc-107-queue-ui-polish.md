@@ -14,7 +14,7 @@ Pulido de la Cola tras revisarla en el navegador, según el mockup aprobado el 2
 
 - Colas: tabla siempre; barra verde dentro del límite, ámbar por encima del 75 %, roja con alerta al superarlo; 0 s con un mínimo verde visible; sin límite, barra vacía y texto.
 - Trabajos fallidos: ícono de alerta en rojo (`danger`) en el encabezado; el resto de la tabla sin cambios.
-- Datos del trabajo: ícono `info`; grupos con ícono propio (Ejecución `info`, Intentos `warning`, Identificador color del panel); «Usados 3 de 3» con barra; fechas con «hace…»; «Sin definir» tenue; sin botón de copiar el ID.
+- Datos del trabajo: ícono `info`; grupos con ícono propio (Ejecución `info`, Intentos `warning`, Identificador `violet`: el color del panel es el mismo ámbar que `warning`, cambio hecho en TASK-007); «Usados 3 de 3» con barra; fechas con «hace…»; «Sin definir» tenue; sin botón de copiar el ID.
 - Traza completa: ícono con color (`info`) en vez de gris.
 
 ## Non-Goals
@@ -155,7 +155,7 @@ Quitar de los dos idiomas las claves que dejaron de usarse con TASK-003 y TASK-0
 
 ### TASK-007: Prueba de navegador y documentación del pulido
 
-Ajustar `QueueLayoutTest` a la tabla de una sola cola (ya no la tarjeta) y comprobar que la tabla de fallidos y la tarjeta de datos no desbordan en 375 px y en escritorio. Actualizar la viñeta de la Cola en `admin.md` (tabla siempre, tonos de la barra, ícono rojo, tarjeta de datos y traza con color).
+Ajustar `QueueLayoutTest` a la tabla de una sola cola (ya no la tarjeta) y comprobar que la tabla de fallidos y la tarjeta de datos no desbordan en 375 px y en escritorio. Actualizar la viñeta de la Cola en `admin.md` (tabla siempre, tonos de la barra, ícono rojo, tarjeta de datos y traza con color). Hecho el 2026-12-22: `QUEUE_SINGLE_CARD` pasó a `QUEUE_TABLE_ROWS`; la prueba comprueba además que las barras y el ícono rojo salen pintados por el tema, que la tabla de fallidos no desborda en escritorio y que cada grupo de datos tiene su color. Esa última comprobación encontró que Identificador (`primary`) salía del mismo ámbar que Intentos (`warning`), así que pasó a `violet`, como en el mockup (ajuste en `ViewFailedJob`, su vista y su prueba). 4 pruebas y 328 comprobaciones en navegador.
 
 **Type:** docs · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 
