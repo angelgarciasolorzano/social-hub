@@ -37,6 +37,8 @@ enum ActivityLogAdminEvent: string implements ActivityLogEvent
 
     case ScheduledTaskRunManually = 'admin.scheduled_task_run_manually';
 
+    case HealthChecksRun = 'admin.health_checks_run';
+
     case FailedJobRetried = 'admin.failed_job_retried';
 
     case FailedJobForgotten = 'admin.failed_job_forgotten';

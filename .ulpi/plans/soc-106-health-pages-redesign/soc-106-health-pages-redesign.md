@@ -809,7 +809,7 @@ Ampliación v3. Actualizar en `admin.md` el detalle: la descripción bajo el tí
 
 ### TASK-037: Evento de auditoría «Comprobaciones de salud ejecutadas»
 
-Ampliación v4. Agregar el caso `HealthChecksRun = 'admin.health_checks_run'` a `ActivityLogAdminEvent`, junto a `ScheduledTaskRunManually`, con su nombre en el Registro de actividad en inglés y español (`events.admin.health_checks_run`). `ActivityLogEventCatalogTest` ya recorre todos los casos y exige sus textos, así que no necesita cambios.
+Ampliación v4. Agregar el caso `HealthChecksRun = 'admin.health_checks_run'` a `ActivityLogAdminEvent`, junto a `ScheduledTaskRunManually`, con su nombre en el Registro de actividad en inglés y español (`events.admin.health_checks_run`). `ActivityLogEventCatalogTest` ya recorre todos los casos y exige sus textos, así que no necesita cambios. `ActivityLogPrivacyTest` exige que algún servicio registre cada evento del catálogo: queda en rojo para `HealthChecksRun` hasta TASK-038, que lo registra.
 
 **Type:** feature · **Effort:** XS · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
 
@@ -847,8 +847,9 @@ Ampliación v4. Crear `Services/HealthChecksRunner`, como `ScheduledTaskRunner`:
 - Ejecutar desde el detalle de Database guarda una ejecución nueva en el historial y una actividad `admin.health_checks_run` con el usuario, `source` `detail` y `check` `Database`.
 - Borde: un usuario sin `admin.monitoring.runChecks` recibe 403 y no queda ni ejecución nueva ni actividad.
 - Borde: si el comando lanza una excepción no se registra la actividad.
+- `ActivityLogPrivacyTest` vuelve a pasar: `HealthChecksRunner` es quien registra `HealthChecksRun`.
 
-**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/HealthChecksRunnerTest.php app/Modules/Admin/Tests/Filament/Pages/Health/Pages/ViewHealthCheckTest.php`
+**validateCommand:** `php artisan test --compact app/Modules/ActivityLog/Tests/Security/ActivityLogPrivacyTest.php app/Modules/Admin/Tests/Services/HealthChecksRunnerTest.php app/Modules/Admin/Tests/Filament/Pages/Health/Pages/ViewHealthCheckTest.php`
 
 ### TASK-039: Página de Salud sin el plugin de Filament
 
