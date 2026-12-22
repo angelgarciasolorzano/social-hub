@@ -26,7 +26,7 @@ Se eliminan las carpetas y herramientas de agentes que no se usan, se documenta 
 ## Non-Goals
 
 - Fijar versiones o editar `shadcn`, `modern-web-guidance` y `react-doctor`.
-- Las skills y la configuración globales de cada equipo (`~/.agents`, `~/.claude`).
+- Las skills y la configuración globales de cada equipo (`~/.agents`, `~/.claude`), salvo `find-skills`, que el usuario pidió quitar.
 - Verificar `computedHash` de `skills-lock.json`: su algoritmo no está documentado en el proyecto.
 - Los planes antiguos de `.ulpi/plans/` que mencionan `.windsurf`.
 - Dependencias nuevas: ninguna.
@@ -106,7 +106,7 @@ test ! -e .minimax && ! grep -q windsurf eslint.config.ts && test -f .claude/ski
 
 ### TASK-003: Eliminar find-skills del proyecto
 
-Borrar la skill, su enlace en `.claude/skills/` y su entrada en `skills-lock.json`. Recomienda skills según el ranking e instalaciones, lo que manipuló la campaña, y sugiere instalarlas con `-g -y`. La copia global del usuario (`~/.agents`) no se toca.
+Borrar la skill, su enlace en `.claude/skills/` y su entrada en `skills-lock.json`. Recomienda skills según el ranking e instalaciones, lo que manipuló la campaña, y sugiere instalarlas con `-g -y`. El usuario pidió después quitar también su copia global (`~/.agents`, `~/.claude` y `~/.minimax`), y se hizo el 2026-12-22.
 
 **Type:** security  
 **Effort:** XS  
@@ -309,7 +309,7 @@ php artisan test --compact tests/Feature/Agents/AgentSkillsTest.php && vendor/bi
 
 ### TASK-010: Comprobación final del plan
 
-Pasar en secuencia Pint, Rector (limpiar caché, dry y aplicar), PHPStan, ESLint, Prettier y tipos; después la suite completa y al final `composer doctor`. Si algo falla, se corrige y se repiten la suite y el doctor. Al terminar se recuerda al usuario lo que queda en su equipo: la copia global de `find-skills` y `miniMax-docs` en `.claude/settings.local.json`.
+Pasar en secuencia Pint, Rector (limpiar caché, dry y aplicar), PHPStan, ESLint, Prettier y tipos; después la suite completa y al final `composer doctor`. Si algo falla, se corrige y se repiten la suite y el doctor. Al terminar se recuerda al usuario lo que queda en su equipo: `miniMax-docs` en `.claude/settings.local.json`.
 
 **Type:** test  
 **Effort:** S  
