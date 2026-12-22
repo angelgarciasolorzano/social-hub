@@ -12,6 +12,7 @@ use App\Modules\Admin\Models\MonitoringReport;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
+use App\Modules\User\Enums\PreferredLocale;
 use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
@@ -70,7 +71,38 @@ it('lists every report newest first with what it is about and when it is deleted
 
     $this->get(MonitoringReportResource::getUrl(isAbsolute: false))
         ->assertOk()
-        ->assertSeeText(['Reports', 'Health check: Redis', 'Last 30 days', 'Generating', 'Deleted user', 'System status', 'Ready', '2 KB', 'Ana López', '4 weeks from now']);
+        ->assertSeeText([
+            '2 reports',
+            'Refreshes itself while one is being generated',
+            'Health check: Redis',
+            'Generating',
+            'Last 30 days · Requested by Deleted user 0 seconds ago',
+            'It is being generated. You will be notified when it is ready.',
+            'System status',
+            'Ready',
+            'Requested by Ana López 3 days ago · Deleted 3 weeks from now',
+        ])
+        ->assertSeeText('· 2 KB ·');
+});
+
+it('says what to do with a failed report and that it was requested by you', function (): void {
+    $user = actingAsReportReader($this);
+
+    MonitoringFactories::report()->failed()->createOne(['created_at' => now()->subDay(), 'requested_by_user_id' => $user->id]);
+
+    $this->get(MonitoringReportResource::getUrl(isAbsolute: false))
+        ->assertOk()
+        ->assertSeeText(['1 report', 'Failed', 'Requested by you 1 day ago · Deleted 4 weeks from now', 'It could not be generated. Delete it and request another; if it fails again, check the job queue.'])
+        ->assertDontSeeText(['Refreshes itself while one is being generated', 'KB']);
+});
+
+it('shows only the empty state without reports', function (): void {
+    actingAsReportReader($this);
+
+    $this->get(MonitoringReportResource::getUrl(isAbsolute: false))
+        ->assertOk()
+        ->assertSeeText(['No reports yet', translatedTextIn(PreferredLocale::ENGLISH, 'admin/reports.empty_description')])
+        ->assertDontSeeText(['0 reports', 'Refreshes itself']);
 });
 
 it('narrows the list by type and status', function (string $filter, string $value, string $expectedType): void {

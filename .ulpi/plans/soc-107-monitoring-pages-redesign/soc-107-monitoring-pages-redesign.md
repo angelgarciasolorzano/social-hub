@@ -624,7 +624,7 @@ Agregar a los dos idiomas qué incluye cada tipo de reporte y los textos de la l
 
 ### TASK-030: Reportes generados como documentos
 
-`MonitoringReportsTable` muestra cada reporte como un documento del mockup: icono del tipo, nombre, período, estado, tamaño y fecha de borrado; «Descargar» y «Borrar» no cambian y la lista se sigue actualizando sola mientras hay reportes pendientes.
+`MonitoringReportsTable` muestra cada reporte como un documento del mockup: icono del tipo, nombre, período, estado, tamaño y fecha de borrado; «Descargar» y «Borrar» no cambian y la lista se sigue actualizando sola mientras hay reportes pendientes. Hecho el 2026-12-22: una sola columna `Stack` con la vista nueva `UI/Views/filament/reports/report-document.blade.php`, que pinta lo que arma `MonitoringReportsTable::document()` (icono del tipo con «PDF», nombre con destino, insignia con icono que gira mientras se genera, línea «período · tamaño · Pedido por X/ti hace … · Se borra …» y el aviso del pendiente o del fallido). La tabla lleva el contador de reportes como encabezado y, solo con pendientes, la nota «Se actualiza sola…»; sin reportes queda solo el estado vacío. El layout de contenido hace que en móvil las acciones bajen debajo del texto. Tamaño nulo protegido. `ListMonitoringReports.php` no cambió. Pruebas: lista completa, fallido pedido por ti y estado vacío; 111 pruebas pasan; capturas de escritorio oscuro y móvil revisadas sin desborde.
 
 **Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 
