@@ -34,16 +34,12 @@ return [
     'target_with_subject' => ':target · :subject',
     'columns' => [
         'target' => 'Afectado',
-        'target_type' => 'Tipo',
-        'kind' => 'Problema',
         'severity' => 'Gravedad',
         'status' => 'Estado',
-        'opened_at' => 'Inicio',
         'duration' => 'Duración',
         'acknowledged_by' => 'Lo revisa',
     ],
     'filters' => [
-        'status' => 'Estado',
         'severity' => 'Gravedad',
         'target_type' => 'Tipo',
         'kind' => 'Problema',
@@ -55,14 +51,10 @@ return [
             'all' => 'Todos',
         ],
     ],
-    'nobody' => 'Nadie todavía',
     'silenced_until' => 'Silenciado hasta el :date',
-    'empty_heading' => 'No hay incidentes',
-    'empty_description' => 'Los problemas de las comprobaciones de salud y de las tareas programadas aparecerán aquí.',
     'inbox' => [
         'tabs' => [
             'waiting' => 'Esperan a alguien',
-            'waiting_short' => 'Esperan',
             'reviewing' => 'En revisión',
             'resolved' => 'Resueltos',
         ],
@@ -72,7 +64,6 @@ return [
         'reviewed_by_deleted_user' => 'Lo revisa una cuenta eliminada desde :since',
         'resolved_by' => 'Lo resolvió :name',
         'resolved_by_deleted_user' => 'Lo resolvió una cuenta eliminada',
-        'lasted' => 'Duró :duration',
         'outcomes' => [
             'recovered' => 'Se recuperó solo',
             'still_failing' => 'El problema sigue',
@@ -106,20 +97,11 @@ return [
     'detail' => [
         'title' => 'Incidente: :target',
         'breadcrumb' => 'Detalle',
-        'summary_heading' => 'Resumen',
         'message_heading' => 'Último mensaje',
         'no_message' => 'No hay ningún mensaje.',
         'fields' => [
-            'status' => 'Estado',
-            'severity' => 'Gravedad',
-            'kind' => 'Problema',
-            'target' => 'Afectado',
-            'opened_at' => 'Inicio',
             'resolved_at' => 'Resuelto',
             'recovered_at' => 'Recuperado',
-            'duration' => 'Duración',
-            'acknowledged_by' => 'Lo revisa',
-            'resolved_by' => 'Lo resolvió',
         ],
         'header' => [
             'waiting' => 'Lleva :duration sin que nadie lo revise',
@@ -133,11 +115,8 @@ return [
             'facts' => [
                 'started' => 'Empezó',
                 'duration' => 'Duración',
-                'last_message' => 'Último mensaje',
             ],
         ],
-        'not_yet' => 'Todavía no',
-        'automatically' => 'Se resolvió solo',
         'still_failing' => 'Se resolvió a mano, pero el problema sigue.',
         'open_health_check' => 'Abrir la comprobación',
         'open_scheduled_task' => 'Abrir la tarea programada',

@@ -404,7 +404,7 @@ Cambiar el `RepeatableEntry` de la cronología por el componente `<x-admin::moni
 
 ### TASK-019: Quitar los textos sin uso de Incidentes
 
-Borrar las claves de Incidentes sin uso tras TASK-015 a TASK-018 (por ejemplo `detail.not_yet` si ya nada la usa), buscándolas antes en `app/`. Los textos que usan los correos y Slack no se tocan.
+Borrar las claves de Incidentes sin uso tras TASK-015 a TASK-018 (por ejemplo `detail.not_yet` si ya nada la usa), buscándolas antes en `app/`. Los textos que usan los correos y Slack no se tocan. Hecho el 2026-12-22: se quitaron 21 claves de los dos idiomas: `columns.{target_type,kind,opened_at}`, `filters.status`, `nobody`, `empty_heading`, `empty_description`, `inbox.tabs.waiting_short` (Filament convierte las pestañas en un selector en móvil), `inbox.lasted`, `detail.summary_heading`, `detail.fields.*` salvo `resolved_at` y `recovered_at`, `detail.header.facts.last_message` (el mensaje sigue en su propia sección), `detail.not_yet` y `detail.automatically`. Se conservan `detail.still_failing` (la usa el aviso por correo y Slack) y `detail.no_message`. 310 pruebas de traducciones, Incidentes, avisos, widgets y reportes pasan.
 
 **Type:** chore · **Priority:** P2 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
 

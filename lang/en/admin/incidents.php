@@ -34,16 +34,12 @@ return [
     'target_with_subject' => ':target · :subject',
     'columns' => [
         'target' => 'Affected',
-        'target_type' => 'Type',
-        'kind' => 'Problem',
         'severity' => 'Severity',
         'status' => 'Status',
-        'opened_at' => 'Started',
         'duration' => 'Duration',
         'acknowledged_by' => 'Reviewed by',
     ],
     'filters' => [
-        'status' => 'Status',
         'severity' => 'Severity',
         'target_type' => 'Type',
         'kind' => 'Problem',
@@ -55,14 +51,10 @@ return [
             'all' => 'All',
         ],
     ],
-    'nobody' => 'Nobody yet',
     'silenced_until' => 'Silenced until :date',
-    'empty_heading' => 'No incidents',
-    'empty_description' => 'Problems of the health checks and the scheduled tasks appear here.',
     'inbox' => [
         'tabs' => [
             'waiting' => 'Waiting for someone',
-            'waiting_short' => 'Waiting',
             'reviewing' => 'In review',
             'resolved' => 'Resolved',
         ],
@@ -72,7 +64,6 @@ return [
         'reviewed_by_deleted_user' => 'A deleted account is reviewing it · started :since',
         'resolved_by' => ':name resolved it',
         'resolved_by_deleted_user' => 'A deleted account resolved it',
-        'lasted' => 'Lasted :duration',
         'outcomes' => [
             'recovered' => 'Recovered on its own',
             'still_failing' => 'The problem is still there',
@@ -106,20 +97,11 @@ return [
     'detail' => [
         'title' => 'Incident: :target',
         'breadcrumb' => 'Detail',
-        'summary_heading' => 'Summary',
         'message_heading' => 'Last message',
         'no_message' => 'There is no message.',
         'fields' => [
-            'status' => 'Status',
-            'severity' => 'Severity',
-            'kind' => 'Problem',
-            'target' => 'Affected',
-            'opened_at' => 'Started',
             'resolved_at' => 'Resolved',
             'recovered_at' => 'Recovered',
-            'duration' => 'Duration',
-            'acknowledged_by' => 'Reviewed by',
-            'resolved_by' => 'Resolved by',
         ],
         'header' => [
             'waiting' => 'Nobody has reviewed it for :duration',
@@ -133,11 +115,8 @@ return [
             'facts' => [
                 'started' => 'Started',
                 'duration' => 'Duration',
-                'last_message' => 'Last message',
             ],
         ],
-        'not_yet' => 'Not yet',
-        'automatically' => 'Resolved on its own',
         'still_failing' => 'It was resolved by hand, but the problem is still there.',
         'open_health_check' => 'Open the health check',
         'open_scheduled_task' => 'Open the scheduled task',
