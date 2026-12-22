@@ -10,6 +10,8 @@ Ampliación v2 (TASK-020 a TASK-027): la vista principal sigue el patrón de Tar
 
 Ampliación v3 (TASK-028 a TASK-036): el detalle suma una descripción bajo el título, una tarjeta de Disponibilidad con tres cifras y su tendencia, una línea de tiempo con el tiempo en cada estado, un filtro y una lista corta, y tooltips en la gráfica y en el medidor.
 
+Ampliación v4 (TASK-037 a TASK-042): «Ejecutar comprobaciones» queda en el Registro de actividad con quién lo pidió y desde dónde, y la página de Salud deja de depender del plugin `shuvroroy/filament-spatie-laravel-health`, que se quita.
+
 Un solo PR. Una tarea a la vez; al terminar cada una se resumen los cambios y las validaciones, y se pausa para revisión. Las tareas que cambian una página incluyen capturas: ahí se aprueba el diseño. Cada tarea PHP pasa Pint en sus archivos, Rector (clear-cache, dry, apply), PHPStan y solo sus propias pruebas, en secuencia. La suite completa y `composer doctor` corren únicamente en la última tarea.
 
 ## Scope Challenge
@@ -21,6 +23,7 @@ Un solo PR. Una tarea a la vez; al terminar cada una se resumen los cambios y la
 - Ya existe: los componentes compartidos, el historial, la disponibilidad, las tendencias y los límites. Es nuevo: áreas, tablero, medidores, disponibilidad por día y agrupación de fallos.
 - Propuesto en el plan: proyección como advertencia hasta 30 días, «Más de un año» desde 366, y el límite en la gráfica desde la mitad de su valor.
 - Propuesto en el plan: fallos iguales con menos de una hora de separación forman un grupo.
+- Ampliación v4 pedida por el usuario el 2026-12-21: auditar «Ejecutar comprobaciones» y quitar el plugin de Filament de Salud, ya sin uso real tras el rediseño.
 
 ## Prerequisites
 
@@ -34,6 +37,8 @@ Un solo PR. Una tarea a la vez; al terminar cada una se resumen los cambios y la
 - Agregar mensajes a los correos o a Slack.
 - Comprobaciones, límites, permisos, datos guardados, migraciones o dependencias nuevas.
 - Cambiar lo que guarda `health:check`: la traducción ocurre al mostrar.
+- Ejecutar una sola comprobación desde su detalle: el botón sigue ejecutando todas, como hace `health:check`.
+- Quitar `spatie/laravel-health`, que sigue siendo la base de las comprobaciones.
 
 ## Contracts
 
@@ -802,6 +807,131 @@ Ampliación v3. Actualizar en `admin.md` el detalle: la descripción bajo el tí
 
 **validateCommand:** `composer test && composer doctor`
 
+### TASK-037: Evento de auditoría «Comprobaciones de salud ejecutadas»
+
+Ampliación v4. Agregar el caso `HealthChecksRun = 'admin.health_checks_run'` a `ActivityLogAdminEvent`, junto a `ScheduledTaskRunManually`, con su nombre en el Registro de actividad en inglés y español (`events.admin.health_checks_run`). `ActivityLogEventCatalogTest` ya recorre todos los casos y exige sus textos, así que no necesita cambios.
+
+**Type:** feature · **Effort:** XS · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** —
+
+**writeScope:**
+
+- `app/Modules/ActivityLog/Enums/Events/ActivityLogAdminEvent.php`
+- `lang/en/admin/activity-log.php`
+- `lang/es/admin/activity-log.php`
+
+**Acceptance Criteria:**
+
+- El caso nuevo usa el log `admin` y el nombre `admin.health_checks_run`.
+- Borde: la prueba del catálogo falla si falta el texto en uno de los dos idiomas.
+
+**validateCommand:** `php artisan test --compact app/Modules/ActivityLog/Tests/Support/ActivityLogEventCatalogTest.php tests/Feature/Translation`
+
+### TASK-038: Servicio que ejecuta las comprobaciones y deja registro
+
+Ampliación v4. Crear `Services/HealthChecksRunner`, como `ScheduledTaskRunner`: `run(User $user, ?string $checkName)` ejecuta `RunHealthChecksCommand` y registra `HealthChecksRun` con el usuario como causante y las propiedades `source` (`board` o `detail`) y `check` (el nombre de la comprobación desde la que se pidió, o null en el tablero). Comprueba el permiso `admin.monitoring.runChecks`: sin él no ejecuta ni registra. La acción «Ejecutar comprobaciones» del detalle (`ViewHealthCheck::runChecksAction()`) pasa a usarlo.
+
+**Type:** feature · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-037
+
+**writeScope:**
+
+- `app/Modules/Admin/Services/HealthChecksRunner.php`
+- `app/Modules/Admin/Tests/Services/HealthChecksRunnerTest.php`
+- `app/Modules/Admin/Filament/Pages/Health/Pages/ViewHealthCheck.php`
+
+**Acceptance Criteria:**
+
+- Ejecutar desde el detalle de Database guarda una ejecución nueva en el historial y una actividad `admin.health_checks_run` con el usuario, `source` `detail` y `check` `Database`.
+- Borde: un usuario sin `admin.monitoring.runChecks` recibe 403 y no queda ni ejecución nueva ni actividad.
+- Borde: si el comando lanza una excepción no se registra la actividad.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/HealthChecksRunnerTest.php app/Modules/Admin/Tests/Filament/Pages/Health/Pages/ViewHealthCheckTest.php`
+
+### TASK-039: Página de Salud sin el plugin de Filament
+
+Ampliación v4. `HealthCheckResults` deja de heredar de la página del plugin `shuvroroy/filament-spatie-laravel-health` y hereda de `Filament\Pages\Page`: define su vista, título, slug `health-check-results`, `canAccess()` con `admin.monitoring.view`, el grupo, el nombre y el ícono del menú, y lee el último resultado de `ResultStore`. «Ejecutar comprobaciones» es una acción gris propia que usa `HealthChecksRunner` con `source` `board` y los textos `admin/health.detail.actions.*`. Se quita el registro del plugin en `AdminPanelProvider`; Filament descubre la página por su carpeta. El modo oculto `?run=` desaparece.
+
+**Type:** refactor · **Effort:** M · **Agent:** laravel-senior-engineer · **Priority:** P1 · **Review:** claude
+
+**Depends on:** TASK-038
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Health/HealthCheckResults.php`
+- `app/Modules/Admin/Providers/AdminPanelProvider.php`
+- `app/Modules/Admin/Tests/Filament/Pages/Health/HealthPageAccessTest.php`
+
+**Acceptance Criteria:**
+
+- La página mantiene su URL `/admin/health-check-results`, su lugar en el menú (Administración › Salud, con su contador) y el mismo tablero.
+- Ejecutar desde el tablero registra `admin.health_checks_run` con `source` `board` y `check` null.
+- Borde: sin `admin.monitoring.view` responde 403, y sin `admin.monitoring.runChecks` el botón no aparece y llamarlo responde 403.
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health`
+
+### TASK-040: Quitar el paquete del plugin
+
+Ampliación v4, aprobada por el usuario el 2026-12-21. `composer remove shuvroroy/filament-spatie-laravel-health` (actualiza `composer.json` y `composer.lock`) y quitarlo de la lista de paquetes de `CLAUDE.md`. `spatie/laravel-health` se queda: ejecuta las comprobaciones y guarda el historial. Antes de quitarlo, `grep` confirma que nada en `app/`, `config/`, `lang/`, `resources/` ni `tests/` lo nombra.
+
+**Type:** chore · **Effort:** XS · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-039
+
+**writeScope:**
+
+- `composer.json`
+- `composer.lock`
+- `CLAUDE.md`
+
+**Acceptance Criteria:**
+
+- `composer show shuvroroy/filament-spatie-laravel-health` falla y la página de Salud sigue respondiendo.
+- Borde: `grep -r "ShuvroRoy\|filament-spatie-health" app config lang resources tests` no encuentra nada.
+
+**validateCommand:** `composer validate && php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Health`
+
+### TASK-041: Documentar la auditoría y la página sin plugin
+
+Ampliación v4. En `admin.md`, Salud deja de describirse como la página del plugin: se describe la página propia, `HealthChecksRunner` y que ejecutar corre todas las comprobaciones. En `activity-log.md`, la auditoría administrativa suma `admin.health_checks_run` con `source` y `check`.
+
+**Type:** docs · **Effort:** XS · **Agent:** laravel-senior-engineer · **Priority:** P3 · **Review:** claude
+
+**Depends on:** TASK-039, TASK-040
+
+**writeScope:**
+
+- `docs/architecture/modules/admin.md`
+- `docs/architecture/modules/activity-log.md`
+
+**Acceptance Criteria:**
+
+- Ninguno de los dos documentos menciona el plugin como dependencia en uso.
+- Borde: el evento nuevo aparece en `activity-log.md` con sus propiedades, sin datos personales.
+
+**validateCommand:** `grep -c "health_checks_run" docs/architecture/modules/activity-log.md`
+
+### TASK-042: Comprobación final de la ampliación v4
+
+Última tarea del plan: reemplaza a TASK-036 como cierre. En orden y sin paralelo: Pint, Rector, PHPStan, comprobaciones del frontend, pruebas de navegador, `composer test` y al final `composer doctor`. No cambia archivos; si algo falla, se corrige en los archivos de la tarea que lo causó y se repite.
+
+**Type:** chore · **Effort:** S · **Agent:** laravel-senior-engineer · **Priority:** P2 · **Review:** claude
+
+**Depends on:** TASK-041
+
+**writeScope:**
+
+
+
+**Acceptance Criteria:**
+
+- La suite completa, las pruebas de navegador y `composer doctor` terminan con código 0.
+- Borde: si algo falla, el plan no se da por terminado hasta repetir la suite y el doctor.
+
+**validateCommand:** `composer test && composer test:browser && composer doctor`
+
 ## Failure Modes
 
 - Un paquete cambia un mensaje y el patrón deja de reconocerlo: sale en inglés, sin error. TASK-002 fija los textos de la versión instalada.
@@ -819,6 +949,7 @@ Ampliación v3. Actualizar en `admin.md` el detalle: la descripción bajo el tí
 - Tras TASK-014: SOC-106 completo sin la ampliación. TASK-015 y TASK-016 se pueden quitar sin afectar lo demás.
 - Tras TASK-023: resumen y «Últimas 24 horas» completos. TASK-024 se puede posponer sin romper la página.
 - Tras TASK-032: descripción, Disponibilidad y Cambios de estado completos. TASK-033 y TASK-034 (tooltips) se pueden posponer.
+- Tras TASK-038: la ejecución desde el detalle ya queda auditada. TASK-039 y TASK-040 (quitar el plugin) se pueden posponer juntos.
 
 ## Test Coverage Map
 
@@ -831,20 +962,22 @@ Ampliación v3. Actualizar en `admin.md` el detalle: la descripción bajo el tí
 - Diseño en navegador: TASK-018. Suite completa y doctor: TASK-019.
 - Ampliación v2: datos en TASK-020 y TASK-021, textos en TASK-022 y TASK-025, página en TASK-023 y TASK-024, navegador en TASK-026, suite y doctor en TASK-027.
 - Ampliación v3: textos en TASK-028, datos en TASK-030, detalle en TASK-029, TASK-031 y TASK-032, tooltips en TASK-033 y TASK-034, navegador y documentación en TASK-035, suite y doctor en TASK-036.
+- Ampliación v4: evento y textos en TASK-037, servicio y detalle en TASK-038, página sin plugin en TASK-039, paquete en TASK-040, suite, navegador y doctor en TASK-042.
 
 ## Execution Summary
 
-- Tareas: 36.
-- Orden de ejecución: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-022 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-033 → TASK-034 → TASK-035 → TASK-036.
+- Tareas: 42.
+- Orden de ejecución: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-022 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-033 → TASK-034 → TASK-035 → TASK-036 → TASK-037 → TASK-038 → TASK-039 → TASK-040 → TASK-041 → TASK-042.
 - Ruta crítica: TASK-001 → TASK-002 → TASK-004 → TASK-005 → TASK-017 → TASK-018 → TASK-019.
 - Ruta crítica de la ampliación v2: TASK-020 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027.
 - Ruta crítica de la ampliación v3: TASK-030 → TASK-031 → TASK-035 → TASK-036.
-- Capa 1: TASK-001, TASK-006, TASK-009, TASK-013, TASK-020, TASK-021, TASK-022, TASK-028, TASK-030.
-- Capa 2: TASK-002, TASK-003, TASK-007, TASK-012, TASK-023, TASK-029, TASK-031, TASK-032, TASK-033, TASK-034.
-- Capa 3: TASK-004, TASK-008, TASK-010, TASK-014, TASK-015, TASK-016, TASK-024, TASK-035.
-- Capa 4: TASK-005, TASK-011, TASK-025, TASK-036.
-- Capa 5: TASK-017, TASK-026.
-- Capa 6: TASK-018, TASK-027.
+- Ruta crítica de la ampliación v4: TASK-037 → TASK-038 → TASK-039 → TASK-040 → TASK-041 → TASK-042.
+- Capa 1: TASK-001, TASK-006, TASK-009, TASK-013, TASK-020, TASK-021, TASK-022, TASK-028, TASK-030, TASK-037.
+- Capa 2: TASK-002, TASK-003, TASK-007, TASK-012, TASK-023, TASK-029, TASK-031, TASK-032, TASK-033, TASK-034, TASK-038.
+- Capa 3: TASK-004, TASK-008, TASK-010, TASK-014, TASK-015, TASK-016, TASK-024, TASK-035, TASK-039.
+- Capa 4: TASK-005, TASK-011, TASK-025, TASK-036, TASK-040.
+- Capa 5: TASK-017, TASK-026, TASK-041.
+- Capa 6: TASK-018, TASK-027, TASK-042.
 - Capa 7: TASK-019.
 
 ## Task Dependencies
@@ -962,6 +1095,23 @@ Ampliación v3. Actualizar en `admin.md` el detalle: la descripción bajo el tí
   ],
   "TASK-036": [
     "TASK-035"
+  ],
+  "TASK-037": [],
+  "TASK-038": [
+    "TASK-037"
+  ],
+  "TASK-039": [
+    "TASK-038"
+  ],
+  "TASK-040": [
+    "TASK-039"
+  ],
+  "TASK-041": [
+    "TASK-039",
+    "TASK-040"
+  ],
+  "TASK-042": [
+    "TASK-041"
   ]
 }
 ```
