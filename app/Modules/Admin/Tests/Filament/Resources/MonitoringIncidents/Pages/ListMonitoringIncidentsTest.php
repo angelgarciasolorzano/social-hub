@@ -104,7 +104,8 @@ it('says who reviews each incident under review and since when', function (): vo
     ]);
 
     Livewire::withQueryParams(['tab' => 'reviewing'])->test(ListMonitoringIncidents::class)
-        ->assertSeeText('Ana López is reviewing it · started 1 hour ago');
+        ->assertSeeTextInOrder(['Ana López', '1 hour ago'])
+        ->assertDontSeeText('is reviewing it');
 });
 
 it('says how each resolved incident ended', function (): void {

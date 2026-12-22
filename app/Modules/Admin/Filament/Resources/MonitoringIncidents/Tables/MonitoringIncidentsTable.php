@@ -28,7 +28,7 @@ use Livewire\Component;
  * The monitoring incidents of one tab of the inbox, each status in its own tab: first the ones nobody resolved and
  * then the rest, each group newest first. Under each target go its type, its problem and its last message and, while
  * it is active and its target is silenced, until when, read in the same query as the incidents. The tab under review
- * says who reviews each one and since when; the resolved one, how it ended.
+ * says who reviews each one, with since when under the name; the resolved one, how it ended.
  */
 class MonitoringIncidentsTable
 {
@@ -80,7 +80,9 @@ class MonitoringIncidentsTable
                     ->state(static fn (MonitoringIncident $monitoringIncident): string => $monitoringIncident->durationLabel()),
                 TextColumn::make('acknowledged_by')
                     ->label(TranslatedText::of('admin/incidents.columns.acknowledged_by'))
-                    ->state(static fn (MonitoringIncident $monitoringIncident): ?string => self::reviewNotice($monitoringIncident))
+                    ->state(static fn (MonitoringIncident $monitoringIncident): ?string => self::reviewerLabel($monitoringIncident))
+                    ->description(static fn (MonitoringIncident $monitoringIncident): ?string => $monitoringIncident->acknowledged_at?->diffForHumans())
+                    ->tooltip(static fn (MonitoringIncident $monitoringIncident): ?string => $monitoringIncident->acknowledged_at?->translatedFormat($dateFormat))
                     ->visible(static fn (Component $livewire): bool => self::activeTab($livewire) === ListMonitoringIncidents::REVIEWING_TAB),
                 TextColumn::make('outcome')
                     ->label(TranslatedText::of('admin/incidents.columns.status'))
@@ -192,22 +194,6 @@ class MonitoringIncidentsTable
             $monitoringIncident->message === null ? null : Str::limit($monitoringIncident->message, self::MESSAGE_PREVIEW_LENGTH),
             self::silenceNotice($monitoringIncident, $dateFormat),
         ], static fn (?string $part): bool => $part !== null));
-    }
-
-    /**
-     * Who reviews the incident and since when, or null when nobody took it.
-     */
-    private static function reviewNotice(MonitoringIncident $monitoringIncident): ?string
-    {
-        if ($monitoringIncident->acknowledged_at === null) {
-            return null;
-        }
-
-        $since = $monitoringIncident->acknowledged_at->diffForHumans();
-
-        return $monitoringIncident->acknowledgedBy === null
-            ? TranslatedText::of('admin/incidents.inbox.reviewed_by_deleted_user', ['since' => $since])
-            : TranslatedText::of('admin/incidents.inbox.reviewed_by', ['name' => $monitoringIncident->acknowledgedBy->name, 'since' => $since]);
     }
 
     /**
