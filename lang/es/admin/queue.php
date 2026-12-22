@@ -11,6 +11,7 @@ return [
     'navigation_label' => 'Cola',
     'date_format' => 'j M Y, H:i:s',
     'open_horizon' => 'Abrir Horizon',
+    'description' => 'Cómo avanzan los trabajos en segundo plano: lo que espera, lo que se procesa, lo que terminó y lo que falló.',
     'unknown_job' => 'Trabajo desconocido',
     'not_allowed' => 'No tienes permiso para reintentar ni descartar trabajos fallidos.',
     'seconds' => ':seconds s',
@@ -25,6 +26,43 @@ return [
     'unavailable' => [
         'heading' => 'Horizon no está disponible',
         'description' => 'No se pudieron leer las métricas de la cola desde Redis. Los trabajos fallidos siguen al día.',
+    ],
+    'header' => [
+        'statuses' => [
+            'running' => 'Activo',
+            'paused' => 'En pausa',
+            'inactive' => 'Detenido',
+            'unavailable' => 'Sin conexión',
+        ],
+        'since' => 'Desde hace :time',
+        'processes' => '{0} Sin procesos|{1} :count proceso|[2,*] :count procesos',
+        'supervisors' => '{1} en :count supervisor|[2,*] en :count supervisores',
+        'measured' => 'medido :time',
+        'waiting' => '{0} ningún trabajo espera|{1} :count trabajo espera|[2,*] :count trabajos esperan',
+        'paused' => 'Horizon está en pausa y no toma trabajos nuevos; :waiting. Reanúdalo con :command.',
+        'inactive' => 'Horizon no procesa trabajos; :waiting. Inícialo con :command o revisa el supervisor del servidor.',
+        'unavailable' => 'Redis no responde, así que no hay datos de la cola. Los trabajos fallidos sí se muestran.',
+    ],
+    'flow' => [
+        'pending' => [
+            'title' => 'Pendientes',
+            'queues' => '{0} sin colas|{1} en :count cola|[2,*] en :count colas',
+            'longest_wait' => 'espera máx. :time',
+        ],
+        'processing' => [
+            'title' => 'En proceso',
+            'of_processes' => '{1} de :count proceso|[2,*] de :count procesos',
+        ],
+        'completed' => [
+            'title' => 'Terminados',
+            'caption' => 'última hora',
+            'per_minute' => ':count/min',
+        ],
+        'failed' => [
+            'title' => 'Fallidos',
+            'caption' => 'última hora',
+            'link' => 'Ver abajo',
+        ],
     ],
     'overview' => [
         'heading' => 'Resumen',
@@ -58,6 +96,13 @@ return [
         ],
     ],
     'workload' => [
+        'queue_description' => 'Lo que espera en cada cola y cuánto lleva esperando frente a su límite.',
+        'processing' => 'En proceso',
+        'wait_and_limit' => 'Espera / límite',
+        'wait_of_limit' => ':wait / :limit',
+        'wait_without_limit' => ':wait · sin límite',
+        'over_limit' => 'Pasa su límite',
+        'single_wait' => ':wait de :limit',
         'heading' => 'Colas',
         'description' => 'Los trabajos que esperan en cada cola y cuánto espera un trabajo nuevo.',
         'columns' => [
@@ -72,12 +117,18 @@ return [
         'empty_description' => 'Horizon no está trabajando ninguna cola en este momento.',
     ],
     'throughput_chart' => [
+        'gaps_description' => 'Una medición cada 5 minutos. Los huecos son períodos sin mediciones; la línea punteada marca el cambio de día.',
+        'no_data' => 'Sin datos',
+        'axis_unit' => ':count/min',
+        'day_format' => 'D j M',
+        'time_format' => 'H:i',
         'heading' => 'Trabajos por minuto',
         'description' => 'Según las instantáneas que Horizon guarda cada cinco minutos.',
         'dataset' => 'Trabajos por minuto',
         'empty' => 'Todavía no hay instantáneas.',
     ],
     'failed_jobs' => [
+        'recent_description' => 'Los más recientes primero. Abre uno para ver qué falló y qué hacer.',
         'heading' => 'Trabajos fallidos',
         'description' => 'Los trabajos que fallaron, del más nuevo al más viejo. Quedan aquí hasta que se reintentan, se descartan o se podan a los 30 días.',
         'columns' => [
@@ -119,6 +170,27 @@ return [
         'done' => '{0} No se descartó ningún trabajo: ya no existen.|{1} Se descartó :count trabajo.|[2,*] Se descartaron :count trabajos.',
     ],
     'detail' => [
+        'diagnosis' => [
+            'what' => 'Qué falló',
+            'where' => 'Dónde',
+            'next' => 'Qué hacer',
+            'where_hint' => 'Primer punto del código de la aplicación',
+            'unknown_exception' => 'Excepción desconocida',
+            'unknown_place' => 'Lugar desconocido',
+            'exhausted' => '{1} Agotó su único intento.|[2,*] Agotó sus :count intentos.',
+            'failed_early' => 'Falló en el intento :attempts de :max.',
+            'expired' => 'Su plazo para reintentar venció el :date: si lo reintentas, fallará otra vez.',
+            'retry' => 'Reintentar lo pone otra vez en la cola :queue.',
+        ],
+        'data_heading' => 'Datos del trabajo',
+        'data_description' => 'Solo los datos seguros; nunca el contenido del trabajo.',
+        'groups' => [
+            'execution' => 'Ejecución',
+            'attempts' => 'Intentos',
+            'identifier' => 'Identificador',
+        ],
+        'attempts_of' => ':attempts de :max',
+        'full_trace' => 'Traza completa',
         'title' => ':job',
         'breadcrumb' => 'Trabajo fallido',
         'back' => 'Volver a la cola',

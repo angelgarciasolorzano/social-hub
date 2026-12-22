@@ -11,6 +11,7 @@ return [
     'navigation_label' => 'Queue',
     'date_format' => 'M j, Y H:i:s',
     'open_horizon' => 'Open Horizon',
+    'description' => 'How background jobs move along: what is waiting, what is running, what finished and what failed.',
     'unknown_job' => 'Unknown job',
     'not_allowed' => 'You may not retry or discard failed jobs.',
     'seconds' => ':seconds s',
@@ -25,6 +26,43 @@ return [
     'unavailable' => [
         'heading' => 'Horizon is not available',
         'description' => 'The queue metrics could not be read from Redis. The failed jobs are still up to date.',
+    ],
+    'header' => [
+        'statuses' => [
+            'running' => 'Running',
+            'paused' => 'Paused',
+            'inactive' => 'Stopped',
+            'unavailable' => 'No connection',
+        ],
+        'since' => 'For :time',
+        'processes' => '{0} No processes|{1} :count process|[2,*] :count processes',
+        'supervisors' => '{1} in :count supervisor|[2,*] in :count supervisors',
+        'measured' => 'measured :time',
+        'waiting' => '{0} no job is waiting|{1} :count job is waiting|[2,*] :count jobs are waiting',
+        'paused' => 'Horizon is paused and takes no new jobs; :waiting. Resume it with :command.',
+        'inactive' => 'Horizon is not processing jobs; :waiting. Start it with :command or check the server\'s supervisor.',
+        'unavailable' => 'Redis is not answering, so there is no queue data. The failed jobs are still shown.',
+    ],
+    'flow' => [
+        'pending' => [
+            'title' => 'Pending',
+            'queues' => '{0} no queues|{1} in :count queue|[2,*] in :count queues',
+            'longest_wait' => 'longest wait :time',
+        ],
+        'processing' => [
+            'title' => 'Running',
+            'of_processes' => '{1} of :count process|[2,*] of :count processes',
+        ],
+        'completed' => [
+            'title' => 'Completed',
+            'caption' => 'last hour',
+            'per_minute' => ':count/min',
+        ],
+        'failed' => [
+            'title' => 'Failed',
+            'caption' => 'last hour',
+            'link' => 'See below',
+        ],
     ],
     'overview' => [
         'heading' => 'Overview',
@@ -58,6 +96,13 @@ return [
         ],
     ],
     'workload' => [
+        'queue_description' => 'What is waiting in each queue and how long it has waited against its limit.',
+        'processing' => 'Running',
+        'wait_and_limit' => 'Wait / limit',
+        'wait_of_limit' => ':wait / :limit',
+        'wait_without_limit' => ':wait · no limit',
+        'over_limit' => 'Over its limit',
+        'single_wait' => ':wait of :limit',
         'heading' => 'Queues',
         'description' => 'The jobs waiting in each queue and how long a new job waits.',
         'columns' => [
@@ -72,12 +117,18 @@ return [
         'empty_description' => 'Horizon is not working any queue right now.',
     ],
     'throughput_chart' => [
+        'gaps_description' => 'One measurement every 5 minutes. Gaps are periods without measurements; the dashed line marks a new day.',
+        'no_data' => 'No data',
+        'axis_unit' => ':count/min',
+        'day_format' => 'D M j',
+        'time_format' => 'H:i',
         'heading' => 'Jobs per minute',
         'description' => 'From the snapshots Horizon saves every five minutes.',
         'dataset' => 'Jobs per minute',
         'empty' => 'There are no snapshots yet.',
     ],
     'failed_jobs' => [
+        'recent_description' => 'Newest first. Open one to see what failed and what to do.',
         'heading' => 'Failed jobs',
         'description' => 'Jobs that failed, newest first. They stay here until they are retried, discarded or pruned after 30 days.',
         'columns' => [
@@ -119,6 +170,27 @@ return [
         'done' => '{0} No job was discarded: they no longer exist.|{1} :count job was discarded.|[2,*] :count jobs were discarded.',
     ],
     'detail' => [
+        'diagnosis' => [
+            'what' => 'What failed',
+            'where' => 'Where',
+            'next' => 'What to do',
+            'where_hint' => 'First point in the application\'s code',
+            'unknown_exception' => 'Unknown exception',
+            'unknown_place' => 'Unknown place',
+            'exhausted' => '{1} It used its only attempt.|[2,*] It used all :count attempts.',
+            'failed_early' => 'It failed on attempt :attempts of :max.',
+            'expired' => 'Its retry deadline passed on :date: if you retry it, it will fail again.',
+            'retry' => 'Retrying puts it back on the :queue queue.',
+        ],
+        'data_heading' => 'Job data',
+        'data_description' => 'Only the safe data; never the job\'s contents.',
+        'groups' => [
+            'execution' => 'Execution',
+            'attempts' => 'Attempts',
+            'identifier' => 'Identifier',
+        ],
+        'attempts_of' => ':attempts of :max',
+        'full_trace' => 'Full trace',
         'title' => ':job',
         'breadcrumb' => 'Failed job',
         'back' => 'Back to the queue',
