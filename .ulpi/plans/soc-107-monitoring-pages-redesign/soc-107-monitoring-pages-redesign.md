@@ -740,7 +740,7 @@ Agregar a los dos idiomas los textos de los incidentes cortos de «Necesita aten
 
 ### TASK-036: Incidentes cortos en «Necesita atención»
 
-`NeedsAttentionWidget` muestra como máximo 3 incidentes en una línea cada uno (objetivo, gravedad, desde cuándo) y «y N más» con enlace a Incidentes; las demás secciones no cambian.
+`NeedsAttentionWidget` muestra como máximo 3 incidentes en una línea cada uno (objetivo, gravedad, desde cuándo) y «y N más» con enlace a Incidentes; las demás secciones no cambian. Hecho el 2026-12-22: `INCIDENT_LIMIT` = 3, la sección da `more` (los que no se muestran) y `openedAt` («Abierto el …» como tooltip) en vez del revisor, y ya no carga `acknowledgedBy`. La vista pone «Incidentes · N sin resolver» y una línea por incidente: insignia de gravedad, el objetivo como enlace simple que se recorta con «…» (el enlace de Filament no se recortaba y en móvil se montaba sobre la hora) y desde cuándo a la derecha; debajo «y N más en Incidentes» o «Abrir incidentes». Pruebas: 5 incidentes muestran 3 y «and 2 more», y 3, 4 y 6 incidentes; el caso sin permiso ya estaba cubierto. 181 pruebas de widgets y traducciones pasan; capturas en escritorio oscuro y móvil revisadas.
 
 **Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 
