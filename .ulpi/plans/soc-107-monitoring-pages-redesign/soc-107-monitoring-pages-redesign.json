@@ -1323,7 +1323,7 @@
     {
       "id": "TASK-040",
       "title": "Comprobación final del plan",
-      "description": "Pasar todas las comprobaciones del proyecto en secuencia: Pint, PHPStan, Rector, Prettier, ESLint, tipos, `build` y `build:ssr`, la suite completa, la de navegador y al final `composer doctor`. Si algo falla, se corrige y se repiten la suite y el doctor.",
+      "description": "Pasar todas las comprobaciones del proyecto en secuencia: Pint, PHPStan, Rector, Prettier, ESLint, tipos, `build` y `build:ssr`, la suite completa, la de navegador y al final `composer doctor`. Si algo falla, se corrige y se repiten la suite y el doctor. Hecho el 2026-12-22: `admin.md` nombra `DashboardMonitoringLayoutTest`. Pint, Rector (0 cambios) y PHPStan (exit 0) limpios; `composer test`: 4221 pruebas pasan; `composer test:browser`: las dos primeras corridas completas fallaron por tiempo de espera en 4 y luego 3 pruebas de Anuncios, distintas cada vez, con una petición de Livewire al panel sin sesión en el registro; ningún subconjunto lo repite (Admin + Anuncios 41/41, Post + Admin + Anuncios 43/43, todo menos Admin 18/18) y la tercera corrida completa pasó 50/50, así que queda como intermitente; Prettier, ESLint, tipos, `build` y `build:ssr` pasan; `composer doctor` al final: 0 fallos, 0 advertencias, 3 avisos informativos.",
       "type": "test",
       "priority": "P2",
       "effort": "S",
