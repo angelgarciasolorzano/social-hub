@@ -104,14 +104,14 @@ class QueueWorkloadTable extends TableWidget
     }
 
     /**
-     * The wait of a queue against its limit, as the bar and the cards print it: the share of the limit already spent
+     * The wait of a queue against its limit, as the bar prints it: the share of the limit already spent
      * (capped at 100), the text and the tone of the bar (`within`, `near` past `NEAR_WAIT_LIMIT_PERCENT`, `over` once
      * the wait passes the limit), or the wait alone and the `none` tone when the queue has no limit.
      *
      * @param  QueueRow  $queue
      * @return array{percent: int|null, text: string, tone: 'within'|'near'|'over'|'none'}
      */
-    public static function waitAgainstLimit(array $queue, bool $inSentence = false): array
+    public static function waitAgainstLimit(array $queue): array
     {
         $wait = QueueOverview::duration($queue['waitSeconds']);
 
@@ -128,10 +128,10 @@ class QueueWorkloadTable extends TableWidget
                 $percent > self::NEAR_WAIT_LIMIT_PERCENT => 'near',
                 default => 'within',
             },
-            'text' => TranslatedText::of(
-                $inSentence ? 'admin/queue.workload.single_wait' : 'admin/queue.workload.wait_of_limit',
-                ['wait' => $wait, 'limit' => QueueOverview::duration($queue['waitLimitSeconds'])],
-            ),
+            'text' => TranslatedText::of('admin/queue.workload.wait_of_limit', [
+                'wait' => $wait,
+                'limit' => QueueOverview::duration($queue['waitLimitSeconds']),
+            ]),
         ];
     }
 

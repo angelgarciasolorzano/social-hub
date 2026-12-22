@@ -121,7 +121,7 @@ Rediseñar la tarjeta «Datos del trabajo» del detalle de un fallido según el 
 
 ### TASK-009: Quitar la lectura en frase de la espera
 
-Agregada el 2026-12-22 al cerrar TASK-003: la tarjeta de una sola cola era la única que leía la espera como frase («30 s de 1 min»). Quitar el parámetro `inSentence` de `QueueWorkloadTable::waitAgainstLimit()` y de `queue-wait.blade.php`, con su relleno condicional, para que la celda tenga una sola forma. La clave `workload.single_wait` se borra en TASK-006.
+Agregada el 2026-12-22 al cerrar TASK-003: la tarjeta de una sola cola era la única que leía la espera como frase («30 s de 1 min»). Quitar el parámetro `inSentence` de `QueueWorkloadTable::waitAgainstLimit()` y de `queue-wait.blade.php`, con su relleno condicional, para que la celda tenga una sola forma. La clave `workload.single_wait` se borra en TASK-006. Hecho el 2026-12-22: `waitAgainstLimit()` solo recibe la cola y usa `wait_of_limit`; la vista lee siempre su registro y tiene un relleno fijo.
 
 **Type:** refactor · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

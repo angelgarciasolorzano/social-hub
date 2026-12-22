@@ -7,21 +7,16 @@
     within the limit, amber past QueueWorkloadTable::NEAR_WAIT_LIMIT_PERCENT of it and red, with an icon and "over its
     limit", once the wait passes the limit; it is never narrower than QueueWorkloadTable::MIN_WAIT_BAR_PERCENT, so a
     short wait still shows its tone. A queue without a limit shows the text alone. It is the "Wait / limit" cell of
-    the queues table and the wait of the single queue card. Every text is printed escaped.
-
-    @param  array{name: string, pending: int, processing: int|null, waitSeconds: int, processes: int, waitLimitSeconds: int|null, exceedsWaitLimit: bool}|null  $queue  Given by the card; the cell reads its record.
-    @param  bool  $inSentence  Whether the text reads as a sentence ("30 s of 1 min") instead of "30 s / 1 min".
+    the queues table and reads its record. Every text is printed escaped.
 --}}
 
 @php
-    $queue ??= $getRecord();
-    $inSentence ??= false;
-    $wait = QueueWorkloadTable::waitAgainstLimit($queue, inSentence: $inSentence);
+    $wait = QueueWorkloadTable::waitAgainstLimit($getRecord());
     $tone = $wait['tone'];
 @endphp
 
 <div
-    @class(['flex min-w-40 flex-col gap-1.5', 'px-3 py-4' => ! $inSentence])
+    class="flex min-w-40 flex-col gap-1.5 px-3 py-4"
     data-wait-over-limit="{{ $tone === 'over' ? 'true' : 'false' }}"
     data-wait-tone="{{ $tone }}"
 >
