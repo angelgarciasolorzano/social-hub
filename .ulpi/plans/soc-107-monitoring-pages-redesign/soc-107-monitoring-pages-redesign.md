@@ -195,7 +195,7 @@ Nuevo `QueueJobFlowData` y `QueueMetrics::jobFlow(QueueMetricsData)`: pendientes
 
 ### TASK-008: Diagnóstico del error de un trabajo fallido
 
-Crear `FailedJobErrorReader` (servicio, Laravel lo resuelve sin registrarlo): a partir del texto guardado en `failed_jobs.exception` devuelve la clase de la excepción, su mensaje, el primer archivo y línea de la aplicación (fuera de `vendor/`) y si el trabajo aún puede reintentarse según sus intentos y `retryUntil`. Solo lee; nunca muestra los datos del trabajo.
+Crear `FailedJobErrorReader` (servicio, Laravel lo resuelve sin registrarlo): a partir del texto guardado en `failed_jobs.exception` devuelve la clase de la excepción, su mensaje, el primer archivo y línea de la aplicación (fuera de `vendor/`) y si el trabajo aún puede reintentarse según sus intentos y `retryUntil`. Solo lee; nunca muestra los datos del trabajo. Hecho el 2026-12-22: devuelve `FailedJobErrorData` (clase, mensaje, archivo, línea y `retryOutlook`: exhausted, failed_early o expired) y recibe los intentos de `FailedJobDetailsData`; con excepciones encadenadas (`Next …`) lee la primera, que es la causa; una ruta de otro servidor se corta en la carpeta de la app, y si hay varios cortes posibles (raíz `/app`) gana el que nombra un archivo de este proyecto.
 
 **Type:** feature · **Priority:** P0 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 
@@ -207,7 +207,7 @@ Crear `FailedJobErrorReader` (servicio, Laravel lo resuelve sin registrarlo): a 
 - [ ] Borde: una traza sin marcos de la aplicación o un texto sin formato devuelve clase y lugar nulos, sin excepción.
 - [ ] Borde: rutas absolutas del servidor no salen en el resultado (se recortan a la raíz del proyecto).
 
-**writeScope:** `app/Modules/Admin/Services/FailedJobErrorReader.php`, `app/Modules/Admin/Tests/Services/FailedJobErrorReaderTest.php`
+**writeScope:** `app/Modules/Admin/Services/FailedJobErrorReader.php`, `app/Modules/Admin/Data/FailedJobErrorData.php`, `app/Modules/Admin/Tests/Services/FailedJobErrorReaderTest.php`
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/FailedJobErrorReaderTest.php`
 
