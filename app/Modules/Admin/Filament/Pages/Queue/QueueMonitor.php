@@ -25,8 +25,8 @@ use Illuminate\Support\Facades\Gate;
 use Override;
 
 /**
- * The queue page (`/admin/queue`): the overview cards, the queues and the jobs per minute from Horizon, then the
- * jobs that failed, from Laravel's failed jobs table, newest first and filterable by queue, job and period. Opening
+ * The queue page (`/admin/queue`): the header with Horizon's status and the job flow, the queues and the jobs per
+ * minute from Horizon, then the jobs that failed, under the anchor the header's failed step links to, from Laravel's failed jobs table, newest first and filterable by queue, job and period. Opening
  * Horizon's own dashboard is offered only to the administrators its `viewHorizon` gate lets in, which is a list of
  * emails independent of the panel's permissions.
  */
@@ -47,6 +47,15 @@ class QueueMonitor extends Page implements HasTable
     public function getTitle(): string
     {
         return TranslatedText::of('admin/queue.title');
+    }
+
+    /**
+     * What the page shows: how the background jobs move along, from waiting to finished or failed.
+     */
+    #[Override]
+    public function getSubheading(): string
+    {
+        return TranslatedText::of('admin/queue.description');
     }
 
     #[Override]
@@ -95,7 +104,7 @@ class QueueMonitor extends Page implements HasTable
     }
 
     /**
-     * The overview cards, the queues and the jobs per minute, full width above the failed jobs.
+     * The header with the job flow, the queues and the jobs per minute, full width above the failed jobs.
      *
      * @return array<class-string<Widget>>
      */

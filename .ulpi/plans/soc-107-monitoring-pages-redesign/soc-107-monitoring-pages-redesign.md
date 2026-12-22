@@ -231,7 +231,7 @@ Crear `FailedJobErrorReader` (servicio, Laravel lo resuelve sin registrarlo): a 
 
 ### TASK-010: Página de la Cola armada con el orden del mockup
 
-`QueueMonitor` ordena los widgets como el mockup (cabecera con recorrido, colas, gráfica, trabajos fallidos) y ajusta la descripción de la página. El botón de Horizon conserva su regla (`viewHorizon`). La tabla de trabajos fallidos lleva el ancla `QueueOverview::FAILED_JOBS_ANCHOR` (`#failed-jobs`), a la que enlaza el paso Fallidos de la cabecera.
+`QueueMonitor` ordena los widgets como el mockup (cabecera con recorrido, colas, gráfica, trabajos fallidos) y ajusta la descripción de la página. El botón de Horizon conserva su regla (`viewHorizon`). La tabla de trabajos fallidos lleva el ancla `QueueOverview::FAILED_JOBS_ANCHOR` (`#failed-jobs`), a la que enlaza el paso Fallidos de la cabecera. Hecho el 2026-12-22: el orden de los widgets ya venía de TASK-005 a TASK-007; se agregó la descripción (`getSubheading()` con `admin/queue.description`) y el ancla envuelve la tabla en `queue-monitor.blade.php`, con `scroll-mt-24` para que la barra superior no la tape.
 
 **Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

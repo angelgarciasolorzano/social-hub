@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Admin\Database\Factories\FailedJobFactory;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Pages\Queue\QueueMonitor;
+use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueOverview;
 use App\Modules\Admin\Jobs\RunBackupCleanup;
 use App\Modules\Admin\Jobs\RunDatabaseBackup;
 use App\Modules\Admin\Models\FailedJob;
@@ -188,7 +189,7 @@ it('offers Horizon only to the administrators its gate lets in', function (strin
     'not allowed' => ['someone@example.com', false],
 ]);
 
-it('shows the header with the job flow, the queues and the chart above the failed jobs', function (): void {
+it('shows the description, then the header with the job flow, the queues and the chart above the failed jobs', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
         ->saveAppAuthenticationSecret('filament-test-secret');
 
@@ -196,7 +197,31 @@ it('shows the header with the job flow, the queues and the chart above the faile
 
     $this->get(QueueMonitor::getUrl(isAbsolute: false))
         ->assertOk()
-        ->assertSeeTextInOrder(['Running', 'Pending', 'In progress', 'Completed', 'Failed', 'Queues', 'Processes', 'Jobs per minute', 'Failed jobs', 'RunDatabaseBackup']);
+        ->assertSeeTextInOrder([
+            'How background jobs move along: what is waiting, what is running, what finished and what failed.',
+            'Running', 'Pending', 'In progress', 'Completed', 'Failed', 'Queues', 'Processes', 'Jobs per minute', 'Failed jobs', 'RunDatabaseBackup',
+        ]);
+});
+
+it('links the failed step of the header to the failed jobs table', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    queuePageFailedJob(RunDatabaseBackup::class, 'backups');
+
+    $this->get(QueueMonitor::getUrl(isAbsolute: false))
+        ->assertOk()
+        ->assertSeeHtmlInOrder(['href="#'.QueueOverview::FAILED_JOBS_ANCHOR.'"', 'id="'.QueueOverview::FAILED_JOBS_ANCHOR.'"', 'RunDatabaseBackup']);
+});
+
+it('does not link the failed step when nothing failed, but keeps the anchor on the table', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+
+    $this->get(QueueMonitor::getUrl(isAbsolute: false))
+        ->assertOk()
+        ->assertDontSeeHtml('href="#' . QueueOverview::FAILED_JOBS_ANCHOR . '"')
+        ->assertSeeHtml('id="' . QueueOverview::FAILED_JOBS_ANCHOR . '"');
 });
 
 it('still lists the failed jobs when Redis does not answer', function (): void {
