@@ -136,6 +136,10 @@ class QueueOverview extends Widget
             $completedCaptions[] = TranslatedText::of('admin/queue.flow.completed.per_minute', ['count' => $this->number($queueMetricsData->jobsPerMinute)]);
         }
 
+        if ($this->silencesJobs()) {
+            $completedCaptions[] = TranslatedText::of('admin/queue.flow.completed.without_silenced');
+        }
+
         $hasFailures = $queueJobFlowData->failedInLastHour > 0;
 
         return [
@@ -180,6 +184,15 @@ class QueueOverview extends Widget
             'isProblem' => $isProblem,
             'url' => $url,
         ];
+    }
+
+    /**
+     * Whether Horizon silences some jobs (`horizon.silenced` or `horizon.silenced_tags`). It leaves them out of its
+     * completed jobs but counts them in the jobs per minute, so the completed step says they are missing.
+     */
+    private function silencesJobs(): bool
+    {
+        return config()->array('horizon.silenced', []) !== [] || config()->array('horizon.silenced_tags', []) !== [];
     }
 
     /**

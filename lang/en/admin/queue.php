@@ -49,6 +49,7 @@ return [
             'title' => 'Completed',
             'caption' => 'last hour',
             'per_minute' => ':count/min',
+            'without_silenced' => 'silenced jobs not counted',
         ],
         'failed' => [
             'title' => 'Failed',

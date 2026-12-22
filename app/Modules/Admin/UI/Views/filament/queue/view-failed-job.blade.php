@@ -3,7 +3,8 @@
 {{--
     The detail page of one failed job. It opens with the diagnosis from ViewFailedJob::diagnosis() in three columns
     (what failed, where, what to do), then the job's safe data from ViewFailedJob::dataGroups() and the full stack
-    trace, folded. Every value is escaped; the job's own data is never shown.
+    trace, folded. Every value is escaped (the place too, folder by folder, so its line breaks after a slash); the
+    job's own data is never shown.
 --}}
 
 @php
@@ -34,7 +35,8 @@
             </h2>
 
             @if ($diagnosis['place'] !== null)
-                <p class="font-mono text-xs break-all text-gray-950 dark:text-white" data-failed-job-place>{{ $diagnosis['place'] }}</p>
+                {{-- Each folder is escaped on its own; the line may break only after a slash. --}}
+                <p class="font-mono text-xs break-words text-gray-950 dark:text-white" data-failed-job-place>{!! collect(explode('/', $diagnosis['place']))->map(static fn (string $folder): string => e($folder))->implode('/<wbr>') !!}</p>
 
                 <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('admin/queue.detail.diagnosis.where_hint') }}</p>
             @else

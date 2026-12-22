@@ -49,6 +49,7 @@ return [
             'title' => 'Terminados',
             'caption' => 'última hora',
             'per_minute' => ':count/min',
+            'without_silenced' => 'sin contar los silenciados',
         ],
         'failed' => [
             'title' => 'Fallidos',

@@ -168,7 +168,8 @@ class QueueThroughputChart extends ChartWidget
 
     /**
      * The options the script completes: the panel's language, the unit of the axis, which points start a day, and the
-     * hidden axis of the gap column, which always fills the chart's height.
+     * hidden axis of the gap column, which always fills the chart's height. That axis says it is vertical: without a
+     * gap no dataset uses it, and Chart.js cannot tell the direction of an unused axis from its id.
      *
      * @return array{locale: string, axisUnit: string, dayStartIndices: list<int>, interaction: array<string, mixed>, plugins: array<string, mixed>, scales: array<string, mixed>}
      */
@@ -193,7 +194,7 @@ class QueueThroughputChart extends ChartWidget
             'scales' => [
                 'x' => ['grid' => ['dayColor' => self::DAY_LINE_COLOR]],
                 'y' => ['beginAtZero' => true],
-                'gaps' => ['display' => false, 'min' => 0, 'max' => 1],
+                'gaps' => ['axis' => 'y', 'display' => false, 'min' => 0, 'max' => 1],
             ],
         ];
     }

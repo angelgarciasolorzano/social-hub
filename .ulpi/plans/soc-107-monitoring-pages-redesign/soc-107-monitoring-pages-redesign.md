@@ -265,7 +265,7 @@ Borrar de los dos idiomas las claves de la Cola que quedaron sin uso tras TASK-0
 
 ### TASK-012: Documentar y probar la Cola en navegador
 
-Actualizar la parte de la Cola en `admin.md` (recorrido, una cola, cortes de la gráfica, diagnóstico del fallido) y crear la prueba de navegador de la Cola y del detalle fallido: escritorio y móvil, claro y oscuro, español e inglés, sin desbordes.
+Actualizar la parte de la Cola en `admin.md` (recorrido, una cola, cortes de la gráfica, diagnóstico del fallido) y crear la prueba de navegador de la Cola y del detalle fallido: escritorio y móvil, claro y oscuro, español e inglés, sin desbordes. Hecho el 2026-12-22: `QueueLayoutTest` recorre una cola (tarjeta), tres colas y Horizon detenido con un tramo sin datos en la gráfica, y el detalle de un fallido; comprueba desbordes, que el recorrido y el diagnóstico se ven en escritorio y que la tarjeta aparece solo con una cola. Los repositorios falsos de Horizon funcionan en el navegador porque el servidor de Pest corre en el mismo proceso. La revisión en Chrome encontró que la gráfica no se dibujaba sin huecos (el eje oculto `gaps` sin serie no sabía si era x o y); se corrigió con `axis: y` en `QueueThroughputChart` y la prueba ganó un escenario sin huecos, que falla sin la corrección.
 
 **Type:** test · **Priority:** P2 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 
@@ -758,6 +758,57 @@ Crear la prueba de navegador de los bloques de monitoreo del Escritorio en escri
 
 **validateCommand:** `npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/DashboardMonitoringLayoutTest.php`
 
+### TASK-041: «Terminados» dice cuándo faltan los trabajos silenciados
+
+Ajuste de la revisión en Chrome: Horizon deja fuera de los terminados los trabajos de `horizon.silenced` y `horizon.silenced_tags`, pero los cuenta por minuto, y la cabecera mostraba «0» terminados con «1/min». Con trabajos silenciados, el paso agrega «sin contar los silenciados». Hecho el 2026-12-22.
+
+**Type:** fix · **Priority:** P2 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-012
+
+**Acceptance Criteria:**
+
+- [ ] Con `horizon.silenced` o `horizon.silenced_tags` el paso Terminados dice «sin contar los silenciados».
+- [ ] Borde: sin trabajos silenciados el paso no cambia.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/Widgets/QueueOverview.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueOverviewTest.php`, `lang/es/admin/queue.php`, `lang/en/admin/queue.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueOverviewTest.php`
+
+### TASK-042: La columna Error de los fallidos sin la ruta del servidor
+
+Ajuste de la revisión en Chrome: la columna Error mostraba la primera línea con « in /var/www/…:42», que ensanchaba la tabla hasta cortar «Descartar» y enseñaba la ruta del servidor. `FailedJob::exceptionMessage()` quita ese final. Hecho el 2026-12-22.
+
+**Type:** fix · **Priority:** P2 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-012
+
+**Acceptance Criteria:**
+
+- [ ] La columna muestra la clase y el mensaje sin la ruta, y la tabla no se desborda en escritorio.
+- [ ] Borde: una primera línea que no termina en «in ruta:línea» queda igual.
+
+**writeScope:** `app/Modules/Admin/Models/FailedJob.php`, `app/Modules/Admin/Tests/Models/FailedJobTest.php`, `docs/architecture/modules/admin.md`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Models/FailedJobTest.php app/Modules/Admin/Tests/Filament/Pages/Queue/QueueMonitorPageTest.php`
+
+### TASK-043: La ruta de «Dónde» se corta en las barras
+
+Ajuste de la revisión en Chrome: la ruta del diagnóstico se partía en medio de una palabra (`.ph` / `p:42`). Cada carpeta se escapa por separado y la línea solo se corta después de una barra (`<wbr>`). Hecho el 2026-12-22.
+
+**Type:** fix · **Priority:** P3 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-012
+
+**Acceptance Criteria:**
+
+- [ ] La ruta solo se corta después de una barra.
+- [ ] Borde: cada parte de la ruta sigue escapada.
+
+**writeScope:** `app/Modules/Admin/UI/Views/filament/queue/view-failed-job.blade.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/Pages/ViewFailedJobTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Pages/ViewFailedJobTest.php`
+
 <!-- Cierre -->
 
 ### TASK-040: Comprobación final del plan
@@ -766,7 +817,7 @@ Pasar todas las comprobaciones del proyecto en secuencia: Pint, PHPStan, Rector,
 
 **Type:** test · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 
-**Depends on:** TASK-026, TASK-033, TASK-039
+**Depends on:** TASK-026, TASK-033, TASK-039, TASK-041, TASK-042, TASK-043
 
 **Acceptance Criteria:**
 
@@ -801,8 +852,8 @@ Cada página es un corte usable: si el trabajo se detiene, las páginas terminad
 
 ## Execution Summary
 
-- Tareas: 40
-- Orden: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-022 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-033 → TASK-034 → TASK-035 → TASK-036 → TASK-037 → TASK-038 → TASK-039 → TASK-040
+- Tareas: 43
+- Orden: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-022 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-033 → TASK-034 → TASK-035 → TASK-036 → TASK-037 → TASK-038 → TASK-039 → TASK-041 → TASK-042 → TASK-043 → TASK-040
 - Camino crítico: TASK-001 → TASK-003 → TASK-004 → TASK-005 → TASK-010 → TASK-011 → TASK-012 → TASK-020 → TASK-025 → TASK-032 → TASK-038 → TASK-039 → TASK-040
 - Capa 0: TASK-001, TASK-013, TASK-021, TASK-027, TASK-034
 - Capa 1: TASK-002, TASK-003, TASK-008, TASK-014, TASK-016, TASK-022, TASK-023, TASK-028, TASK-031, TASK-035
@@ -811,7 +862,7 @@ Cada página es un corte usable: si el trabajo se detiene, las páginas terminad
 - Capa 4: TASK-010, TASK-019
 - Capa 5: TASK-011
 - Capa 6: TASK-012
-- Capa 7: TASK-020
+- Capa 7: TASK-020, TASK-041, TASK-042, TASK-043
 - Capa 8: TASK-025
 - Capa 9: TASK-026, TASK-032
 - Capa 10: TASK-033, TASK-038
@@ -861,4 +912,7 @@ Cada página es un corte usable: si el trabajo se detiene, las páginas terminad
 | TASK-037 | TASK-035 |
 | TASK-038 | TASK-036, TASK-037, TASK-032 |
 | TASK-039 | TASK-038 |
-| TASK-040 | TASK-026, TASK-033, TASK-039 |
+| TASK-041 | TASK-012 |
+| TASK-042 | TASK-012 |
+| TASK-043 | TASK-012 |
+| TASK-040 | TASK-026, TASK-033, TASK-039, TASK-041, TASK-042, TASK-043 |

@@ -60,7 +60,7 @@ beforeEach(function (): void {
 
     AdminFilamentTestContext::configure($testCase);
     AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminMonitoringReader);
-    config(['horizon.waits' => ['redis:default' => 60]]);
+    config(['horizon.waits' => ['redis:default' => 60], 'horizon.silenced' => [], 'horizon.silenced_tags' => []]);
 });
 
 it('shows the status once with its processes and queues, then the job flow', function (): void {
@@ -96,6 +96,16 @@ it('keeps the failed step neutral and without a link when nothing failed in the 
     expect(queueOverviewFlow()['failed'])->toBe(['0', 'last hour', false, null])
         ->and(queueOverviewFlow()['pending'][1])->toBe('in 1 queue');
 });
+
+it('says the completed jobs leave out the ones Horizon silences', function (string $silencedSetting, string $silenced): void {
+    config([$silencedSetting => [$silenced]]);
+    queueOverviewHorizon('running', [['name' => 'default', 'length' => 0, 'wait' => 0, 'processes' => 1]]);
+
+    expect(queueOverviewFlow()['completed'])->toBe(['1,280', 'last hour · 40/min · silenced jobs not counted', false, null]);
+})->with([
+    'silenced jobs' => ['horizon.silenced', 'App\\Jobs\\QuietJob'],
+    'silenced tags' => ['horizon.silenced_tags', 'quiet'],
+]);
 
 it('says what to do when Horizon is paused or stopped', function (string $status, string $label, string $tone, string $context): void {
     queueOverviewHorizon($status, [['name' => 'default', 'length' => 7, 'wait' => 30, 'processes' => 0]]);

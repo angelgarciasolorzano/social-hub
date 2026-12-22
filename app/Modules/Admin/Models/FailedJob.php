@@ -40,6 +40,11 @@ class FailedJob extends Model
     use HasFactory;
 
     /**
+     * Where PHP says an exception was thrown, at the end of its first line: ` in /var/www/app/Jobs/Job.php:42`.
+     */
+    private const string THROWN_AT_PATTERN = '/\s+in\s+\S+:\d+$/';
+
+    /**
      * The job's class from the payload's `displayName`, in SQL, or null when the payload is not valid JSON: reading a
      * path from text that is not JSON fails the whole query in MySQL, so the filters and the search check it first.
      */
@@ -74,13 +79,14 @@ class FailedJob extends Model
     }
 
     /**
-     * The first line of the error the job failed with, without its stack trace.
+     * The first line of the error the job failed with, without its stack trace nor where PHP threw it
+     * (` in /path/file.php:42`), so the panel's lists never show a server path.
      */
     public function exceptionMessage(): string
     {
         $firstLine = strtok($this->exception, "\n");
 
-        return $firstLine === false ? '' : trim($firstLine);
+        return $firstLine === false ? '' : trim((string) preg_replace(self::THROWN_AT_PATTERN, '', $firstLine));
     }
 
     /**
