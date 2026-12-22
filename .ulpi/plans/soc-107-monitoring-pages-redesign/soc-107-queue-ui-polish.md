@@ -172,7 +172,7 @@ Ajustar `QueueLayoutTest` a la tabla de una sola cola (ya no la tarjeta) y compr
 
 ### TASK-008: Cierre del pulido
 
-Pasar todas las comprobaciones en secuencia: Pint, Rector (clear-cache, dry, apply), PHPStan, Prettier, ESLint, tipos, `build` y `build:ssr`, la suite completa, la de navegador y al final `composer doctor`. Es el cierre de este plan; TASK-040 del plan original las vuelve a correr al final de todo SOC-107.
+Pasar todas las comprobaciones en secuencia: Pint, Rector (clear-cache, dry, apply), PHPStan, Prettier, ESLint, tipos, `build` y `build:ssr`, la suite completa, la de navegador y al final `composer doctor`. Es el cierre de este plan; TASK-040 del plan original las vuelve a correr al final de todo SOC-107. Hecho el 2026-12-22: Pint dio formato a seis archivos de tareas anteriores (cuatro vistas Blade, el espaciado de una concatenación y el orden de un import); Rector y PHPStan limpios; Prettier y tipos limpios, ESLint sin errores (20 avisos previos en React, fuera de este plan); `build` y `build:ssr` compilan; `composer test` 4173 pruebas y `composer test:browser` 33 pruebas pasan; `composer doctor` termina con 0 (23 pasan, 3 avisos informativos, 0 fallas).
 
 **Type:** test · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

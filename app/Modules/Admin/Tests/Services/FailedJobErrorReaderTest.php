@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use Illuminate\Http\Client\ConnectionException;
 use App\Modules\Admin\Data\FailedJobDetailsData;
 use App\Modules\Admin\Data\FailedJobErrorData;
 use App\Modules\Admin\Database\Factories\FailedJobFactory;
 use App\Modules\Admin\Models\FailedJob;
 use App\Modules\Admin\Services\FailedJobErrorReader;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\ConnectionException;
 
 /**
  * Read the error of a failed job stored with the given exception text, with the given attempts and limits.

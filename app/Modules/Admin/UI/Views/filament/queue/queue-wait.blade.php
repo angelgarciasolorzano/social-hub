@@ -20,15 +20,13 @@
     data-wait-over-limit="{{ $tone === 'over' ? 'true' : 'false' }}"
     data-wait-tone="{{ $tone }}"
 >
-    <span
-        @class([
-            'flex items-center gap-1 text-sm tabular-nums',
-            'font-medium text-danger-700 dark:text-danger-400' => $tone === 'over',
-            'font-medium text-warning-700 dark:text-warning-400' => $tone === 'near',
-            'text-gray-950 dark:text-white' => $tone === 'within',
-            'text-gray-500 dark:text-gray-400' => $tone === 'none',
-        ])
-    >
+    <span @class([
+        'flex items-center gap-1 text-sm tabular-nums',
+        'font-medium text-danger-700 dark:text-danger-400' => $tone === 'over',
+        'font-medium text-warning-700 dark:text-warning-400' => $tone === 'near',
+        'text-gray-950 dark:text-white' => $tone === 'within',
+        'text-gray-500 dark:text-gray-400' => $tone === 'none',
+    ])>
         @if ($tone === 'over')
             <x-filament::icon icon="heroicon-m-exclamation-triangle" class="size-4" aria-hidden="true" />
         @endif
@@ -51,7 +49,7 @@
     @endif
 
     @if ($tone === 'over')
-        <span class="text-xs font-medium text-danger-700 dark:text-danger-400">
+        <span class="text-danger-700 dark:text-danger-400 text-xs font-medium">
             {{ __('admin/queue.workload.over_limit') }}
         </span>
     @endif

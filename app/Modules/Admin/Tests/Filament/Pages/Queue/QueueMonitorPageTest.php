@@ -220,8 +220,8 @@ it('does not link the failed step when nothing failed, but keeps the anchor on t
 
     $this->get(QueueMonitor::getUrl(isAbsolute: false))
         ->assertOk()
-        ->assertDontSeeHtml('href="#' . QueueOverview::FAILED_JOBS_ANCHOR . '"')
-        ->assertSeeHtml('id="' . QueueOverview::FAILED_JOBS_ANCHOR . '"');
+        ->assertDontSeeHtml('href="#'.QueueOverview::FAILED_JOBS_ANCHOR.'"')
+        ->assertSeeHtml('id="'.QueueOverview::FAILED_JOBS_ANCHOR.'"');
 });
 
 it('still lists the failed jobs when Redis does not answer', function (): void {

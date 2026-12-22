@@ -23,30 +23,46 @@
                 {{ __('admin/queue.detail.diagnosis.what') }}
             </h2>
 
-            <p class="font-mono text-xs break-words text-gray-500 dark:text-gray-400">{{ $diagnosis['exceptionClass'] }}</p>
+            <p class="font-mono text-xs break-words text-gray-500 dark:text-gray-400">
+                {{ $diagnosis['exceptionClass'] }}
+            </p>
 
             <p class="text-sm font-medium break-words text-gray-950 dark:text-white">{{ $diagnosis['message'] }}</p>
         </div>
 
         <div class="flex min-w-0 flex-col gap-2 p-5">
             <h2 class="flex items-center gap-2 text-sm font-semibold text-gray-950 dark:text-white">
-                <x-filament::icon icon="heroicon-o-code-bracket" class="size-5 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+                <x-filament::icon
+                    icon="heroicon-o-code-bracket"
+                    class="size-5 text-gray-400 dark:text-gray-500"
+                    aria-hidden="true"
+                />
                 {{ __('admin/queue.detail.diagnosis.where') }}
             </h2>
 
             @if ($diagnosis['place'] !== null)
                 {{-- Each folder is escaped on its own; the line may break only after a slash. --}}
-                <p class="font-mono text-xs break-words text-gray-950 dark:text-white" data-failed-job-place>{!! collect(explode('/', $diagnosis['place']))->map(static fn (string $folder): string => e($folder))->implode('/<wbr>') !!}</p>
+                <p class="font-mono text-xs break-words text-gray-950 dark:text-white" data-failed-job-place>
+                    {!! collect(explode('/', $diagnosis['place']))->map(static fn (string $folder): string => e($folder))->implode('/<wbr>') !!}
+                </p>
 
-                <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('admin/queue.detail.diagnosis.where_hint') }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                    {{ __('admin/queue.detail.diagnosis.where_hint') }}
+                </p>
             @else
-                <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('admin/queue.detail.diagnosis.unknown_place') }}</p>
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                    {{ __('admin/queue.detail.diagnosis.unknown_place') }}
+                </p>
             @endif
         </div>
 
         <div class="flex min-w-0 flex-col gap-2 p-5">
             <h2 class="flex items-center gap-2 text-sm font-semibold text-gray-950 dark:text-white">
-                <x-filament::icon icon="heroicon-o-arrow-path" class="size-5 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+                <x-filament::icon
+                    icon="heroicon-o-arrow-path"
+                    class="size-5 text-gray-400 dark:text-gray-500"
+                    aria-hidden="true"
+                />
                 {{ __('admin/queue.detail.diagnosis.next') }}
             </h2>
 
@@ -87,24 +103,22 @@
 
                     <dl class="mt-3 divide-y divide-gray-950/5 dark:divide-white/10">
                         @foreach ($dataGroup['rows'] as $detail)
-                            <div
-                                @class([
-                                    'flex min-w-0 gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0',
-                                    'flex-col' => $dataGroup['isStacked'] || $detail['progress'] !== null,
-                                    'items-baseline justify-between' => ! $dataGroup['isStacked'] && $detail['progress'] === null,
-                                ])
-                            >
+                            <div @class([
+                                'flex min-w-0 gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0',
+                                'flex-col' => $dataGroup['isStacked'] || $detail['progress'] !== null,
+                                'items-baseline justify-between' => ! $dataGroup['isStacked'] && $detail['progress'] === null,
+                            ])>
                                 <div @class(['flex items-baseline justify-between gap-4' => $detail['progress'] !== null])>
-                                    <dt class="shrink-0 text-sm text-gray-500 dark:text-gray-400">{{ $detail['label'] }}</dt>
+                                    <dt class="shrink-0 text-sm text-gray-500 dark:text-gray-400">
+                                        {{ $detail['label'] }}
+                                    </dt>
 
                                     @if ($detail['progress'] !== null)
-                                        <dd
-                                            @class([
-                                                'text-sm font-medium tabular-nums',
-                                                'text-danger-600 dark:text-danger-400' => $detail['progress']['isExhausted'],
-                                                'text-gray-950 dark:text-white' => ! $detail['progress']['isExhausted'],
-                                            ])
-                                        >
+                                        <dd @class([
+                                            'text-sm font-medium tabular-nums',
+                                            'text-danger-600 dark:text-danger-400' => $detail['progress']['isExhausted'],
+                                            'text-gray-950 dark:text-white' => ! $detail['progress']['isExhausted'],
+                                        ])>
                                             {{ $detail['value'] }}
                                         </dd>
                                     @endif
@@ -130,15 +144,13 @@
                                         ></div>
                                     </div>
                                 @else
-                                    <dd
-                                        @class([
-                                            'min-w-0 text-sm break-words',
-                                            'text-end' => ! $dataGroup['isStacked'],
-                                            'font-mono text-xs' => $detail['monospace'],
-                                            'text-gray-950 dark:text-white' => $detail['isSet'],
-                                            'text-gray-400 dark:text-gray-500' => ! $detail['isSet'],
-                                        ])
-                                    >
+                                    <dd @class([
+                                        'min-w-0 text-sm break-words',
+                                        'text-end' => ! $dataGroup['isStacked'],
+                                        'font-mono text-xs' => $detail['monospace'],
+                                        'text-gray-950 dark:text-white' => $detail['isSet'],
+                                        'text-gray-400 dark:text-gray-500' => ! $detail['isSet'],
+                                    ])>
                                         {{ $detail['value'] }}
 
                                         @if ($detail['hint'] !== null)

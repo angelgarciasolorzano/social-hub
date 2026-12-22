@@ -52,31 +52,32 @@
                             ])
                             data-flow-step="{{ $flowStep['key'] }}"
                         >
-                            <span
-                                @class([
-                                    'flex items-center gap-1.5 text-sm font-medium',
-                                    'text-danger-700 dark:text-danger-400' => $flowStep['isProblem'],
-                                    'text-gray-600 dark:text-gray-300' => ! $flowStep['isProblem'],
-                                ])
-                            >
+                            <span @class([
+                                'flex items-center gap-1.5 text-sm font-medium',
+                                'text-danger-700 dark:text-danger-400' => $flowStep['isProblem'],
+                                'text-gray-600 dark:text-gray-300' => ! $flowStep['isProblem'],
+                            ])>
                                 <x-filament::icon :icon="$flowStep['icon']" class="size-4" aria-hidden="true" />
                                 {{ $flowStep['label'] }}
                             </span>
 
-                            <span
-                                @class([
-                                    'text-2xl font-semibold tabular-nums',
-                                    'text-danger-700 dark:text-danger-400' => $flowStep['isProblem'],
-                                    'text-gray-950 dark:text-white' => ! $flowStep['isProblem'],
-                                ])
-                            >
+                            <span @class([
+                                'text-2xl font-semibold tabular-nums',
+                                'text-danger-700 dark:text-danger-400' => $flowStep['isProblem'],
+                                'text-gray-950 dark:text-white' => ! $flowStep['isProblem'],
+                            ])>
                                 {{ $flowStep['value'] }}
                             </span>
 
                             <span class="text-xs text-gray-500 dark:text-gray-400">{{ implode(' · ', $flowStep['captions']) }}</span>
 
                             @if ($flowStep['url'] !== null)
-                                <x-filament::link :href="$flowStep['url']" color="danger" size="sm" icon="heroicon-m-arrow-down">
+                                <x-filament::link
+                                    :href="$flowStep['url']"
+                                    color="danger"
+                                    size="sm"
+                                    icon="heroicon-m-arrow-down"
+                                >
                                     {{ __('admin/queue.flow.failed.link') }}
                                 </x-filament::link>
                             @endif

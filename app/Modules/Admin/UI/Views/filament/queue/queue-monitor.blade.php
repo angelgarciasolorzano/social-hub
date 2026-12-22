@@ -8,7 +8,5 @@
 --}}
 
 <x-filament-panels::page>
-    <div id="{{ QueueOverview::FAILED_JOBS_ANCHOR }}" class="scroll-mt-24">
-        {{ $this->table }}
-    </div>
+    <div id="{{ QueueOverview::FAILED_JOBS_ANCHOR }}" class="scroll-mt-24">{{ $this->table }}</div>
 </x-filament-panels::page>
