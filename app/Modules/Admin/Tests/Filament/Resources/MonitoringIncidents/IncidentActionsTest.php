@@ -12,6 +12,7 @@ use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Exceptions;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -29,11 +30,23 @@ beforeEach(function (): void {
 });
 
 /**
+ * The inbox open on the tab of the incident's status, where its row is.
+ *
+ * @return Testable<ListMonitoringIncidents>
+ */
+function incidentInbox(MonitoringIncident $monitoringIncident): Testable
+{
+    $tab = array_search($monitoringIncident->status, ListMonitoringIncidents::TAB_STATUSES, true);
+
+    return Livewire::test(ListMonitoringIncidents::class)->set('activeTab', $tab);
+}
+
+/**
  * Run the action on the incident's row.
  */
 function callIncidentAction(string $action, MonitoringIncident $monitoringIncident): void
 {
-    Livewire::test(ListMonitoringIncidents::class)
+    incidentInbox($monitoringIncident)
         ->__call('callAction', [TestAction::make($action)->table($monitoringIncident)]);
 
     $monitoringIncident->refresh();
@@ -52,7 +65,7 @@ it('takes a critical incident, shows who did and announces it', function (): voi
         ->and($this->mailChannel->notices())->toBe(['acknowledged'])
         ->and($this->slackChannel->notices())->toBe(['acknowledged']);
 
-    Livewire::test(ListMonitoringIncidents::class)->assertSee($user->name);
+    incidentInbox($monitoringIncident)->assertSee($user->name);
 });
 
 it('keeps the incident taken when its notice fails', function (): void {
@@ -93,7 +106,7 @@ it('offers each action only while it makes sense and to who may use it', functio
         default => $monitoringIncidentFactory->createOne(),
     };
 
-    $testable = Livewire::test(ListMonitoringIncidents::class);
+    $testable = incidentInbox($monitoringIncident);
 
     foreach (['acknowledgeIncident', 'resolveIncident'] as $action) {
         $testable->__call(

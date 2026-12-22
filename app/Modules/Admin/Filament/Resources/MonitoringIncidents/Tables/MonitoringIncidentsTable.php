@@ -10,6 +10,7 @@ use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Actions\AcknowledgeIncidentAction;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Actions\ResolveIncidentAction;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ListMonitoringIncidents;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Models\MonitoringTarget;
 use App\Support\Translation\TranslatedText;
@@ -20,14 +21,23 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
+use Livewire\Component;
 
 /**
- * The monitoring incidents: first the ones nobody resolved and then the rest, each group newest first. An active
- * incident whose target is silenced says until when, read in the same query as the incidents.
+ * The monitoring incidents of one tab of the inbox, each status in its own tab: first the ones nobody resolved and
+ * then the rest, each group newest first. Under each target go its type, its problem and its last message and, while
+ * it is active and its target is silenced, until when, read in the same query as the incidents. The tab under review
+ * says who reviews each one and since when; the resolved one, how it ended.
  */
 class MonitoringIncidentsTable
 {
     private const string SILENCED_UNTIL_ATTRIBUTE = 'target_silenced_until';
+
+    /**
+     * How much of the last message fits under the target.
+     */
+    private const int MESSAGE_PREVIEW_LENGTH = 80;
 
     /**
      * The periods of the period filter, keyed by their translation, with how far back each one reaches; null for all.
@@ -52,29 +62,16 @@ class MonitoringIncidentsTable
                 TextColumn::make('target')
                     ->label(TranslatedText::of('admin/incidents.columns.target'))
                     ->state(static fn (MonitoringIncident $monitoringIncident): string => $monitoringIncident->targetLabel())
-                    ->description(static fn (MonitoringIncident $monitoringIncident): ?string => self::silenceNotice($monitoringIncident, $dateFormat))
+                    ->description(static fn (MonitoringIncident $monitoringIncident): string => self::summary($monitoringIncident, $dateFormat))
                     ->weight('medium')
                     ->wrap(),
-                TextColumn::make('target_type')
-                    ->label(TranslatedText::of('admin/incidents.columns.target_type'))
-                    ->formatStateUsing(static fn (MonitoringTargetType $state): string => $state->label())
-                    ->toggleable(),
-                TextColumn::make('kind')
-                    ->label(TranslatedText::of('admin/incidents.columns.kind'))
-                    ->formatStateUsing(static fn (MonitoringIncidentKind $state): string => $state->label())
-                    ->toggleable(),
                 TextColumn::make('severity')
                     ->label(TranslatedText::of('admin/incidents.columns.severity'))
                     ->badge()
                     ->formatStateUsing(static fn (MonitoringSeverity $state): string => $state->label())
                     ->color(static fn (MonitoringSeverity $state): string => self::severityColor($state)),
-                TextColumn::make('status')
-                    ->label(TranslatedText::of('admin/incidents.columns.status'))
-                    ->badge()
-                    ->formatStateUsing(static fn (MonitoringIncidentStatus $state): string => $state->label())
-                    ->color(static fn (MonitoringIncidentStatus $state): string => self::statusColor($state)),
                 TextColumn::make('opened_at')
-                    ->label(TranslatedText::of('admin/incidents.columns.opened_at'))
+                    ->label(TranslatedText::of('admin/incidents.inbox.started'))
                     ->since()
                     ->dateTimeTooltip($dateFormat)
                     ->sortable(),
@@ -83,13 +80,16 @@ class MonitoringIncidentsTable
                     ->state(static fn (MonitoringIncident $monitoringIncident): string => $monitoringIncident->durationLabel()),
                 TextColumn::make('acknowledged_by')
                     ->label(TranslatedText::of('admin/incidents.columns.acknowledged_by'))
-                    ->state(static fn (MonitoringIncident $monitoringIncident): ?string => self::reviewerLabel($monitoringIncident))
-                    ->placeholder(TranslatedText::of('admin/incidents.nobody')),
+                    ->state(static fn (MonitoringIncident $monitoringIncident): ?string => self::reviewNotice($monitoringIncident))
+                    ->visible(static fn (Component $livewire): bool => self::activeTab($livewire) === ListMonitoringIncidents::REVIEWING_TAB),
+                TextColumn::make('outcome')
+                    ->label(TranslatedText::of('admin/incidents.columns.status'))
+                    ->badge()
+                    ->state(static fn (MonitoringIncident $monitoringIncident): string => self::outcome($monitoringIncident))
+                    ->color(static fn (MonitoringIncident $monitoringIncident): string => self::outcomeColor($monitoringIncident))
+                    ->visible(static fn (Component $livewire): bool => self::activeTab($livewire) === ListMonitoringIncidents::RESOLVED_TAB),
             ])
             ->filters([
-                SelectFilter::make('status')
-                    ->label(TranslatedText::of('admin/incidents.filters.status'))
-                    ->options(self::options(MonitoringIncidentStatus::cases())),
                 SelectFilter::make('severity')
                     ->label(TranslatedText::of('admin/incidents.filters.severity'))
                     ->options(self::options(MonitoringSeverity::cases())),
@@ -119,9 +119,9 @@ class MonitoringIncidentsTable
             ->toolbarActions([])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25)
-            ->emptyStateIcon(Heroicon::OutlinedCheckCircle)
-            ->emptyStateHeading(TranslatedText::of('admin/incidents.empty_heading'))
-            ->emptyStateDescription(TranslatedText::of('admin/incidents.empty_description'));
+            ->emptyStateIcon(Heroicon::OutlinedShieldCheck)
+            ->emptyStateHeading(static fn (Component $livewire): string => TranslatedText::of('admin/incidents.inbox.empty.'.self::activeTab($livewire).'_heading'))
+            ->emptyStateDescription(static fn (Component $livewire): string => self::emptyDescription($livewire));
     }
 
     public static function severityColor(MonitoringSeverity $monitoringSeverity): string
@@ -154,6 +154,90 @@ class MonitoringIncidentsTable
     }
 
     /**
+     * The tab of the inbox the table is in, the first one when it is in none.
+     */
+    private static function activeTab(Component $livewire): string
+    {
+        $activeTab = $livewire instanceof ListMonitoringIncidents ? $livewire->activeTab : null;
+
+        return \is_string($activeTab) && isset(ListMonitoringIncidents::TAB_STATUSES[$activeTab])
+            ? $activeTab
+            : ListMonitoringIncidents::WAITING_TAB;
+    }
+
+    /**
+     * What the empty tab shows, and, in the tab of the ones waiting for someone, how many are still under review.
+     */
+    private static function emptyDescription(Component $livewire): string
+    {
+        $activeTab = self::activeTab($livewire);
+        $description = TranslatedText::of("admin/incidents.inbox.empty.{$activeTab}_description");
+        $reviewingCount = $livewire instanceof ListMonitoringIncidents && $activeTab === ListMonitoringIncidents::WAITING_TAB
+            ? $livewire->countOf(ListMonitoringIncidents::REVIEWING_TAB)
+            : 0;
+
+        return $reviewingCount === 0
+            ? $description
+            : $description.' '.trans_choice('admin/incidents.inbox.empty.still_reviewing', $reviewingCount, ['count' => $reviewingCount]);
+    }
+
+    /**
+     * The line under the target: its type, its problem, the start of its last message and, when silenced, until when.
+     */
+    private static function summary(MonitoringIncident $monitoringIncident, string $dateFormat): string
+    {
+        return implode(' · ', array_filter([
+            $monitoringIncident->target_type->label(),
+            $monitoringIncident->kind->label(),
+            $monitoringIncident->message === null ? null : Str::limit($monitoringIncident->message, self::MESSAGE_PREVIEW_LENGTH),
+            self::silenceNotice($monitoringIncident, $dateFormat),
+        ], static fn (?string $part): bool => $part !== null));
+    }
+
+    /**
+     * Who reviews the incident and since when, or null when nobody took it.
+     */
+    private static function reviewNotice(MonitoringIncident $monitoringIncident): ?string
+    {
+        if ($monitoringIncident->acknowledged_at === null) {
+            return null;
+        }
+
+        $since = $monitoringIncident->acknowledged_at->diffForHumans();
+
+        return $monitoringIncident->acknowledgedBy === null
+            ? TranslatedText::of('admin/incidents.inbox.reviewed_by_deleted_user', ['since' => $since])
+            : TranslatedText::of('admin/incidents.inbox.reviewed_by', ['name' => $monitoringIncident->acknowledgedBy->name, 'since' => $since]);
+    }
+
+    /**
+     * How a resolved incident ended: its problem is still there, it recovered on its own, or who resolved it.
+     */
+    private static function outcome(MonitoringIncident $monitoringIncident): string
+    {
+        if ($monitoringIncident->isStillFailing()) {
+            return TranslatedText::of('admin/incidents.inbox.outcomes.still_failing');
+        }
+
+        if (! $monitoringIncident->wasResolvedByHand()) {
+            return TranslatedText::of('admin/incidents.inbox.outcomes.recovered');
+        }
+
+        return $monitoringIncident->resolvedBy === null
+            ? TranslatedText::of('admin/incidents.inbox.resolved_by_deleted_user')
+            : TranslatedText::of('admin/incidents.inbox.resolved_by', ['name' => $monitoringIncident->resolvedBy->name]);
+    }
+
+    private static function outcomeColor(MonitoringIncident $monitoringIncident): string
+    {
+        if ($monitoringIncident->isStillFailing()) {
+            return 'warning';
+        }
+
+        return $monitoringIncident->wasResolvedByHand() ? 'gray' : 'success';
+    }
+
+    /**
      * Until when the notices of an active incident's target are silenced, or null when they are on.
      */
     private static function silenceNotice(MonitoringIncident $monitoringIncident, string $dateFormat): ?string
@@ -176,7 +260,7 @@ class MonitoringIncidentsTable
     private static function withRelatedData(Builder $query): Builder
     {
         return $query
-            ->with('acknowledgedBy')
+            ->with(['acknowledgedBy', 'resolvedBy'])
             ->addSelect([
                 self::SILENCED_UNTIL_ATTRIBUTE => MonitoringTarget::query()
                     ->select('silenced_until')
