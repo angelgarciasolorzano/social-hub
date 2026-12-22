@@ -919,7 +919,7 @@
     {
       "id": "TASK-029",
       "title": "Formulario de reporte que explica cada tipo",
-      "description": "`MonitoringReportType` suma `description()`; `RequestReportAction` muestra los tipos como opciones con su descripción (qué incluye cada uno) y conserva los campos de destino y período.",
+      "description": "`MonitoringReportType` suma `description()`; `RequestReportAction` muestra los tipos como opciones con su descripción (qué incluye cada uno) y conserva los campos de destino y período. Hecho el 2026-12-22: el tipo es un `Radio` con `descriptions()` en dos columnas desde `sm` (una en móvil); destino y período no cambian. Pruebas nuevas: opciones y descripciones del campo (Filament no pinta la ventana en el HTML de la prueba, así que se revisa el campo), destino visible solo para comprobación y tarea, y un pedido de comprobación con destino que guarda tipo, destino, período y quién lo pidió. 190 pruebas de Reportes, páginas con «Exportar» y traducciones pasan.",
       "type": "feature",
       "priority": "P1",
       "effort": "M",

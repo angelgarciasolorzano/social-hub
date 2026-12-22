@@ -606,7 +606,7 @@ Agregar a los dos idiomas qué incluye cada tipo de reporte y los textos de la l
 
 ### TASK-029: Formulario de reporte que explica cada tipo
 
-`MonitoringReportType` suma `description()`; `RequestReportAction` muestra los tipos como opciones con su descripción (qué incluye cada uno) y conserva los campos de destino y período.
+`MonitoringReportType` suma `description()`; `RequestReportAction` muestra los tipos como opciones con su descripción (qué incluye cada uno) y conserva los campos de destino y período. Hecho el 2026-12-22: el tipo es un `Radio` con `descriptions()` en dos columnas desde `sm` (una en móvil); destino y período no cambian. Pruebas nuevas: opciones y descripciones del campo (Filament no pinta la ventana en el HTML de la prueba, así que se revisa el campo), destino visible solo para comprobación y tarea, y un pedido de comprobación con destino que guarda tipo, destino, período y quién lo pidió. 190 pruebas de Reportes, páginas con «Exportar» y traducciones pasan.
 
 **Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 

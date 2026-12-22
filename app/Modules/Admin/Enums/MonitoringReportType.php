@@ -25,6 +25,14 @@ enum MonitoringReportType: string
     }
 
     /**
+     * What a report of this type includes, as the form to request one explains it.
+     */
+    public function description(): string
+    {
+        return TranslatedText::of('admin/reports.type_descriptions.'.$this->value);
+    }
+
+    /**
      * The days a report of this type can cover, shortest first. The run history of the tasks only keeps 30 days.
      *
      * @return non-empty-list<int>

@@ -15,6 +15,7 @@ use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\Radio;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -125,6 +126,63 @@ it('requests a report that waits for the queue', function (): void {
         'requested_by_user_id' => $user->id,
     ]);
     Queue::assertPushed(GenerateMonitoringReport::class);
+});
+
+it('explains what each type of report includes', function (): void {
+    actingAsReportReader($this);
+
+    $testable = Livewire::test(ListMonitoringReports::class);
+    $testable->__call('mountAction', ['requestReport']);
+
+    $labels = [];
+    $descriptions = [];
+
+    foreach (MonitoringReportType::cases() as $monitoringReportType) {
+        $labels[$monitoringReportType->value] = $monitoringReportType->label();
+        $descriptions[$monitoringReportType->value] = $monitoringReportType->description();
+    }
+
+    $testable->__call('assertFormFieldExists', ['type', static fn (Radio $radio): bool => $radio->getOptions() === $labels && $radio->getDescriptions() === $descriptions]);
+
+    expect(array_unique($descriptions))->toHaveSameSize(MonitoringReportType::cases())
+        ->and($descriptions['scheduled_task'])->toContain('30');
+});
+
+it('asks for a target only for the types that are about one', function (string $type, bool $asksForTarget): void {
+    actingAsReportReader($this);
+
+    $testable = Livewire::test(ListMonitoringReports::class);
+    $testable->__call('mountAction', ['requestReport']);
+    $testable->set('mountedActions.0.data.type', $type);
+
+    $asksForTarget
+        ? $testable->__call('assertFormFieldVisible', ['target_key'])
+        : $testable->__call('assertFormFieldHidden', ['target_key']);
+})->with([
+    'system' => ['system', false],
+    'incidents' => ['incidents', false],
+    'health check' => ['health_check', true],
+    'scheduled task' => ['scheduled_task', true],
+]);
+
+it('requests a report about one health check', function (): void {
+    $user = actingAsReportReader($this);
+
+    $testable = Livewire::test(ListMonitoringReports::class);
+    $testable->__call('mountAction', ['requestReport']);
+    $testable
+        ->set('mountedActions.0.data.type', 'health_check')
+        ->set('mountedActions.0.data.target_key', 'Redis')
+        ->set('mountedActions.0.data.period_days', 7)
+        ->call('callMountedAction')
+        ->assertHasNoErrors();
+
+    expect(MonitoringReport::query()->sole())->toMatchArray([
+        'type' => MonitoringReportType::HealthCheck->value,
+        'target_key' => 'Redis',
+        'period_days' => 7,
+        'requested_by_user_id' => $user->id,
+    ]);
 });
 
 it('downloads a ready report', function (): void {
