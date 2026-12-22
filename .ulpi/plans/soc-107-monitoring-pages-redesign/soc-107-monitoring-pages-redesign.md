@@ -1,0 +1,851 @@
+# Plan: SOC-107: Rediseño de Cola, Incidentes, Sistema, Reportes y los bloques de monitoreo del Escritorio
+
+Issue: [SOC-107](https://linear.app/social-hub-ang/issue/SOC-107/improvement-redesign-the-queue-incidents-system-and-reports-pages-and-the-dashboard-monitoring-blocks) (subtarea de SOC-104) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v1
+
+## Overview
+
+Cada página de monitoreo que falta recibe un diseño propio, siguiendo los componentes de SOC-105 y el lenguaje de Salud de SOC-106. La Cola se lee como un flujo en vivo con el recorrido de los trabajos y un detalle de fallido que dice qué falló, dónde y qué hacer. Incidentes se vuelve una bandeja de trabajo con una cronología que separa el inicio del problema de la apertura del incidente. Sistema pasa a una ficha técnica con Servicios arriba. Reportes se muestra como un archivo de documentos y el PDF deja de partir tablas cortas. En el Escritorio, «Necesita atención» acorta los incidentes y «Salud del sistema» se alinea con el diseño nuevo.
+
+**Forma de trabajo:** Un solo PR en la rama soc-107-improvement-redesign-the-queue-incidents-system-and, dentro de gitbutler/workspace (sin cambiar de rama; el usuario hace los commits). Una página a la vez, en el orden de la issue: Cola, Incidentes, Sistema, Reportes y Escritorio. Cada página empieza con su mockup, que el usuario aprueba en el chat antes de implementar. Una tarea a la vez; al terminar se resume y se pausa. Cada tarea PHP pasa Pint, Rector (clear-cache, dry, apply), PHPStan y solo sus propias pruebas, en secuencia. La suite completa y `composer doctor` corren únicamente en la última tarea.
+
+## Scope Challenge
+
+- Modo EXPANSION, revisión claude, mockup por página y orden de la issue, elegidos por el usuario el 2026-12-22.
+- SOC-105 reemplazó los bocetos por aprobar sobre la página real; en SOC-107 el usuario pidió volver a un mockup por página antes de implementarla. No se guardan mockups en el repositorio.
+- Ya existe y se reutiliza: los componentes `status-header`, `status-summary`, `timeline`, `run-strip`, `gauge` y `next-runs`; `QueueMetrics`, `FailedJobPayloadReader`, `HealthCheckTexts`, `HealthBoardSummary`, `SystemInformation` y el sondeo de Reportes.
+- Es nuevo: el recorrido de los trabajos, los cortes de la gráfica, el diagnóstico del fallido, la bandeja con pestañas, la cronología del incidente, la ficha técnica, el formulario descriptivo de reportes y el corte de tablas en el PDF.
+- «En proceso» sale de `reservedSize()` de la cola de Redis; Horizon no expone un conteo de trabajos en curso.
+- Propuesto en el plan: hueco en la gráfica cuando dos instantáneas se separan más de 10 minutos; tabla corta del PDF hasta 15 filas; hasta 3 incidentes en el Escritorio.
+
+## Prerequisites
+
+- SOC-105 y SOC-106 fusionados en `main` (componentes, `HealthCheckTexts`, `HealthBoardSummary`).
+- La rama `soc-107-improvement-redesign-the-queue-incidents-system-and` aplicada en `gitbutler/workspace`.
+- Chromium de Playwright instalado para `composer test:browser`.
+
+## Non-Goals
+
+- Horizon por dentro: su panel propio, su configuración y sus alertas no cambian.
+- Correos y Slack de incidentes: mismos textos y reglas.
+- Rutas y permisos: `/admin/queue`, `/admin/queue/{job}`, `/admin/monitoring-incidents`, `/admin/system-info` y `/admin/monitoring-reports` no cambian.
+- Salud y Tareas programadas: ya rediseñadas en SOC-106 y SOC-105.
+- Dependencias nuevas: ninguna.
+
+## Contracts
+
+- Las acciones «Lo estoy revisando», «Resolver», «Reintentar», «Olvidar», «Descargar» y «Borrar» mantienen su lógica, su auditoría y sus permisos; solo cambia dónde se muestran.
+- Los servicios nuevos (`FailedJobErrorReader`, `MonitoringIncidentTimeline`) los resuelve el contenedor sin registrarlos; los widgets ya están montados por sus páginas.
+- Los componentes reciben datos listos y no consultan la base.
+- Ver una página nunca escribe: la Cola solo lee Redis y la base; si Redis falla se reporta y se muestra «no disponible».
+- El detalle del fallido nunca muestra los datos del trabajo ni rutas absolutas del servidor.
+- Todo texto nuevo está en `lang/es` y `lang/en` a la vez y pasa por `TranslatedText::of()` o `__()`.
+- Cada página queda completa (código, textos, documentación y prueba de navegador) antes de pasar a la siguiente.
+
+## Existing Code Leverage
+
+- `app/Modules/Admin/Services/QueueMetrics.php` y `app/Modules/Admin/Data/QueueMetricsData.php`: estado, colas, esperas y serie por minuto.
+- `app/Modules/Admin/Services/FailedJobPayloadReader.php` y `app/Modules/Admin/Models/FailedJob.php`: datos seguros y mensaje del error.
+- `app/Modules/Admin/UI/Views/components/monitoring/*.blade.php`: cabecera de estado, resumen, línea de tiempo y medidor de SOC-105.
+- `app/Modules/Admin/Services/HealthBoardSummary.php` y `app/Modules/Admin/Services/HealthCheckTexts.php`: resumen y traducción de Salud (SOC-106).
+- `app/Modules/Admin/Services/SystemInformation.php`: grupos y tonos de la página Sistema.
+- `app/Modules/Admin/Filament/Resources/MonitoringReports/Tables/MonitoringReportsTable.php`: sondeo mientras hay reportes pendientes.
+- `app/Modules/Admin/Tests/Browser/HealthLayoutTest.php` y `app/Modules/Admin/Tests/Support/LayoutScripts.php`: patrón de pruebas de navegador.
+
+## Tasks
+
+<!-- 1. Cola -->
+
+### TASK-001: Mockup de la Cola y del detalle de un trabajo fallido
+
+Preparar un mockup HTML de la Cola y del detalle de un trabajo fallido y mostrarlo en el chat (widget o artifact privado), en claro y oscuro, escritorio y móvil, con los estados: varias colas, una sola cola, Horizon detenido, Redis sin respuesta, sin trabajos fallidos y un trabajo fallido con y sin reintentos posibles. Se itera hasta que el usuario lo apruebe; la aprobación fija lo que construyen las tareas siguientes de la página. No se crea ningún archivo en el repositorio.
+
+**Type:** design · **Priority:** P0 · **Effort:** M · **Agent:** general-purpose · **Review:** claude
+
+**Depends on:** nada
+
+**Acceptance Criteria:**
+
+- [ ] El usuario aprueba el mockup en el chat; los cambios que pida se aplican antes de seguir.
+- [ ] Cubre cada estado listado (varias colas, una sola cola, Horizon detenido, Redis sin respuesta, sin trabajos fallidos y un trabajo fallido con y sin reintentos posibles) en claro y oscuro, escritorio y móvil.
+- [ ] Borde: el mockup queda en el scratchpad o en un artifact privado, nunca como archivo del repositorio.
+
+**writeScope:** ninguno (sin archivos del repositorio)
+
+**validateCommand:** `test -z "$(git ls-files --others --exclude-standard | grep -i mockup)"`
+
+### TASK-002: Textos nuevos de la Cola
+
+Agregar a los dos idiomas los textos del mockup aprobado: el recorrido (pendientes, en proceso, terminados, fallidos), el estado de Horizon con su contexto, la vista de una sola cola, los cortes de la gráfica (cambio de día, sin datos) y el diagnóstico del trabajo fallido (qué falló, dónde, qué hacer). No se borra ninguna clave todavía; las que sobren se quitan en TASK-011.
+
+**Type:** feature · **Priority:** P0 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-001
+
+**Acceptance Criteria:**
+
+- [ ] Los dos idiomas tienen las mismas claves y los mismos parámetros.
+- [ ] Borde: las cantidades distinguen uno y varios («1 trabajo pendiente», «7 trabajos pendientes»).
+
+**writeScope:** `lang/es/admin/queue.php`, `lang/en/admin/queue.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-003: Recorrido de los trabajos en las métricas de la Cola
+
+`QueueMetricsData` suma el recorrido: pendientes y en proceso por cola (`Queue::connection()->pendingSize()` / `reservedSize()` de `RedisQueue`, ya disponibles en Laravel 13), y terminados y fallidos de la última hora (`Laravel\Horizon\Contracts\JobRepository::countCompleted()` / `countRecentlyFailed()`). `QueueMetrics::current()` los lee en la misma lectura que ya hace; si Redis no responde, el recorrido queda vacío y `available` en falso, como hoy.
+
+**Type:** feature · **Priority:** P0 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-001
+
+**Acceptance Criteria:**
+
+- [ ] `current()` devuelve pendientes, en proceso, terminados y fallidos, y los totales coinciden con la suma de las colas.
+- [ ] Borde: si Redis lanza una excepción, el recorrido es nulo, se reporta el error y la página no falla.
+- [ ] Las propiedades que ya existían conservan nombre y valor (las pruebas actuales siguen verdes).
+
+**writeScope:** `app/Modules/Admin/Data/QueueMetricsData.php`, `app/Modules/Admin/Services/QueueMetrics.php`, `app/Modules/Admin/Tests/Services/QueueMetricsTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/QueueMetricsTest.php`
+
+### TASK-004: Cortes de día y huecos en la serie de trabajos por minuto
+
+`QueueMetrics::throughputSeries()` marca cada punto que empieza un día nuevo y cada hueco: dos instantáneas separadas por más del doble de `SNAPSHOT_INTERVAL_MINUTES` ya no se unen; entre ellas va un punto vacío (`jobsPerMinute: null`). El formato de cada punto sigue siendo `{at, jobsPerMinute}` más `startsDay`.
+
+**Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-003
+
+**Acceptance Criteria:**
+
+- [ ] Una serie continua no recibe puntos vacíos y conserva sus valores.
+- [ ] Un salto de más de 10 minutos agrega un punto con `jobsPerMinute` nulo entre los dos tramos.
+- [ ] Borde: el primer punto después de medianoche (zona del panel) lleva `startsDay` verdadero; una serie vacía sigue vacía.
+
+**writeScope:** `app/Modules/Admin/Services/QueueMetrics.php`, `app/Modules/Admin/Tests/Services/QueueMetricsTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/QueueMetricsTest.php`
+
+### TASK-005: Gráfica de trabajos por minuto con cortes visibles
+
+`QueueThroughputChart` deja huecos donde la serie trae puntos vacíos (`spanGaps: false`) y marca el cambio de día en las etiquetas del eje (la fecha solo en el primer punto de cada día), como pide la issue y como ya hacen las gráficas de SOC-105.
+
+**Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-002, TASK-004
+
+**Acceptance Criteria:**
+
+- [ ] Los datos de la gráfica llevan `null` en cada hueco y `spanGaps` en falso.
+- [ ] La etiqueta del primer punto de cada día muestra la fecha corta; las demás, solo la hora.
+- [ ] Borde: sin instantáneas la gráfica muestra su estado vacío, sin error.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/Widgets/QueueThroughputChart.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueThroughputChartTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueThroughputChartTest.php`
+
+### TASK-006: Cabecera de la Cola: estado de Horizon con contexto y recorrido
+
+`QueueOverview` deja de repetir «Activo»: el estado va una sola vez, con su contexto (desde cuándo, cuántos procesos, qué hacer si está detenido o en pausa), y debajo el recorrido pendientes → en proceso → terminados → fallidos del mockup. Sin Redis, la cabecera lo dice en lugar de mostrar ceros.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-002, TASK-003
+
+**Acceptance Criteria:**
+
+- [ ] Con Horizon activo, la palabra del estado aparece una sola vez en la cabecera.
+- [ ] Detenido o en pausa muestra el aviso y qué hacer; sin Redis, el aviso de no disponible y ningún cero inventado.
+- [ ] Los fallidos del recorrido enlazan a la tabla de trabajos fallidos de la misma página.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/Widgets/QueueOverview.php`, `app/Modules/Admin/UI/Views/filament/queue/queue-overview.blade.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueOverviewTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueOverviewTest.php`
+
+### TASK-007: Vista de colas que se adapta a una o varias
+
+`QueueWorkloadTable` muestra una tarjeta con las cifras de la cola cuando solo hay una, y la tabla cuando hay varias; la espera que supera su límite sigue marcada con icono y texto, no solo color.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-002
+
+**Acceptance Criteria:**
+
+- [ ] Con una cola no se dibuja una tabla de una fila: aparece la tarjeta con pendientes, espera, procesos y límite.
+- [ ] Con dos o más colas aparece la tabla con todas, incluidas dos colas del mismo nombre en conexiones distintas.
+- [ ] Borde: sin Redis o sin colas se mantiene el estado vacío actual.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/Widgets/QueueWorkloadTable.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadTableTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadTableTest.php`
+
+### TASK-008: Diagnóstico del error de un trabajo fallido
+
+Crear `FailedJobErrorReader` (servicio, Laravel lo resuelve sin registrarlo): a partir del texto guardado en `failed_jobs.exception` devuelve la clase de la excepción, su mensaje, el primer archivo y línea de la aplicación (fuera de `vendor/`) y si el trabajo aún puede reintentarse según sus intentos y `retryUntil`. Solo lee; nunca muestra los datos del trabajo.
+
+**Type:** feature · **Priority:** P0 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-001
+
+**Acceptance Criteria:**
+
+- [ ] Una traza con marcos de `vendor/` y de `app/` devuelve el primer marco de `app/` con su ruta relativa y su línea.
+- [ ] Borde: una traza sin marcos de la aplicación o un texto sin formato devuelve clase y lugar nulos, sin excepción.
+- [ ] Borde: rutas absolutas del servidor no salen en el resultado (se recortan a la raíz del proyecto).
+
+**writeScope:** `app/Modules/Admin/Services/FailedJobErrorReader.php`, `app/Modules/Admin/Tests/Services/FailedJobErrorReaderTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/FailedJobErrorReaderTest.php`
+
+### TASK-009: Detalle del trabajo fallido rediseñado
+
+`ViewFailedJob` sigue el mockup: arriba qué falló (clase y mensaje), dónde (archivo y línea) y qué se puede hacer (reintentar u olvidar, con el motivo si ya no conviene reintentar); después los datos del trabajo agrupados y la traza plegada. «Reintentar» y «Olvidar» siguen igual.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-002, TASK-008
+
+**Acceptance Criteria:**
+
+- [ ] La página muestra clase, mensaje y lugar del error antes que los datos del trabajo.
+- [ ] «Reintentar» y «Olvidar» funcionan igual que antes y vuelven a la Cola cuando el trabajo desaparece.
+- [ ] Borde: sin lugar conocido se muestra «Lugar desconocido» y la traza; todo texto sigue escapado.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/Pages/ViewFailedJob.php`, `app/Modules/Admin/UI/Views/filament/queue/view-failed-job.blade.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/Pages/ViewFailedJobTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Pages/ViewFailedJobTest.php app/Modules/Admin/Tests/Filament/Pages/Queue/FailedJobActionsTest.php`
+
+### TASK-010: Página de la Cola armada con el orden del mockup
+
+`QueueMonitor` ordena los widgets como el mockup (cabecera con recorrido, colas, gráfica, trabajos fallidos) y ajusta la descripción de la página. El botón de Horizon conserva su regla (`viewHorizon`).
+
+**Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-005, TASK-006, TASK-007
+
+**Acceptance Criteria:**
+
+- [ ] La página monta los widgets en el orden del mockup.
+- [ ] Borde: un administrador sin `viewHorizon` no ve el botón de Horizon; uno sin `admin.monitoring.view` recibe 403.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/QueueMonitor.php`, `app/Modules/Admin/UI/Views/filament/queue/queue-monitor.blade.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/QueueMonitorPageTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/QueueMonitorPageTest.php`
+
+### TASK-011: Quitar los textos sin uso de la Cola
+
+Borrar de los dos idiomas las claves de la Cola que quedaron sin uso tras TASK-005 a TASK-010, buscando cada una en `app/` antes de quitarla.
+
+**Type:** chore · **Priority:** P2 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-009, TASK-010
+
+**Acceptance Criteria:**
+
+- [ ] Ninguna clave borrada aparece en `app/` ni en `resources/`.
+- [ ] Borde: los dos idiomas siguen con las mismas claves.
+
+**writeScope:** `lang/es/admin/queue.php`, `lang/en/admin/queue.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-012: Documentar y probar la Cola en navegador
+
+Actualizar la parte de la Cola en `admin.md` (recorrido, una cola, cortes de la gráfica, diagnóstico del fallido) y crear la prueba de navegador de la Cola y del detalle fallido: escritorio y móvil, claro y oscuro, español e inglés, sin desbordes.
+
+**Type:** test · **Priority:** P2 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-011
+
+**Acceptance Criteria:**
+
+- [ ] La prueba recorre la Cola con una cola, con varias y con Horizon detenido, y el detalle de un fallido de prueba.
+- [ ] Borde: en móvil (375 px) ningún elemento desborda el ancho de la página.
+- [ ] `admin.md` describe el recorrido, la vista de una cola y el diagnóstico.
+
+**writeScope:** `app/Modules/Admin/Tests/Browser/QueueLayoutTest.php`, `docs/architecture/modules/admin.md`
+
+**validateCommand:** `npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/QueueLayoutTest.php`
+
+<!-- 2. Incidentes -->
+
+### TASK-013: Mockup de Incidentes y del detalle de un incidente
+
+Preparar un mockup HTML de Incidentes y del detalle de un incidente y mostrarlo en el chat (widget o artifact privado), en claro y oscuro, escritorio y móvil, con los estados: bandeja con incidentes esperando, en revisión y resueltos, bandeja vacía, un incidente abierto, uno en revisión, uno resuelto a mano con el problema aún presente y uno recuperado. Se itera hasta que el usuario lo apruebe; la aprobación fija lo que construyen las tareas siguientes de la página. No se crea ningún archivo en el repositorio.
+
+**Type:** design · **Priority:** P0 · **Effort:** M · **Agent:** general-purpose · **Review:** claude
+
+**Depends on:** nada
+
+**Acceptance Criteria:**
+
+- [ ] El usuario aprueba el mockup en el chat; los cambios que pida se aplican antes de seguir.
+- [ ] Cubre cada estado listado (bandeja con incidentes esperando, en revisión y resueltos, bandeja vacía, un incidente abierto, uno en revisión, uno resuelto a mano con el problema aún presente y uno recuperado) en claro y oscuro, escritorio y móvil.
+- [ ] Borde: el mockup queda en el scratchpad o en un artifact privado, nunca como archivo del repositorio.
+
+**writeScope:** ninguno (sin archivos del repositorio)
+
+**validateCommand:** `test -z "$(git ls-files --others --exclude-standard | grep -i mockup)"`
+
+### TASK-014: Textos nuevos de Incidentes
+
+Agregar a los dos idiomas los textos del mockup aprobado: las tres bandejas, la cabecera del detalle (estado, gravedad, duración), la cronología (empezó el problema, se abrió el incidente, revisión, resolución, recuperación) y los vacíos. Las claves sobrantes se quitan en TASK-019.
+
+**Type:** feature · **Priority:** P0 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-013
+
+**Acceptance Criteria:**
+
+- [ ] Los dos idiomas tienen las mismas claves y los mismos parámetros.
+- [ ] Borde: los contadores de cada bandeja distinguen uno y varios.
+
+**writeScope:** `lang/es/admin/incidents.php`, `lang/en/admin/incidents.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-015: Bandeja de Incidentes: esperando, en revisión y resueltos
+
+`ListMonitoringIncidents` agrega tres pestañas con su contador: «Esperan a alguien» (abiertos sin revisar), «En revisión» (reconocidos) y «Resueltos». La tabla oculta el filtro y la columna de estado dentro de cada pestaña y conserva el orden de activos primero. Las acciones «Lo estoy revisando» y «Resolver» no cambian.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-014
+
+**Acceptance Criteria:**
+
+- [ ] Cada pestaña muestra solo los incidentes de su estado y su contador coincide.
+- [ ] La pestaña inicial es «Esperan a alguien» si tiene incidentes; si no, «En revisión».
+- [ ] Borde: los filtros de gravedad, tipo y período siguen funcionando dentro de cada pestaña.
+
+**writeScope:** `app/Modules/Admin/Filament/Resources/MonitoringIncidents/Pages/ListMonitoringIncidents.php`, `app/Modules/Admin/Filament/Resources/MonitoringIncidents/Tables/MonitoringIncidentsTable.php`, `app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ListMonitoringIncidentsTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ListMonitoringIncidentsTest.php app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/IncidentActionsTest.php`
+
+### TASK-016: Cronología de un incidente
+
+Crear `MonitoringIncidentTimeline` (servicio): devuelve las entradas que recibe `<x-admin::monitoring.timeline>`, empezando por «Empezó el problema» (`opened_at`, que viene de `MonitoringStateData::since`) y siguiendo con los eventos guardados; el evento «Se abrió el incidente» indica cuánto después del inicio se abrió. Los mensajes pasan por `HealthCheckTexts` como hoy.
+
+**Type:** feature · **Priority:** P0 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-013
+
+**Acceptance Criteria:**
+
+- [ ] La primera entrada es el inicio del problema y la siguiente, la apertura con la espera entre ambas.
+- [ ] Borde: si el incidente se abrió en el mismo minuto en que empezó el problema, no se muestra la espera.
+- [ ] Borde: un evento cuyo usuario fue borrado dice «Usuario borrado», sin error.
+
+**writeScope:** `app/Modules/Admin/Services/MonitoringIncidentTimeline.php`, `app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php`
+
+### TASK-017: Cabecera del detalle del incidente con solo los datos que aplican
+
+El detalle destaca estado, gravedad y duración en una cabecera (`<x-admin::monitoring.status-header>`), y oculta los campos que aún no aplican (revisado por, resuelto, recuperado) en lugar de mostrar «Todavía no» o «Nadie todavía». «Último mensaje» se oculta cuando no hay ninguno.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-014
+
+**Acceptance Criteria:**
+
+- [ ] Un incidente abierto no muestra «Todavía no» ni «Nadie todavía».
+- [ ] Uno en revisión muestra quién lo revisa; uno resuelto, quién y cuándo, y si el problema sigue.
+- [ ] Borde: sin mensaje no se dibuja la sección «Último mensaje».
+
+**writeScope:** `app/Modules/Admin/Filament/Resources/MonitoringIncidents/Schemas/MonitoringIncidentInfolist.php`, `app/Modules/Admin/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncident.php`, `app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+### TASK-018: Cronología en el detalle del incidente
+
+Cambiar el `RepeatableEntry` de la cronología por el componente `<x-admin::monitoring.timeline>` con las entradas de `MonitoringIncidentTimeline`, a través de una vista propia del infolist.
+
+**Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-016, TASK-017
+
+**Acceptance Criteria:**
+
+- [ ] La cronología muestra el inicio del problema antes de la apertura del incidente.
+- [ ] Borde: los mensajes con HTML se muestran escapados.
+
+**writeScope:** `app/Modules/Admin/UI/Views/filament/monitoring/incident-timeline.blade.php`, `app/Modules/Admin/Filament/Resources/MonitoringIncidents/Schemas/MonitoringIncidentInfolist.php`, `app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+### TASK-019: Quitar los textos sin uso de Incidentes
+
+Borrar las claves de Incidentes sin uso tras TASK-015 a TASK-018 (por ejemplo `detail.not_yet` si ya nada la usa), buscándolas antes en `app/`. Los textos que usan los correos y Slack no se tocan.
+
+**Type:** chore · **Priority:** P2 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-015, TASK-018
+
+**Acceptance Criteria:**
+
+- [ ] Ninguna clave borrada aparece en `app/` ni en `resources/`.
+- [ ] Borde: las claves de `notifications.*` siguen presentes.
+
+**writeScope:** `lang/es/admin/incidents.php`, `lang/en/admin/incidents.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-020: Documentar y probar Incidentes en navegador
+
+Actualizar la sección de Incidentes en `admin.md` (bandejas, cabecera, cronología) y crear la prueba de navegador de la bandeja y del detalle con un incidente abierto, uno en revisión y uno resuelto.
+
+**Type:** test · **Priority:** P2 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-019, TASK-012
+
+**Acceptance Criteria:**
+
+- [ ] La prueba abre las tres bandejas y los tres detalles en escritorio y móvil, claro y oscuro.
+- [ ] Borde: en móvil ningún elemento desborda el ancho.
+
+**writeScope:** `app/Modules/Admin/Tests/Browser/IncidentsLayoutTest.php`, `docs/architecture/modules/admin.md`
+
+**validateCommand:** `npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/IncidentsLayoutTest.php`
+
+<!-- 3. Sistema -->
+
+### TASK-021: Mockup de Sistema
+
+Preparar un mockup HTML de Sistema y mostrarlo en el chat (widget o artifact privado), en claro y oscuro, escritorio y móvil, con los estados: todos los servicios bien, un servicio caído, caché sin generar en producción y entorno local. Se itera hasta que el usuario lo apruebe; la aprobación fija lo que construyen las tareas siguientes de la página. No se crea ningún archivo en el repositorio.
+
+**Type:** design · **Priority:** P0 · **Effort:** M · **Agent:** general-purpose · **Review:** claude
+
+**Depends on:** nada
+
+**Acceptance Criteria:**
+
+- [ ] El usuario aprueba el mockup en el chat; los cambios que pida se aplican antes de seguir.
+- [ ] Cubre cada estado listado (todos los servicios bien, un servicio caído, caché sin generar en producción y entorno local) en claro y oscuro, escritorio y móvil.
+- [ ] Borde: el mockup queda en el scratchpad o en un artifact privado, nunca como archivo del repositorio.
+
+**writeScope:** ninguno (sin archivos del repositorio)
+
+**validateCommand:** `test -z "$(git ls-files --others --exclude-standard | grep -i mockup)"`
+
+### TASK-022: Textos nuevos de Sistema
+
+Agregar a los dos idiomas los textos de la ficha técnica del mockup (títulos de la ficha y de Servicios, resumen de servicios).
+
+**Type:** feature · **Priority:** P0 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-021
+
+**Acceptance Criteria:**
+
+- [ ] Los dos idiomas tienen las mismas claves y los mismos parámetros.
+- [ ] Borde: el resumen distingue uno y varios servicios con problemas.
+
+**writeScope:** `lang/es/admin/system-info.php`, `lang/en/admin/system-info.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-023: Servicios primero en la información del sistema
+
+`SystemInformation::groups()` devuelve Servicios primero y suma un resumen de cuántos están bien; versiones, entorno, drivers y archivos en caché siguen con las mismas filas y tonos.
+
+**Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-021
+
+**Acceptance Criteria:**
+
+- [ ] El primer grupo es Servicios y el resumen cuenta los servicios sin problema.
+- [ ] Las filas de los demás grupos no cambian de valor ni de tono.
+- [ ] Borde: un servicio que no responde cuenta como problema y conserva su fecha de comprobación.
+
+**writeScope:** `app/Modules/Admin/Services/SystemInformation.php`, `app/Modules/Admin/Tests/Services/SystemInformationTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/SystemInformationTest.php`
+
+### TASK-024: Página Sistema como ficha técnica
+
+La vista muestra Servicios arriba, destacados, y el resto en una ficha compacta (versiones, entorno, drivers, caché) como el mockup.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-022, TASK-023
+
+**Acceptance Criteria:**
+
+- [ ] Servicios aparece antes que la ficha y con su resumen.
+- [ ] Borde: los valores neutros siguen como texto y los demás como insignia con texto, no solo color.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/SystemInfo/SystemInfo.php`, `app/Modules/Admin/UI/Views/filament/system-info/system-info.blade.php`, `app/Modules/Admin/Tests/Filament/Pages/SystemInfo/SystemInfoTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/SystemInfo/SystemInfoTest.php`
+
+### TASK-025: Documentar Sistema y quitar sus textos sin uso
+
+Quitar las claves de Sistema sin uso y actualizar la página Sistema en `admin.md`.
+
+**Type:** chore · **Priority:** P2 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-024, TASK-020
+
+**Acceptance Criteria:**
+
+- [ ] Ninguna clave borrada aparece en `app/`.
+- [ ] Borde: los dos idiomas siguen con las mismas claves.
+
+**writeScope:** `lang/es/admin/system-info.php`, `lang/en/admin/system-info.php`, `docs/architecture/modules/admin.md`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-026: Probar Sistema en navegador
+
+Crear la prueba de navegador de Sistema en escritorio y móvil, claro y oscuro, español e inglés.
+
+**Type:** test · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-025
+
+**Acceptance Criteria:**
+
+- [ ] La ficha y Servicios se ven completos en escritorio y móvil.
+- [ ] Borde: los valores largos (versiones, drivers) cortan línea sin desbordar.
+
+**writeScope:** `app/Modules/Admin/Tests/Browser/SystemInfoLayoutTest.php`
+
+**validateCommand:** `npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/SystemInfoLayoutTest.php`
+
+<!-- 4. Reportes -->
+
+### TASK-027: Mockup de Reportes y del PDF
+
+Preparar un mockup HTML de Reportes y del PDF y mostrarlo en el chat (widget o artifact privado), en claro y oscuro, escritorio y móvil, con los estados: sin reportes, uno generándose, uno listo, uno fallido, el formulario para pedir cada tipo y un PDF con tablas cortas y largas. Se itera hasta que el usuario lo apruebe; la aprobación fija lo que construyen las tareas siguientes de la página. No se crea ningún archivo en el repositorio.
+
+**Type:** design · **Priority:** P0 · **Effort:** M · **Agent:** general-purpose · **Review:** claude
+
+**Depends on:** nada
+
+**Acceptance Criteria:**
+
+- [ ] El usuario aprueba el mockup en el chat; los cambios que pida se aplican antes de seguir.
+- [ ] Cubre cada estado listado (sin reportes, uno generándose, uno listo, uno fallido, el formulario para pedir cada tipo y un PDF con tablas cortas y largas) en claro y oscuro, escritorio y móvil.
+- [ ] Borde: el mockup queda en el scratchpad o en un artifact privado, nunca como archivo del repositorio.
+
+**writeScope:** ninguno (sin archivos del repositorio)
+
+**validateCommand:** `test -z "$(git ls-files --others --exclude-standard | grep -i mockup)"`
+
+### TASK-028: Textos nuevos de Reportes
+
+Agregar a los dos idiomas qué incluye cada tipo de reporte y los textos de la lista como documentos (tipo, período, borrado).
+
+**Type:** feature · **Priority:** P0 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-027
+
+**Acceptance Criteria:**
+
+- [ ] Cada tipo de `MonitoringReportType` tiene su descripción en los dos idiomas.
+- [ ] Borde: los dos idiomas tienen las mismas claves y parámetros.
+
+**writeScope:** `lang/es/admin/reports.php`, `lang/en/admin/reports.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-029: Formulario de reporte que explica cada tipo
+
+`MonitoringReportType` suma `description()`; `RequestReportAction` muestra los tipos como opciones con su descripción (qué incluye cada uno) y conserva los campos de destino y período.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-028
+
+**Acceptance Criteria:**
+
+- [ ] Cada opción del formulario muestra el nombre y la descripción del tipo.
+- [ ] Pedir un reporte crea el mismo registro que antes (tipo, destino, período, quién lo pidió).
+- [ ] Borde: un tipo sin destino (Sistema, Incidentes) no muestra el selector de destino.
+
+**writeScope:** `app/Modules/Admin/Enums/MonitoringReportType.php`, `app/Modules/Admin/Filament/Resources/MonitoringReports/Actions/RequestReportAction.php`, `app/Modules/Admin/Tests/Filament/Resources/MonitoringReports/Pages/ListMonitoringReportsTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringReports/Pages/ListMonitoringReportsTest.php app/Modules/Admin/Tests/Enums/MonitoringReportEnumsTest.php`
+
+### TASK-030: Reportes generados como documentos
+
+`MonitoringReportsTable` muestra cada reporte como un documento del mockup: icono del tipo, nombre, período, estado, tamaño y fecha de borrado; «Descargar» y «Borrar» no cambian y la lista se sigue actualizando sola mientras hay reportes pendientes.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-028, TASK-029
+
+**Acceptance Criteria:**
+
+- [ ] Cada fila muestra tipo, período y fecha de borrado.
+- [ ] Con un reporte pendiente la tabla sigue con sondeo; sin pendientes, sin sondeo.
+- [ ] Borde: «Descargar» solo aparece en reportes listos y «Borrar» respeta la política.
+
+**writeScope:** `app/Modules/Admin/Filament/Resources/MonitoringReports/Tables/MonitoringReportsTable.php`, `app/Modules/Admin/Filament/Resources/MonitoringReports/Pages/ListMonitoringReports.php`, `app/Modules/Admin/Tests/Filament/Resources/MonitoringReports/Pages/ListMonitoringReportsTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringReports/Pages/ListMonitoringReportsTest.php`
+
+### TASK-031: PDF sin tablas cortas partidas entre páginas
+
+En `document.blade.php`, una tabla corta (hasta 15 filas) no se parte entre páginas (`break-inside: avoid` en su contenedor) y una larga repite su encabezado en cada página (`thead { display: table-header-group }`).
+
+**Type:** fix · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-027
+
+**Acceptance Criteria:**
+
+- [ ] El HTML de una tabla de 15 filas o menos lleva la clase que evita el corte.
+- [ ] Borde: una tabla de más de 15 filas no la lleva y repite su encabezado.
+
+**writeScope:** `app/Modules/Admin/UI/Views/reports/document.blade.php`, `app/Modules/Admin/Tests/Services/PdfReportRendererTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/PdfReportRendererTest.php`
+
+### TASK-032: Documentar Reportes y quitar sus textos sin uso
+
+Quitar las claves de Reportes sin uso y actualizar la sección de Reportes en `admin.md` (formulario, documentos, tablas del PDF).
+
+**Type:** chore · **Priority:** P2 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-030, TASK-031, TASK-025
+
+**Acceptance Criteria:**
+
+- [ ] Ninguna clave borrada aparece en `app/`.
+- [ ] Borde: los dos idiomas siguen con las mismas claves.
+
+**writeScope:** `lang/es/admin/reports.php`, `lang/en/admin/reports.php`, `docs/architecture/modules/admin.md`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-033: Probar Reportes y el PDF en navegador
+
+Crear la prueba de navegador de Reportes (lista y formulario) y ampliar la del PDF con una tabla corta que no se parte.
+
+**Type:** test · **Priority:** P2 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-032
+
+**Acceptance Criteria:**
+
+- [ ] La lista y el formulario se ven completos en escritorio y móvil, claro y oscuro.
+- [ ] Borde: en el PDF generado una tabla corta queda en una sola página.
+
+**writeScope:** `app/Modules/Admin/Tests/Browser/ReportsLayoutTest.php`, `app/Modules/Admin/Tests/Browser/MonitoringReportPdfTest.php`
+
+**validateCommand:** `npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/ReportsLayoutTest.php app/Modules/Admin/Tests/Browser/MonitoringReportPdfTest.php`
+
+<!-- 5. Escritorio -->
+
+### TASK-034: Mockup de los bloques de monitoreo del Escritorio
+
+Preparar un mockup HTML de los bloques de monitoreo del Escritorio y mostrarlo en el chat (widget o artifact privado), en claro y oscuro, escritorio y móvil, con los estados: sin problemas, varios incidentes abiertos, salud con fallos y advertencias, y sin datos de salud. Se itera hasta que el usuario lo apruebe; la aprobación fija lo que construyen las tareas siguientes de la página. No se crea ningún archivo en el repositorio.
+
+**Type:** design · **Priority:** P0 · **Effort:** M · **Agent:** general-purpose · **Review:** claude
+
+**Depends on:** nada
+
+**Acceptance Criteria:**
+
+- [ ] El usuario aprueba el mockup en el chat; los cambios que pida se aplican antes de seguir.
+- [ ] Cubre cada estado listado (sin problemas, varios incidentes abiertos, salud con fallos y advertencias, y sin datos de salud) en claro y oscuro, escritorio y móvil.
+- [ ] Borde: el mockup queda en el scratchpad o en un artifact privado, nunca como archivo del repositorio.
+
+**writeScope:** ninguno (sin archivos del repositorio)
+
+**validateCommand:** `test -z "$(git ls-files --others --exclude-standard | grep -i mockup)"`
+
+### TASK-035: Textos nuevos del Escritorio
+
+Agregar a los dos idiomas los textos de los incidentes cortos de «Necesita atención» y de «Salud del sistema» con el diseño nuevo.
+
+**Type:** feature · **Priority:** P0 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-034
+
+**Acceptance Criteria:**
+
+- [ ] Los dos idiomas tienen las mismas claves y los mismos parámetros.
+- [ ] Borde: «y N más» distingue uno y varios.
+
+**writeScope:** `lang/es/admin/dashboard.php`, `lang/en/admin/dashboard.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-036: Incidentes cortos en «Necesita atención»
+
+`NeedsAttentionWidget` muestra como máximo 3 incidentes en una línea cada uno (objetivo, gravedad, desde cuándo) y «y N más» con enlace a Incidentes; las demás secciones no cambian.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-035
+
+**Acceptance Criteria:**
+
+- [ ] Con 5 incidentes abiertos se ven 3 y «y 2 más» enlaza a Incidentes.
+- [ ] Borde: con 3 o menos no aparece «y N más»; sin permiso de monitoreo no aparece la sección.
+
+**writeScope:** `app/Modules/Admin/Filament/Widgets/NeedsAttentionWidget.php`, `app/Modules/Admin/UI/Views/filament/widgets/needs-attention.blade.php`, `app/Modules/Admin/Tests/Filament/Widgets/NeedsAttentionWidgetTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Widgets/NeedsAttentionWidgetTest.php`
+
+### TASK-037: «Salud del sistema» alineada con el diseño nuevo
+
+`SystemHealthWidget` usa el mismo lenguaje que Salud (estado general, `HealthBoardSummary` de SOC-106) y no repite los conteos que ya da «Necesita atención»: muestra el estado general, la disponibilidad de 24 h y la última comprobación, con enlaces a Salud y a Tareas programadas.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-035
+
+**Acceptance Criteria:**
+
+- [ ] El bloque muestra estado general, disponibilidad de 24 h y última comprobación.
+- [ ] Borde: sin resultados de salud muestra su estado vacío; no aparecen los conteos de fallos que ya da «Necesita atención».
+
+**writeScope:** `app/Modules/Admin/Filament/Widgets/SystemHealthWidget.php`, `app/Modules/Admin/UI/Views/filament/widgets/system-health.blade.php`, `app/Modules/Admin/Tests/Filament/Widgets/SystemHealthWidgetTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Widgets/SystemHealthWidgetTest.php`
+
+### TASK-038: Documentar el Escritorio y quitar sus textos sin uso
+
+Quitar las claves del Escritorio sin uso y actualizar la sección del Escritorio en `admin.md`.
+
+**Type:** chore · **Priority:** P2 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-036, TASK-037, TASK-032
+
+**Acceptance Criteria:**
+
+- [ ] Ninguna clave borrada aparece en `app/`.
+- [ ] Borde: los dos idiomas siguen con las mismas claves.
+
+**writeScope:** `lang/es/admin/dashboard.php`, `lang/en/admin/dashboard.php`, `docs/architecture/modules/admin.md`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-039: Probar el Escritorio en navegador
+
+Crear la prueba de navegador de los bloques de monitoreo del Escritorio en escritorio y móvil, claro y oscuro.
+
+**Type:** test · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-038
+
+**Acceptance Criteria:**
+
+- [ ] «Necesita atención» con 5 incidentes ocupa menos alto que antes y «Salud del sistema» se ve completa.
+- [ ] Borde: en móvil ningún elemento desborda el ancho.
+
+**writeScope:** `app/Modules/Admin/Tests/Browser/DashboardMonitoringLayoutTest.php`
+
+**validateCommand:** `npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/DashboardMonitoringLayoutTest.php`
+
+<!-- Cierre -->
+
+### TASK-040: Comprobación final del plan
+
+Pasar todas las comprobaciones del proyecto en secuencia: Pint, PHPStan, Rector, Prettier, ESLint, tipos, `build` y `build:ssr`, la suite completa, la de navegador y al final `composer doctor`. Si algo falla, se corrige y se repiten la suite y el doctor.
+
+**Type:** test · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-026, TASK-033, TASK-039
+
+**Acceptance Criteria:**
+
+- [ ] `composer test` y `composer test:browser` pasan.
+- [ ] `composer doctor` termina con 0 como última comprobación.
+- [ ] Borde: si una comprobación falla, el plan no se cierra hasta repetir la suite y el doctor.
+
+**writeScope:** ninguno (sin archivos del repositorio)
+
+**validateCommand:** `composer test && composer test:browser && composer doctor`
+
+## Failure Modes
+
+- Redis no responde: la Cola muestra «no disponible» sin ceros falsos y el error se reporta (TASK-003, TASK-006).
+- Traza sin formato o sin marcos de la aplicación: el diagnóstico queda vacío y la traza completa sigue visible (TASK-008, TASK-009).
+- Un usuario borrado en un evento del incidente: «Usuario borrado» (TASK-016).
+- Un reporte que falla al generarse: se muestra como fallido y la lista deja de sondear cuando no quedan pendientes (TASK-030).
+- Tablas largas en el PDF: se parten y repiten su encabezado (TASK-031).
+
+## Ship Cut
+
+Cada página es un corte usable: si el trabajo se detiene, las páginas terminadas quedan con su rediseño, sus textos, su documentación y su prueba de navegador, y las demás siguen como hoy. TASK-040 corre igual sobre lo que haya.
+
+## Test Coverage Map
+
+- **Cola:** `app/Modules/Admin/Tests/Services/QueueMetricsTest.php`, `app/Modules/Admin/Tests/Services/FailedJobErrorReaderTest.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/**`, `app/Modules/Admin/Tests/Browser/QueueLayoutTest.php`
+- **Incidentes:** `app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php`, `app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/**`, `app/Modules/Admin/Tests/Browser/IncidentsLayoutTest.php`
+- **Sistema:** `app/Modules/Admin/Tests/Services/SystemInformationTest.php`, `app/Modules/Admin/Tests/Filament/Pages/SystemInfo/SystemInfoTest.php`, `app/Modules/Admin/Tests/Browser/SystemInfoLayoutTest.php`
+- **Reportes:** `app/Modules/Admin/Tests/Filament/Resources/MonitoringReports/**`, `app/Modules/Admin/Tests/Services/PdfReportRendererTest.php`, `app/Modules/Admin/Tests/Browser/ReportsLayoutTest.php`, `app/Modules/Admin/Tests/Browser/MonitoringReportPdfTest.php`
+- **Escritorio:** `app/Modules/Admin/Tests/Filament/Widgets/NeedsAttentionWidgetTest.php`, `app/Modules/Admin/Tests/Filament/Widgets/SystemHealthWidgetTest.php`, `app/Modules/Admin/Tests/Browser/DashboardMonitoringLayoutTest.php`
+- **Textos:** `app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php`, `app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+## Execution Summary
+
+- Tareas: 40
+- Orden: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-022 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-033 → TASK-034 → TASK-035 → TASK-036 → TASK-037 → TASK-038 → TASK-039 → TASK-040
+- Camino crítico: TASK-001 → TASK-003 → TASK-004 → TASK-005 → TASK-010 → TASK-011 → TASK-012 → TASK-020 → TASK-025 → TASK-032 → TASK-038 → TASK-039 → TASK-040
+- Capa 0: TASK-001, TASK-013, TASK-021, TASK-027, TASK-034
+- Capa 1: TASK-002, TASK-003, TASK-008, TASK-014, TASK-016, TASK-022, TASK-023, TASK-028, TASK-031, TASK-035
+- Capa 2: TASK-004, TASK-006, TASK-007, TASK-009, TASK-015, TASK-017, TASK-024, TASK-029, TASK-036, TASK-037
+- Capa 3: TASK-005, TASK-018, TASK-030
+- Capa 4: TASK-010, TASK-019
+- Capa 5: TASK-011
+- Capa 6: TASK-012
+- Capa 7: TASK-020
+- Capa 8: TASK-025
+- Capa 9: TASK-026, TASK-032
+- Capa 10: TASK-033, TASK-038
+- Capa 11: TASK-039
+- Capa 12: TASK-040
+
+## Task Dependencies
+
+| Task | Depends on |
+| --- | --- |
+| TASK-001 | — |
+| TASK-002 | TASK-001 |
+| TASK-003 | TASK-001 |
+| TASK-004 | TASK-003 |
+| TASK-005 | TASK-002, TASK-004 |
+| TASK-006 | TASK-002, TASK-003 |
+| TASK-007 | TASK-002 |
+| TASK-008 | TASK-001 |
+| TASK-009 | TASK-002, TASK-008 |
+| TASK-010 | TASK-005, TASK-006, TASK-007 |
+| TASK-011 | TASK-009, TASK-010 |
+| TASK-012 | TASK-011 |
+| TASK-013 | — |
+| TASK-014 | TASK-013 |
+| TASK-015 | TASK-014 |
+| TASK-016 | TASK-013 |
+| TASK-017 | TASK-014 |
+| TASK-018 | TASK-016, TASK-017 |
+| TASK-019 | TASK-015, TASK-018 |
+| TASK-020 | TASK-019, TASK-012 |
+| TASK-021 | — |
+| TASK-022 | TASK-021 |
+| TASK-023 | TASK-021 |
+| TASK-024 | TASK-022, TASK-023 |
+| TASK-025 | TASK-024, TASK-020 |
+| TASK-026 | TASK-025 |
+| TASK-027 | — |
+| TASK-028 | TASK-027 |
+| TASK-029 | TASK-028 |
+| TASK-030 | TASK-028, TASK-029 |
+| TASK-031 | TASK-027 |
+| TASK-032 | TASK-030, TASK-031, TASK-025 |
+| TASK-033 | TASK-032 |
+| TASK-034 | — |
+| TASK-035 | TASK-034 |
+| TASK-036 | TASK-035 |
+| TASK-037 | TASK-035 |
+| TASK-038 | TASK-036, TASK-037, TASK-032 |
+| TASK-039 | TASK-038 |
+| TASK-040 | TASK-026, TASK-033, TASK-039 |
