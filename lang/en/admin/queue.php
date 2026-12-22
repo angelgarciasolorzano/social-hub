@@ -67,7 +67,6 @@ return [
         'wait_of_limit' => ':wait / :limit',
         'wait_without_limit' => ':wait · no limit',
         'over_limit' => 'Over its limit',
-        'single_wait' => ':wait of :limit',
         'heading' => 'Queues',
         'columns' => [
             'name' => 'Queue',
@@ -158,7 +157,6 @@ return [
             'handler' => 'Handler',
             'queue' => 'Queue',
             'connection' => 'Connection',
-            'attempts' => 'Attempts',
             'attempts_used' => 'Used',
             'max_exceptions' => 'Maximum exceptions',
             'timeout' => 'Timeout',

@@ -138,7 +138,7 @@ Agregada el 2026-12-22 al cerrar TASK-003: la tarjeta de una sola cola era la ú
 
 ### TASK-006: Limpiar textos que quedaron sin uso
 
-Quitar de los dos idiomas las claves que dejaron de usarse con TASK-003 y TASK-005 (la vista de una sola cola y la lectura vieja de intentos), comprobando con grep que nadie las lee.
+Quitar de los dos idiomas las claves que dejaron de usarse con TASK-003 y TASK-005 (la vista de una sola cola y la lectura vieja de intentos), comprobando con grep que nadie las lee. Hecho el 2026-12-22: se quitaron `workload.single_wait` y `detail.fields.attempts`; las demás claves sin uso literal se leen con variables (estados, pasos del recorrido, períodos, grupos y campos) y siguen en uso.
 
 **Type:** chore · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

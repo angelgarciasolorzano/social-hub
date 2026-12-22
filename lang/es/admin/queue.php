@@ -67,7 +67,6 @@ return [
         'wait_of_limit' => ':wait / :limit',
         'wait_without_limit' => ':wait · sin límite',
         'over_limit' => 'Pasa su límite',
-        'single_wait' => ':wait de :limit',
         'heading' => 'Colas',
         'columns' => [
             'name' => 'Cola',
@@ -158,7 +157,6 @@ return [
             'handler' => 'Manejador',
             'queue' => 'Cola',
             'connection' => 'Conexión',
-            'attempts' => 'Intentos',
             'attempts_used' => 'Usados',
             'max_exceptions' => 'Excepciones máximas',
             'timeout' => 'Tiempo límite',
