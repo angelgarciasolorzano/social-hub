@@ -248,7 +248,7 @@ Crear `FailedJobErrorReader` (servicio, Laravel lo resuelve sin registrarlo): a 
 
 ### TASK-011: Quitar los textos sin uso de la Cola
 
-Borrar de los dos idiomas las claves de la Cola que quedaron sin uso tras TASK-005 a TASK-010, buscando cada una en `app/` antes de quitarla.
+Borrar de los dos idiomas las claves de la Cola que quedaron sin uso tras TASK-005 a TASK-010, buscando cada una en `app/` antes de quitarla. Hecho el 2026-12-22: se quitaron 39 claves por idioma (`statuses`, `header.{since, supervisors, measured}`, el `overview` viejo salvo `heading`, `workload.{description, no_limit, columns.wait, columns.wait_limit}`, `throughput_chart.description`, `failed_jobs.recent_description`, que ninguna tarea llegó a usar, y las claves viejas del detalle); se buscaron también las claves armadas con variables.
 
 **Type:** chore · **Priority:** P2 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
 
