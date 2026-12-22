@@ -642,7 +642,7 @@ Agregar a los dos idiomas qué incluye cada tipo de reporte y los textos de la l
 
 ### TASK-031: PDF sin tablas cortas partidas entre páginas
 
-En `document.blade.php`, una tabla corta (hasta 15 filas) no se parte entre páginas (`break-inside: avoid` en su contenedor) y una larga repite su encabezado en cada página (`thead { display: table-header-group }`).
+En `document.blade.php`, una tabla corta (hasta 15 filas) no se parte entre páginas (`break-inside: avoid` en su contenedor) y una larga repite su encabezado en cada página (`thead { display: table-header-group }`). Hecho el 2026-12-22: cada tabla va en un `div data-report-table` con `break-inside-avoid` si tiene 15 filas o menos, y el `thead` lleva `table-header-group`; la cuenta va en un bloque `@php` porque la prueba de textos fijos leía la expresión dentro de la etiqueta como texto. Prueba con 15 y 16 filas en `PdfReportRendererTest`. Revisado en un PDF real de Chrome: una tabla de 85 filas repite sus encabezados en cada página y una de 14 que caía en el cambio de página pasó entera, con su título, a la siguiente. 111 pruebas pasan.
 
 **Type:** fix · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 
