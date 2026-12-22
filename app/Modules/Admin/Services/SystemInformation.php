@@ -292,7 +292,7 @@ final readonly class SystemInformation
 
         return [
             ...$row,
-            'problemSince' => $this->healthCheckHistory->streakSince($checkName, self::PROBLEM_STATUSES),
+            'problemSince' => $this->healthCheckHistory->streakSince($checkName, self::PROBLEM_STATUSES) ?? $latestRun->created_at->toImmutable(),
             'message' => $latestRun->notification_message === '' ? null : $this->healthCheckTexts->knownMessage($latestRun->notification_message),
         ];
     }

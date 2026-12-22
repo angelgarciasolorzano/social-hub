@@ -158,6 +158,13 @@ it('tells since when a service has a problem and only the known message of its c
         ->and(json_encode($rows, JSON_THROW_ON_ERROR))->not->toContain('secret-reverb-host');
 });
 
+it('dates the problem from the last run when its streak has no start of its own', function (): void {
+    storeHealthHistoryRun('Horizon', 'ok', [], '2026-12-14 12:00:00');
+    storeHealthHistoryRun('Horizon', 'failed', [], '2026-12-14 12:00:00');
+
+    expect(systemInformationRows('services')['horizon']['problemSince']?->toDateTimeString())->toBe('2026-12-14 12:00:00');
+});
+
 it('leaves the problem details empty for a working service and for every other row', function (): void {
     storeHealthHistoryRun('Reverb', 'failed', [], '2026-12-14 11:00:00', 'Horizon is not running.');
     storeHealthHistoryRun('Reverb', 'ok', [], '2026-12-14 12:00:00', 'Horizon is not running.');

@@ -539,7 +539,7 @@ Quitar las claves de Sistema sin uso y actualizar la página Sistema en `admin.m
 
 ### TASK-026: Probar Sistema en navegador
 
-Crear la prueba de navegador de Sistema en escritorio y móvil, claro y oscuro, español e inglés.
+Crear la prueba de navegador de Sistema en escritorio y móvil, claro y oscuro, español e inglés. Hecho el 2026-12-22: `SystemInfoLayoutTest` abre la página con todo bien y con Horizon caído (mensaje conocido), en 1400 y 375 px, claro y oscuro, español e inglés, con un driver de correo muy largo: nada desborda la página ni los recuadros, los servicios van antes de la ficha, las tarjetas van lado a lado solo en escritorio, la tarjeta del servicio caído sale pintada y muestra su mensaje; 4 pruebas y 184 comprobaciones. El entorno queda en `testing` porque Filament solo acepta ahí las peticiones de Livewire de la prueba; la nota de caché y la marca local las cubre `SystemInfoTest`. La captura mostró que el «desde» faltaba cuando la racha no tenía inicio propio (dos ejecuciones en el mismo segundo): `SystemInformation` ahora toma la fecha de la última ejecución, con su prueba (cuarto y quinto archivo).
 
 **Type:** test · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 
