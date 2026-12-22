@@ -505,7 +505,7 @@ Agregar a los dos idiomas los textos de la ficha técnica del mockup (títulos d
 
 ### TASK-024: Página Sistema como ficha técnica
 
-La vista muestra Servicios arriba, destacados, y el resto en una ficha compacta (versiones, entorno, drivers, caché) como el mockup.
+La vista muestra Servicios arriba, destacados, y el resto en una ficha compacta (versiones, entorno, drivers, caché) como el mockup. Hecho el 2026-12-22: `SystemInfo` lee los grupos una vez por render y da `services()` (línea de resumen con tono e ícono: sin datos, todos bien, o cuántos con problemas en ámbar o rojo, con sus nombres; una tarjeta por servicio con estado, «Última revisión», «mensaje · desde…» y el enlace a su comprobación), `sheet()` (los demás grupos con su ícono), `isLocalEnvironment()` y `suggestsOptimizing()` (producción con algún archivo sin caché); el comando va en `OPTIMIZE_COMMAND`. La vista dibuja los servicios en una sección y la ficha técnica con un recuadro con borde por grupo, la marca «Entorno local» y la nota de `php artisan optimize`. `SystemInformation::SERVICE_CHECKS` pasó a pública para el enlace (cuarto archivo). El plural del resumen se elige por cuántos tienen problemas («1 of 2 services has problems»). 39 pruebas de Sistema y 108 con traducciones pasan; build OK.
 
 **Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 

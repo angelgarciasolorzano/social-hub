@@ -46,11 +46,11 @@ final readonly class SystemInformation
     private const array PROBLEM_STATUSES = ['warning', 'failed', 'crashed'];
 
     /**
-     * The health check that watches each service.
+     * The health check that watches each service, keyed by the service; the system page links each one to it.
      *
      * @var array<string, string>
      */
-    private const array SERVICE_CHECKS = [
+    public const array SERVICE_CHECKS = [
         'reverb' => 'Reverb',
         'horizon' => 'Horizon',
     ];

@@ -54,7 +54,7 @@ return [
     'services' => [
         'all_healthy' => '{1} El servicio funciona|[2,*] Los :count servicios funcionan',
         'all_healthy_description' => 'Tiempo real y cola al día según su última comprobación.',
-        'with_problems' => '{1} :problems de :count servicio con problemas|[2,*] :problems de :count servicios con problemas',
+        'with_problems' => '{1} :problems de :count servicios tiene problemas|[2,*] :problems de :count servicios tienen problemas',
         'with_problems_description' => '{1} :names tiene problemas: revisa su comprobación.|[2,*] :names tienen problemas: revisa sus comprobaciones.',
         'no_data' => 'Todavía no hay comprobaciones de los servicios',
         'no_data_description' => 'Aparecen aquí después de la primera ejecución de las comprobaciones de salud.',

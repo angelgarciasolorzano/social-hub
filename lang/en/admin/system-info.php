@@ -54,7 +54,7 @@ return [
     'services' => [
         'all_healthy' => '{1} The service is working|[2,*] All :count services are working',
         'all_healthy_description' => 'Real time and queue up to date as of their last check.',
-        'with_problems' => '{1} :problems of :count service has problems|[2,*] :problems of :count services have problems',
+        'with_problems' => '{1} :problems of :count services has problems|[2,*] :problems of :count services have problems',
         'with_problems_description' => '{1} :names has problems: check its health check.|[2,*] :names have problems: check their health checks.',
         'no_data' => 'No checks of the services yet',
         'no_data_description' => 'They show up here after the health checks run for the first time.',
