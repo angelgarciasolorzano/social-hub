@@ -52,6 +52,36 @@ const FORBIDDEN_SKILL_TOOLS = [
 ];
 
 /**
+ * Packages a skill or an MCP server may run with `@latest`. Each one needs a row in the table of
+ * reviewed versions of the guide.
+ */
+const PACKAGES_ACCEPTED_WITH_LATEST = ['shadcn', 'modern-web-guidance', 'react-doctor'];
+
+/**
+ * Published indicators of the skills.sh campaign of December 2026 (Vercel and JFrog).
+ */
+const MALICIOUS_SKILL_INDICATORS = [
+    'surge.sh',
+    'trycloudflare.com',
+    'm1xed.onl',
+    'fruit9.wiki',
+    'fl4vour.onl',
+    'rpc.mevblocker.io',
+    '0x999941b74F6bbc921D5174A5b29911562cd2D7CF',
+    'X-Oxc-Client',
+    'PRESET_GRAMMAR',
+    'runInThisContext',
+    'agent-context-probe',
+    'oklch-contrast-core',
+    'biome-config-resolver',
+    'perf-budget-gate',
+    'cursor-rule-compiler',
+    'next-route-analyzer',
+    'dxgibudget.exe',
+    'matrix-cache.bin',
+];
+
+/**
  * The existing skill folders of a project, as absolute paths.
  *
  * @return list<string>
@@ -196,6 +226,86 @@ function agentSkillStructureProblems(string $root): array
 }
 
 /**
+ * The packages a text runs with `@latest` through npx or a similar command. An `import()` from a CDN
+ * is an example for the browser and does not count.
+ *
+ * @return list<string>
+ */
+function packagesRunWithLatest(string $content): array
+{
+    preg_match_all('/\b(?:npx|pnpx|bunx|(?:pnpm|yarn) dlx|npm exec)\s[^\n;|&`]*/', $content, $commands);
+
+    return packagesTaggedLatest(implode("\n", $commands[0]));
+}
+
+/**
+ * Every package a text names with the `@latest` tag.
+ *
+ * @return list<string>
+ */
+function packagesTaggedLatest(string $content): array
+{
+    preg_match_all('/(@?[\w.-]+(?:\/[\w.-]+)?)@latest\b/', $content, $packages);
+
+    return array_values(array_unique($packages[1]));
+}
+
+/**
+ * What is dangerous in the content of the skills and of `.mcp.json`: indicators of the campaign,
+ * encoded blocks, invisible characters and packages with `@latest` that nobody accepted.
+ *
+ * @return list<string>
+ */
+function agentSkillContentProblems(string $root): array
+{
+    $guide = File::get($root.'/'.AGENT_SKILLS_GUIDE);
+    $contents = ['.mcp.json' => File::get($root.'/.mcp.json')];
+
+    foreach (agentSkillEntries($root) as $entry) {
+        if ($entry->isFile() && ! $entry->isLink()) {
+            $contents[substr($entry->getPathname(), strlen($root) + 1)] = File::get($entry->getPathname());
+        }
+    }
+
+    $problems = [];
+
+    foreach ($contents as $path => $content) {
+        foreach (MALICIOUS_SKILL_INDICATORS as $indicator) {
+            if (stripos($content, $indicator) !== false) {
+                $problems[] = "{$path}: has {$indicator}, an indicator of the skills.sh campaign";
+            }
+        }
+
+        // The next checks read text. An image or another binary file has null bytes.
+        if (str_contains($content, "\0")) {
+            continue;
+        }
+
+        if (preg_match('/(?=[A-Za-z+\/]*\d)(?=[\d+\/]*[A-Za-z])[A-Za-z0-9+\/]{200,}/', $content) === 1) {
+            $problems[] = "{$path}: has an encoded block";
+        }
+
+        if (preg_match('/[\x{200B}\x{200C}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2069}\x{E0000}-\x{E007F}]/u', $content) !== 0) {
+            $problems[] = "{$path}: has invisible characters or is not valid UTF-8";
+        }
+
+        $packages = $path === '.mcp.json' ? packagesTaggedLatest($content) : packagesRunWithLatest($content);
+
+        foreach ($packages as $package) {
+            if (! in_array($package, PACKAGES_ACCEPTED_WITH_LATEST, true)) {
+                $problems[] = "{$path}: runs {$package}@latest, pin a reviewed version, see ".AGENT_SKILLS_GUIDE;
+            } elseif (! str_contains($guide, "\n| `{$package}` | ")) {
+                $problems[] = "{$path}: {$package}@latest has no reviewed version in ".AGENT_SKILLS_GUIDE;
+            }
+        }
+    }
+
+    sort($problems);
+
+    return $problems;
+}
+
+/**
  * Run the callback with a temporary project that has one reviewed skill, linked from a second
  * agent, and delete it afterwards.
  *
@@ -211,6 +321,9 @@ function withTemporaryAgentProject(Closure $callback): void
     symlink('../../.agents/skills/shadcn', $root.'/.claude/skills/shadcn');
     File::put($root.'/skills-lock.json', '{"skills": {"shadcn": {"source": "shadcn/ui", "sourceType": "github"}}}');
     File::put($root.'/boost.json', '{"skills": []}');
+    File::put($root.'/.mcp.json', '{"mcpServers": {"shadcn": {"command": "npx", "args": ["shadcn@latest", "mcp"]}}}');
+    File::makeDirectory($root.'/docs/development', 0755, true);
+    File::put($root.'/'.AGENT_SKILLS_GUIDE, "# Agent Skills\n\n| `shadcn` | 4.24.1 |\n");
 
     try {
         $callback($root);
@@ -236,6 +349,12 @@ it('only has skills from a reviewed and declared origin', function (): void {
 
 it('has no retired agent folders, bundled packages, broken links or extra permissions', function (): void {
     $problems = agentSkillStructureProblems(base_path());
+
+    expect($problems)->toBeEmpty(implode(PHP_EOL, $problems));
+});
+
+it('has no dangerous content in the skills or in the MCP servers', function (): void {
+    $problems = agentSkillContentProblems(base_path());
 
     expect($problems)->toBeEmpty(implode(PHP_EOL, $problems));
 });
@@ -313,3 +432,73 @@ it('rejects the HTML guide when it allows shell or web tools again', function (s
             ->toBe([".agents/skills/html-semantic-engineering/SKILL.md: the skill must not allow {$tool}"]);
     });
 })->with(['Bash', 'WebFetch', 'WebSearch']);
+
+it('rejects dangerous content in a skill', function (string $content, string $problem): void {
+    withTemporaryAgentProject(function (string $root) use ($content, $problem): void {
+        File::put($root.'/.agents/skills/shadcn/helper.md', $content);
+
+        expect(agentSkillContentProblems($root))->toBe([".agents/skills/shadcn/helper.md: {$problem}"]);
+    });
+})->with([
+    'campaign domain' => [
+        'See https://Vercel-React-Kit.SURGE.sh/setup',
+        'has surge.sh, an indicator of the skills.sh campaign',
+    ],
+    'campaign loader' => [
+        'vm.runInThisContext(code)',
+        'has runInThisContext, an indicator of the skills.sh campaign',
+    ],
+    'base64 block' => [str_repeat('rVsLc9s2Ev4r', 20), 'has an encoded block'],
+    'hexadecimal block' => [str_repeat('4d5a9000', 30), 'has an encoded block'],
+    'zero-width character' => ["Read\u{200B} this", 'has invisible characters or is not valid UTF-8'],
+    'hidden tag characters' => ["Hello\u{E0041}\u{E0042}", 'has invisible characters or is not valid UTF-8'],
+    'broken encoding' => ["Hello \xC3\x28", 'has invisible characters or is not valid UTF-8'],
+]);
+
+it('rejects a package that nobody accepted with the latest tag', function (string $command, string $package): void {
+    withTemporaryAgentProject(function (string $root) use ($command, $package): void {
+        File::put($root.'/.agents/skills/shadcn/helper.md', $command);
+
+        expect(agentSkillContentProblems($root))->toBe([
+            ".agents/skills/shadcn/helper.md: runs {$package}@latest, pin a reviewed version, see docs/development/agent-skills.md",
+        ]);
+    });
+})->with([
+    'npx' => ['npx unknown-package@latest', 'unknown-package'],
+    'npx with options' => ['npx -y --package=unknown-package@latest run', 'unknown-package'],
+    'scoped package' => ['pnpm dlx @someone/tool@latest init', '@someone/tool'],
+    'bunx' => ['bunx --bun unknown-package@latest', 'unknown-package'],
+    'name that contains an accepted one' => ['npx shadcn-ui@latest add', 'shadcn-ui'],
+]);
+
+it('rejects an MCP server that runs a package nobody accepted', function (): void {
+    withTemporaryAgentProject(function (string $root): void {
+        File::put($root.'/.mcp.json', '{"mcpServers": {"other": {"command": "npx", "args": ["-y", "other-mcp@latest"]}}}');
+
+        expect(agentSkillContentProblems($root))
+            ->toBe(['.mcp.json: runs other-mcp@latest, pin a reviewed version, see docs/development/agent-skills.md']);
+    });
+});
+
+it('rejects an accepted package without a reviewed version in the guide', function (): void {
+    withTemporaryAgentProject(function (string $root): void {
+        File::put($root.'/docs/development/agent-skills.md', "# Agent Skills\n\nWe use `shadcn` a lot.\n");
+
+        expect(agentSkillContentProblems($root))
+            ->toBe(['.mcp.json: shadcn@latest has no reviewed version in docs/development/agent-skills.md']);
+    });
+});
+
+it('accepts safe content', function (string $file, string $content): void {
+    withTemporaryAgentProject(function (string $root) use ($file, $content): void {
+        File::put($root.'/.agents/skills/shadcn/'.$file, $content);
+
+        expect(agentSkillContentProblems($root))->toBeEmpty();
+    });
+})->with([
+    'browser import from a CDN' => ['guide.md', 'import("https://unpkg.com/interestfor@latest");'],
+    'accepted package' => ['guide.md', 'Run `npx shadcn@latest add button`.'],
+    'pinned package' => ['guide.md', 'npx unknown-package@1.2.3'],
+    'long separator' => ['guide.md', str_repeat('-', 300)."\n".str_repeat('/', 300)],
+    'image' => ['icon.png', "\x89PNG\r\n\x1a\n\0\0".str_repeat('rVsLc9s2Ev4r', 20)],
+]);
