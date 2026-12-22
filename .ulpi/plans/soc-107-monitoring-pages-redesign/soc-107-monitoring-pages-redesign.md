@@ -711,6 +711,16 @@ Preparar un mockup HTML de los bloques de monitoreo del Escritorio y mostrarlo e
 
 **validateCommand:** `test -z "$(git ls-files --others --exclude-standard | grep -i mockup)"`
 
+**Diseño aprobado:**
+
+- Aprobado por el usuario el 2026-12-22.
+- Los dos bloques no se repiten: «Necesita atención» dice qué hay que resolver y «Salud del sistema» cómo está el sistema.
+- «Necesita atención», incidentes: encabezado «Incidentes · N sin resolver»; como máximo 3, una línea cada uno con la gravedad como insignia (Crítico rojo, Advertencia ámbar), el objetivo como enlace (recortado con puntos suspensivos si no cabe) y desde cuándo a la derecha; ya no se muestra quién lo revisa. Debajo «y N más en Incidentes →» si hay más de 3, o «Abrir incidentes →» si no.
+- «Necesita atención», resto: anuncios, cuentas suspendidas, respaldos, comprobaciones de salud (con sus conteos de fallos y advertencias), tareas y cola no cambian; sin nada pendiente, «Nada pendiente».
+- «Salud del sistema»: icono y color del estado general (correcto verde, advertencias ámbar, fallos rojo) con su frase y «Última comprobación hace …»; dos recuadros: «Disponibilidad, 24 horas» con el porcentaje grande y debajo el de 7 días, y «Por hora» con 24 barras (verde, ámbar o rojo según la disponibilidad de esa hora, como el resumen de Salud); enlaces «Abrir salud →» y «Abrir tareas programadas →». No muestra los conteos de correctas, con advertencia y con fallos. Descripción nueva: «El estado de las comprobaciones de salud.»
+- Sin datos de salud: estado vacío «Todavía no hay resultados de salud» con su descripción y el enlace «Abrir salud →».
+- Móvil: los bloques uno debajo del otro y los dos recuadros de salud apilados.
+
 ### TASK-035: Textos nuevos del Escritorio
 
 Agregar a los dos idiomas los textos de los incidentes cortos de «Necesita atención» y de «Salud del sistema» con el diseño nuevo.
