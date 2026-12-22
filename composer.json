@@ -30,7 +30,6 @@
         "matomo/device-detector": "^6.5",
         "nunomaduro/essentials": "^1.2.0",
         "sandermuller/laravel-fluent-validation": "^1.34.0",
-        "shuvroroy/filament-spatie-laravel-health": "^3.5",
         "spatie/laravel-activitylog": "^5",
         "spatie/laravel-backup": "^10.0",
         "spatie/laravel-data": "^4.0",
