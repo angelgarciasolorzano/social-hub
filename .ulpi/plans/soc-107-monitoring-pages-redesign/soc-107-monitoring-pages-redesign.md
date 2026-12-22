@@ -791,7 +791,7 @@ Quitar las claves del Escritorio sin uso y actualizar la sección del Escritorio
 
 ### TASK-039: Probar el Escritorio en navegador
 
-Crear la prueba de navegador de los bloques de monitoreo del Escritorio en escritorio y móvil, claro y oscuro.
+Crear la prueba de navegador de los bloques de monitoreo del Escritorio en escritorio y móvil, claro y oscuro. Hecho el 2026-12-22: `DashboardMonitoringLayoutTest` recorre es y en, claro y oscuro, a 1400 y 375 px con 5 incidentes (uno de una tarea de nombre largo) y 22 horas de ejecuciones con una hora fallida: sin desborde de la página ni de ningún elemento de los dos bloques, 3 líneas de incidente de 28 px o menos y «y 2 más», el nombre largo cortado sin empujar la hora en móvil, 24 barras pintadas (verdes, rojas y grises) y los dos recuadros de salud lado a lado solo en escritorio. 4 pruebas, 160 comprobaciones. No se tocó `admin.md`: su línea de pruebas del Escritorio se pone al día en el cierre.
 
 **Type:** test · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 
