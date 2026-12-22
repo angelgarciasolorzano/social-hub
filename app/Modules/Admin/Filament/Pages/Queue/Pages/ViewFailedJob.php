@@ -26,12 +26,14 @@ use Livewire\Attributes\Locked;
 use Override;
 
 /**
- * @phpstan-type DetailRow array{label: string, value: string, monospace: bool}
+ * @phpstan-type AttemptsProgress array{percent: int, isExhausted: bool, label: string}
+ * @phpstan-type DetailRow array{label: string, value: string, hint: string|null, monospace: bool, isSet: bool, progress: AttemptsProgress|null}
+ * @phpstan-type DataGroup array{label: string, icon: string, color: 'info'|'warning'|'primary', isStacked: bool, rows: list<DetailRow>}
  * @phpstan-type Diagnosis array{exceptionClass: string, message: string, place: string|null, outlook: string|null, retry: string|null}
  *
  * The detail page of one failed job, at `/admin/queue/failed/{uuid}`. It opens with the diagnosis: what failed, where
- * in the application's code and what retrying can do. Then the job's safe data in three groups, read by
- * `FailedJobPayloadReader`, and the full stack trace, folded. The job's own data and the server's paths are never
+ * in the application's code and what retrying can do. Then the job's safe data in three groups, each with its icon and
+ * color, read by `FailedJobPayloadReader`, and the full stack trace, folded. The job's own data and the server's paths are never
  * shown. "Retry" and "Discard" are in the header; after either, the failure no longer exists, so the page
  * goes back to the queue. It is reached from the failed jobs table, not from the navigation. The uuid is locked and
  * must belong to a stored failure, so a request cannot point the page elsewhere.
@@ -120,33 +122,34 @@ class ViewFailedJob extends Page
 
     /**
      * The job's details that are safe to show, in three groups: where and when it ran, its attempts and limits, and
-     * what identifies it.
+     * what identifies it. Each group has its icon and color; the identifiers are long, so their values go under their
+     * labels instead of beside them. A date carries how long ago it was as a hint, and the attempts a bar.
      *
-     * @return list<array{label: string, rows: list<DetailRow>}>
+     * @return list<DataGroup>
      */
     public function dataGroups(): array
     {
         $failedJobDetailsData = $this->failedJobDetails();
 
         return [
-            $this->group('execution', [
+            $this->group('execution', 'heroicon-o-play', 'info', [
                 $this->row('queue', $failedJobDetailsData->queue),
                 $this->row('connection', $failedJobDetailsData->connection),
-                $this->row('pushed_at', $this->moment($failedJobDetailsData->pushedAt)),
-                $this->row('failed_at', $this->moment($failedJobDetailsData->failedAt)),
+                $this->row('pushed_at', $this->date($failedJobDetailsData->pushedAt), hint: $this->ago($failedJobDetailsData->pushedAt)),
+                $this->row('failed_at', $this->date($failedJobDetailsData->failedAt), hint: $this->ago($failedJobDetailsData->failedAt)),
             ]),
-            $this->group('attempts', [
-                $this->row('attempts', $this->attempts($failedJobDetailsData)),
+            $this->group('attempts', 'heroicon-o-arrow-path', 'warning', [
+                $this->row('attempts_used', $this->attempts($failedJobDetailsData), progress: $this->attemptsProgress($failedJobDetailsData)),
                 $this->row('max_exceptions', $this->text($failedJobDetailsData->maxExceptions)),
                 $this->row('timeout', $failedJobDetailsData->timeout === null ? null : TranslatedText::of('admin/queue.seconds', ['seconds' => $failedJobDetailsData->timeout])),
                 $this->row('backoff', $failedJobDetailsData->backoff === null ? null : TranslatedText::of('admin/queue.seconds', ['seconds' => str_replace(',', ', ', $failedJobDetailsData->backoff)])),
-                $this->row('retry_until', $this->moment($failedJobDetailsData->retryUntil)),
+                $this->row('retry_until', $this->date($failedJobDetailsData->retryUntil), hint: $this->ago($failedJobDetailsData->retryUntil)),
             ]),
-            $this->group('identifier', [
+            $this->group('identifier', 'heroicon-o-finger-print', 'primary', rows: [
                 $this->row('job', $failedJobDetailsData->jobName ?? TranslatedText::of('admin/queue.unknown_job'), monospace: true),
                 $this->row('uuid', $failedJobDetailsData->uuid, monospace: true),
                 $this->row('handler', $failedJobDetailsData->handler, monospace: true),
-            ]),
+            ], isStacked: true),
         ];
     }
 
@@ -217,12 +220,19 @@ class ViewFailedJob extends Page
     }
 
     /**
+     * @param  'info'|'warning'|'primary'  $color
      * @param  list<DetailRow>  $rows
-     * @return array{label: string, rows: list<DetailRow>}
+     * @return DataGroup
      */
-    private function group(string $group, array $rows): array
+    private function group(string $group, string $icon, string $color, array $rows = [], bool $isStacked = false): array
     {
-        return ['label' => TranslatedText::of("admin/queue.detail.groups.{$group}"), 'rows' => $rows];
+        return [
+            'label' => TranslatedText::of("admin/queue.detail.groups.{$group}"),
+            'icon' => $icon,
+            'color' => $color,
+            'isStacked' => $isStacked,
+            'rows' => $rows,
+        ];
     }
 
     /**
@@ -241,26 +251,64 @@ class ViewFailedJob extends Page
     }
 
     /**
+     * The share of its attempts the job used, for the bar under them, or null when the job has no maximum.
+     *
+     * @return AttemptsProgress|null
+     */
+    private function attemptsProgress(FailedJobDetailsData $failedJobDetailsData): ?array
+    {
+        $attempts = $failedJobDetailsData->attempts;
+        $maxTries = $failedJobDetailsData->maxTries;
+
+        if ($attempts === null || $maxTries === null || $maxTries <= 0) {
+            return null;
+        }
+
+        return [
+            'percent' => min(100, (int) round($attempts / $maxTries * 100)),
+            'isExhausted' => $attempts >= $maxTries,
+            'label' => TranslatedText::of('admin/queue.detail.attempts_bar', ['attempts' => $attempts, 'max' => $maxTries]),
+        ];
+    }
+
+    /**
+     * A row of a group: its value, or "Not set" in a fainter tone when the payload does not tell.
+     *
+     * @param  AttemptsProgress|null  $progress
      * @return DetailRow
      */
-    private function row(string $field, ?string $value, bool $monospace = false): array
+    private function row(string $field, ?string $value, bool $monospace = false, ?string $hint = null, ?array $progress = null): array
     {
         return [
             'label' => TranslatedText::of("admin/queue.detail.fields.{$field}"),
             'value' => $value ?? TranslatedText::of('admin/queue.detail.not_set'),
+            'hint' => $hint,
             'monospace' => $monospace && $value !== null,
+            'isSet' => $value !== null,
+            'progress' => $progress,
         ];
     }
 
+    /**
+     * The moment with how long ago it was, as the diagnosis writes it in a sentence.
+     */
     private function moment(?CarbonImmutable $moment): ?string
     {
         if (! $moment instanceof CarbonImmutable) {
             return null;
         }
 
-        $localMoment = $moment->setTimezone(config()->string('app.timezone'));
+        return $this->date($moment).' ('.$this->ago($moment).')';
+    }
 
-        return $localMoment->translatedFormat(TranslatedText::of('admin/queue.date_format')).' ('.$localMoment->diffForHumans().')';
+    private function date(?CarbonImmutable $moment): ?string
+    {
+        return $moment?->setTimezone(config()->string('app.timezone'))->translatedFormat(TranslatedText::of('admin/queue.date_format'));
+    }
+
+    private function ago(?CarbonImmutable $moment): ?string
+    {
+        return $moment?->diffForHumans();
     }
 
     private function text(?int $number): ?string

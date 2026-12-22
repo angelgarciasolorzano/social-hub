@@ -71,8 +71,36 @@ it('opens with what failed, where and what to do, then the job data in groups an
 
     $this->get(ViewFailedJob::getUrl(['job' => $failedJob->uuid], isAbsolute: false))
         ->assertOk()
-        ->assertSeeTextInOrder(['RunDatabaseBackup', 'What failed', 'RuntimeException', 'The backup could not be written to the disk.', 'Where', 'app/Modules/Admin/Jobs/RunDatabaseBackup.php:42', "First point in the application's code", 'What to do', 'It used all 3 attempts.', 'Retrying puts it back on the backups queue.', 'Job data', 'Execution', 'Queue', 'backups', 'Connection', 'redis', 'Failed', 'Dec 14, 2026 10:30:00 (2 hours ago)', 'Attempts', 'Attempts', '3 of 3', 'Maximum exceptions', 'Not set', 'Timeout', '120 s', 'Wait between tries', '10, 30 s', 'Identifier', RunDatabaseBackup::class, $failedJob->uuid, 'Full trace', '#0 /var/www/vendor/laravel/framework'])
+        ->assertSeeTextInOrder(['RunDatabaseBackup', 'What failed', 'RuntimeException', 'The backup could not be written to the disk.', 'Where', 'app/Modules/Admin/Jobs/RunDatabaseBackup.php:42', "First point in the application's code", 'What to do', 'It used all 3 attempts.', 'Retrying puts it back on the backups queue.', 'Job data', 'Execution', 'Queue', 'backups', 'Connection', 'redis', 'Failed', 'Dec 14, 2026 10:30:00', '2 hours ago', 'Attempts', 'Used', '3 of 3', 'Maximum exceptions', 'Not set', 'Timeout', '120 s', 'Wait between tries', '10, 30 s', 'Identifier', RunDatabaseBackup::class, $failedJob->uuid, 'Full trace', '#0 /var/www/vendor/laravel/framework'])
         ->assertSeeHtml('app/<wbr>Modules/<wbr>Admin/<wbr>Jobs/<wbr>RunDatabaseBackup.php:42');
+});
+
+it('draws the attempts as a bar that turns red once they are used up', function (array $payloadChanges, ?string $exhausted, ?string $width): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+    $failedJob = failedJobWithSecrets($payloadChanges);
+
+    $testResponse = $this->get(ViewFailedJob::getUrl(['job' => $failedJob->uuid], isAbsolute: false))->assertOk();
+
+    $exhausted === null
+        ? $testResponse->assertDontSeeHtml('role="progressbar"')
+        : $testResponse->assertSeeHtml(['role="progressbar"', 'data-attempts-exhausted="'.$exhausted.'"', 'style="width: '.$width.'"']);
+})->with([
+    'used up' => [[], 'true', '100%'],
+    'attempts left' => [['attempts' => 1], 'false', '33%'],
+    'no maximum' => [['maxTries' => null], null, null],
+]);
+
+it('gives every group of the job data its icon and color, and the trace a colored icon', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+    $failedJob = failedJobWithSecrets();
+
+    $this->get(ViewFailedJob::getUrl(['job' => $failedJob->uuid], isAbsolute: false))
+        ->assertOk()
+        ->assertSeeHtmlInOrder(['data-failed-job-group="info"', 'text-info-500', 'data-failed-job-group="warning"', 'text-warning-500', 'data-failed-job-group="primary"', 'text-primary-500'])
+        ->assertSeeHtml('aria-label="Attempts used: 3 of 3"')
+        ->assertSeeHtmlInOrder(['fi-color-info', 'Job data', 'fi-color-info', 'Full trace']);
 });
 
 it('shows an unknown place and the trace when the error cannot be read, escaping its text', function (): void {
