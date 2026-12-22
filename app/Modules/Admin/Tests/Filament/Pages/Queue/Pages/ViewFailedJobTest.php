@@ -18,13 +18,15 @@ use Tests\TestCase;
 
 /**
  * Store a failure of the database backup whose serialized job holds an email and a token.
+ *
+ * @param  array<mixed>  $payloadChanges  the payload keys to change, such as `attempts` or `retryUntil`
  */
-function failedJobWithSecrets(): FailedJob
+function failedJobWithSecrets(array $payloadChanges = [], ?string $exception = null): FailedJob
 {
     /** @var FailedJobFactory $failedJobFactory */
     $failedJobFactory = FailedJob::factory();
 
-    return $failedJobFactory->createOne([
+    $failedJob = $failedJobFactory->createOne([
         'queue' => 'backups',
         'failed_at' => CarbonImmutable::parse('2026-12-14 10:30:00'),
         'payload' => json_encode([
@@ -41,8 +43,15 @@ function failedJobWithSecrets(): FailedJob
                 'commandName' => RunDatabaseBackup::class,
                 'command' => 'O:8:"stdClass":2:{s:5:"email";s:18:"person@example.com";s:5:"token";s:22:"secret-reset-token-123";}',
             ],
+            ...$payloadChanges,
         ], JSON_THROW_ON_ERROR),
     ]);
+
+    if ($exception !== null) {
+        $failedJob->forceFill(['exception' => $exception])->save();
+    }
+
+    return $failedJob;
 }
 
 beforeEach(function (): void {
@@ -55,18 +64,54 @@ beforeEach(function (): void {
     Queue::fake();
 });
 
-it('shows the job, where it ran, its attempts, its limits and its error with the stack trace', function (): void {
+it('opens with what failed, where and what to do, then the job data in groups and the folded trace', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
         ->saveAppAuthenticationSecret('filament-test-secret');
     $failedJob = failedJobWithSecrets();
 
     $this->get(ViewFailedJob::getUrl(['job' => $failedJob->uuid], isAbsolute: false))
         ->assertOk()
-        ->assertSeeText(['RunDatabaseBackup', 'Queue', 'Failed job', RunDatabaseBackup::class, $failedJob->uuid, 'backups', 'redis'])
-        ->assertSeeText(['Attempts', '3', 'Maximum tries', 'Timeout', '120 s', 'Wait between tries', '10, 30 s', 'Maximum exceptions', 'Not set'])
-        ->assertSeeText(['Dec 14, 2026 10:30:00 (2 hours ago)'])
-        ->assertSeeText(['RuntimeException: The backup could not be written to the disk.', 'Stack trace', '#0 /var/www/vendor/laravel/framework']);
+        ->assertSeeTextInOrder([
+            'RunDatabaseBackup',
+            'What failed', 'RuntimeException', 'The backup could not be written to the disk.',
+            'Where', 'app/Modules/Admin/Jobs/RunDatabaseBackup.php:42', "First point in the application's code",
+            'What to do', 'It used all 3 attempts.', 'Retrying puts it back on the backups queue.',
+            'Job data',
+            'Execution', 'Queue', 'backups', 'Connection', 'redis', 'Failed', 'Dec 14, 2026 10:30:00 (2 hours ago)',
+            'Attempts', 'Attempts', '3 of 3', 'Maximum exceptions', 'Not set', 'Timeout', '120 s', 'Wait between tries', '10, 30 s',
+            'Identifier', RunDatabaseBackup::class, $failedJob->uuid,
+            'Full trace', '#0 /var/www/vendor/laravel/framework',
+        ]);
 });
+
+it('shows an unknown place and the trace when the error cannot be read, escaping its text', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+    $failedJob = failedJobWithSecrets(exception: "<script>alert('failed')</script>\nwithout a stack trace");
+
+    $this->get(ViewFailedJob::getUrl(['job' => $failedJob->uuid], isAbsolute: false))
+        ->assertOk()
+        ->assertSeeTextInOrder(['Unknown exception', "<script>alert('failed')</script>", 'Unknown place', 'Full trace', 'without a stack trace'])
+        ->assertDontSeeHtml("<script>alert('failed')</script>");
+});
+
+it('says whether retrying can still help', function (array $payloadChanges, string $outlook, bool $offersRetry): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+    $failedJob = failedJobWithSecrets($payloadChanges);
+
+    $testResponse = $this->get(ViewFailedJob::getUrl(['job' => $failedJob->uuid], isAbsolute: false))
+        ->assertOk()
+        ->assertSeeText($outlook);
+
+    $offersRetry
+        ? $testResponse->assertSeeText('Retrying puts it back on the backups queue.')
+        : $testResponse->assertDontSeeText('Retrying puts it back');
+})->with([
+    'failed before its last attempt' => [['attempts' => 1], 'It failed on attempt 1 of 3.', true],
+    'its only attempt' => [['attempts' => 1, 'maxTries' => 1], 'It used its only attempt.', true],
+    'retry deadline passed' => [['retryUntil' => 1797247800], 'Its retry deadline passed on Dec 14, 2026 11:30:00 (1 hour ago): if you retry it, it will fail again.', false],
+]);
 
 it('never shows the job data', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)

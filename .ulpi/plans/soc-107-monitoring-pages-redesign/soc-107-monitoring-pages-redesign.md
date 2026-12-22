@@ -213,7 +213,7 @@ Crear `FailedJobErrorReader` (servicio, Laravel lo resuelve sin registrarlo): a 
 
 ### TASK-009: Detalle del trabajo fallido rediseñado
 
-`ViewFailedJob` sigue el mockup: arriba qué falló (clase y mensaje), dónde (archivo y línea) y qué se puede hacer (reintentar u olvidar, con el motivo si ya no conviene reintentar); después los datos del trabajo agrupados y la traza plegada. «Reintentar» y «Olvidar» siguen igual.
+`ViewFailedJob` sigue el mockup: arriba qué falló (clase y mensaje), dónde (archivo y línea) y qué se puede hacer (reintentar u olvidar, con el motivo si ya no conviene reintentar); después los datos del trabajo agrupados y la traza plegada. «Reintentar» y «Olvidar» siguen igual. Hecho el 2026-12-22: `diagnosis()` da clase (o «Excepción desconocida»), mensaje, lugar relativo (o «Lugar desconocido»), el pronóstico del reintento y la cola a la que vuelve (se omite si venció su plazo); `dataGroups()` agrupa en Ejecución, Intentos («3 de 3», sustituye la fila de intentos máximos) e Identificador; la traza va en una sección plegada. Quedan sin uso `detail.{job_heading, error_heading, message, trace, payload_notice}` y `detail.fields.max_tries`, para TASK-011.
 
 **Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 
