@@ -463,7 +463,7 @@
     {
       "id": "TASK-016",
       "title": "Cierre de la lista de colas",
-      "description": "Pasar otra vez todas las comprobaciones en secuencia: Pint, Rector (clear-cache, dry, apply), PHPStan, Prettier, ESLint, tipos, `build` y `build:ssr`, la suite completa, la de navegador y al final `composer doctor`. Cierra la segunda ronda; TASK-040 del plan original las vuelve a correr al final de todo SOC-107.",
+      "description": "Pasar otra vez todas las comprobaciones en secuencia: Pint, Rector (clear-cache, dry, apply), PHPStan, Prettier, ESLint, tipos, `build` y `build:ssr`, la suite completa, la de navegador y al final `composer doctor`. Cierra la segunda ronda; TASK-040 del plan original las vuelve a correr al final de todo SOC-107. Hecho el 2026-12-22: Pint, Rector y PHPStan sin cambios ni errores; Prettier y tipos limpios, ESLint sin errores (los mismos 20 avisos previos en React); `build` y `build:ssr` compilan; `composer test` 4172 pruebas y `composer test:browser` 33 pruebas pasan; `composer doctor` termina con 0 (23 pasan, 3 avisos informativos, 0 fallas).",
       "type": "test",
       "priority": "P2",
       "effort": "S",
