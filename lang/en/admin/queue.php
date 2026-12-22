@@ -149,6 +149,7 @@ return [
             'identifier' => 'Identifier',
         ],
         'attempts_of' => ':attempts of :max',
+        'attempts_bar' => 'Attempts used: :attempts of :max',
         'full_trace' => 'Full trace',
         'breadcrumb' => 'Failed job',
         'fields' => [
@@ -158,6 +159,7 @@ return [
             'queue' => 'Queue',
             'connection' => 'Connection',
             'attempts' => 'Attempts',
+            'attempts_used' => 'Used',
             'max_exceptions' => 'Maximum exceptions',
             'timeout' => 'Timeout',
             'backoff' => 'Wait between tries',

@@ -149,6 +149,7 @@ return [
             'identifier' => 'Identificador',
         ],
         'attempts_of' => ':attempts de :max',
+        'attempts_bar' => 'Intentos usados: :attempts de :max',
         'full_trace' => 'Traza completa',
         'breadcrumb' => 'Trabajo fallido',
         'fields' => [
@@ -158,6 +159,7 @@ return [
             'queue' => 'Cola',
             'connection' => 'Conexión',
             'attempts' => 'Intentos',
+            'attempts_used' => 'Usados',
             'max_exceptions' => 'Excepciones máximas',
             'timeout' => 'Tiempo límite',
             'backoff' => 'Espera entre intentos',

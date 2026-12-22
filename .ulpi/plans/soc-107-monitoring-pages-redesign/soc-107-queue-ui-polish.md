@@ -34,7 +34,7 @@ Pulido de la Cola tras revisarla en el navegador, según el mockup aprobado el 2
 
 ### TASK-001: Textos del pulido de la Cola
 
-Agregar a los dos idiomas los textos nuevos del mockup aprobado: la fila «Usados» de los intentos (con su lectura «3 de 3») y la etiqueta de la barra de intentos para lectores de pantalla. No se borra ninguna clave todavía; las que sobren se quitan en TASK-006.
+Agregar a los dos idiomas los textos nuevos del mockup aprobado: la fila «Usados» de los intentos (con su lectura «3 de 3») y la etiqueta de la barra de intentos para lectores de pantalla. No se borra ninguna clave todavía; las que sobren se quitan en TASK-006. Hecho el 2026-12-22: `detail.fields.attempts_used` («Usados» / «Used») y `detail.attempts_bar` («Intentos usados: :attempts de :max») en los dos idiomas; la lectura «3 de 3» reusa `detail.attempts_of`.
 
 **Type:** feature · **Priority:** P0 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 
