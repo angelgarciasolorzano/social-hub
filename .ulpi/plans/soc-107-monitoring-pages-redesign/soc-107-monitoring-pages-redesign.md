@@ -757,7 +757,7 @@ Agregar a los dos idiomas los textos de los incidentes cortos de «Necesita aten
 
 ### TASK-037: «Salud del sistema» alineada con el diseño nuevo
 
-`SystemHealthWidget` usa el mismo lenguaje que Salud (estado general, `HealthBoardSummary` de SOC-106) y no repite los conteos que ya da «Necesita atención»: muestra el estado general, la disponibilidad de 24 h y la última comprobación, con enlaces a Salud y a Tareas programadas.
+`SystemHealthWidget` usa el mismo lenguaje que Salud (estado general, `HealthBoardSummary` de SOC-106) y no repite los conteos que ya da «Necesita atención»: muestra el estado general, la disponibilidad de 24 h y la última comprobación, con enlaces a Salud y a Tareas programadas. Hecho el 2026-12-22: `getUptime()` lee `HealthBoardSummary::uptime()`, que pasó a público (cuarto archivo, una línea, para no pagar las consultas de incidentes de `forRun()`), y da la disponibilidad de 24 h y 7 días como texto y 24 barras (altura según la disponibilidad, verde al 100 %, ámbar desde 90 %, rojo debajo, gris sin ejecuciones, tooltip «HH:00 · N %»). La vista nueva muestra estado general con «Última comprobación» en `<time>`, los dos recuadros (apilados en móvil) y los enlaces; sin resultados, el estado vacío y solo «Abrir salud». Se quitaron `getScheduledTaskProblemCount()` y los conteos por estado; `latestHealthCheckCounts()` queda para «Necesita atención». Pruebas: disponibilidad y barras con cuatro ejecuciones, «Sin ejecuciones» con una ejecución vieja, enlaces con y sin resultados, y que no salen los conteos. 286 pruebas de widgets, Salud y traducciones pasan; capturas revisadas.
 
 **Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 

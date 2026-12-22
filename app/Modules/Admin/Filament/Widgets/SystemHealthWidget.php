@@ -6,10 +6,12 @@ namespace App\Modules\Admin\Filament\Widgets;
 
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Concerns\FillsDashboardRows;
+use App\Modules\Admin\Filament\Concerns\FormatsLocalizedNumbers;
 use App\Modules\Admin\Filament\Pages\Health\HealthCheckResults;
 use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
-use App\Modules\Admin\Services\ScheduledTaskMonitor;
+use App\Modules\Admin\Services\HealthBoardSummary;
 use App\Modules\User\Models\User;
+use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\Widget;
 use Override;
@@ -17,13 +19,17 @@ use Spatie\Health\ResultStores\ResultStore;
 use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResult;
 
 /**
- * The state of the system on the dashboard: how many health checks were healthy, had a warning or failed in the
- * latest stored run of `health:check`, when that run finished, and how many scheduled tasks are late or failed,
- * with links to the Health and Scheduled tasks pages. Only administrators who may view the monitoring see it.
+ * The state of the system on the dashboard, in the words of the Health page: the overall status of the latest stored
+ * run of `health:check` and when it finished, the uptime of the last 24 hours and 7 days, and one bar per hour of the
+ * last 24, with links to the Health and Scheduled tasks pages. It does not count the checks by status: the needs
+ * attention block does. Only administrators who may view the monitoring see it.
+ *
+ * @phpstan-type UptimeBar array{height: int, tone: 'success'|'warning'|'danger'|'gray', label: string}
  */
 class SystemHealthWidget extends Widget
 {
     use FillsDashboardRows;
+    use FormatsLocalizedNumbers;
 
     public const string STATUS_OK = 'ok';
 
@@ -38,6 +44,16 @@ class SystemHealthWidget extends Widget
      * @var list<string>
      */
     private const array FAILING_STATUSES = ['failed', 'crashed'];
+
+    /**
+     * The uptime from which an hour is amber instead of red.
+     */
+    private const float WARNING_UPTIME = 90.0;
+
+    /**
+     * The height, in percent, of the bar of an hour without runs or with a very low uptime, so that it still shows.
+     */
+    private const int EMPTY_BAR_HEIGHT = 12;
 
     #[Override]
     protected string $view = 'admin::filament.widgets.system-health';
@@ -95,11 +111,48 @@ class SystemHealthWidget extends Widget
     }
 
     /**
-     * How many monitored scheduled tasks are late or failed on their last run.
+     * The uptime of the last 24 hours and of 7 days as text, null without runs, and one bar per hour of the last 24
+     * from the oldest: its height follows its uptime, its tone is green at 100 %, amber from 90 % and red below, and
+     * gray for an hour without runs.
+     *
+     * @return array{last24Hours: string|null, last7Days: string|null, bars: list<UptimeBar>}
      */
-    public function getScheduledTaskProblemCount(): int
+    public function getUptime(): array
     {
-        return array_sum(resolve(ScheduledTaskMonitor::class)->problemTaskCounts());
+        $uptime = resolve(HealthBoardSummary::class)->uptime();
+        $firstHour = CarbonImmutable::now()->startOfHour()->subHours(HealthBoardSummary::HOURS - 1);
+        $bars = [];
+
+        foreach ($uptime['hourly'] as $hourIndex => $percentage) {
+            $hour = $firstHour->addHours($hourIndex)->format('H:00');
+
+            $bars[] = $percentage === null ? [
+                'height' => self::EMPTY_BAR_HEIGHT,
+                'tone' => 'gray',
+                'label' => TranslatedText::of('admin/dashboard.system_health.hour_no_runs', ['hour' => $hour]),
+            ] : [
+                'height' => max(self::EMPTY_BAR_HEIGHT, (int) round($percentage)),
+                'tone' => match (true) {
+                    $percentage >= 100.0 => 'success',
+                    $percentage >= self::WARNING_UPTIME => 'warning',
+                    default => 'danger',
+                },
+                'label' => TranslatedText::of('admin/dashboard.system_health.hour', [
+                    'hour' => $hour,
+                    'percentage' => self::formattedNumber($percentage, 1),
+                ]),
+            ];
+        }
+
+        return [
+            'last24Hours' => $uptime['last24Hours'] === null ? null : TranslatedText::of('admin/dashboard.system_health.uptime_value', [
+                'percentage' => self::formattedNumber($uptime['last24Hours'], 1),
+            ]),
+            'last7Days' => $uptime['last7Days'] === null ? null : TranslatedText::of('admin/dashboard.system_health.uptime_week', [
+                'percentage' => self::formattedNumber($uptime['last7Days'], 1),
+            ]),
+            'bars' => $bars,
+        ];
     }
 
     public function getHealthUrl(): string

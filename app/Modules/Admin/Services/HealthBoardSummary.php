@@ -88,11 +88,12 @@ final readonly class HealthBoardSummary
     }
 
     /**
-     * The share of OK runs of all the checks over the last 24 hours, hour by hour from the oldest, and 7 days.
+     * The share of OK runs of all the checks over the last 24 hours, hour by hour from the oldest, and 7 days. The
+     * dashboard's system health block reads it alone, without the rest of the summary.
      *
      * @return array{last24Hours: float|null, last7Days: float|null, hourly: list<float|null>}
      */
-    private function uptime(): array
+    public function uptime(): array
     {
         $firstHour = CarbonImmutable::now()->startOfHour()->subHours(self::HOURS - 1);
         $countsByHour = [];
