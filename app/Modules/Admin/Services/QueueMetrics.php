@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Services;
 
+use App\Modules\Admin\Data\QueueJobFlowData;
 use App\Modules\Admin\Data\QueueMetricsData;
 use App\Modules\Admin\Models\FailedJob;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Queue\Factory as QueueFactory;
+use Laravel\Horizon\Contracts\JobRepository;
 use Laravel\Horizon\Contracts\MasterSupervisorRepository;
 use Laravel\Horizon\Contracts\MetricsRepository;
+use Laravel\Horizon\Contracts\SupervisorRepository;
 use Laravel\Horizon\Contracts\WorkloadRepository;
 use Throwable;
 
@@ -17,7 +21,8 @@ use Throwable;
  * master supervisors, the workload of each queue and the metrics `horizon:snapshot` stores every five minutes. A
  * queue's wait limit is the one Horizon uses to raise `LongWaitDetected`: `horizon.waits.<connection>:<queue>`,
  * 60 seconds when it is not set, none when it is 0. The failed jobs come from the database, so they are counted even
- * when Redis does not answer; any other error is reported and leaves the Horizon figures empty.
+ * when Redis does not answer; any other error is reported and leaves the Horizon figures empty. The job flow is read
+ * apart, on request, so a page that does not show it never asks Redis for it.
  */
 final readonly class QueueMetrics
 {
@@ -31,10 +36,18 @@ final readonly class QueueMetrics
      */
     private const int SNAPSHOT_INTERVAL_MINUTES = 5;
 
+    /**
+     * How long Horizon keeps a completed job when `horizon.trim.completed` is not set.
+     */
+    private const int DEFAULT_COMPLETED_WINDOW_MINUTES = 60;
+
     public function __construct(
         private MasterSupervisorRepository $masterSupervisorRepository,
         private WorkloadRepository $workloadRepository,
         private MetricsRepository $metricsRepository,
+        private SupervisorRepository $supervisorRepository,
+        private JobRepository $jobRepository,
+        private QueueFactory $queueFactory,
     ) {}
 
     /**
@@ -82,6 +95,38 @@ final readonly class QueueMetrics
             longestWaitSeconds: $longestWait['waitSeconds'] ?? null,
             longestWaitExceedsLimit: $longestWait['exceedsWaitLimit'] ?? false,
             failedJobsInLastDay: $failedJobsInLastDay,
+        );
+    }
+
+    /**
+     * How the jobs move through the queue: the pending jobs of `$queueMetricsData`, the jobs each queue is running now,
+     * the jobs Horizon finished in its completed window and the jobs that failed in the last hour. Null, without
+     * asking Redis, when the queue's metrics were not available; null, reporting the error, when Redis fails here.
+     */
+    public function jobFlow(QueueMetricsData $queueMetricsData): ?QueueJobFlowData
+    {
+        if (! $queueMetricsData->available) {
+            return null;
+        }
+
+        try {
+            $processingByQueue = $this->processingByQueue();
+            $completed = $this->jobRepository->countCompleted();
+        } catch (Throwable $throwable) {
+            report($throwable);
+
+            return null;
+        }
+
+        $completedWindowMinutes = config()->integer('horizon.trim.completed', self::DEFAULT_COMPLETED_WINDOW_MINUTES);
+
+        return new QueueJobFlowData(
+            pending: $queueMetricsData->pendingJobs,
+            processing: array_sum($processingByQueue),
+            processingByQueue: $processingByQueue,
+            completed: $completed,
+            completedWindowMinutes: $completedWindowMinutes,
+            failedInLastHour: FailedJob::query()->failedSince(CarbonImmutable::now()->subHour())->count(),
         );
     }
 
@@ -178,6 +223,47 @@ final readonly class QueueMetrics
         }
 
         return $queues;
+    }
+
+    /**
+     * The jobs each queue is running now: the jobs reserved by a worker in every connection and queue Horizon's
+     * supervisors work, added up by the queue's name as the workload gives it. A pool that works several queues
+     * (`default,emails`) counts each of them, and a queue several supervisors work is counted once per connection.
+     *
+     * @return array<string, int>
+     */
+    private function processingByQueue(): array
+    {
+        $poolKeys = [];
+
+        foreach ($this->supervisorRepository->all() as $supervisor) {
+            $processes = \is_object($supervisor) ? (get_object_vars($supervisor)['processes'] ?? []) : [];
+
+            foreach (\is_array($processes) ? array_keys($processes) : [] as $poolKey) {
+                if (\is_string($poolKey) && str_contains($poolKey, ':')) {
+                    $poolKeys[$poolKey] = true;
+                }
+            }
+        }
+
+        $processingByQueue = [];
+        $countedQueues = [];
+
+        foreach (array_keys($poolKeys) as $poolKey) {
+            [$connection, $queueNames] = explode(':', $poolKey, 2);
+
+            foreach (explode(',', $queueNames) as $queueName) {
+                if (isset($countedQueues[$connection.':'.$queueName])) {
+                    continue;
+                }
+
+                $countedQueues[$connection.':'.$queueName] = true;
+                $processingByQueue[$queueName] = ($processingByQueue[$queueName] ?? 0)
+                    + $this->queueFactory->connection($connection)->reservedSize($queueName);
+            }
+        }
+
+        return $processingByQueue;
     }
 
     /**

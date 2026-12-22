@@ -105,7 +105,7 @@ Agregar a los dos idiomas los textos del mockup aprobado: el recorrido (pendient
 
 ### TASK-003: Recorrido de los trabajos en las métricas de la Cola
 
-`QueueMetricsData` suma el recorrido: pendientes y en proceso por cola (`Queue::connection()->pendingSize()` / `reservedSize()` de `RedisQueue`, ya disponibles en Laravel 13), y terminados y fallidos de la última hora (`Laravel\Horizon\Contracts\JobRepository::countCompleted()` / `countRecentlyFailed()`). `QueueMetrics::current()` los lee en la misma lectura que ya hace; si Redis no responde, el recorrido queda vacío y `available` en falso, como hoy.
+Nuevo `QueueJobFlowData` y `QueueMetrics::jobFlow(QueueMetricsData)`: pendientes (de `current()`), en proceso por cola (`reservedSize()` del contrato de cola, en cada conexión y cola que trabajan los supervisores de Horizon), terminados en la ventana `horizon.trim.completed` (`JobRepository::countCompleted()`) y fallidos de la última hora (base de datos). Se lee aparte de `current()`, para que una página que no lo muestra no consulte Redis y las pruebas que ya simulan Horizon no cambien. Hecho el 2026-12-22: se cambió `QueueMetricsData` por un Data propio.
 
 **Type:** feature · **Priority:** P0 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 
@@ -113,11 +113,11 @@ Agregar a los dos idiomas los textos del mockup aprobado: el recorrido (pendient
 
 **Acceptance Criteria:**
 
-- [ ] `current()` devuelve pendientes, en proceso, terminados y fallidos, y los totales coinciden con la suma de las colas.
-- [ ] Borde: si Redis lanza una excepción, el recorrido es nulo, se reporta el error y la página no falla.
-- [ ] Las propiedades que ya existían conservan nombre y valor (las pruebas actuales siguen verdes).
+- [ ] `jobFlow()` devuelve pendientes, en proceso (total y por cola), terminados con su ventana y fallidos de la última hora; una cola trabajada por varios supervisores cuenta una vez por conexión y dos conexiones con la misma cola se suman.
+- [ ] Borde: si las métricas no estaban disponibles devuelve null sin consultar Redis; si Redis falla al leer el recorrido, devuelve null, reporta el error y `current()` sigue disponible.
+- [ ] `current()` y `QueueMetricsData` no cambian (las pruebas actuales siguen verdes).
 
-**writeScope:** `app/Modules/Admin/Data/QueueMetricsData.php`, `app/Modules/Admin/Services/QueueMetrics.php`, `app/Modules/Admin/Tests/Services/QueueMetricsTest.php`
+**writeScope:** `app/Modules/Admin/Data/QueueJobFlowData.php`, `app/Modules/Admin/Services/QueueMetrics.php`, `app/Modules/Admin/Tests/Services/QueueMetricsTest.php`
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/QueueMetricsTest.php`
 
