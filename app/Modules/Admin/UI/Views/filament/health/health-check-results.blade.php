@@ -5,18 +5,17 @@
     oldest problem and three figures; the worst result of each hour of the last 24 for the checks that had problems;
     then the checks that need attention with since when, their incident and related pages, and every check in rows by
     area, with a bar against its failure limit when it measures something. Everything comes ready from
-    HealthCheckResults::getViewData(). Each check of the latest run opens its detail page; the ones of a saved run
-    (`?run=`) have no link and no history, since the detail page shows the check now.
+    HealthCheckResults::getViewData(). Each check of the latest run opens its detail page.
 --}}
 
 @use('App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget')
 
 <x-filament-panels::page>
-    @if ($hasUnavailableRun || $lastRanAt === null)
+    @if ($lastRanAt === null)
         <x-filament::section>
             <p class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
                 <x-filament::icon icon="heroicon-o-clock" class="size-5 shrink-0" aria-hidden="true" />
-                {{ __($hasUnavailableRun ? 'admin/health.board.run_unavailable' : 'admin/health.board.empty') }}
+                {{ __('admin/health.board.empty') }}
             </p>
         </x-filament::section>
     @else
@@ -212,13 +211,13 @@
 
                                             <li
                                                 x-data
-                                                x-tooltip="{ content: () => $refs.details.innerHTML, allowHTML: true, theme: $store.theme }"
+                                                x-tooltip="{ content: () => $el.querySelector(':scope > template[data-tooltip]')?.innerHTML ?? '', allowHTML: true, theme: $store.theme }"
                                                 @class([
                                                     'min-w-0 flex-1 rounded-sm hover:ring-2 hover:ring-gray-400 dark:hover:ring-gray-500',
                                                     $markClasses[$mark['result']['tone']],
                                                 ])
                                             >
-                                                <template x-ref="details">
+                                                <template data-tooltip>
                                                     <span class="block max-w-64 text-start">
                                                         <span class="block font-semibold">{{ $row['label'] }}</span>
                                                         <span class="block">{{ $mark['result']['label'] }} · {{ $mark['date'] }}</span>

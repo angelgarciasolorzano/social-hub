@@ -6,6 +6,7 @@ namespace App\Modules\Admin\Filament\Pages\Health;
 
 use App\Modules\Admin\Data\HealthCheckMeasurementData;
 use App\Modules\Admin\Data\HealthCheckResultData;
+use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\HealthCheckArea;
 use App\Modules\Admin\Enums\HealthCheckStatus;
 use App\Modules\Admin\Enums\MonitoringIncidentKind;
@@ -23,26 +24,33 @@ use App\Modules\Admin\Services\HealthCheckBoard;
 use App\Modules\Admin\Services\HealthCheckHistory;
 use App\Modules\Admin\Services\HealthCheckHourlyMarks;
 use App\Modules\Admin\Services\HealthCheckMeasurements;
+use App\Modules\Admin\Services\HealthChecksRunner;
 use App\Modules\Admin\Services\HealthCheckTexts;
 use App\Modules\Admin\Services\MonitoringNavigationCounts;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
+use BackedEnum;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
+use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\HtmlString;
 use Override;
-use ShuvroRoy\FilamentSpatieLaravelHealth\Pages\HealthCheckResults as PluginHealthCheckResults;
+use Spatie\Health\ResultStores\ResultStore;
 use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResult;
 use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResults;
 
 /**
- * The Health page of the laravel-health plugin, in the panel's language. `health:check` stores the checks'
+ * The Health page: the latest run of `spatie/laravel-health`, in the panel's language. `admin.monitoring.view` opens
+ * it, and 'Run the checks' (`admin.monitoring.runChecks`) runs them all through `HealthChecksRunner`, which audits it. `health:check` stores the checks'
  * labels, summaries and messages in English, so `HealthCheckTexts` translates them when shown. Its own view is a
  * status board (`HealthCheckBoard`) in sections, like the Scheduled tasks page: a summary with the oldest problem and
  * three figures (`HealthBoardSummary`), the hourly marks of the last 24 hours (`HealthCheckHourlyMarks`), the checks
- * that need attention and the others by area. A saved run (`?run=`) shows only its own summary, without the history.
+ * that need attention and the others by area.
  *
  * @phpstan-import-type BoardSummary from HealthBoardSummary
  * @phpstan-import-type OpenIncidents from HealthBoardSummary
@@ -52,7 +60,7 @@ use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResults;
  * @phpstan-type MeasurementBar array{percentage: float, tone: 'success'|'warning'|'danger', text: string}
  * @phpstan-type SummaryAlert array{title: string, detail: string|null, tone: 'success'|'danger'|'warning'|'gray', icon: Heroicon, link: array{label: string, url: string}|null}
  */
-class HealthCheckResults extends PluginHealthCheckResults
+class HealthCheckResults extends Page
 {
     use DrawsTrendLines;
     use FormatsLocalizedNumbers;
@@ -64,7 +72,42 @@ class HealthCheckResults extends PluginHealthCheckResults
     private const int STALE_AFTER_MINUTES = 5;
 
     #[Override]
+    protected static ?string $slug = 'health-check-results';
+
+    #[Override]
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHeart;
+
+    #[Override]
+    protected static ?int $navigationSort = 1;
+
+    #[Override]
     protected string $view = 'admin::filament.health.health-check-results';
+
+    public static function canAccess(): bool
+    {
+        $authenticatedUser = Filament::auth()->user();
+
+        return $authenticatedUser instanceof User
+            && $authenticatedUser->can(AdminPermission::AdminMonitoringView->value);
+    }
+
+    #[Override]
+    public static function getNavigationGroup(): string
+    {
+        return TranslatedText::of('admin/monitoring.navigation_group');
+    }
+
+    #[Override]
+    public static function getNavigationLabel(): string
+    {
+        return TranslatedText::of('admin/health.navigation_label');
+    }
+
+    #[Override]
+    public function getTitle(): string
+    {
+        return TranslatedText::of('admin/health.navigation_label');
+    }
 
     /**
      * How many checks failed in the latest run, or nothing when none did.
@@ -98,59 +141,71 @@ class HealthCheckResults extends PluginHealthCheckResults
     }
 
     /**
-     * The plugin's actions, as secondary buttons so they do not compete with the problems on the page.
+     * 'Run the checks', as a secondary button so it does not compete with the problems on the page.
      *
-     * @return array<Action|ActionGroup>
+     * @return list<Action>
      */
     #[Override]
     protected function getHeaderActions(): array
     {
-        return array_map(
-            static fn (Action|ActionGroup $action): Action|ActionGroup => $action instanceof Action ? $action->color('gray') : $action,
-            parent::getHeaderActions(),
-        );
+        return [
+            Action::make('runChecks')
+                ->label(fn (): string => TranslatedText::of('admin/health.detail.actions.run_checks'))
+                ->icon('heroicon-m-arrow-path')
+                ->color('gray')
+                ->authorize(static function (): bool {
+                    $authenticatedUser = Filament::auth()->user();
+
+                    return $authenticatedUser instanceof User
+                        && $authenticatedUser->can(AdminPermission::AdminMonitoringRunChecks->value);
+                })
+                ->action(static function (HealthChecksRunner $healthChecksRunner): void {
+                    $authenticatedUser = Filament::auth()->user();
+                    throw_unless($authenticatedUser instanceof User, AuthorizationException::class);
+
+                    $healthChecksRunner->run($authenticatedUser);
+
+                    Notification::make()
+                        ->title(TranslatedText::of('admin/health.detail.actions.checks_ran'))
+                        ->success()
+                        ->send();
+                }),
+        ];
     }
 
     /**
-     * The board of the latest run, or of the saved run in `?run=`, ready to print. `hasUnavailableRun` is a saved run
-     * that no longer exists; `isStale` is a latest run too old for checks that run every minute.
+     * The board of the latest run, ready to print. `isStale` is a latest run too old for checks that run every minute.
      *
      * @return array<string, mixed>
      */
     #[Override]
     protected function getViewData(): array
     {
-        $checkResults = parent::getViewData()['checkResults'] ?? null;
-        $storedCheckResults = $checkResults instanceof StoredCheckResults ? $checkResults : null;
+        $storedCheckResults = resolve(ResultStore::class)->latestResults();
         $lastRanAt = $storedCheckResults instanceof StoredCheckResults ? CarbonImmutable::instance($storedCheckResults->finishedAt) : null;
         $board = resolve(HealthCheckBoard::class)->forRun($storedCheckResults);
-        $isSavedRun = $this->run !== null;
-        $detailUrls = $isSavedRun ? [] : $this->detailUrls($storedCheckResults);
-        $boardSummary = $isSavedRun || ! $storedCheckResults instanceof StoredCheckResults
-            ? null
-            : resolve(HealthBoardSummary::class)->forRun($storedCheckResults, $board['needsAttention']);
+        $detailUrls = $this->detailUrls($storedCheckResults);
+        $boardSummary = $storedCheckResults instanceof StoredCheckResults
+            ? resolve(HealthBoardSummary::class)->forRun($storedCheckResults, $board['needsAttention'])
+            : null;
 
         return [
-            'summaryDescription' => match (true) {
-                ! $lastRanAt instanceof CarbonImmutable => null,
-                $isSavedRun => TranslatedText::of('admin/health.board.saved_run', ['date' => $lastRanAt->isoFormat('LLL')]),
-                default => trans_choice('admin/health.board.summary.description', \count($storedCheckResults->storedCheckResults ?? []), [
+            'summaryDescription' => $lastRanAt instanceof CarbonImmutable
+                ? trans_choice('admin/health.board.summary.description', \count($storedCheckResults->storedCheckResults ?? []), [
                     'time' => $lastRanAt->diffForHumans(),
-                ]),
-            },
+                ])
+                : null,
             'alert' => $this->alert($board['overallStatus'], \count($board['needsAttention']), $boardSummary, $detailUrls),
             'facts' => $boardSummary === null ? [] : $this->facts($boardSummary, $storedCheckResults, $detailUrls),
             'hours' => $boardSummary === null ? null : resolve(HealthCheckHourlyMarks::class)->forLastHours(),
             'statuses' => $this->statusSummary($board['statusCounts']),
             'checksWithProblems' => $board['needsAttention'],
-            'attentionCards' => $isSavedRun ? [] : $this->attentionCards($board['needsAttention']),
+            'attentionCards' => $this->attentionCards($board['needsAttention']),
             'areas' => $this->allChecksByArea($board['needsAttention'], $board['areas']),
             'measurementBars' => $this->measurementBars($storedCheckResults),
             'detailUrls' => $detailUrls,
             'lastRanAt' => $lastRanAt,
-            'isSavedRun' => $isSavedRun,
-            'isStale' => ! $isSavedRun && $lastRanAt?->lt(now()->subMinutes(self::STALE_AFTER_MINUTES)) === true,
-            'hasUnavailableRun' => $isSavedRun && ! $storedCheckResults instanceof StoredCheckResults,
+            'isStale' => $lastRanAt?->lt(now()->subMinutes(self::STALE_AFTER_MINUTES)) === true,
         ];
     }
 
@@ -169,7 +224,7 @@ class HealthCheckResults extends PluginHealthCheckResults
 
     /**
      * The line at the top of the summary: how many checks need attention with the one that has been in its problem the
-     * longest and a link to it, or that all is well. A saved run has no history, so it says only how it went.
+     * longest and a link to it, or that all is well. Without a run there is no summary, so it says only how it went.
      *
      * @param  BoardSummary|null  $boardSummary
      * @param  array<string, string>  $detailUrls

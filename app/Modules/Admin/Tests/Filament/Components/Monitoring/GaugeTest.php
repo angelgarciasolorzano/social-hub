@@ -88,7 +88,7 @@ it('shows the value, the warning, the limit and the projection in a tooltip over
     App::setLocale(PreferredLocale::SPANISH->value);
 
     $html = gaugeHtml(60, ['number' => 80, 'text' => '80 GB'], ['text' => 'Más de un año para llegar al límite'], ['number' => 70, 'label' => 'Advertencia', 'text' => '70 GB']);
-    preg_match('/<template x-ref="details">(.*?)<\/template>/s', $html, $tooltip);
+    preg_match('/<template data-tooltip>(.*?)<\/template>/s', $html, $tooltip);
 
     expect($html)->toContain('data-gauge-tooltip', 'x-tooltip=')
         ->and(trim((string) preg_replace('/\s+/', ' ', strip_tags($tooltip[1] ?? ''))))

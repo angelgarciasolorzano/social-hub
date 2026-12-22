@@ -112,12 +112,10 @@ return [
         'all_healthy' => 'Everything is healthy',
         'problems' => '{1} :count check needs attention|[2,*] :count checks need attention',
         'last_run' => 'Last run: :time',
-        'saved_run' => 'Saved run of :date',
         'stale' => 'The results are out of date: the checks should run every minute.',
         'needs_attention' => 'Need attention',
         'area_count' => '{1} :count check|[2,*] :count checks',
         'empty' => 'There are no results yet. They appear when the checks run, every minute.',
-        'run_unavailable' => 'This run is no longer stored.',
         'summary' => [
             'heading' => 'Summary',
             'description' => '{1} :count check · last run :time|[2,*] :count checks · last run :time',

@@ -112,12 +112,10 @@ return [
         'all_healthy' => 'Todo está bien',
         'problems' => '{1} :count comprobación necesita atención|[2,*] :count comprobaciones necesitan atención',
         'last_run' => 'Última ejecución: :time',
-        'saved_run' => 'Ejecución guardada del :date',
         'stale' => 'Los resultados están atrasados: las comprobaciones deberían ejecutarse cada minuto.',
         'needs_attention' => 'Necesitan atención',
         'area_count' => '{1} :count comprobación|[2,*] :count comprobaciones',
         'empty' => 'Todavía no hay resultados. Aparecen cuando se ejecutan las comprobaciones, cada minuto.',
-        'run_unavailable' => 'Esta ejecución ya no está guardada.',
         'summary' => [
             'heading' => 'Resumen',
             'description' => '{1} :count comprobación · última ejecución :time|[2,*] :count comprobaciones · última ejecución :time',

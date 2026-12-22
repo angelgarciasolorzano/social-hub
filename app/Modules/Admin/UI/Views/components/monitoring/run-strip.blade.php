@@ -40,9 +40,9 @@
 
                     <li
                         x-data
-                        x-tooltip="{ content: () => $refs.details.innerHTML, allowHTML: true, theme: $store.theme }"
+                        x-tooltip="{ content: () => $el.querySelector(':scope > template[data-tooltip]')?.innerHTML ?? '', allowHTML: true, theme: $store.theme }"
                     >
-                        <template x-ref="details">
+                        <template data-tooltip>
                             <span class="block max-w-64 text-start">
                                 <span class="block font-semibold">{{ $run['result']['label'] }}</span>
                                 <span class="block">{{ $run['date'] }}</span>

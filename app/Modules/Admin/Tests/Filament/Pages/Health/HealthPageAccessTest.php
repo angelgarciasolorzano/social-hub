@@ -12,8 +12,9 @@ use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentR
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use App\Support\Translation\TranslatedText;
-use Illuminate\Support\Str;
+use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Health\Checks\Check;
 use Spatie\Health\Checks\Result;
 use Spatie\Health\Facades\Health;
@@ -91,20 +92,25 @@ it('forbids the health page without the monitoring view', function (): void {
     $this->get(HealthCheckResults::getUrl(isAbsolute: false))->assertForbidden();
 });
 
-it('lets a monitoring operator run the checks from the page', function (): void {
+it('lets a monitoring operator run the checks from the page and audits it', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
 
-    Livewire::test(HealthCheckResults::class)->call('refresh')->assertOk();
+    Livewire::test(HealthCheckResults::class)
+        ->__call('assertActionVisible', ['runChecks'])
+        ->__call('callAction', [TestAction::make('runChecks')])
+        ->__call('assertNotified', ['The health checks ran.']);
 
-    expect(HealthCheckResultHistoryItem::query()->count())->toBe(1);
+    expect(HealthCheckResultHistoryItem::query()->count())->toBe(1)
+        ->and(Activity::query()->sole()->properties?->only(['source', 'check'])->all())->toEqual(['source' => 'board', 'check' => null]);
 });
 
 it('forbids a monitoring reader from running the checks', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
 
-    Livewire::test(HealthCheckResults::class)->call('refresh')->assertForbidden();
+    Livewire::test(HealthCheckResults::class)->__call('assertActionHidden', ['runChecks']);
 
-    expect(HealthCheckResultHistoryItem::query()->exists())->toBeFalse();
+    expect(HealthCheckResultHistoryItem::query()->exists())->toBeFalse()
+        ->and(Activity::query()->exists())->toBeFalse();
 });
 
 it('names the checks in the panel language', function (string $locale, string $expectedLabel): void {
@@ -202,20 +208,6 @@ it('leaves a check that is no longer registered without a link', function (): vo
         ->assertDontSeeHtml(ViewHealthCheck::getUrl(['check' => 'Database']));
 });
 
-it('shows a saved run without links, date of the run included', function (): void {
-    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
-    $batch = (string) Str::uuid();
-    storeHealthBoardRun([['ScheduledTasks', 'failed', 'Needs attention', 'Late: backup:monitor.']], $batch);
-    $this->travel(1)->hours();
-
-    Livewire::withQueryParams(['run' => $batch])
-        ->test(HealthCheckResults::class)
-        ->assertSeeText(['Scheduled tasks', '1 late task.', 'Saved run'])
-        ->assertDontSeeHtml('data-stale')
-        ->assertDontSeeHtml(ViewHealthCheck::getUrl(['check' => 'ScheduledTasks']))
-        ->assertDontSeeText(__('admin/health.detail.related.scheduled_tasks'));
-});
-
 it('also links the scheduled tasks check to the scheduled tasks page', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
     storeHealthBoardRun([['ScheduledTasks', 'failed', 'Needs attention', 'Late: backup:monitor.']]);
@@ -239,16 +231,6 @@ it('shows an empty state without results', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
 
     Livewire::test(HealthCheckResults::class)->assertSeeText(__('admin/health.board.empty'));
-});
-
-it('shows an empty state for a saved run that no longer exists', function (): void {
-    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
-    storeHealthBoardRun([['Database', 'ok', 'Ok', '']]);
-
-    Livewire::withQueryParams(['run' => (string) Str::uuid()])
-        ->test(HealthCheckResults::class)
-        ->assertSeeText(__('admin/health.board.run_unavailable'))
-        ->assertDontSeeHtml('data-check="Database"');
 });
 
 it('names the check that has failed the longest in the summary, with its age and a link to its detail', function (): void {
@@ -291,19 +273,6 @@ it('shows neither the figures nor the hours without results', function (): void 
     Livewire::test(HealthCheckResults::class)
         ->assertSeeText(__('admin/health.board.empty'))
         ->assertDontSeeHtml(['data-fact=', 'data-hours', 'data-alert']);
-});
-
-it('shows a saved run without the history figures', function (): void {
-    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
-    $batch = (string) Str::uuid();
-    storeHealthBoardRun([['Horizon', 'failed', 'Not running', 'Horizon is not running.']], $batch);
-
-    Livewire::withQueryParams(['run' => $batch])
-        ->test(HealthCheckResults::class)
-        ->assertSeeHtml('data-alert')
-        ->assertSeeText('1 check needs attention')
-        ->assertDontSeeHtml(['data-fact=', 'data-hours'])
-        ->assertDontSeeText(__('admin/health.board.summary.view_problem'));
 });
 
 it('says since when a check fails on its card and links its open incident and the backups page', function (): void {
