@@ -38,7 +38,7 @@ it('shows every group in the language of the panel', function (PreferredLocale $
 
     Livewire::test(SystemInfo::class)->assertSeeText(array_map(
         static fn (string $key): string => translatedTextIn($preferredLocale, "admin/system-info.{$key}"),
-        ['title', 'description', 'services.no_data', 'sheet.heading', 'groups.versions', 'groups.environment', 'groups.drivers', 'groups.optimization'],
+        ['title', 'description', 'services.no_data', 'sheet.heading', 'sheet.description', 'groups.versions', 'sheet.descriptions.versions', 'groups.environment', 'sheet.descriptions.environment', 'groups.drivers', 'sheet.descriptions.drivers', 'groups.optimization', 'sheet.descriptions.optimization'],
     ));
 })->with(PreferredLocale::cases());
 

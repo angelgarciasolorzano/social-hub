@@ -31,7 +31,7 @@ use Override;
  *
  * @phpstan-type ServiceCard array{key: string, label: string, description: string, icon: Heroicon, status: array{label: string, tone: string, icon: Heroicon}, checkedAt: string|null, problem: string|null, url: string|null}
  * @phpstan-type ServicesOverview array{heading: string, description: string, tone: string, icon: Heroicon, cards: list<ServiceCard>}
- * @phpstan-type SheetGroup array{key: string, label: string, icon: Heroicon, rows: list<SystemInformationRow>}
+ * @phpstan-type SheetGroup array{key: string, label: string, description: string, icon: Heroicon, rows: list<SystemInformationRow>}
  */
 class SystemInfo extends Page
 {
@@ -150,7 +150,7 @@ class SystemInfo extends Page
     }
 
     /**
-     * The boxes of the technical sheet, every group but the services, in their order.
+     * The boxes of the technical sheet, every group but the services, in their order, each with what it holds.
      *
      * @return list<SheetGroup>
      */
@@ -166,6 +166,7 @@ class SystemInfo extends Page
             $sheet[] = [
                 'key' => $systemInformationData->key,
                 'label' => $systemInformationData->label,
+                'description' => TranslatedText::of(self::TEXTS.'.sheet.descriptions.'.$systemInformationData->key),
                 'icon' => self::GROUP_ICONS[$systemInformationData->key] ?? Heroicon::OutlinedInformationCircle,
                 'rows' => $systemInformationData->rows,
             ];

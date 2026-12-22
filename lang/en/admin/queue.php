@@ -133,6 +133,7 @@ return [
         'done' => '{0} No job was discarded: they no longer exist.|{1} :count job was discarded.|[2,*] :count jobs were discarded.',
     ],
     'detail' => [
+        'description' => 'Why this job failed, where in the code and what you can do with it.',
         'diagnosis' => [
             'what' => 'What failed',
             'where' => 'Where',

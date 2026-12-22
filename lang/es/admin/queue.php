@@ -133,6 +133,7 @@ return [
         'done' => '{0} No se descartó ningún trabajo: ya no existen.|{1} Se descartó :count trabajo.|[2,*] Se descartaron :count trabajos.',
     ],
     'detail' => [
+        'description' => 'Por qué falló este trabajo, en qué parte del código y qué puedes hacer con él.',
         'diagnosis' => [
             'what' => 'Qué falló',
             'where' => 'Dónde',

@@ -67,6 +67,13 @@ return [
     ],
     'sheet' => [
         'heading' => 'Technical sheet',
+        'description' => 'The versions, environment, drivers and cached files the application runs with.',
+        'descriptions' => [
+            'versions' => 'Of the language, the framework and the panel packages.',
+            'environment' => 'How the application is set up on this server.',
+            'drivers' => 'Where each service stores and sends its data.',
+            'optimization' => 'The files Laravel builds to start faster.',
+        ],
         'local_environment' => 'Local environment',
         'optimize_hint' => 'In production, generate them with :command.',
     ],

@@ -4,8 +4,8 @@
 
 {{--
     The system page. First the services: a summary line with its tone, then one card per service with its state,
-    when it was checked, its problem and the link to its health check. Then the technical sheet: every other group in
-    its own bordered box, its rows as label and value; a neutral value is plain text and the rest are badges with
+    when it was checked, its problem and the link to its health check. Then the technical sheet, with its icon and description: every other group in
+    its own bordered box under its name and what it holds, its rows as label and value; a neutral value is plain text and the rest are badges with
     their text. Production without the cached files gets a hint; a local environment is marked as such.
 --}}
 
@@ -91,8 +91,10 @@
         </div>
     </x-filament::section>
 
-    <x-filament::section data-system-sheet>
+    <x-filament::section data-system-sheet icon="heroicon-o-clipboard-document-list" icon-color="primary">
         <x-slot name="heading">{{ __('admin/system-info.sheet.heading') }}</x-slot>
+
+        <x-slot name="description">{{ __('admin/system-info.sheet.description') }}</x-slot>
 
         @if ($isLocal)
             <x-slot name="afterHeader">
@@ -105,10 +107,14 @@
         <div class="grid items-start gap-3 lg:grid-cols-2">
             @foreach ($sheet as $group)
                 <div data-system-group="{{ $group['key'] }}" class="min-w-0 overflow-hidden rounded-xl ring-1 ring-gray-950/10 dark:ring-white/10">
-                    <h3 class="flex items-center gap-2 border-b border-gray-950/10 bg-gray-50 px-4 py-2.5 text-sm font-medium text-gray-950 dark:border-white/10 dark:bg-white/5 dark:text-white">
-                        <x-filament::icon :icon="$group['icon']" class="size-5 text-primary-500" aria-hidden="true" />
-                        {{ $group['label'] }}
-                    </h3>
+                    <div class="flex items-start gap-2 border-b border-gray-950/10 bg-gray-50 px-4 py-2.5 dark:border-white/10 dark:bg-white/5">
+                        <x-filament::icon :icon="$group['icon']" class="size-5 shrink-0 text-primary-500" aria-hidden="true" />
+
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-medium text-gray-950 dark:text-white">{{ $group['label'] }}</h3>
+                            <p data-system-group-description class="text-xs text-gray-500 dark:text-gray-400">{{ $group['description'] }}</p>
+                        </div>
+                    </div>
 
                     <dl class="flex flex-col divide-y divide-gray-200 px-4 py-1 dark:divide-white/10">
                         @foreach ($group['rows'] as $row)

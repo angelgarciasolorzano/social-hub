@@ -7,6 +7,7 @@ namespace App\Modules\Admin\Filament\Pages\Queue\Pages;
 use App\Modules\Admin\Data\FailedJobDetailsData;
 use App\Modules\Admin\Data\FailedJobErrorData;
 use App\Modules\Admin\Enums\AdminPermission;
+use App\Modules\Admin\Filament\Concerns\HasPageDescription;
 use App\Modules\Admin\Filament\Pages\Queue\Actions\ForgetFailedJobAction;
 use App\Modules\Admin\Filament\Pages\Queue\Actions\RetryFailedJobAction;
 use App\Modules\Admin\Filament\Pages\Queue\QueueMonitor;
@@ -21,6 +22,7 @@ use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Panel;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Override;
@@ -40,6 +42,8 @@ use Override;
  */
 class ViewFailedJob extends Page
 {
+    use HasPageDescription;
+
     #[Override]
     protected static ?string $slug = 'queue/failed';
 
@@ -84,6 +88,15 @@ class ViewFailedJob extends Page
     public function getTitle(): string
     {
         return FailedJobsTable::jobLabel($this->failedJob());
+    }
+
+    /**
+     * What the page tells about the job, in the size of the other monitoring pages.
+     */
+    #[Override]
+    public function getSubheading(): HtmlString
+    {
+        return self::pageDescription(TranslatedText::of('admin/queue.detail.description'));
     }
 
     /**

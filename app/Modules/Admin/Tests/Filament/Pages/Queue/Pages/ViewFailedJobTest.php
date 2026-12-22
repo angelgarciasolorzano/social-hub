@@ -71,7 +71,7 @@ it('opens with what failed, where and what to do, then the job data in groups an
 
     $this->get(ViewFailedJob::getUrl(['job' => $failedJob->uuid], isAbsolute: false))
         ->assertOk()
-        ->assertSeeTextInOrder(['RunDatabaseBackup', 'What failed', 'RuntimeException', 'The backup could not be written to the disk.', 'Where', 'app/Modules/Admin/Jobs/RunDatabaseBackup.php:42', "First point in the application's code", 'What to do', 'It used all 3 attempts.', 'Retrying puts it back on the backups queue.', 'Job data', 'Execution', 'Queue', 'backups', 'Connection', 'redis', 'Failed', 'Dec 14, 2026 10:30:00', '2 hours ago', 'Attempts', 'Used', '3 of 3', 'Maximum exceptions', 'Not set', 'Timeout', '120 s', 'Wait between tries', '10, 30 s', 'Identifier', RunDatabaseBackup::class, $failedJob->uuid, 'Full trace', '#0 /var/www/vendor/laravel/framework'])
+        ->assertSeeTextInOrder(['RunDatabaseBackup', 'Why this job failed, where in the code and what you can do with it.', 'What failed', 'RuntimeException', 'The backup could not be written to the disk.', 'Where', 'app/Modules/Admin/Jobs/RunDatabaseBackup.php:42', "First point in the application's code", 'What to do', 'It used all 3 attempts.', 'Retrying puts it back on the backups queue.', 'Job data', 'Execution', 'Queue', 'backups', 'Connection', 'redis', 'Failed', 'Dec 14, 2026 10:30:00', '2 hours ago', 'Attempts', 'Used', '3 of 3', 'Maximum exceptions', 'Not set', 'Timeout', '120 s', 'Wait between tries', '10, 30 s', 'Identifier', RunDatabaseBackup::class, $failedJob->uuid, 'Full trace', '#0 /var/www/vendor/laravel/framework'])
         ->assertSeeHtml('app/<wbr>Modules/<wbr>Admin/<wbr>Jobs/<wbr>RunDatabaseBackup.php:42');
 });
 
