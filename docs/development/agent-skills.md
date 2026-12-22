@@ -98,6 +98,17 @@ Do not add another package with `@latest`. Pin a reviewed version.
 
 `html-semantic-engineering` was changed here: its `allowed-tools` no longer includes `Bash`, `WebFetch` or `WebSearch`. An update can restore them, so check it.
 
+### The automatic check
+
+[`AgentSkillsTest`](../../tests/Feature/Agents/AgentSkillsTest.php) runs with `composer test`, locally and in CI. It fails when a skill comes from a source that is not reviewed or has no declared origin, ships `node_modules`, or is a broken link, and when `.windsurf/` or `.minimax/` come back.
+
+After you review a skill (section 1), declare it:
+
+- **From a new repository:** add its `owner/repo` to `REVIEWED_SKILL_SOURCES`.
+- **Outside `skills-lock.json` and `boost.json`:** add its name to `SKILLS_DECLARED_IN_GUIDE` and its origin to the table above.
+
+Never add an entry only to make the test pass. The test lowers the risk, but it does not prove that a skill is safe.
+
 ## 4. If you suspect a skill
 
 1. **Stop using it** and do not run its scripts.
