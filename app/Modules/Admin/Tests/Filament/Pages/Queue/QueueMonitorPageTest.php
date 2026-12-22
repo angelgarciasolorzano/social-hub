@@ -13,7 +13,11 @@ use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Admin\Tests\Support\HorizonRepositories;
 use Carbon\CarbonImmutable;
 use Filament\Tables\Filters\SelectFilter;
+use Illuminate\Contracts\Queue\Factory as QueueFactory;
+use Illuminate\Contracts\Queue\Queue;
 use Illuminate\Support\Facades\Exceptions;
+use Laravel\Horizon\Contracts\JobRepository;
+use Laravel\Horizon\Contracts\SupervisorRepository;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -42,6 +46,12 @@ beforeEach(function (): void {
         $mock->allows('jobsProcessedPerMinute')->andReturn(15.0);
         $mock->allows('measuredQueues')->andReturn([]);
     });
+    app()->instance(SupervisorRepository::class, Mockery::mock(SupervisorRepository::class)->allows('all')->andReturn([(object) ['processes' => ['redis:default' => 2]]])->getMock());
+    app()->instance(JobRepository::class, Mockery::mock(JobRepository::class)->allows('countCompleted')->andReturn(900)->getMock());
+
+    $queue = Mockery::mock(Queue::class);
+    $queue->allows('reservedSize')->andReturn(1);
+    app()->instance(QueueFactory::class, Mockery::mock(QueueFactory::class)->allows('connection')->andReturn($queue)->getMock());
 });
 
 it('shows the queue page in the navigation and lists the failed jobs to a monitoring reader', function (): void {
@@ -178,7 +188,7 @@ it('offers Horizon only to the administrators its gate lets in', function (strin
     'not allowed' => ['someone@example.com', false],
 ]);
 
-it('shows the cards, the queues and the chart above the failed jobs', function (): void {
+it('shows the header with the job flow, the queues and the chart above the failed jobs', function (): void {
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader)
         ->saveAppAuthenticationSecret('filament-test-secret');
 
@@ -186,7 +196,7 @@ it('shows the cards, the queues and the chart above the failed jobs', function (
 
     $this->get(QueueMonitor::getUrl(isAbsolute: false))
         ->assertOk()
-        ->assertSeeTextInOrder(['Overview', 'Running', 'Pending jobs', 'Queues', 'Processes', 'Jobs per minute', 'Failed jobs', 'RunDatabaseBackup']);
+        ->assertSeeTextInOrder(['Running', 'Pending', 'In progress', 'Completed', 'Failed', 'Queues', 'Processes', 'Jobs per minute', 'Failed jobs', 'RunDatabaseBackup']);
 });
 
 it('still lists the failed jobs when Redis does not answer', function (): void {
@@ -200,5 +210,5 @@ it('still lists the failed jobs when Redis does not answer', function (): void {
 
     $this->get(QueueMonitor::getUrl(isAbsolute: false))
         ->assertOk()
-        ->assertSeeText(['Not available', 'Horizon is not available', 'There are no snapshots yet.', 'RunDatabaseBackup', 'backups']);
+        ->assertSeeText(['No connection', 'Redis is not answering', 'Horizon is not available', 'There are no snapshots yet.', 'RunDatabaseBackup', 'backups']);
 });

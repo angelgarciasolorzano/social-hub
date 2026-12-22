@@ -8,37 +8,50 @@ use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueOverview;
 use App\Modules\Admin\Models\FailedJob;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\HorizonRepositories;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Queue\Factory as QueueFactory;
+use Illuminate\Contracts\Queue\Queue;
 use Illuminate\Support\Facades\Exceptions;
+use Laravel\Horizon\Contracts\JobRepository;
+use Laravel\Horizon\Contracts\SupervisorRepository;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
 /**
- * Fake Horizon running with the given workload and jobs per minute.
+ * Fake Horizon with the given status (stopped means no master supervisor), workload and jobs per minute, two jobs running in the default queue and 1,280
+ * completed in the last hour.
  *
  * @param  list<array{name: string, length: int, wait: int, processes: int}>  $workload
  */
-function queueOverviewHorizon(array $workload, float $jobsPerMinute): void
+function queueOverviewHorizon(string $status, array $workload, float $jobsPerMinute = 40): void
 {
-    HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andReturn([(object) ['status' => 'running']]));
+    HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andReturn($status === 'inactive' ? [] : [(object) ['status' => $status]]));
     HorizonRepositories::fakeWorkload(fn (MockInterface $mock) => $mock->allows('get')->andReturn($workload));
     HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('jobsProcessedPerMinute')->andReturn($jobsPerMinute));
+
+    app()->instance(SupervisorRepository::class, Mockery::mock(SupervisorRepository::class)->allows('all')->andReturn([(object) ['processes' => ['redis:default' => 3]]])->getMock());
+    app()->instance(JobRepository::class, Mockery::mock(JobRepository::class)->allows('countCompleted')->andReturn(1280)->getMock());
+
+    $queue = Mockery::mock(Queue::class);
+    $queue->allows('reservedSize')->andReturn(2);
+    app()->instance(QueueFactory::class, Mockery::mock(QueueFactory::class)->allows('connection')->andReturn($queue)->getMock());
 }
 
 /**
- * The cards of the overview, keyed by their key, as [value, caption, footer text, footer tone].
+ * The steps of the job flow, keyed by their key, as [value, captions, is a problem, link].
  *
- * @return array<string, array{string, string, string, string}>
+ * @return array<string, array{string, string, bool, string|null}>
  */
-function queueOverviewCards(): array
+function queueOverviewFlow(): array
 {
-    $cards = [];
+    $flowSteps = [];
 
-    foreach ((new QueueOverview)->getIndicators() as $indicator) {
-        $cards[$indicator['key']] = [$indicator['value'], $indicator['caption'], $indicator['footer']['text'], $indicator['footer']['tone']];
+    foreach ((new QueueOverview)->getFlowSteps() as $flowStep) {
+        $flowSteps[$flowStep['key']] = [$flowStep['value'], implode(' · ', $flowStep['captions']), $flowStep['isProblem'], $flowStep['url']];
     }
 
-    return $cards;
+    return $flowSteps;
 }
 
 beforeEach(function (): void {
@@ -46,56 +59,68 @@ beforeEach(function (): void {
     $testCase = $this;
 
     AdminFilamentTestContext::configure($testCase);
+    AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminMonitoringReader);
     config(['horizon.waits' => ['redis:default' => 60]]);
 });
 
-it('shows the status, the pending jobs, the long wait, the jobs per minute and the failures', function (): void {
-    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
-    queueOverviewHorizon([
+it('shows the status once with its processes and queues, then the job flow', function (): void {
+    queueOverviewHorizon('running', [
         ['name' => 'default', 'length' => 12, 'wait' => 90, 'processes' => 3],
         ['name' => 'backups', 'length' => 0, 'wait' => 0, 'processes' => 1],
-    ], 40);
+    ]);
     /** @var FailedJobFactory $failedJobFactory */
     $failedJobFactory = FailedJob::factory();
-    $failedJobFactory->count(2)->create();
+    $failedJobFactory->createOne(['failed_at' => CarbonImmutable::now()->subMinutes(20)]);
+    $failedJobFactory->createOne(['failed_at' => CarbonImmutable::now()->subHours(3)]);
 
-    expect(queueOverviewCards())->toBe([
-        'status' => ['Running', 'Status of its supervisors', 'Running', 'success'],
-        'pending' => ['12', 'In every queue', '2 queues', 'gray'],
-        'wait' => ['1 min 30 s', 'In the default queue', 'Over its limit of 60 s', 'warning'],
-        'throughput' => ['40', 'Since the last snapshot', 'Horizon saves a snapshot every five minutes', 'gray'],
-        'failed' => ['2', 'In the last 24 hours', '2 jobs failed', 'danger'],
-    ]);
+    $queueOverview = new QueueOverview;
 
-    Livewire::test(QueueOverview::class)
-        ->assertSeeText(['Overview', 'Horizon', 'Pending jobs', 'Longest wait', 'Jobs per minute', 'Failed jobs']);
+    expect($queueOverview->getStatus())->toMatchArray(['label' => 'Running', 'tone' => 'success'])
+        ->and($queueOverview->getContext())->toBe('4 processes in 2 queues')
+        ->and(queueOverviewFlow())->toBe([
+            'pending' => ['12', 'in 2 queues · longest wait 1 min 30 s', false, null],
+            'processing' => ['2', 'of 4 processes', false, null],
+            'completed' => ['1,280', 'last hour · 40/min', false, null],
+            'failed' => ['1', 'last hour', true, '#failed-jobs'],
+        ]);
+
+    $html = Livewire::test(QueueOverview::class)->html();
+
+    expect(substr_count($html, 'Running'))->toBe(1)
+        ->and($html)->toContain('href="#failed-jobs"', 'See below');
 });
 
-it('keeps the wait and the failures neutral when nothing is wrong', function (): void {
-    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
-    queueOverviewHorizon([['name' => 'default', 'length' => 1, 'wait' => 5, 'processes' => 1]], 3);
+it('keeps the failed step neutral and without a link when nothing failed in the last hour', function (): void {
+    queueOverviewHorizon('running', [['name' => 'default', 'length' => 0, 'wait' => 0, 'processes' => 1]]);
 
-    $cards = queueOverviewCards();
-
-    expect($cards['wait'])->toBe(['5 s', 'In the default queue', 'Within its limit', 'gray'])
-        ->and($cards['failed'])->toBe(['0', 'In the last 24 hours', 'No failures', 'gray']);
+    expect(queueOverviewFlow()['failed'])->toBe(['0', 'last hour', false, null])
+        ->and(queueOverviewFlow()['pending'][1])->toBe('in 1 queue');
 });
 
-it('says Horizon is not available and still counts the failures when Redis does not answer', function (): void {
-    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+it('says what to do when Horizon is paused or stopped', function (string $status, string $label, string $tone, string $context): void {
+    queueOverviewHorizon($status, [['name' => 'default', 'length' => 7, 'wait' => 30, 'processes' => 0]]);
+
+    $queueOverview = new QueueOverview;
+
+    expect($queueOverview->getStatus())->toMatchArray(['label' => $label, 'tone' => $tone])
+        ->and($queueOverview->getContext())->toBe($context);
+})->with([
+    'paused' => ['paused', 'Paused', 'warning', 'Horizon is paused and takes no new jobs; 7 jobs are waiting. Resume it with php artisan horizon:continue.'],
+    'stopped' => ['inactive', 'Stopped', 'danger', "Horizon is not processing jobs; 7 jobs are waiting. Start it with php artisan horizon or check the server's supervisor."],
+]);
+
+it('says Redis does not answer and shows no flow instead of zeros', function (): void {
     Exceptions::fake();
     HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andThrow(new RedisException('Connection refused')));
-    /** @var FailedJobFactory $failedJobFactory */
-    $failedJobFactory = FailedJob::factory();
-    $failedJobFactory->createOne();
 
-    expect(queueOverviewCards())->toBe([
-        'status' => ['Not available', 'Status of its supervisors', 'Not available', 'warning'],
-        'pending' => ['—', 'In every queue', 'Not available', 'warning'],
-        'wait' => ['—', 'No jobs waiting', 'Not available', 'warning'],
-        'throughput' => ['—', 'Since the last snapshot', 'Not available', 'warning'],
-        'failed' => ['1', 'In the last 24 hours', '1 job failed', 'danger'],
-    ]);
+    $queueOverview = new QueueOverview;
+
+    expect($queueOverview->getStatus())->toMatchArray(['label' => 'No connection', 'tone' => 'gray'])
+        ->and($queueOverview->getContext())->toStartWith('Redis is not answering')
+        ->and($queueOverview->getFlowSteps())
+        ->toBeEmpty();
+
+    Livewire::test(QueueOverview::class)->assertDontSeeText(['Pending', 'Completed']);
 });
 
 it('is hidden without the monitoring view', function (): void {

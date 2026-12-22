@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\Queue\Widgets;
 
+use App\Modules\Admin\Data\QueueJobFlowData;
 use App\Modules\Admin\Data\QueueMetricsData;
 use App\Modules\Admin\Enums\AdminPermission;
-use App\Modules\Admin\Filament\Concerns\DrawsTrendLines;
-use App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget;
 use App\Modules\Admin\Services\QueueMetrics;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
@@ -19,34 +18,28 @@ use Illuminate\Support\Number;
 use Override;
 
 /**
- * The cards above the queue page's tables, in the dashboard's style: Horizon's status, the pending jobs, the longest
- * wait, the jobs per minute and the jobs that failed in the last day. The wait turns amber when it is over its
- * queue's limit and the failures red when there is one. When Horizon's Redis does not answer, the Horizon cards say
- * so and the failed jobs, read from the database, are still counted. It lives with its page, outside
- * `Filament/Widgets/`, so the dashboard does not discover it.
+ * The header of the queue page: Horizon's status once, as a badge, with its context under it (how many processes
+ * work how many queues) or, when Horizon is paused, stopped or Redis does not answer, what that means and what to
+ * do. Under it, the job flow: pending, running, completed and failed, the failed step in red when there is one and
+ * linked to the failed jobs table of the same page. Without Redis there is no flow to show, so only the notice is
+ * left. It lives with its page, outside `Filament/Widgets/`, so the dashboard does not discover it.
  *
- * @phpstan-import-type Indicator from KeyIndicatorsWidget
- * @phpstan-import-type IndicatorFooter from KeyIndicatorsWidget
+ * @phpstan-type HeaderStatus array{label: string, icon: Heroicon, tone: 'success'|'warning'|'danger'|'gray'}
+ * @phpstan-type FlowStep array{key: string, label: string, icon: Heroicon, value: string, captions: list<string>, isProblem: bool, url: string|null}
  */
 class QueueOverview extends Widget
 {
-    use DrawsTrendLines;
-
-    private const string NO_VALUE = '—';
-
     /**
-     * The footer tone of each Horizon status.
-     *
-     * @var array<QueueMetricsData::STATUS_*, 'success'|'warning'|'danger'>
+     * The anchor of the failed jobs table on the queue page.
      */
-    private const array STATUS_TONES = [
-        QueueMetricsData::STATUS_RUNNING => 'success',
-        QueueMetricsData::STATUS_PAUSED => 'warning',
-        QueueMetricsData::STATUS_INACTIVE => 'danger',
-    ];
+    public const string FAILED_JOBS_ANCHOR = 'failed-jobs';
+
+    private const string HORIZON_COMMAND = 'php artisan horizon';
+
+    private const string CONTINUE_COMMAND = 'php artisan horizon:continue';
 
     /**
-     * The metrics come from Redis in a few calls, so the cards render with the page instead of popping in after it.
+     * The metrics come from Redis in a few calls, so the header renders with the page instead of popping in after it.
      */
     #[Override]
     protected static bool $isLazy = false;
@@ -56,6 +49,12 @@ class QueueOverview extends Widget
 
     #[Override]
     protected string $view = 'admin::filament.queue.queue-overview';
+
+    private ?QueueMetricsData $queueMetricsData = null;
+
+    private ?QueueJobFlowData $queueJobFlowData = null;
+
+    private bool $hasReadJobFlow = false;
 
     #[Override]
     public static function canView(): bool
@@ -67,20 +66,90 @@ class QueueOverview extends Widget
     }
 
     /**
-     * The five cards, in the order the page shows them.
+     * Horizon's status, unavailable when Redis does not answer.
      *
-     * @return list<Indicator>
+     * @return HeaderStatus
      */
-    public function getIndicators(): array
+    public function getStatus(): array
     {
-        $queueMetricsData = resolve(QueueMetrics::class)->current();
+        $status = $this->queueMetrics()->status;
 
         return [
-            $this->statusIndicator($queueMetricsData),
-            $this->pendingIndicator($queueMetricsData),
-            $this->waitIndicator($queueMetricsData),
-            $this->throughputIndicator($queueMetricsData),
-            $this->failedIndicator($queueMetricsData),
+            'label' => TranslatedText::of('admin/queue.header.statuses.'.($status ?? 'unavailable')),
+            'icon' => match ($status) {
+                QueueMetricsData::STATUS_RUNNING => Heroicon::OutlinedPlay,
+                QueueMetricsData::STATUS_PAUSED => Heroicon::OutlinedPause,
+                QueueMetricsData::STATUS_INACTIVE => Heroicon::OutlinedStop,
+                default => Heroicon::OutlinedSignalSlash,
+            },
+            'tone' => match ($status) {
+                QueueMetricsData::STATUS_RUNNING => 'success',
+                QueueMetricsData::STATUS_PAUSED => 'warning',
+                QueueMetricsData::STATUS_INACTIVE => 'danger',
+                default => 'gray',
+            },
+        ];
+    }
+
+    /**
+     * The line under the status: the processes and queues while Horizon runs; what is wrong and what to do otherwise.
+     */
+    public function getContext(): string
+    {
+        $queueMetricsData = $this->queueMetrics();
+        $waiting = trans_choice('admin/queue.header.waiting', $queueMetricsData->pendingJobs, ['count' => $this->number($queueMetricsData->pendingJobs)]);
+
+        return match ($queueMetricsData->status) {
+            QueueMetricsData::STATUS_RUNNING => TranslatedText::of('admin/queue.header.context', [
+                'processes' => trans_choice('admin/queue.header.processes', $this->processes()),
+                'queues' => trans_choice('admin/queue.flow.pending.queues', \count($queueMetricsData->queues)),
+            ]),
+            QueueMetricsData::STATUS_PAUSED => TranslatedText::of('admin/queue.header.paused', ['waiting' => $waiting, 'command' => self::CONTINUE_COMMAND]),
+            QueueMetricsData::STATUS_INACTIVE => TranslatedText::of('admin/queue.header.inactive', ['waiting' => $waiting, 'command' => self::HORIZON_COMMAND]),
+            default => TranslatedText::of('admin/queue.header.unavailable'),
+        };
+    }
+
+    /**
+     * The four steps of the job flow, or none when Redis did not answer.
+     *
+     * @return list<FlowStep>
+     */
+    public function getFlowSteps(): array
+    {
+        $queueJobFlowData = $this->jobFlow();
+
+        if (! $queueJobFlowData instanceof QueueJobFlowData) {
+            return [];
+        }
+
+        $queueMetricsData = $this->queueMetrics();
+        $pendingCaptions = [trans_choice('admin/queue.flow.pending.queues', \count($queueMetricsData->queues))];
+
+        if ($queueMetricsData->longestWaitSeconds !== null && $queueMetricsData->longestWaitSeconds > 0) {
+            $pendingCaptions[] = TranslatedText::of('admin/queue.flow.pending.longest_wait', ['time' => self::duration($queueMetricsData->longestWaitSeconds)]);
+        }
+
+        $completedCaptions = [TranslatedText::of('admin/queue.flow.completed.caption')];
+
+        if ($queueMetricsData->jobsPerMinute !== null) {
+            $completedCaptions[] = TranslatedText::of('admin/queue.flow.completed.per_minute', ['count' => $this->number($queueMetricsData->jobsPerMinute)]);
+        }
+
+        $hasFailures = $queueJobFlowData->failedInLastHour > 0;
+
+        return [
+            $this->step('pending', Heroicon::OutlinedInboxStack, $queueJobFlowData->pending, $pendingCaptions),
+            $this->step('processing', Heroicon::OutlinedArrowPath, $queueJobFlowData->processing, [trans_choice('admin/queue.flow.processing.of_processes', $this->processes())]),
+            $this->step('completed', Heroicon::OutlinedCheckCircle, $queueJobFlowData->completed, $completedCaptions),
+            $this->step(
+                'failed',
+                Heroicon::OutlinedExclamationTriangle,
+                $queueJobFlowData->failedInLastHour,
+                [TranslatedText::of('admin/queue.flow.failed.caption')],
+                isProblem: $hasFailures,
+                url: $hasFailures ? '#'.self::FAILED_JOBS_ANCHOR : null,
+            ),
         ];
     }
 
@@ -97,156 +166,54 @@ class QueueOverview extends Widget
     }
 
     /**
-     * @return Indicator
+     * @param  list<string>  $captions
+     * @return FlowStep
      */
-    private function statusIndicator(QueueMetricsData $queueMetricsData): array
-    {
-        $statusLabel = TranslatedText::of('admin/queue.statuses.'.($queueMetricsData->status ?? 'unavailable'));
-
-        return $this->indicator(
-            key: 'status',
-            icon: Heroicon::OutlinedServerStack,
-            value: $statusLabel,
-            caption: TranslatedText::of('admin/queue.overview.status.caption'),
-            footer: $queueMetricsData->status === null
-                ? $this->unavailableFooter()
-                : [
-                    'text' => $statusLabel,
-                    'tone' => self::STATUS_TONES[$queueMetricsData->status],
-                    'icon' => $queueMetricsData->status === QueueMetricsData::STATUS_RUNNING ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedExclamationCircle,
-                ],
-        );
-    }
-
-    /**
-     * @return Indicator
-     */
-    private function pendingIndicator(QueueMetricsData $queueMetricsData): array
-    {
-        return $this->indicator(
-            key: 'pending',
-            icon: Heroicon::OutlinedInboxStack,
-            value: $queueMetricsData->available ? $this->number($queueMetricsData->pendingJobs) : self::NO_VALUE,
-            caption: TranslatedText::of('admin/queue.overview.pending.caption'),
-            footer: $queueMetricsData->available
-                ? ['text' => trans_choice('admin/queue.overview.pending.queues', \count($queueMetricsData->queues)), 'tone' => 'gray', 'icon' => Heroicon::OutlinedQueueList]
-                : $this->unavailableFooter(),
-        );
-    }
-
-    /**
-     * @return Indicator
-     */
-    private function waitIndicator(QueueMetricsData $queueMetricsData): array
-    {
-        $hasWait = $queueMetricsData->longestWaitQueue !== null && $queueMetricsData->longestWaitSeconds !== null;
-        $waitLimitSeconds = $hasWait ? $this->waitLimitOf($queueMetricsData, $queueMetricsData->longestWaitQueue) : null;
-
-        return $this->indicator(
-            key: 'wait',
-            icon: Heroicon::OutlinedClock,
-            value: $hasWait ? self::duration($queueMetricsData->longestWaitSeconds) : self::NO_VALUE,
-            caption: $hasWait
-                ? TranslatedText::of('admin/queue.overview.wait.caption', ['queue' => $queueMetricsData->longestWaitQueue])
-                : TranslatedText::of('admin/queue.overview.wait.none'),
-            footer: match (true) {
-                ! $queueMetricsData->available => $this->unavailableFooter(),
-                $queueMetricsData->longestWaitExceedsLimit => [
-                    'text' => TranslatedText::of('admin/queue.overview.wait.over_limit', ['seconds' => $waitLimitSeconds ?? 0]),
-                    'tone' => 'warning',
-                    'icon' => Heroicon::OutlinedExclamationTriangle,
-                ],
-                default => ['text' => TranslatedText::of('admin/queue.overview.wait.within_limit'), 'tone' => 'gray', 'icon' => Heroicon::OutlinedCheckCircle],
-            },
-        );
-    }
-
-    /**
-     * @return Indicator
-     */
-    private function throughputIndicator(QueueMetricsData $queueMetricsData): array
-    {
-        return $this->indicator(
-            key: 'throughput',
-            icon: Heroicon::OutlinedBolt,
-            value: $queueMetricsData->jobsPerMinute === null ? self::NO_VALUE : $this->number((int) round($queueMetricsData->jobsPerMinute)),
-            caption: TranslatedText::of('admin/queue.overview.throughput.caption'),
-            footer: $queueMetricsData->available
-                ? ['text' => TranslatedText::of('admin/queue.overview.throughput.footer'), 'tone' => 'gray', 'icon' => Heroicon::OutlinedChartBar]
-                : $this->unavailableFooter(),
-        );
-    }
-
-    /**
-     * @return Indicator
-     */
-    private function failedIndicator(QueueMetricsData $queueMetricsData): array
-    {
-        $hasFailures = $queueMetricsData->failedJobsInLastDay > 0;
-
-        return $this->indicator(
-            key: 'failed',
-            icon: Heroicon::OutlinedExclamationTriangle,
-            value: $this->number($queueMetricsData->failedJobsInLastDay),
-            caption: TranslatedText::of('admin/queue.overview.failed.caption'),
-            footer: [
-                'text' => $hasFailures
-                    ? trans_choice('admin/queue.overview.failed.some', $queueMetricsData->failedJobsInLastDay)
-                    : TranslatedText::of('admin/queue.overview.failed.none'),
-                'tone' => $hasFailures ? 'danger' : 'gray',
-                'icon' => $hasFailures ? Heroicon::OutlinedXCircle : Heroicon::OutlinedCheckCircle,
-            ],
-        );
-    }
-
-    /**
-     * @return IndicatorFooter
-     */
-    private function unavailableFooter(): array
-    {
-        return [
-            'text' => TranslatedText::of('admin/queue.statuses.unavailable'),
-            'tone' => 'warning',
-            'icon' => Heroicon::OutlinedSignalSlash,
-        ];
-    }
-
-    private function waitLimitOf(QueueMetricsData $queueMetricsData, string $queueName): ?int
-    {
-        foreach ($queueMetricsData->queues as $queue) {
-            if ($queue['name'] === $queueName) {
-                return $queue['waitLimitSeconds'];
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * One card in the shape the dashboard's indicator card expects, without a trend line.
-     *
-     * @param  IndicatorFooter  $footer
-     * @return Indicator
-     */
-    private function indicator(string $key, Heroicon $icon, string $value, string $caption, array $footer): array
+    private function step(string $key, Heroicon $icon, int $count, array $captions, bool $isProblem = false, ?string $url = null): array
     {
         return [
             'key' => $key,
-            'label' => TranslatedText::of("admin/queue.overview.{$key}.title"),
+            'label' => TranslatedText::of("admin/queue.flow.{$key}.title"),
             'icon' => $icon,
-            'value' => $value,
-            'caption' => $caption,
-            'url' => null,
-            'trend' => null,
-            'trendPoints' => null,
-            'footer' => $footer,
-            'actionLabel' => null,
+            'value' => $this->number($count),
+            'captions' => $captions,
+            'isProblem' => $isProblem,
+            'url' => $url,
         ];
     }
 
-    private function number(int $count): string
+    /**
+     * The worker processes of every queue.
+     */
+    private function processes(): int
     {
-        $formattedCount = Number::format($count, locale: App::getLocale());
+        return array_sum(array_column($this->queueMetrics()->queues, 'processes'));
+    }
+
+    /**
+     * The queue's metrics, read once per request.
+     */
+    private function queueMetrics(): QueueMetricsData
+    {
+        return $this->queueMetricsData ??= resolve(QueueMetrics::class)->current();
+    }
+
+    /**
+     * The job flow, read once per request and only when Redis answered.
+     */
+    private function jobFlow(): ?QueueJobFlowData
+    {
+        if (! $this->hasReadJobFlow) {
+            $this->queueJobFlowData = resolve(QueueMetrics::class)->jobFlow($this->queueMetrics());
+            $this->hasReadJobFlow = true;
+        }
+
+        return $this->queueJobFlowData;
+    }
+
+    private function number(int|float $count): string
+    {
+        $formattedCount = Number::format($count, maxPrecision: 1, locale: App::getLocale());
 
         return \is_string($formattedCount) ? $formattedCount : (string) $count;
     }

@@ -34,6 +34,7 @@ return [
             'inactive' => 'Detenido',
             'unavailable' => 'Sin conexión',
         ],
+        'context' => ':processes :queues',
         'since' => 'Desde hace :time',
         'processes' => '{0} Sin procesos|{1} :count proceso|[2,*] :count procesos',
         'supervisors' => '{1} en :count supervisor|[2,*] en :count supervisores',
@@ -51,7 +52,7 @@ return [
         ],
         'processing' => [
             'title' => 'En proceso',
-            'of_processes' => '{1} de :count proceso|[2,*] de :count procesos',
+            'of_processes' => '{0} sin procesos|{1} de :count proceso|[2,*] de :count procesos',
         ],
         'completed' => [
             'title' => 'Terminados',

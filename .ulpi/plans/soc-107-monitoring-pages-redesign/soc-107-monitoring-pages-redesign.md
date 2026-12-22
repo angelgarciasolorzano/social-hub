@@ -159,7 +159,7 @@ Nuevo `QueueJobFlowData` y `QueueMetrics::jobFlow(QueueMetricsData)`: pendientes
 
 ### TASK-006: Cabecera de la Cola: estado de Horizon con contexto y recorrido
 
-`QueueOverview` deja de repetir «Activo»: el estado va una sola vez, con su contexto (desde cuándo, cuántos procesos, qué hacer si está detenido o en pausa), y debajo el recorrido pendientes → en proceso → terminados → fallidos del mockup. Sin Redis, la cabecera lo dice en lugar de mostrar ceros.
+`QueueOverview` deja de repetir «Activo»: el estado va una sola vez, con su contexto (desde cuándo, cuántos procesos, qué hacer si está detenido o en pausa), y debajo el recorrido pendientes → en proceso → terminados → fallidos del mockup. Sin Redis, la cabecera lo dice en lugar de mostrar ceros. Hecho el 2026-12-22: Horizon no guarda cuándo arrancó su supervisor maestro, así que el «desde cuándo» no se muestra (la clave `header.since` queda para TASK-011); en inglés el paso «En proceso» pasa a «In progress» para no repetir «Running»; `QueueMonitorPageTest` (de TASK-010) se actualizó aquí con los textos nuevos y los falsos del recorrido para no dejar la suite en rojo.
 
 **Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 
@@ -231,7 +231,7 @@ Crear `FailedJobErrorReader` (servicio, Laravel lo resuelve sin registrarlo): a 
 
 ### TASK-010: Página de la Cola armada con el orden del mockup
 
-`QueueMonitor` ordena los widgets como el mockup (cabecera con recorrido, colas, gráfica, trabajos fallidos) y ajusta la descripción de la página. El botón de Horizon conserva su regla (`viewHorizon`).
+`QueueMonitor` ordena los widgets como el mockup (cabecera con recorrido, colas, gráfica, trabajos fallidos) y ajusta la descripción de la página. El botón de Horizon conserva su regla (`viewHorizon`). La tabla de trabajos fallidos lleva el ancla `QueueOverview::FAILED_JOBS_ANCHOR` (`#failed-jobs`), a la que enlaza el paso Fallidos de la cabecera.
 
 **Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

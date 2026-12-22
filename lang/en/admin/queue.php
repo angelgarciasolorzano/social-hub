@@ -34,6 +34,7 @@ return [
             'inactive' => 'Stopped',
             'unavailable' => 'No connection',
         ],
+        'context' => ':processes :queues',
         'since' => 'For :time',
         'processes' => '{0} No processes|{1} :count process|[2,*] :count processes',
         'supervisors' => '{1} in :count supervisor|[2,*] in :count supervisors',
@@ -50,8 +51,8 @@ return [
             'longest_wait' => 'longest wait :time',
         ],
         'processing' => [
-            'title' => 'Running',
-            'of_processes' => '{1} of :count process|[2,*] of :count processes',
+            'title' => 'In progress',
+            'of_processes' => '{0} no processes|{1} of :count process|[2,*] of :count processes',
         ],
         'completed' => [
             'title' => 'Completed',
