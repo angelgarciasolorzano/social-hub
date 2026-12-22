@@ -22,6 +22,7 @@ use App\Modules\Admin\Filament\Pages\ScheduledTasks\ScheduledTasks;
 use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\RequestReportAction;
 use App\Modules\Admin\Services\HealthCheckGauges;
 use App\Modules\Admin\Services\HealthCheckHistory;
+use App\Modules\Admin\Services\HealthChecksRunner;
 use App\Modules\Admin\Services\HealthCheckTexts;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
@@ -34,7 +35,7 @@ use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\WidgetConfiguration;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Number;
@@ -42,7 +43,6 @@ use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Override;
 use Spatie\Health\Checks\Check;
-use Spatie\Health\Commands\RunHealthChecksCommand;
 use Spatie\Health\Facades\Health;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
 
@@ -289,8 +289,11 @@ class ViewHealthCheck extends Page
                 return $authenticatedUser instanceof User
                     && $authenticatedUser->can(AdminPermission::AdminMonitoringRunChecks->value);
             })
-            ->action(static function (): void {
-                Artisan::call(RunHealthChecksCommand::class);
+            ->action(function (HealthChecksRunner $healthChecksRunner): void {
+                $authenticatedUser = Filament::auth()->user();
+                throw_unless($authenticatedUser instanceof User, AuthorizationException::class);
+
+                $healthChecksRunner->run($authenticatedUser, $this->checkName);
 
                 Notification::make()
                     ->title(TranslatedText::of('admin/health.detail.actions.checks_ran'))

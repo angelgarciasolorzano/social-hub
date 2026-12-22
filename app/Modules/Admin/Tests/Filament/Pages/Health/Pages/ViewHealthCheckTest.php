@@ -19,6 +19,7 @@ use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Health\Commands\RunHealthChecksCommand;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
 use Tests\TestCase;
@@ -162,6 +163,8 @@ it('offers run the checks to a monitoring operator only', function (): void {
     Livewire::test(ViewHealthCheck::class, ['check' => 'Database'])
         ->__call('callAction', [TestAction::make('runChecks')])
         ->__call('assertNotified', ['The health checks ran.']);
+
+    expect(Activity::query()->sole()->properties?->only(['source', 'check'])->all())->toEqual(['source' => 'detail', 'check' => 'Database']);
 
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
 
