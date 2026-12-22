@@ -21,14 +21,20 @@ const QUEUE_DESKTOP = [1400, 900];
 const QUEUE_MOBILE = [375, 812];
 
 /**
- * How many rows the queues table has, counted by their wait cell.
+ * The queues of the list, in the order they are shown.
  */
-const QUEUE_TABLE_ROWS = 'document.querySelectorAll("[data-wait-tone]").length';
+const QUEUE_LIST_NAMES = '[...document.querySelectorAll("[data-queue-name]")].map((strip) => strip.dataset.queueName)';
 
 /**
- * The tones of the wait bars whose color did not reach the page, so the theme's build is missing its class.
+ * The tones of the dots and bars of the list whose color did not reach the page, so the theme's build is missing
+ * their class.
  */
-const QUEUE_UNPAINTED_WAIT_BARS = '[...document.querySelectorAll("[data-wait-tone] [aria-hidden] > div")].filter((bar) => getComputedStyle(bar).backgroundColor === "rgba(0, 0, 0, 0)").map((bar) => bar.closest("[data-wait-tone]").dataset.waitTone)';
+const QUEUE_UNPAINTED_MARKS = '[...document.querySelectorAll("[data-queue-dot], [data-queue-bar]")].filter((mark) => getComputedStyle(mark).backgroundColor === "rgba(0, 0, 0, 0)").map((mark) => mark.closest("[data-queue-tone]").dataset.queueTone)';
+
+/**
+ * Whether the first strip of the list stacks its wait under its name, as on a phone, instead of beside it.
+ */
+const QUEUE_STRIP_IS_STACKED = '(() => { const strip = document.querySelector("[data-queue-name]"); return strip.children[1].getBoundingClientRect().top >= strip.children[0].getBoundingClientRect().bottom; })()';
 
 /**
  * Whether the failed jobs heading draws its warning icon in red, not in the panel's primary color.
@@ -98,18 +104,18 @@ it('fits the queue page and the failed job detail on a desktop and a phone', fun
     $failedJob = storeQueueLayoutFailedJob();
 
     $text = static fn (string $key): string => translatedTextIn($preferredLocale, 'admin/queue.'.$key);
-    /** @var array<string, array{list<array{name: string, length: int, wait: int, processes: int}>, bool, bool}> $scenarios workload, running, gap */
+    /** @var array<string, array{list<array{name: string, length: int, wait: int, processes: int}>, bool, bool, list<string>}> $scenarios workload, running, gap, queues from the most urgent */
     $scenarios = [
-        'one queue' => [[['name' => 'default', 'length' => 4, 'wait' => 12, 'processes' => 3]], true, false],
+        'one queue' => [[['name' => 'default', 'length' => 4, 'wait' => 12, 'processes' => 3]], true, false, ['default']],
         'several queues' => [[
             ['name' => 'default', 'length' => 4, 'wait' => 12, 'processes' => 2],
             ['name' => 'backups', 'length' => 18, 'wait' => 95, 'processes' => 1],
             ['name' => 'notifications', 'length' => 0, 'wait' => 0, 'processes' => 1],
-        ], true, true],
-        'Horizon stopped' => [[['name' => 'default', 'length' => 9, 'wait' => 240, 'processes' => 0]], false, true],
+        ], true, true, ['backups', 'default', 'notifications']],
+        'Horizon stopped' => [[['name' => 'default', 'length' => 9, 'wait' => 240, 'processes' => 0]], false, true, ['default']],
     ];
 
-    foreach ($scenarios as $scenario => [$workload, $isRunning, $hasGap]) {
+    foreach ($scenarios as $scenario => [$workload, $isRunning, $hasGap, $queueOrder]) {
         fakeQueueLayoutHorizon($workload, $isRunning, $hasGap);
         $status = $text($isRunning ? 'header.statuses.running' : 'header.statuses.inactive');
 
@@ -122,8 +128,9 @@ it('fits the queue page and the failed job detail on a desktop and a phone', fun
 
             expect($page->script('document.documentElement.classList.contains("dark")'))->toBe($isDark)
                 ->and($page->script(LayoutScripts::PAGE_OVERFLOW))->toBeLessThanOrEqual(0, "{$scenario} at {$width}px")
-                ->and($page->script(QUEUE_TABLE_ROWS))->toBe(count($workload), $scenario)
-                ->and($page->script(QUEUE_UNPAINTED_WAIT_BARS))->toBe([], $scenario)
+                ->and($page->script(QUEUE_LIST_NAMES))->toBe($queueOrder, $scenario)
+                ->and($page->script(QUEUE_UNPAINTED_MARKS))->toBe([], $scenario)
+                ->and($page->script(QUEUE_STRIP_IS_STACKED))->toBe([$width, $height] === QUEUE_MOBILE, "{$scenario} at {$width}px")
                 ->and($page->script(QUEUE_FAILED_JOBS_ICON_IS_RED))->toBeTrue($scenario);
 
             if ([$width, $height] === QUEUE_DESKTOP) {

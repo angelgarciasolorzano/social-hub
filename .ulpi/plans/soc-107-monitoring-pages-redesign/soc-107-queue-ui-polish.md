@@ -277,7 +277,7 @@ Quitar de los dos idiomas las claves que solo usaba la tabla (encabezados de col
 
 ### TASK-015: Prueba de navegador y documentación de la lista
 
-Ajustar `QueueLayoutTest` a la lista: una franja por cola, en orden de urgencia, con su punto y su barra pintados, sin desbordar en 375 px y con la franja apilada en móvil. Actualizar la viñeta de la Cola en `admin.md`.
+Ajustar `QueueLayoutTest` a la lista: una franja por cola, en orden de urgencia, con su punto y su barra pintados, sin desbordar en 375 px y con la franja apilada en móvil. Actualizar la viñeta de la Cola en `admin.md`. Hecho el 2026-12-22: `QUEUE_LIST_NAMES` comprueba el orden de urgencia por escenario, `QUEUE_UNPAINTED_MARKS` que puntos y barras salgan pintados y `QUEUE_STRIP_IS_STACKED` que la franja se apile solo en móvil; 4 pruebas y 352 comprobaciones. `admin.md` describe la lista en lugar de la tabla y nombra `QueueWorkloadListTest`.
 
 **Type:** docs · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 
