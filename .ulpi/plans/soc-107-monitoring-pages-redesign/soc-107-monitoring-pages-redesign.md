@@ -522,7 +522,7 @@ La vista muestra Servicios arriba, destacados, y el resto en una ficha compacta 
 
 ### TASK-025: Documentar Sistema y quitar sus textos sin uso
 
-Quitar las claves de Sistema sin uso y actualizar la página Sistema en `admin.md`.
+Quitar las claves de Sistema sin uso y actualizar la página Sistema en `admin.md`. Hecho el 2026-12-22: ninguna clave sobraba; las que no aparecen literalmente se arman con `TEXTS` (`groups.*`, `rows.*`, `values.*`, `services.*`) y `groups.services` la sigue usando el reporte. `admin.md` describe los servicios primero (resumen, tarjetas, mensaje conocido y desde cuándo, enlace) y la ficha técnica (recuadros, entorno local, `php artisan optimize`), y corrige dónde viven los textos (`admin/system-info`, no `admin/monitoring.system_info`). 133 pruebas pasan.
 
 **Type:** chore · **Priority:** P2 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
 
