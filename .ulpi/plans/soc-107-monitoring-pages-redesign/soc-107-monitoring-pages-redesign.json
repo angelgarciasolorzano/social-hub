@@ -875,7 +875,19 @@
         "Borde: el mockup queda en el scratchpad o en un artifact privado, nunca como archivo del repositorio."
       ],
       "validateCommand": "test -z \"$(git ls-files --others --exclude-standard | grep -i mockup)\"",
-      "review": "claude"
+      "review": "claude",
+      "approvedDesign": [
+        "Aprobado por el usuario el 2026-12-22.",
+        "Cabecera: «Reportes», «Reportes en PDF del monitoreo. Se borran solos a los 30 días.» y la acción «Nuevo reporte».",
+        "Lista como documentos: cada reporte es una fila con un ícono de hoja según su tipo (sistema, incidentes, comprobación, tarea) y «PDF», el nombre (con su destino: «Comprobación de salud: Redis»), el estado como insignia con texto (Generando en azul con ícono que gira, Listo en verde, Falló en rojo) y una línea con período · tamaño · quién lo pidió y hace cuánto · cuándo se borra.",
+        "Acciones de cada fila: «Descargar» solo en los listos y «Borrar» en listos y fallidos, según la política; sin cambios de comportamiento.",
+        "Generándose: «Se está generando. Te avisamos cuando esté listo.» y, sobre la lista, el aviso de que se actualiza sola mientras uno se genera (el sondeo sigue igual).",
+        "Fallido: mensaje general (no se guarda la causa) «No se pudo generar. Bórralo y pide otro; si vuelve a fallar, revisa la cola de trabajos.»",
+        "Sin reportes: ícono, «Todavía no hay reportes», qué se puede pedir y que se avisa al terminar, y el botón «Nuevo reporte».",
+        "Formulario: los cuatro tipos como opciones con su ícono y la descripción de lo que incluyen (dos columnas en escritorio, una en móvil); el selector de destino solo para comprobación y tarea; el período con botones (la tarea solo 7 y 30 días).",
+        "PDF: la portada no cambia; una tabla de hasta 15 filas no se parte entre páginas (pasa entera a la siguiente); una más larga sigue en la página siguiente repitiendo su encabezado. Las marcas punteadas del mockup no van en el PDF.",
+        "Móvil: las acciones de cada fila bajan debajo del texto, alineadas a la derecha."
+      ]
     },
     {
       "id": "TASK-028",
