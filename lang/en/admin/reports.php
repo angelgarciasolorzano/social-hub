@@ -44,12 +44,6 @@ return [
     'period_days' => '{1} Last :count day|[2,*] Last :count days',
     'columns' => [
         'type' => 'Report',
-        'period' => 'Period',
-        'status' => 'Status',
-        'size' => 'Size',
-        'requested_by' => 'Requested by',
-        'requested_at' => 'Requested',
-        'deleted_at' => 'Deleted on',
     ],
     'filters' => [
         'type' => 'Report',

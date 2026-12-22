@@ -44,12 +44,6 @@ return [
     'period_days' => '{1} Último :count día|[2,*] Últimos :count días',
     'columns' => [
         'type' => 'Reporte',
-        'period' => 'Período',
-        'status' => 'Estado',
-        'size' => 'Tamaño',
-        'requested_by' => 'Lo pidió',
-        'requested_at' => 'Pedido',
-        'deleted_at' => 'Se borra',
     ],
     'filters' => [
         'type' => 'Reporte',

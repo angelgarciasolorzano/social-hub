@@ -659,7 +659,7 @@ En `document.blade.php`, una tabla corta (hasta 15 filas) no se parte entre pág
 
 ### TASK-032: Documentar Reportes y quitar sus textos sin uso
 
-Quitar las claves de Reportes sin uso y actualizar la sección de Reportes en `admin.md` (formulario, documentos, tablas del PDF).
+Quitar las claves de Reportes sin uso y actualizar la sección de Reportes en `admin.md` (formulario, documentos, tablas del PDF). Hecho el 2026-12-22: se quitaron `columns.{period,status,size,requested_by,requested_at,deleted_at}` en es y en; el resto se usa, muchas por prefijo (`ReportContent::TEXTS`, estados, tipos, descripciones, notificaciones). En `admin.md`, el título de la sección nombra SOC-107, el punto PDF explica el corte de tablas y el punto Panel tiene los subpuntos Lista, Formulario y Acciones. 117 pruebas pasan.
 
 **Type:** chore · **Priority:** P2 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
 
