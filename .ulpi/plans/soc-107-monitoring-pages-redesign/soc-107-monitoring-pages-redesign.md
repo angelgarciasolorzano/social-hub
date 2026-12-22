@@ -774,7 +774,7 @@ Agregar a los dos idiomas los textos de los incidentes cortos de «Necesita aten
 
 ### TASK-038: Documentar el Escritorio y quitar sus textos sin uso
 
-Quitar las claves del Escritorio sin uso y actualizar la sección del Escritorio en `admin.md`.
+Quitar las claves del Escritorio sin uso y actualizar la sección del Escritorio en `admin.md`. Hecho el 2026-12-22: se quitaron `needs_attention.incidents.{since,reviewed_by,nobody}`, `system_health.statuses.*` y `system_health.scheduled_tasks.*` en es y en; las demás que la búsqueda daba sin uso se arman por prefijo (indicadores, amistades, gráfico, estados generales, formatos de fecha). En `admin.md`, las filas de `NeedsAttentionWidget` y `SystemHealthWidget` describen el diseño nuevo. 181 pruebas de traducciones y widgets pasan.
 
 **Type:** chore · **Priority:** P2 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
 

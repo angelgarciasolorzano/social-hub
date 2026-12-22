@@ -161,9 +161,6 @@ return [
         'incidents' => [
             'heading' => 'Incidentes',
             'unresolved' => '{1} :count incidente sin resolver|[2,*] :count incidentes sin resolver',
-            'since' => 'Desde :time',
-            'reviewed_by' => 'Lo revisa :name',
-            'nobody' => 'Nadie lo está revisando',
             'action' => 'Abrir incidentes',
             'unresolved_short' => '{1} :count sin resolver|[2,*] :count sin resolver',
             'opened_at' => 'Abierto el :date',
@@ -198,20 +195,10 @@ return [
         'empty_heading' => 'Todavía no hay resultados de salud',
         'empty_description' => 'Los resultados aparecen aquí después de la primera comprobación.',
         'last_checked' => 'Última comprobación :time',
-        'statuses' => [
-            'ok' => 'Correctas',
-            'warning' => 'Con advertencia',
-            'failed' => 'Con fallos',
-        ],
         'overall' => [
             'ok' => 'Todo funciona correctamente',
             'warning' => 'Algunas comprobaciones tienen advertencias',
             'failed' => 'Algunas comprobaciones fallaron',
-        ],
-        'scheduled_tasks' => [
-            'label' => 'Tareas programadas',
-            'healthy' => 'Todas las tareas al día',
-            'problems' => '{1} :count tarea requiere atención|[2,*] :count tareas requieren atención',
         ],
         'uptime' => 'Disponibilidad, 24 horas',
         'uptime_value' => ':percentage %',

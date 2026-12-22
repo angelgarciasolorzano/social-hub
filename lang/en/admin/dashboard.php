@@ -161,9 +161,6 @@ return [
         'incidents' => [
             'heading' => 'Incidents',
             'unresolved' => '{1} :count unresolved incident|[2,*] :count unresolved incidents',
-            'since' => 'Since :time',
-            'reviewed_by' => 'Reviewed by :name',
-            'nobody' => 'Nobody is reviewing it',
             'action' => 'Open incidents',
             'unresolved_short' => '{1} :count unresolved|[2,*] :count unresolved',
             'opened_at' => 'Opened on :date',
@@ -198,20 +195,10 @@ return [
         'empty_heading' => 'No health results yet',
         'empty_description' => 'Results appear here after the first health check run.',
         'last_checked' => 'Last checked :time',
-        'statuses' => [
-            'ok' => 'Healthy',
-            'warning' => 'Warning',
-            'failed' => 'Failed',
-        ],
         'overall' => [
             'ok' => 'All systems healthy',
             'warning' => 'Some checks have warnings',
             'failed' => 'Some checks failed',
-        ],
-        'scheduled_tasks' => [
-            'label' => 'Scheduled tasks',
-            'healthy' => 'All tasks on time',
-            'problems' => '{1} :count task needs attention|[2,*] :count tasks need attention',
         ],
         'uptime' => 'Uptime, 24 hours',
         'uptime_value' => ':percentage %',
