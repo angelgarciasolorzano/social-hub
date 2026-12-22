@@ -723,7 +723,7 @@ Preparar un mockup HTML de los bloques de monitoreo del Escritorio y mostrarlo e
 
 ### TASK-035: Textos nuevos del Escritorio
 
-Agregar a los dos idiomas los textos de los incidentes cortos de «Necesita atención» y de «Salud del sistema» con el diseño nuevo.
+Agregar a los dos idiomas los textos de los incidentes cortos de «Necesita atención» y de «Salud del sistema» con el diseño nuevo. Hecho el 2026-12-22: `needs_attention.incidents.{unresolved_short, opened_at, more}` («y :count más en Incidentes», con forma para uno y varios) y `system_health.{uptime, uptime_value, uptime_week, no_runs, hourly, hour, hour_no_runs}`; la descripción de «Salud del sistema» pasa a «El estado de las comprobaciones de salud.». Las claves que dejan de usarse (`statuses`, `scheduled_tasks`, `incidents.since/reviewed_by/nobody`) se quitan en TASK-038. Mismas claves y parámetros en es y en; 94 pruebas de traducciones pasan.
 
 **Type:** feature · **Priority:** P0 · **Effort:** XS · **Agent:** laravel-senior-engineer · **Review:** claude
 

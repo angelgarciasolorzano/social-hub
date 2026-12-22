@@ -165,6 +165,9 @@ return [
             'reviewed_by' => 'Reviewed by :name',
             'nobody' => 'Nobody is reviewing it',
             'action' => 'Open incidents',
+            'unresolved_short' => '{1} :count unresolved|[2,*] :count unresolved',
+            'opened_at' => 'Opened on :date',
+            'more' => '{1} and :count more in Incidents|[2,*] and :count more in Incidents',
         ],
         'health_checks' => [
             'heading' => 'Health checks',
@@ -191,7 +194,7 @@ return [
 
     'system_health' => [
         'heading' => 'System health',
-        'description' => 'The latest result of the health checks and the scheduled tasks.',
+        'description' => 'The state of the health checks.',
         'empty_heading' => 'No health results yet',
         'empty_description' => 'Results appear here after the first health check run.',
         'last_checked' => 'Last checked :time',
@@ -210,6 +213,13 @@ return [
             'healthy' => 'All tasks on time',
             'problems' => '{1} :count task needs attention|[2,*] :count tasks need attention',
         ],
+        'uptime' => 'Uptime, 24 hours',
+        'uptime_value' => ':percentage %',
+        'uptime_week' => ':percentage % in 7 days',
+        'no_runs' => 'No runs',
+        'hourly' => 'By hour',
+        'hour' => ':hour · :percentage %',
+        'hour_no_runs' => ':hour · no runs',
         'actions' => [
             'health' => 'Open health',
             'scheduled_tasks' => 'Open scheduled tasks',

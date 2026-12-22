@@ -165,6 +165,9 @@ return [
             'reviewed_by' => 'Lo revisa :name',
             'nobody' => 'Nadie lo está revisando',
             'action' => 'Abrir incidentes',
+            'unresolved_short' => '{1} :count sin resolver|[2,*] :count sin resolver',
+            'opened_at' => 'Abierto el :date',
+            'more' => '{1} y :count más en Incidentes|[2,*] y :count más en Incidentes',
         ],
         'health_checks' => [
             'heading' => 'Comprobaciones de salud',
@@ -191,7 +194,7 @@ return [
 
     'system_health' => [
         'heading' => 'Salud del sistema',
-        'description' => 'El último resultado de las comprobaciones de salud y de las tareas programadas.',
+        'description' => 'El estado de las comprobaciones de salud.',
         'empty_heading' => 'Todavía no hay resultados de salud',
         'empty_description' => 'Los resultados aparecen aquí después de la primera comprobación.',
         'last_checked' => 'Última comprobación :time',
@@ -210,6 +213,13 @@ return [
             'healthy' => 'Todas las tareas al día',
             'problems' => '{1} :count tarea requiere atención|[2,*] :count tareas requieren atención',
         ],
+        'uptime' => 'Disponibilidad, 24 horas',
+        'uptime_value' => ':percentage %',
+        'uptime_week' => ':percentage % en 7 días',
+        'no_runs' => 'Sin ejecuciones',
+        'hourly' => 'Por hora',
+        'hour' => ':hour · :percentage %',
+        'hour_no_runs' => ':hour · sin ejecuciones',
         'actions' => [
             'health' => 'Abrir salud',
             'scheduled_tasks' => 'Abrir tareas programadas',
