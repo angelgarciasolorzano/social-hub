@@ -1,7 +1,7 @@
 ---
 name: html-semantic-engineering
 description: 30 pragmatic rules for production HTML covering semantic markup, accessibility (WCAG 2.1 AA), performance optimization, forms, and security. Use when writing HTML, building page structures, creating forms, implementing accessibility, or optimizing for SEO and Core Web Vitals.
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash, WebFetch, WebSearch
+allowed-tools: Read, Write, Edit, Grep, Glob
 ---
 
 # HTML Semantic Engineering
