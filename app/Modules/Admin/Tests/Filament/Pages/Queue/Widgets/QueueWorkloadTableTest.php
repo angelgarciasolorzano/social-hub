@@ -7,22 +7,35 @@ use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueWorkloadTable;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Admin\Tests\Support\HorizonRepositories;
+use Illuminate\Contracts\Queue\Factory as QueueFactory;
+use Illuminate\Contracts\Queue\Queue;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Exceptions;
+use Laravel\Horizon\Contracts\JobRepository;
+use Laravel\Horizon\Contracts\SupervisorRepository;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
 /**
- * Fake Horizon running with the given workload.
+ * Fake Horizon running with the given workload and, in each queue of the redis connection, the given jobs running.
  *
  * @param  list<array{name: string, length: int, wait: int, processes: int}>  $workload
+ * @param  array<string, int>  $runningJobs
  */
-function queueWorkloadHorizon(array $workload): void
+function queueWorkloadHorizon(array $workload, array $runningJobs = []): void
 {
     HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andReturn([(object) ['status' => 'running']]));
     HorizonRepositories::fakeWorkload(fn (MockInterface $mock) => $mock->allows('get')->andReturn($workload));
     HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('jobsProcessedPerMinute')->andReturn(0.0));
+
+    $processes = ['redis:'.implode(',', array_unique(array_column($workload, 'name'))) => 1];
+    app()->instance(SupervisorRepository::class, Mockery::mock(SupervisorRepository::class)->allows('all')->andReturn([(object) ['processes' => $processes]])->getMock());
+    app()->instance(JobRepository::class, Mockery::mock(JobRepository::class)->allows('countCompleted')->andReturn(0)->getMock());
+
+    $queue = Mockery::mock(Queue::class);
+    $queue->allows('reservedSize')->andReturnUsing(static fn (string $queueName): int => $runningJobs[$queueName] ?? 0);
+    app()->instance(QueueFactory::class, Mockery::mock(QueueFactory::class)->allows('connection')->andReturn($queue)->getMock());
 }
 
 beforeEach(function (): void {
@@ -34,20 +47,23 @@ beforeEach(function (): void {
     config(['horizon.waits' => ['redis:default' => 60, 'redis:silent' => 0]]);
 });
 
-it('shows one row per queue with its pending jobs, wait, processes and limit', function (): void {
+it('shows one row per queue with its pending and running jobs, its wait against the limit and its processes', function (): void {
     queueWorkloadHorizon([
         ['name' => 'default', 'length' => 12, 'wait' => 90, 'processes' => 3],
         ['name' => 'silent', 'length' => 2, 'wait' => 5, 'processes' => 1],
-    ]);
+    ], ['default' => 2]);
 
     $testable = Livewire::test(QueueWorkloadTable::class)
-        ->assertSeeText(['Queues', 'default', '12', '1 min 30 s', '1 min', 'silent', '5 s', 'No limit']);
+        ->assertSeeText(['Queues', 'In progress', 'Wait / limit', 'default', '12', '1 min 30 s / 1 min', 'Over its limit', 'silent', '5 s · no limit'])
+        ->assertSeeHtml(['data-wait-over-limit="true"', 'style="width: 100%"'])
+        ->assertDontSeeHtml('data-single-queue');
 
     $records = FilamentTableRecords::table($testable)->getTableRecords();
 
     throw_unless($records instanceof Collection, LogicException::class, 'The queues must not be paginated.');
 
-    expect($records->keys()->all())->toBe(['queue-0', 'queue-1']);
+    expect($records->keys()->all())->toBe(['queue-0', 'queue-1'])
+        ->and($records->pluck('processing')->all())->toBe([2, 0]);
 });
 
 it('keeps two rows for queues of the same name on different connections', function (): void {
@@ -57,9 +73,18 @@ it('keeps two rows for queues of the same name on different connections', functi
     ]);
 
     $testable = Livewire::test(QueueWorkloadTable::class)
-        ->assertSeeText(['10 s', '20 s']);
+        ->assertSeeText(['10 s / 1 min', '20 s / 1 min']);
 
     expect(FilamentTableRecords::table($testable)->getTableRecords())->toHaveCount(2);
+});
+
+it('shows a single queue as a card with its figures instead of a table of one row', function (): void {
+    queueWorkloadHorizon([['name' => 'default', 'length' => 4, 'wait' => 30, 'processes' => 2]], ['default' => 1]);
+
+    Livewire::test(QueueWorkloadTable::class)
+        ->assertSeeHtml(['data-single-queue="default"', 'data-wait-over-limit="false"', 'style="width: 50%"'])
+        ->assertSeeTextInOrder(['Pending', '4', 'In progress', '1', 'Processes', '2', 'Wait / limit', '30 s of 1 min'])
+        ->assertDontSeeText('Over its limit');
 });
 
 it('shows the empty state without queues', function (): void {

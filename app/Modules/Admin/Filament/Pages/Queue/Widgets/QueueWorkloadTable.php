@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\Queue\Widgets;
 
+use App\Modules\Admin\Data\QueueJobFlowData;
 use App\Modules\Admin\Data\QueueMetricsData;
 use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Filament\Concerns\HasDashboardHeadingIcon;
@@ -13,14 +14,19 @@ use App\Support\Translation\TranslatedText;
 use Filament\Facades\Filament;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Illuminate\Contracts\View\View;
 use Override;
 
 /**
- * One row per queue Horizon works, from `QueueMetrics`: its pending jobs, how long a new job waits, its processes
- * and its wait limit. The wait turns amber when it is over the limit. When Horizon's Redis does not answer, the
- * table is empty and says so.
+ * The queues Horizon works, from `QueueMetrics`: for each one its pending jobs, the jobs running, how long a new job
+ * waits against its limit (a bar that turns amber, with an icon and a text, once the wait is over the limit) and its
+ * processes. With a single queue a table of one row says little, so the widget shows that queue as a card instead.
+ * When Horizon's Redis does not answer, or there is no queue, the table is empty and says so.
+ *
+ * @phpstan-type QueueRow array{name: string, pending: int, processing: int|null, waitSeconds: int, processes: int, waitLimitSeconds: int|null, exceedsWaitLimit: bool}
  */
 class QueueWorkloadTable extends TableWidget
 {
@@ -32,7 +38,15 @@ class QueueWorkloadTable extends TableWidget
     #[Override]
     protected int|string|array $columnSpan = 'full';
 
+    private const string WAIT_VIEW = 'admin::filament.queue.queue-wait';
+
+    private const string SINGLE_QUEUE_VIEW = 'admin::filament.queue.queue-single';
+
     private ?QueueMetricsData $queueMetricsData = null;
+
+    private ?QueueJobFlowData $queueJobFlowData = null;
+
+    private bool $hasReadJobFlow = false;
 
     #[Override]
     public static function canView(): bool
@@ -51,8 +65,9 @@ class QueueWorkloadTable extends TableWidget
                 TranslatedText::of('admin/queue.workload.heading'),
                 Heroicon::OutlinedQueueList,
             ))
-            ->description(TranslatedText::of('admin/queue.workload.description'))
+            ->description(TranslatedText::of('admin/queue.workload.queue_description'))
             ->records(fn (): array => $this->workloadRecords())
+            ->content(fn (): ?View => $this->singleQueueCard())
             ->columns([
                 TextColumn::make('name')
                     ->label(TranslatedText::of('admin/queue.workload.columns.name'))
@@ -61,18 +76,16 @@ class QueueWorkloadTable extends TableWidget
                 TextColumn::make('pending')
                     ->label(TranslatedText::of('admin/queue.workload.columns.pending'))
                     ->numeric(),
-                TextColumn::make('waitSeconds')
-                    ->label(TranslatedText::of('admin/queue.workload.columns.wait'))
-                    ->formatStateUsing(static fn (int $state): string => QueueOverview::duration($state))
-                    ->color(static fn (array $record): ?string => $record['exceedsWaitLimit'] === true ? 'warning' : null)
-                    ->icon(static fn (array $record): ?Heroicon => $record['exceedsWaitLimit'] === true ? Heroicon::OutlinedExclamationTriangle : null),
+                TextColumn::make('processing')
+                    ->label(TranslatedText::of('admin/queue.workload.processing'))
+                    ->numeric()
+                    ->placeholder('—'),
+                ViewColumn::make('waitSeconds')
+                    ->label(TranslatedText::of('admin/queue.workload.wait_and_limit'))
+                    ->view(self::WAIT_VIEW),
                 TextColumn::make('processes')
                     ->label(TranslatedText::of('admin/queue.workload.columns.processes'))
                     ->numeric(),
-                TextColumn::make('waitLimitSeconds')
-                    ->label(TranslatedText::of('admin/queue.workload.columns.wait_limit'))
-                    ->formatStateUsing(static fn (int $state): string => QueueOverview::duration($state))
-                    ->placeholder(TranslatedText::of('admin/queue.workload.no_limit')),
             ])
             ->paginated(false)
             ->emptyStateIcon(fn (): Heroicon => $this->queueMetrics()->available ? Heroicon::OutlinedQueueList : Heroicon::OutlinedSignalSlash)
@@ -85,20 +98,77 @@ class QueueWorkloadTable extends TableWidget
     }
 
     /**
-     * Horizon's queues keyed by their position, not by their name: Horizon's workload names a queue without its
-     * connection, so two connections with a queue of the same name are two rows.
+     * The wait of a queue against its limit, as the bar and the cards print it: the share of the limit already spent
+     * (capped at 100) and the text, or the wait alone when the queue has no limit.
      *
-     * @return array<string, array{name: string, pending: int, waitSeconds: int, processes: int, waitLimitSeconds: int|null, exceedsWaitLimit: bool}>
+     * @param  QueueRow  $queue
+     * @return array{percent: int|null, text: string}
+     */
+    public static function waitAgainstLimit(array $queue, bool $inSentence = false): array
+    {
+        $wait = QueueOverview::duration($queue['waitSeconds']);
+
+        if ($queue['waitLimitSeconds'] === null || $queue['waitLimitSeconds'] <= 0) {
+            return ['percent' => null, 'text' => TranslatedText::of('admin/queue.workload.wait_without_limit', ['wait' => $wait])];
+        }
+
+        return [
+            'percent' => min(100, (int) round($queue['waitSeconds'] / $queue['waitLimitSeconds'] * 100)),
+            'text' => TranslatedText::of(
+                $inSentence ? 'admin/queue.workload.single_wait' : 'admin/queue.workload.wait_of_limit',
+                ['wait' => $wait, 'limit' => QueueOverview::duration($queue['waitLimitSeconds'])],
+            ),
+        ];
+    }
+
+    /**
+     * The only queue as a card, or nothing when there are none or several, so the table shows its rows or its empty
+     * state.
+     */
+    private function singleQueueCard(): ?View
+    {
+        $records = $this->workloadRecords();
+
+        if (\count($records) !== 1) {
+            return null;
+        }
+
+        return view(self::SINGLE_QUEUE_VIEW, ['queue' => array_first($records)]);
+    }
+
+    /**
+     * Horizon's queues keyed by their position, not by their name: Horizon's workload names a queue without its
+     * connection, so two connections with a queue of the same name are two rows. The jobs running come from the job
+     * flow, which counts them by queue name; without it they are unknown.
+     *
+     * @return array<string, QueueRow>
      */
     private function workloadRecords(): array
     {
+        $processingByQueue = $this->jobFlow()?->processingByQueue;
         $records = [];
 
         foreach ($this->queueMetrics()->queues as $position => $queue) {
-            $records['queue-'.$position] = $queue;
+            $records['queue-'.$position] = [
+                ...$queue,
+                'processing' => $processingByQueue === null ? null : ($processingByQueue[$queue['name']] ?? 0),
+            ];
         }
 
         return $records;
+    }
+
+    /**
+     * The job flow, read once per request and only when Redis answered.
+     */
+    private function jobFlow(): ?QueueJobFlowData
+    {
+        if (! $this->hasReadJobFlow) {
+            $this->queueJobFlowData = resolve(QueueMetrics::class)->jobFlow($this->queueMetrics());
+            $this->hasReadJobFlow = true;
+        }
+
+        return $this->queueJobFlowData;
     }
 
     /**

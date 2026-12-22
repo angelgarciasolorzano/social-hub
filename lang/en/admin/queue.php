@@ -98,7 +98,7 @@ return [
     ],
     'workload' => [
         'queue_description' => 'What is waiting in each queue and how long it has waited against its limit.',
-        'processing' => 'Running',
+        'processing' => 'In progress',
         'wait_and_limit' => 'Wait / limit',
         'wait_of_limit' => ':wait / :limit',
         'wait_without_limit' => ':wait · no limit',

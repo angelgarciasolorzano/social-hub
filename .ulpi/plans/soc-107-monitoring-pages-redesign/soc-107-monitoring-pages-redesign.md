@@ -177,7 +177,7 @@ Nuevo `QueueJobFlowData` y `QueueMetrics::jobFlow(QueueMetricsData)`: pendientes
 
 ### TASK-007: Vista de colas que se adapta a una o varias
 
-`QueueWorkloadTable` muestra una tarjeta con las cifras de la cola cuando solo hay una, y la tabla cuando hay varias; la espera que supera su límite sigue marcada con icono y texto, no solo color.
+`QueueWorkloadTable` muestra una tarjeta con las cifras de la cola cuando solo hay una, y la tabla cuando hay varias; la espera que supera su límite sigue marcada con icono y texto, no solo color. Hecho el 2026-12-22: la tarjeta va por `->content()` de la tabla de Filament; la barra Espera / límite es su propia vista (`queue-wait.blade.php`, la celda) y la tarjeta otra (`queue-single.blade.php`) que la incluye; excepción aprobada por el usuario: 4 archivos, para que cada vista tenga su HTML completo y legible; la columna Límite de espera se une a la de espera; se agrega la columna En proceso desde `jobFlow()`; en inglés «En proceso» pasa a «In progress».
 
 **Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 
@@ -189,7 +189,7 @@ Nuevo `QueueJobFlowData` y `QueueMetrics::jobFlow(QueueMetricsData)`: pendientes
 - [ ] Con dos o más colas aparece la tabla con todas, incluidas dos colas del mismo nombre en conexiones distintas.
 - [ ] Borde: sin Redis o sin colas se mantiene el estado vacío actual.
 
-**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/Widgets/QueueWorkloadTable.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadTableTest.php`
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/Widgets/QueueWorkloadTable.php`, `app/Modules/Admin/UI/Views/filament/queue/queue-wait.blade.php`, `app/Modules/Admin/UI/Views/filament/queue/queue-single.blade.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadTableTest.php`
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadTableTest.php`
 
