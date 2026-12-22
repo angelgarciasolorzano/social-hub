@@ -260,7 +260,7 @@ Borrar `QueueWorkloadTable`, su celda `queue-wait.blade.php` y su prueba, que ya
 
 ### TASK-014: Quitar los textos de la tabla
 
-Quitar de los dos idiomas las claves que solo usaba la tabla (encabezados de columnas y lecturas «:wait / :limit»), comprobando con grep que nadie las lee.
+Quitar de los dos idiomas las claves que solo usaba la tabla (encabezados de columnas y lecturas «:wait / :limit»), comprobando con grep que nadie las lee. Hecho el 2026-12-22: se quitaron `workload.processing`, `wait_and_limit`, `wait_of_limit`, `wait_without_limit`, `over_limit` (la búsqueda la daba por usada porque es el comienzo de `over_limit_wait`) y `columns.*`, en los dos idiomas.
 
 **Type:** chore · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 

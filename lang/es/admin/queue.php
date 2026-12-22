@@ -62,17 +62,7 @@ return [
     ],
     'workload' => [
         'queue_description' => 'Lo que espera en cada cola y cuánto lleva esperando frente a su límite.',
-        'processing' => 'En proceso',
-        'wait_and_limit' => 'Espera / límite',
-        'wait_of_limit' => ':wait / :limit',
-        'wait_without_limit' => ':wait · sin límite',
-        'over_limit' => 'Pasa su límite',
         'heading' => 'Colas',
-        'columns' => [
-            'name' => 'Cola',
-            'pending' => 'Pendientes',
-            'processes' => 'Procesos',
-        ],
         'no_wait' => 'Sin espera',
         'limit' => 'límite :limit',
         'without_limit' => 'sin límite',

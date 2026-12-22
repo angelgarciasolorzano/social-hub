@@ -407,7 +407,7 @@
     {
       "id": "TASK-014",
       "title": "Quitar los textos de la tabla",
-      "description": "Quitar de los dos idiomas las claves que solo usaba la tabla (encabezados de columnas y lecturas «:wait / :limit»), comprobando con grep que nadie las lee.",
+      "description": "Quitar de los dos idiomas las claves que solo usaba la tabla (encabezados de columnas y lecturas «:wait / :limit»), comprobando con grep que nadie las lee. Hecho el 2026-12-22: se quitaron `workload.processing`, `wait_and_limit`, `wait_of_limit`, `wait_without_limit`, `over_limit` (la búsqueda la daba por usada porque es el comienzo de `over_limit_wait`) y `columns.*`, en los dos idiomas.",
       "type": "chore",
       "priority": "P2",
       "effort": "S",
