@@ -351,7 +351,7 @@ Agregar a los dos idiomas los textos del mockup aprobado: las tres bandejas, la 
 
 ### TASK-016: Cronología de un incidente
 
-Crear `MonitoringIncidentTimeline` (servicio): devuelve las entradas que recibe `<x-admin::monitoring.timeline>`, empezando por «Empezó el problema» (`opened_at`, que viene de `MonitoringStateData::since`) y siguiendo con los eventos guardados; el evento «Se abrió el incidente» indica cuánto después del inicio se abrió. Los mensajes pasan por `HealthCheckTexts` como hoy.
+Crear `MonitoringIncidentTimeline` (servicio): devuelve las entradas que recibe `<x-admin::monitoring.timeline>`, empezando por «Empezó el problema» (`opened_at`, que viene de `MonitoringStateData::since`) y siguiendo con los eventos guardados; el evento «Se abrió el incidente» indica cuánto después del inicio se abrió. Los mensajes pasan por `HealthCheckTexts` como hoy. Hecho el 2026-12-22: `entries()` devuelve la lista con `key`, `icon`, `tone`, `title`, `date`, `ago`, `badge` y `detail`. La primera entrada es «Empezó el problema» con el mensaje del evento de apertura; ese evento no lo repite y lleva una insignia «N después» solo si pasaron 60 s o más. Siguen los eventos en el orden de la relación `events()` (por id, que es el orden en que se guardan), con su mensaje; un evento de una cuenta borrada dice «Una cuenta eliminada…» como hoy. Tonos: apertura y subida de gravedad en rojo, revisión en ámbar, resolución y recuperación en verde, objetivo borrado en gris. Se agregó `timeline.message` («Mensaje»/«Message») en los dos idiomas para la etiqueta del mensaje. 7 pruebas.
 
 **Type:** feature · **Priority:** P0 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
 

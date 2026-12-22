@@ -144,6 +144,7 @@ return [
     ],
     'timeline' => [
         'heading' => 'Timeline',
+        'message' => 'Message',
         'events' => [
             'started' => 'The problem started',
             'opened_after' => ':after later',
