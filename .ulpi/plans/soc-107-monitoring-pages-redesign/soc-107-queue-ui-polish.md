@@ -1,0 +1,199 @@
+# Plan: SOC-107: Pulido de la interfaz de la Cola
+
+> **Nota:** Este plan existe solo para no corregir el plan original (soc-107-monitoring-pages-redesign), cuya sección de la Cola (TASK-001 a TASK-012) ya está terminada. Sus ids son propios de este plan y no se cruzan con los del original. Se ejecuta antes de TASK-013 (mockup de Incidentes) del plan original.
+
+Issue: SOC-107 (subtarea de SOC-104) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v1
+
+## Overview
+
+Pulido de la Cola tras revisarla en el navegador, según el mockup aprobado el 2026-12-22: la tarjeta «Colas» vuelve a la tabla compacta del mockup original también con una sola cola y su barra de espera toma tres tonos; la tabla de trabajos fallidos lleva un ícono rojo; en el detalle de un fallido, «Datos del trabajo» pasa a grupos con ícono y color, filas etiqueta-valor y una barra de intentos, y «Traza completa» deja el ícono gris.
+
+**Forma de trabajo:** En la rama soc-107-improvement-redesign-the-queue-incidents-system-and, dentro de gitbutler/workspace (sin cambiar de rama; el usuario hace los commits). Una tarea a la vez; al terminar se resume y se pausa. Cada tarea PHP pasa Pint, Rector (clear-cache, dry, apply), PHPStan y solo sus propias pruebas, en secuencia. La suite completa y `composer doctor` corren solo en TASK-008.
+
+## Diseño aprobado
+
+- Colas: tabla siempre; barra verde dentro del límite, ámbar por encima del 75 %, roja con alerta al superarlo; 0 s con un mínimo verde visible; sin límite, barra vacía y texto.
+- Trabajos fallidos: ícono de alerta en rojo (`danger`) en el encabezado; el resto de la tabla sin cambios.
+- Datos del trabajo: ícono `info`; grupos con ícono propio (Ejecución `info`, Intentos `warning`, Identificador color del panel); «Usados 3 de 3» con barra; fechas con «hace…»; «Sin definir» tenue; sin botón de copiar el ID.
+- Traza completa: ícono con color (`info`) en vez de gris.
+
+## Non-Goals
+
+- No se cambia el resumen de la Cola, la gráfica ni las acciones de reintentar y descartar.
+- No se toca el plan original ni sus tareas pendientes (Incidentes, Sistema, Reportes, Escritorio).
+- No se agrega un botón de copiar el ID.
+
+## Existing Code Leverage
+
+- `app/Modules/Admin/Filament/Concerns/HasDashboardHeadingIcon.php`: encabezados con ícono de las tarjetas.
+- `app/Modules/Admin/UI/Views/filament/queue/queue-wait.blade.php`: barra de espera de la cola.
+- `app/Modules/Admin/Filament/Pages/Queue/Pages/ViewFailedJob.php`: `dataGroups()` con los grupos de datos del trabajo.
+- `app/Modules/Admin/Tests/Browser/QueueLayoutTest.php`: escenarios de navegador de la Cola.
+
+## Tasks
+
+### TASK-001: Textos del pulido de la Cola
+
+Agregar a los dos idiomas los textos nuevos del mockup aprobado: la fila «Usados» de los intentos (con su lectura «3 de 3») y la etiqueta de la barra de intentos para lectores de pantalla. No se borra ninguna clave todavía; las que sobren se quitan en TASK-006.
+
+**Type:** feature · **Priority:** P0 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** nada
+
+**Acceptance Criteria:**
+
+- [ ] Las claves nuevas existen en `es` y `en` con los mismos nombres.
+- [ ] Borde: las pruebas de paridad y de textos fijos siguen pasando.
+
+**writeScope:** `lang/es/admin/queue.php`, `lang/en/admin/queue.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-002: Barra de espera en tres tonos
+
+La barra de «Espera / límite» toma el tono del estado de la cola: verde dentro del límite, ámbar cuando la espera pasa el 75 % del límite y rojo con el ícono de alerta y «sobre su límite» cuando lo supera. Una espera de 0 s muestra un mínimo visible en verde, no una barra vacía. Sin límite, la barra queda vacía y el texto lo dice. El umbral del 75 % vive en una constante de `QueueWorkloadTable`.
+
+**Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** nada
+
+**Acceptance Criteria:**
+
+- [ ] Cada estado (dentro, cerca, sobre el límite, sin límite) deja su marca `data-wait-tone` y su color en la celda.
+- [ ] Borde: con 0 s de espera la barra tiene un ancho mínimo visible; exactamente en el 75 % sigue en verde y por encima pasa a ámbar.
+- [ ] Borde: una cola sin límite no dibuja barra de progreso y no falla al dividir.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/Widgets/QueueWorkloadTable.php`, `app/Modules/Admin/UI/Views/filament/queue/queue-wait.blade.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadTableTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadTableTest.php`
+
+### TASK-003: Colas como tabla también con una sola cola
+
+Quitar la tarjeta de cifras grandes de una sola cola: la tarjeta «Colas» muestra siempre la tabla compacta del mockup original, con el nombre de la cola como insignia. Se borra `queue-single.blade.php` y la rama de una sola cola de `QueueWorkloadTable`; el estado vacío y el de Redis sin respuesta no cambian.
+
+**Type:** refactor · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-002
+
+**Acceptance Criteria:**
+
+- [ ] Con una cola se ve la tabla de una fila con sus columnas: cola, pendientes, en proceso, espera / límite y procesos.
+- [ ] Borde: sin colas o con Redis sin respuesta se ve el mismo estado vacío de antes.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/Widgets/QueueWorkloadTable.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadTableTest.php`, `app/Modules/Admin/UI/Views/filament/queue/queue-single.blade.php` (se borra)
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Widgets/QueueWorkloadTableTest.php`
+
+### TASK-004: Ícono rojo en Trabajos fallidos
+
+`HasDashboardHeadingIcon::dashboardHeading()` acepta un color opcional (por omisión `primary`, como hoy) y la tabla de trabajos fallidos lo usa con un ícono de alerta en `danger`, como el mockup original.
+
+**Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** nada
+
+**Acceptance Criteria:**
+
+- [ ] El encabezado de la tabla de fallidos lleva el ícono de alerta con las clases de `danger`.
+- [ ] Borde: los encabezados que no pasan color siguen con las clases de `primary`, sin cambios.
+
+**writeScope:** `app/Modules/Admin/Filament/Concerns/HasDashboardHeadingIcon.php`, `app/Modules/Admin/Filament/Pages/Queue/Tables/FailedJobsTable.php`, `app/Modules/Admin/Tests/Filament/Concerns/HasDashboardHeadingIconTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Concerns/HasDashboardHeadingIconTest.php app/Modules/Admin/Tests/Filament/Pages/Queue/QueueMonitorPageTest.php`
+
+### TASK-005: Datos del trabajo y traza con color
+
+Rediseñar la tarjeta «Datos del trabajo» del detalle de un fallido según el mockup aprobado: ícono del encabezado en `info`; cada grupo (Ejecución en `info`, Intentos en `warning`, Identificador en el color del panel) es una tarjeta con su ícono; filas con la etiqueta a la izquierda y el valor a la derecha (en Identificador, el valor debajo); las fechas con «hace…» en una segunda línea; «Usados 3 de 3» con una barra que se pone roja al agotarse, sin el «Intentos» repetido; «Sin definir» en gris tenue. La tarjeta «Traza completa» deja el ícono gris y toma color (`info`). El ID no lleva botón de copiar.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-001
+
+**Acceptance Criteria:**
+
+- [ ] Los tres grupos salen en orden con su ícono y color, y las fechas muestran la fecha y el «hace…».
+- [ ] Borde: con los intentos agotados la barra es roja; con intentos restantes no lo es; sin máximo de intentos la fila no dibuja barra.
+- [ ] Borde: los valores siguen escapados y la traza sigue plegada, ahora con ícono de color.
+
+**writeScope:** `app/Modules/Admin/Filament/Pages/Queue/Pages/ViewFailedJob.php`, `app/Modules/Admin/UI/Views/filament/queue/view-failed-job.blade.php`, `app/Modules/Admin/Tests/Filament/Pages/Queue/Pages/ViewFailedJobTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Pages/Queue/Pages/ViewFailedJobTest.php`
+
+### TASK-006: Limpiar textos que quedaron sin uso
+
+Quitar de los dos idiomas las claves que dejaron de usarse con TASK-003 y TASK-005 (la vista de una sola cola y la lectura vieja de intentos), comprobando con grep que nadie las lee.
+
+**Type:** chore · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-003, TASK-005
+
+**Acceptance Criteria:**
+
+- [ ] Ninguna clave quitada aparece en `app/` ni en `resources/`.
+- [ ] Borde: las pruebas de paridad y de textos fijos siguen pasando.
+
+**writeScope:** `lang/es/admin/queue.php`, `lang/en/admin/queue.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-007: Prueba de navegador y documentación del pulido
+
+Ajustar `QueueLayoutTest` a la tabla de una sola cola (ya no la tarjeta) y comprobar que la tabla de fallidos y la tarjeta de datos no desbordan en 375 px y en escritorio. Actualizar la viñeta de la Cola en `admin.md` (tabla siempre, tonos de la barra, ícono rojo, tarjeta de datos y traza con color).
+
+**Type:** docs · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-003, TASK-004, TASK-005
+
+**Acceptance Criteria:**
+
+- [ ] La prueba de navegador pasa en los escenarios de una cola, varias colas y Horizon detenido.
+- [ ] Borde: ningún escenario deja desbordamiento horizontal en 375 px.
+
+**writeScope:** `app/Modules/Admin/Tests/Browser/QueueLayoutTest.php`, `docs/architecture/modules/admin.md`
+
+**validateCommand:** `npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/QueueLayoutTest.php`
+
+### TASK-008: Cierre del pulido
+
+Pasar todas las comprobaciones en secuencia: Pint, Rector (clear-cache, dry, apply), PHPStan, Prettier, ESLint, tipos, `build` y `build:ssr`, la suite completa, la de navegador y al final `composer doctor`. Es el cierre de este plan; TASK-040 del plan original las vuelve a correr al final de todo SOC-107.
+
+**Type:** test · **Priority:** P2 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
+
+**Depends on:** TASK-006, TASK-007
+
+**Acceptance Criteria:**
+
+- [ ] `composer test` y `composer test:browser` pasan.
+- [ ] `composer doctor` termina con 0 como última comprobación.
+- [ ] Borde: si una comprobación falla, el plan no se cierra hasta repetir la suite y el doctor.
+
+**writeScope:** ninguno (sin archivos del repositorio)
+
+**validateCommand:** `composer test && composer test:browser && composer doctor`
+
+## Ship Cut
+
+Cada tarea es usable por sí sola: si el trabajo se detiene, la Cola queda con las mejoras hechas y el resto como hoy.
+
+## Execution Summary
+
+- Tareas: 8
+- Orden: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008
+- Camino crítico: TASK-002 → TASK-003 → TASK-006 → TASK-008
+- Capa 0: TASK-001, TASK-002, TASK-004
+- Capa 1: TASK-003, TASK-005
+- Capa 2: TASK-006, TASK-007
+- Capa 3: TASK-008
+
+## Task Dependencies
+
+| Task | Depends on |
+| --- | --- |
+| TASK-001 | — |
+| TASK-002 | — |
+| TASK-003 | TASK-002 |
+| TASK-004 | — |
+| TASK-005 | TASK-001 |
+| TASK-006 | TASK-003, TASK-005 |
+| TASK-007 | TASK-003, TASK-004, TASK-005 |
+| TASK-008 | TASK-006, TASK-007 |
