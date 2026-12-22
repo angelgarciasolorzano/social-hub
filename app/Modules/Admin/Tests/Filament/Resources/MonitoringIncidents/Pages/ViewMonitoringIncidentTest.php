@@ -56,7 +56,7 @@ it('shows the header, the timeline in order and a link to the check', function (
         ->assertOk()
         ->assertSeeText(['Incident: Redis', 'Resolved', 'Ana López resolved it · lasted 1 hour 30 minutes', 'Critical', 'Health check · Failure', 'Could not connect to Redis.'])
         ->assertSeeText('The check is still failing: if it gets worse, this incident opens again.')
-        ->assertSeeTextInOrder(['The incident opened', 'Ana López started reviewing it', 'Ana López resolved it'])
+        ->assertSeeTextInOrder(['Timeline', 'The problem started', 'The incident opened', 'Ana López started reviewing it', 'Ana López resolved it'])
         ->assertSeeHtml(ViewHealthCheck::getUrl(['check' => 'Redis']));
 });
 
@@ -120,6 +120,7 @@ it('shows a stored message with HTML as text', function (): void {
 
     openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
         ->assertSee($message)
+        ->assertSeeHtml('data-incident-timeline')
         ->assertDontSeeHtml($message);
 });
 
@@ -151,6 +152,14 @@ it('shows the message of a scheduled task as it was stored', function (): void {
     Livewire::test(ViewMonitoringIncident::class, ['record' => $monitoringIncident->id])
         ->assertSeeText($message)
         ->assertDontSeeText('El disco está casi lleno');
+});
+
+it('starts the timeline with the start of the problem and how long after it the incident opened', function (): void {
+    $monitoringIncident = MonitoringFactories::incident()->createOne(['opened_at' => now()->subMinutes(20)]);
+    MonitoringFactories::event()->for($monitoringIncident)->createOne(['created_at' => now()->subMinutes(15)]);
+
+    openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
+        ->assertSeeTextInOrder(['The problem started', 'Dec 16, 2026 11:40', 'Could not connect to Redis.', 'The incident opened', '5 minutes later', 'Dec 16, 2026 11:45']);
 });
 
 it('offers no link to a target that no longer exists', function (): void {

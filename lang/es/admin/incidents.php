@@ -143,7 +143,7 @@ return [
         'open_scheduled_task' => 'Abrir la tarea programada',
     ],
     'timeline' => [
-        'heading' => 'Línea de tiempo',
+        'heading' => 'Cronología',
         'message' => 'Mensaje',
         'events' => [
             'started' => 'Empezó el problema',

@@ -387,7 +387,7 @@ El detalle destaca estado, gravedad y duración en una cabecera (`<x-admin::moni
 
 ### TASK-018: Cronología en el detalle del incidente
 
-Cambiar el `RepeatableEntry` de la cronología por el componente `<x-admin::monitoring.timeline>` con las entradas de `MonitoringIncidentTimeline`, a través de una vista propia del infolist.
+Cambiar el `RepeatableEntry` de la cronología por el componente `<x-admin::monitoring.timeline>` con las entradas de `MonitoringIncidentTimeline`, a través de una vista propia del infolist. Hecho el 2026-12-22: la sección de la cronología usa `View::make("admin::filament.incidents.incident-timeline")`, que dibuja `<x-admin::monitoring.timeline>` con `MonitoringIncidentTimeline::entries()`; la vista quedó en `filament/incidents/`, junto a la cabecera de TASK-017, en lugar de `filament/monitoring/`. Se quitaron el `RepeatableEntry`, `eventIcon()` y `eventColor()`, y el título en español pasó a «Cronología» como en el diseño aprobado (en inglés ya era «Timeline»). 15 pruebas del detalle, con una nueva que comprueba el inicio del problema antes de la apertura y su espera; la del HTML comprueba que la cronología lo escapa.
 
 **Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** claude
 
