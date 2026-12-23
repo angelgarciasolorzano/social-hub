@@ -9,9 +9,10 @@ use Spatie\LaravelData\Data;
 
 /**
  * One group of facts about the system (its versions, its drivers...) with its rows, already in the current language.
- * `tone` says how good a value is, and `checkedAt` when a service was last checked; it is null for the rest.
+ * `tone` says how good a value is. For a service, `checkedAt` says when it was last checked and, while it has a
+ * problem, `problemSince` since when and `message` the known message of its check; they are null for the rest.
  *
- * @phpstan-type SystemInformationRow array{key: string, label: string, value: string, tone: self::TONE_*, checkedAt: CarbonImmutable|null}
+ * @phpstan-type SystemInformationRow array{key: string, label: string, value: string, tone: self::TONE_*, checkedAt: CarbonImmutable|null, problemSince: CarbonImmutable|null, message: string|null}
  */
 final class SystemInformationData extends Data
 {

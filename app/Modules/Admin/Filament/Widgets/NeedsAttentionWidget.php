@@ -27,6 +27,7 @@ use App\Modules\Announcement\Models\AnnouncementReview;
 use App\Modules\User\Enums\AccountStatus;
 use App\Modules\User\Models\AccountStatusChange;
 use App\Modules\User\Models\User;
+use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
@@ -49,7 +50,7 @@ class NeedsAttentionWidget extends Widget
 
     private const int SUSPENSION_LIMIT = 5;
 
-    private const int INCIDENT_LIMIT = 5;
+    private const int INCIDENT_LIMIT = 3;
 
     #[Override]
     protected string $view = 'admin::filament.widgets.needs-attention';
@@ -75,7 +76,7 @@ class NeedsAttentionWidget extends Widget
      *     announcements: array{pending: int, overdue: int, url: string|null}|null,
      *     suspensions: list<array{name: string, suspendedAt: CarbonImmutable|null, url: string|null}>|null,
      *     backups: array{problems: list<string>, unavailable: bool, url: string}|null,
-     *     incidents: array{unresolved: int, incidents: list<array{target: string, severity: string, severityColor: string, since: string, reviewer: string|null, url: string}>, url: string}|null,
+     *     incidents: array{unresolved: int, incidents: list<array{target: string, severity: string, severityColor: string, since: string, openedAt: string, url: string}>, more: int, url: string}|null,
      *     healthChecks: array{failed: int, warning: int, url: string}|null,
      *     scheduledTasks: array{late: int, failed: int, url: string}|null,
      *     queue: array{failed: int, longWait: array{queue: string, seconds: int, limit: int}|null, status: string|null, unavailable: bool, url: string}|null,
@@ -215,10 +216,10 @@ class NeedsAttentionWidget extends Widget
     }
 
     /**
-     * How many incidents nobody resolved and the first ones, the critical ones before and then the newest, with who
-     * reviews each one; null when there is none.
+     * How many incidents nobody resolved, the first three (the critical ones before, then the newest) with when each
+     * one opened, and how many more there are; null when there is none.
      *
-     * @return array{unresolved: int, incidents: list<array{target: string, severity: string, severityColor: string, since: string, reviewer: string|null, url: string}>, url: string}|null
+     * @return array{unresolved: int, incidents: list<array{target: string, severity: string, severityColor: string, since: string, openedAt: string, url: string}>, more: int, url: string}|null
      */
     private function incidentsSection(): ?array
     {
@@ -230,7 +231,6 @@ class NeedsAttentionWidget extends Widget
 
         $incidents = MonitoringIncident::query()
             ->unresolved()
-            ->with('acknowledgedBy')
             ->orderByRaw('severity = ? desc', [MonitoringSeverity::Critical->value])
             ->latest('opened_at')
             ->latest('id')
@@ -244,9 +244,12 @@ class NeedsAttentionWidget extends Widget
                 'severity' => $monitoringIncident->severity->label(),
                 'severityColor' => MonitoringIncidentsTable::severityColor($monitoringIncident->severity),
                 'since' => $monitoringIncident->opened_at->diffForHumans(),
-                'reviewer' => MonitoringIncidentsTable::reviewerLabel($monitoringIncident),
+                'openedAt' => TranslatedText::of('admin/dashboard.needs_attention.incidents.opened_at', [
+                    'date' => $monitoringIncident->opened_at->translatedFormat(TranslatedText::of('admin/incidents.date_format')),
+                ]),
                 'url' => MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident], panel: 'admin'),
             ], $incidents->all())),
+            'more' => max(0, $unresolvedCount - self::INCIDENT_LIMIT),
             'url' => MonitoringIncidentResource::getUrl('index', panel: 'admin'),
         ];
     }

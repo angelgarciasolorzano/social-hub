@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Pages\Queue\Tables;
 
+use App\Modules\Admin\Filament\Concerns\HasDashboardHeadingIcon;
 use App\Modules\Admin\Filament\Pages\Queue\Actions\ForgetFailedJobAction;
 use App\Modules\Admin\Filament\Pages\Queue\Actions\RetryFailedJobAction;
 use App\Modules\Admin\Filament\Pages\Queue\Pages\ViewFailedJob;
@@ -15,15 +16,18 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
 /**
  * The failed jobs of the queue page, newest first: the job, its queue and connection, when it failed and the first
  * line of its error. The job's name is read from the payload's `displayName` key only, both to show and to search or
- * filter, so the serialized job is never shown nor searchable.
+ * filter, so the serialized job is never shown nor searchable. Its heading carries a red warning icon.
  */
 class FailedJobsTable
 {
+    use HasDashboardHeadingIcon;
+
     private const int EXCEPTION_LIMIT = 120;
 
     /**
@@ -37,13 +41,25 @@ class FailedJobsTable
         'all' => null,
     ];
 
+    /**
+     * The table's heading: its translated text after a warning icon in the danger color.
+     */
+    public static function heading(): HtmlString
+    {
+        return self::dashboardHeading(
+            TranslatedText::of('admin/queue.failed_jobs.heading'),
+            Heroicon::OutlinedExclamationTriangle,
+            'danger',
+        );
+    }
+
     public static function configure(Table $table): Table
     {
         $dateFormat = TranslatedText::of('admin/queue.date_format');
 
         return $table
             ->query(FailedJob::query())
-            ->heading(TranslatedText::of('admin/queue.failed_jobs.heading'))
+            ->heading(self::heading())
             ->description(TranslatedText::of('admin/queue.failed_jobs.description'))
             ->defaultSort('failed_at', 'desc')
             ->recordUrl(static fn (FailedJob $failedJob): string => ViewFailedJob::getUrl(['job' => $failedJob->uuid]))

@@ -29,6 +29,40 @@ function drawnChartsInPdf(string $pdf): int
     return \count(array_filter($matches[1], static fn (string $width): bool => (int) $width > 1_000));
 }
 
+/**
+ * How many table headings each page of a PDF draws. Chrome writes every page as a compressed content stream, and the
+ * grey background of a heading as one filled rectangle per cell; the one of the first cell starts at the left edge
+ * and is taller than the lines between rows. The page itself is also a filled rectangle, much taller.
+ *
+ * @return list<int>
+ */
+function tableHeadingsPerPage(string $pdf): array
+{
+    preg_match_all('~(\d+) 0 obj(.*?)endobj~s', $pdf, $matches, PREG_SET_ORDER);
+    $objects = [];
+
+    foreach ($matches as $match) {
+        $objects[(int) $match[1]] = $match[2];
+    }
+
+    $headingsPerPage = [];
+
+    foreach ($objects as $object) {
+        if (preg_match('~/Type\s*/Page\b~', $object) !== 1 || preg_match('~/Contents\s+(\d+) 0 R~', $object, $contents) !== 1) {
+            continue;
+        }
+
+        $stream = $objects[(int) $contents[1]];
+        $start = (int) strpos($stream, 'stream') + \strlen('stream');
+        $content = (string) gzuncompress(trim(substr($stream, $start, (int) strrpos($stream, 'endstream') - $start), "\r\n"));
+
+        preg_match_all('~^0 [\d.]+ [\d.]+ ([\d.]+) re$~m', $content, $rectangles);
+        $headingsPerPage[] = \count(array_filter($rectangles[1], static fn (string $height): bool => (float) $height > 20 && (float) $height < 100));
+    }
+
+    return $headingsPerPage;
+}
+
 it('prints a real PDF with its charts drawn', function (): void {
     app()->setLocale('en');
 
@@ -49,4 +83,23 @@ it('prints a real PDF with its charts drawn', function (): void {
     expect($pdf)->toStartWith('%PDF')
         ->and(preg_match_all('~/Type\s*/Page\b~', $pdf))->toBeGreaterThan(1)
         ->and(drawnChartsInPdf($pdf))->toBe(2);
+})->skip(fn (): bool => ! hasReportChrome(), 'Chrome is not installed, or LARAVEL_PDF_CHROME_BINARY does not point to it.');
+
+it('moves a short table whole to the next page and repeats the headings of a long one', function (): void {
+    app()->setLocale('en');
+    $rows = static fn (int $count): array => array_map(static fn (int $index): array => ['Dec 17', 'Finished', (string) $index], range(1, $count));
+
+    $pdf = resolve(PdfReportRenderer::class)->render(new ReportDocumentData(
+        title: 'Scheduled task',
+        subtitle: null,
+        period: 'From Dec 11 to Dec 17',
+        generatedAt: 'Generated on Dec 17',
+        generatedBy: null,
+        sections: [
+            new ReportSectionData('Every run', tables: [['headings' => ['Started', 'Result', 'Run'], 'rows' => $rows(85)]]),
+            new ReportSectionData('Recent runs', tables: [['headings' => ['Started', 'Result', 'Run'], 'rows' => $rows(14)]]),
+        ],
+    ));
+
+    expect(tableHeadingsPerPage($pdf))->toBe([0, 1, 1, 1, 1]);
 })->skip(fn (): bool => ! hasReportChrome(), 'Chrome is not installed, or LARAVEL_PDF_CHROME_BINARY does not point to it.');

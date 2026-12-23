@@ -6,6 +6,7 @@ use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Filament\Pages\Queue\Widgets\QueueThroughputChart;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\HorizonRepositories;
+use Carbon\CarbonImmutable;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\Exceptions;
 use Livewire\Livewire;
@@ -31,6 +32,40 @@ function queueThroughputChartData(): array
     return $chartData;
 }
 
+/**
+ * The options the chart's script completes.
+ *
+ * @return array<string, mixed>
+ */
+function queueThroughputChartOptions(): array
+{
+    $component = Livewire::test(QueueThroughputChart::class)->instance();
+
+    /** @var array<string, mixed> $chartOptions */
+    $chartOptions = new ReflectionMethod(QueueThroughputChart::class, 'chartOptions')->invoke($component);
+
+    return $chartOptions;
+}
+
+/**
+ * Fake Horizon's snapshots of the default queue at the given moments, each with the given throughput.
+ *
+ * @param  array<int, int>  $throughputByTime
+ */
+function fakeQueueThroughputSnapshots(array $throughputByTime): void
+{
+    $snapshots = [];
+
+    foreach ($throughputByTime as $time => $throughput) {
+        $snapshots[] = (object) ['throughput' => $throughput, 'time' => $time];
+    }
+
+    HorizonRepositories::fakeMetrics(function (MockInterface $mock) use ($snapshots): void {
+        $mock->allows('measuredQueues')->andReturn(['default']);
+        $mock->allows('snapshotsForQueue')->with('default')->andReturn($snapshots);
+    });
+}
+
 beforeEach(function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
@@ -41,14 +76,7 @@ beforeEach(function (): void {
 });
 
 it('draws one point per snapshot with its time and jobs per minute', function (): void {
-    HorizonRepositories::fakeMetrics(function (MockInterface $mock): void {
-        $mock->allows('measuredQueues')->andReturn(['default']);
-        $mock->allows('snapshotsForQueue')->with('default')->andReturn([
-            (object) ['throughput' => 50, 'time' => 1765702800],
-            (object) ['throughput' => 100, 'time' => 1765703100],
-            (object) ['throughput' => 25, 'time' => 1765703400],
-        ]);
-    });
+    fakeQueueThroughputSnapshots([1765702800 => 50, 1765703100 => 100, 1765703400 => 25]);
 
     expect(queueThroughputChartData())->toBe([
         'datasets' => [[
@@ -56,9 +84,42 @@ it('draws one point per snapshot with its time and jobs per minute', function ()
             'data' => [10.0, 20.0, 5.0],
             'borderColor' => '#0ea5e9',
             'backgroundColor' => '#0ea5e9',
+            'spanGaps' => false,
+            'yAxisID' => 'y',
         ]],
         'labels' => ['09:00', '09:05', '09:10'],
-    ]);
+    ])
+        ->and(queueThroughputChartOptions())->toMatchArray(['axisUnit' => ':count/min', 'dayStartIndices' => []]);
+});
+
+it('breaks the line where there is no data and fills the gap with a column', function (): void {
+    fakeQueueThroughputSnapshots([1765702800 => 50, 1765703100 => 100, 1765704300 => 200]);
+
+    /** @var array{datasets: list<array<string, mixed>>, labels: list<string|list<string>>} $chartData */
+    $chartData = queueThroughputChartData();
+
+    expect($chartData['datasets'][0]['data'])->toBe([10.0, 20.0, null, 10.0])
+        ->and($chartData['datasets'][0]['spanGaps'])->toBeFalse()
+        ->and($chartData['datasets'][1])->toMatchArray([
+            'type' => 'bar',
+            'label' => 'No data',
+            'data' => [null, null, 1, null],
+            'yAxisID' => 'gaps',
+            'isGap' => true,
+        ])
+        ->and($chartData['labels'])->toBe(['09:00', '09:05', '09:10', '09:25']);
+});
+
+it('adds the short date under the time of the first point of a new day', function (): void {
+    $beforeMidnight = CarbonImmutable::parse('2026-12-21 23:55', 'UTC')->getTimestamp();
+    fakeQueueThroughputSnapshots([$beforeMidnight => 5, $beforeMidnight + 300 => 5, $beforeMidnight + 600 => 5]);
+
+    /** @var array{datasets: list<array<string, mixed>>, labels: list<string|list<string>>} $chartData */
+    $chartData = queueThroughputChartData();
+
+    expect($chartData['labels'])->toBe(['23:55', ['00:00', 'Tue Dec 22'], '00:05'])
+        ->and(queueThroughputChartOptions()['dayStartIndices'])->toBe([1])
+        ->and($chartData['datasets'])->toHaveCount(1);
 });
 
 it('shows the empty state without snapshots', function (): void {

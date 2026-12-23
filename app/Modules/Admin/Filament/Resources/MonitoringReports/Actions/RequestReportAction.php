@@ -13,6 +13,7 @@ use App\Modules\Admin\Services\MonitoringReportManager;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
@@ -26,7 +27,7 @@ use Spatie\Health\Facades\Health;
 /**
  * Asks for a monitoring report in a modal window. `make()` is the header action of a page that knows what its report
  * is about, so it only asks for the period; `forAnyReport()` is the one of the reports page, which also asks for the
- * type and its check or task. When the request is refused, the window stays open.
+ * type, each option with what it includes, and its check or task. When the request is refused, the window stays open.
  */
 class RequestReportAction
 {
@@ -56,11 +57,12 @@ class RequestReportAction
         return self::action()
             ->label(TranslatedText::of('admin/reports.request.new_action'))
             ->schema([
-                Select::make('type')
+                Radio::make('type')
                     ->label(TranslatedText::of('admin/reports.request.type'))
                     ->options(self::typeOptions())
+                    ->descriptions(self::typeDescriptions())
+                    ->columns(['default' => 1, 'sm' => 2])
                     ->default(MonitoringReportType::System->value)
-                    ->selectablePlaceholder(false)
                     ->required()
                     ->live()
                     ->afterStateUpdated(static function (Set $set): void {
@@ -153,6 +155,22 @@ class RequestReportAction
         }
 
         return $options;
+    }
+
+    /**
+     * What each type includes, by its value.
+     *
+     * @return array<string, string>
+     */
+    private static function typeDescriptions(): array
+    {
+        $descriptions = [];
+
+        foreach (MonitoringReportType::cases() as $monitoringReportType) {
+            $descriptions[$monitoringReportType->value] = $monitoringReportType->description();
+        }
+
+        return $descriptions;
     }
 
     /**

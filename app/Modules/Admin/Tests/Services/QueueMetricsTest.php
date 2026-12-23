@@ -8,7 +8,11 @@ use App\Modules\Admin\Models\FailedJob;
 use App\Modules\Admin\Services\QueueMetrics;
 use App\Modules\Admin\Tests\Support\HorizonRepositories;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Queue\Factory as QueueFactory;
+use Illuminate\Contracts\Queue\Queue;
 use Illuminate\Support\Facades\Exceptions;
+use Laravel\Horizon\Contracts\JobRepository;
+use Laravel\Horizon\Contracts\SupervisorRepository;
 use Mockery\MockInterface;
 
 /**
@@ -144,11 +148,158 @@ it('adds up the snapshots of every queue into jobs per minute', function (): voi
     ]);
 });
 
+/**
+ * Fake Horizon's snapshots of one queue at the given moments, each with the given throughput.
+ *
+ * @param  array<int, int>  $throughputByTime
+ */
+function fakeSnapshots(array $throughputByTime): void
+{
+    $snapshots = [];
+
+    foreach ($throughputByTime as $time => $throughput) {
+        $snapshots[] = (object) ['throughput' => $throughput, 'time' => $time];
+    }
+
+    HorizonRepositories::fakeMetrics(function (MockInterface $mock) use ($snapshots): void {
+        $mock->allows('measuredQueues')->andReturn(['default']);
+        $mock->allows('snapshotsForQueue')->with('default')->andReturn($snapshots);
+    });
+}
+
+it('joins snapshots up to two intervals apart without empty points or new days', function (): void {
+    fakeSnapshots([1765702800 => 50, 1765703100 => 100, 1765703700 => 40]);
+
+    $series = resolve(QueueMetrics::class)->throughputSeries();
+
+    expect(array_column($series, 'jobsPerMinute'))->toBe([10.0, 20.0, 4.0])
+        ->and(array_column($series, 'startsDay'))->toBe([false, false, false]);
+});
+
+it('leaves an empty point between two snapshots more than two intervals apart', function (): void {
+    fakeSnapshots([1765702800 => 50, 1765703100 => 100, 1765704300 => 200]);
+
+    $series = resolve(QueueMetrics::class)->throughputSeries();
+
+    expect(array_map(static fn (array $point): array => [$point['at']->getTimestamp(), $point['jobsPerMinute']], $series))->toBe([
+        [1765702800, 10.0],
+        [1765703100, 20.0],
+        [1765703400, null],
+        [1765704300, 10.0],
+    ]);
+});
+
+it("marks the first snapshot of each day in the panel's timezone", function (): void {
+    config(['app.timezone' => 'America/Mexico_City']);
+    $beforeMidnight = CarbonImmutable::parse('2026-12-21 23:55', 'America/Mexico_City')->getTimestamp();
+    fakeSnapshots([$beforeMidnight => 5, $beforeMidnight + 300 => 5, $beforeMidnight + 600 => 5]);
+
+    $series = resolve(QueueMetrics::class)->throughputSeries();
+
+    expect(array_column($series, 'startsDay'))->toBe([false, true, false]);
+});
+
+it('has an empty throughput series when Horizon measured no queue', function (): void {
+    HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('measuredQueues')->andReturn([]));
+
+    expect(resolve(QueueMetrics::class)->throughputSeries())
+        ->toBeEmpty();
+});
+
 it('has no throughput series when Redis does not answer', function (): void {
     Exceptions::fake();
     HorizonRepositories::fakeMetrics(fn (MockInterface $mock) => $mock->allows('measuredQueues')->andThrow(new RedisException('Connection refused')));
 
     expect(resolve(QueueMetrics::class)->throughputSeries())
         ->toBeEmpty();
+    Exceptions::assertReportedCount(1);
+});
+
+/**
+ * Fake the supervisors Horizon keeps, the jobs each connection's queue has reserved and the completed jobs Horizon
+ * counts, so the job flow is read without Redis.
+ *
+ * @param  list<array<string, int>>  $supervisorProcesses  The process pools of each supervisor, keyed `<connection>:<queues>`.
+ * @param  array<string, array<string, int>>  $reservedJobs  The reserved jobs by connection and queue.
+ */
+function fakeJobFlow(array $supervisorProcesses, array $reservedJobs, int $completedJobs): void
+{
+    $supervisors = array_map(static fn (array $processes): object => (object) ['processes' => $processes], $supervisorProcesses);
+    app()->instance(SupervisorRepository::class, Mockery::mock(SupervisorRepository::class)->allows('all')->andReturn($supervisors)->getMock());
+    app()->instance(JobRepository::class, Mockery::mock(JobRepository::class)->allows('countCompleted')->andReturn($completedJobs)->getMock());
+
+    $mock = Mockery::mock(QueueFactory::class);
+    $mock->allows('connection')->andReturnUsing(static function (string $connection) use ($reservedJobs): MockInterface {
+        $mock = Mockery::mock(Queue::class);
+        $mock->allows('reservedSize')->andReturnUsing(static fn (string $queueName): int => $reservedJobs[$connection][$queueName] ?? 0);
+
+        return $mock;
+    });
+    app()->instance(QueueFactory::class, $mock);
+}
+
+it('reads the job flow: pending, running in each queue, completed and failed in the last hour', function (): void {
+    fakeHorizon([(object) ['status' => 'running']], [
+        ['name' => 'default', 'length' => 12, 'wait' => 10, 'processes' => 3],
+        ['name' => 'emails', 'length' => 5, 'wait' => 4, 'processes' => 1],
+    ]);
+    fakeJobFlow(
+        [['redis:default' => 3, 'redis:emails,default' => 1], ['redis:default' => 2]],
+        ['redis' => ['default' => 2, 'emails' => 1]],
+        1280,
+    );
+    /** @var FailedJobFactory $failedJobFactory */
+    $failedJobFactory = FailedJob::factory();
+    $failedJobFactory->createOne(['failed_at' => CarbonImmutable::now()->subMinutes(30)]);
+    $failedJobFactory->createOne(['failed_at' => CarbonImmutable::now()->subHours(2)]);
+
+    $queueMetrics = resolve(QueueMetrics::class);
+
+    $queueJobFlowData = $queueMetrics->jobFlow($queueMetrics->current());
+
+    expect($queueJobFlowData)
+        ->not->toBeNull()
+        ->pending->toBe(17)
+        ->processing->toBe(3)
+        ->processingByQueue->toBe(['default' => 2, 'emails' => 1])
+        ->completed->toBe(1280)
+        ->completedWindowMinutes->toBe(60)
+        ->failedInLastHour->toBe(1);
+});
+
+it('adds up the running jobs of a queue with the same name in two connections', function (): void {
+    fakeHorizon([(object) ['status' => 'running']], [
+        ['name' => 'default', 'length' => 0, 'wait' => 0, 'processes' => 2],
+    ]);
+    fakeJobFlow([['redis:default' => 1, 'redis-long:default' => 1]], ['redis' => ['default' => 2], 'redis-long' => ['default' => 1]], 0);
+    $queueMetrics = resolve(QueueMetrics::class);
+
+    expect($queueMetrics->jobFlow($queueMetrics->current()))
+        ->processingByQueue->toBe(['default' => 3])
+        ->processing->toBe(3);
+});
+
+it('has no job flow, without asking Redis, when the queue metrics were not available', function (): void {
+    Exceptions::fake();
+    HorizonRepositories::fakeMasterSupervisors(fn (MockInterface $mock) => $mock->allows('all')->andThrow(new RedisException('Connection refused')));
+    app()->instance(SupervisorRepository::class, Mockery::mock(SupervisorRepository::class)->shouldNotReceive('all')->getMock());
+    $queueMetrics = resolve(QueueMetrics::class);
+
+    expect($queueMetrics->jobFlow($queueMetrics->current()))->toBeNull();
+    Exceptions::assertReportedCount(1);
+});
+
+it('has no job flow and reports the error when Redis fails while reading it', function (): void {
+    Exceptions::fake();
+    fakeHorizon([(object) ['status' => 'running']], [
+        ['name' => 'default', 'length' => 4, 'wait' => 2, 'processes' => 1],
+    ]);
+    app()->instance(SupervisorRepository::class, Mockery::mock(SupervisorRepository::class)->allows('all')->andThrow(new RedisException('Connection refused'))->getMock());
+    $queueMetrics = resolve(QueueMetrics::class);
+    $queueMetricsData = $queueMetrics->current();
+
+    expect($queueMetrics->jobFlow($queueMetricsData))->toBeNull()
+        ->and($queueMetricsData->available)->toBeTrue()
+        ->and($queueMetricsData->pendingJobs)->toBe(4);
     Exceptions::assertReportedCount(1);
 });

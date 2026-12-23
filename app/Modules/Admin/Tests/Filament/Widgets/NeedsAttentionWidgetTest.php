@@ -441,12 +441,12 @@ it('shows the queue section in Spanish', function (): void {
         ->assertSeeText('Abrir cola');
 });
 
-it('counts the unresolved incidents and shows the first five, critical ones first, with who reviews them', function (): void {
+it('counts the unresolved incidents and shows the first three in a line each, critical ones first', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
     actingAsNeedsAttentionAdministrator($testCase, AdminPermission::AdminMonitoringView);
 
-    foreach (range(1, 5) as $hoursAgo) {
+    foreach (range(1, 3) as $hoursAgo) {
         MonitoringFactories::incident()
             ->forTarget(MonitoringTargetType::ScheduledTask, "warning-task-{$hoursAgo}")
             ->createOne(['severity' => MonitoringSeverity::Warning, 'opened_at' => CarbonImmutable::now()->subHours($hoursAgo)]);
@@ -454,7 +454,7 @@ it('counts the unresolved incidents and shows the first five, critical ones firs
 
     $monitoringIncident = MonitoringFactories::incident()
         ->forTarget(MonitoringTargetType::ScheduledTask, 'critical-task-old')
-        ->createOne(['opened_at' => CarbonImmutable::now()->subDays(2)]);
+        ->createOne(['opened_at' => CarbonImmutable::parse('2026-06-12 09:30:00')]);
     MonitoringFactories::incident()
         ->forTarget(MonitoringTargetType::ScheduledTask, 'critical-task-new')
         ->acknowledged()
@@ -464,17 +464,38 @@ it('counts the unresolved incidents and shows the first five, critical ones firs
         ]);
 
     Livewire::test(NeedsAttentionWidget::class)
-        ->assertSeeText('7 unresolved incidents')
+        ->assertSeeTextInOrder(['Incidents', '· 5 unresolved'])
         ->assertSeeTextInOrder([
-            'critical-task-new', 'Since 1 day ago', 'Reviewed by Ana López',
-            'critical-task-old', 'Since 2 days ago', 'Nobody is reviewing it',
-            'warning-task-1', 'warning-task-2', 'warning-task-3',
+            'Critical', 'critical-task-new', '1 day ago',
+            'Critical', 'critical-task-old',
+            'Warning', 'warning-task-1', '1 hour ago',
+            'and 2 more in Incidents',
         ])
-        ->assertDontSeeText('warning-task-4')
-        ->assertDontSeeText('warning-task-5')
+        ->assertSeeHtml('title="Opened on Jun 12, 2026 09:30"')
+        ->assertDontSeeText(['warning-task-2', 'warning-task-3', 'Ana López', 'Open incidents'])
         ->assertSeeHtml(MonitoringIncidentResource::getUrl('view', ['record' => $monitoringIncident], panel: 'admin'))
         ->assertSeeHtml('href="'.MonitoringIncidentResource::getUrl('index', panel: 'admin').'"');
 });
+
+it('says how many more incidents there are, one or several, only past three', function (int $incidentCount, ?string $more): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    actingAsNeedsAttentionAdministrator($testCase, AdminPermission::AdminMonitoringView);
+
+    foreach (range(1, $incidentCount) as $index) {
+        MonitoringFactories::incident()->forTarget(MonitoringTargetType::ScheduledTask, "task-{$index}")->createOne();
+    }
+
+    $testable = Livewire::test(NeedsAttentionWidget::class);
+
+    $more === null
+        ? $testable->assertSeeText('Open incidents')->assertDontSeeText('more in Incidents')
+        : $testable->assertSeeText($more)->assertDontSeeText('Open incidents');
+})->with([
+    'three' => [3, null],
+    'four' => [4, 'and 1 more in Incidents'],
+    'six' => [6, 'and 3 more in Incidents'],
+]);
 
 it('leaves out the resolved incidents, also one resolved by hand that still fails', function (): void {
     /** @var TestCase $testCase */

@@ -3,7 +3,8 @@
 {{--
     A monitoring report as a PDF. $document is a ReportDocumentData, with every text ready to print. The
     logo, the styles and the script of the charts travel inside the document, so Chrome asks for nothing over the
-    network. The headings of a table repeat on each page and a row is never split in two.
+    network. A short table (15 rows or fewer) moves whole to the next page rather than being split; a longer one
+    repeats its headings on each page. A row is never split in two.
     A long name in the first column breaks anywhere before it squeezes the others.
 --}}
 
@@ -77,26 +78,32 @@
                 @endforeach
 
                 @foreach ($section->tables as $table)
-                    <table class="w-full text-left text-xs">
-                        <thead>
-                            <tr class="border-b border-gray-300 bg-gray-100">
-                                @foreach ($table['headings'] as $heading)
-                                    <th scope="col" class="px-2 py-2 font-semibold">{{ $heading }}</th>
-                                @endforeach
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($table['rows'] as $row)
-                                <tr class="break-inside-avoid border-b border-gray-200">
-                                    @foreach ($row as $cell)
-                                        <td class="px-2 py-1.5 align-top not-first:max-w-[45mm] not-first:wrap-break-word first:wrap-anywhere">
-                                            {{ $cell }}
-                                        </td>
+                    @php
+                        $keepsTogether = \count($table['rows']) <= 15;
+                    @endphp
+
+                    <div data-report-table @class(['break-inside-avoid' => $keepsTogether])>
+                        <table class="w-full text-left text-xs">
+                            <thead class="table-header-group">
+                                <tr class="border-b border-gray-300 bg-gray-100">
+                                    @foreach ($table['headings'] as $heading)
+                                        <th scope="col" class="px-2 py-2 font-semibold">{{ $heading }}</th>
                                     @endforeach
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach ($table['rows'] as $row)
+                                    <tr class="break-inside-avoid border-b border-gray-200">
+                                        @foreach ($row as $cell)
+                                            <td class="px-2 py-1.5 align-top not-first:max-w-[45mm] not-first:wrap-break-word first:wrap-anywhere">
+                                                {{ $cell }}
+                                            </td>
+                                        @endforeach
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
                 @endforeach
             </section>
         @endforeach

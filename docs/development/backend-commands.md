@@ -166,6 +166,7 @@ Runs Laravel Doctor's diagnostics in a readable format for local development.
 - 🔎 Checks configuration, environment, Composer, database, cache, queue, sessions and storage
 - 🛡️ Applies no repairs automatically: it uses `--no-interaction` and has no `--fix`
 - ⚠️ Can fail when the locally configured services are not available
+- 🔐 Its Composer check runs `composer audit`; an advisory with no fix the project can install is ignored in `composer.json` (`config.audit.ignore`), with its reason. Today: `PKSA-fzw3-cjhk-3239` in `openspout/openspout`, fixed only in 5.16.1 while `filament/actions` 5.12.x requires `^4.23` (the app imports no ODS or XLSX files). Remove the entry once Filament allows openspout 5
 
 **When:** as the last local gate of the last task of a plan (not of each task), after implementation, tests, formatters, static analysis, Rector and the other applicable checks. Do not run other gates after `composer doctor`.
 

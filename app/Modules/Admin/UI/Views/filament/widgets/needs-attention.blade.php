@@ -146,37 +146,39 @@
                             />
                         </div>
 
-                        <div class="min-w-0 flex-1 space-y-2">
+                        <div data-needs-attention-incidents class="min-w-0 flex-1 space-y-2">
                             <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
                                 {{ __('admin/dashboard.needs_attention.incidents.heading') }}
+                                <span class="font-normal text-gray-500 dark:text-gray-400">
+                                    · {{ trans_choice('admin/dashboard.needs_attention.incidents.unresolved_short', $incidents['unresolved']) }}
+                                </span>
                             </h3>
 
-                            <p class="text-danger-600 dark:text-danger-400 text-sm">
-                                {{ trans_choice('admin/dashboard.needs_attention.incidents.unresolved', $incidents['unresolved']) }}
-                            </p>
-
-                            <ul class="space-y-2">
+                            <ul class="space-y-1.5">
                                 @foreach ($incidents['incidents'] as $incident)
-                                    <li class="text-sm">
-                                        <div class="flex items-start justify-between gap-3">
-                                            <div class="min-w-0 flex-1">
-                                                <x-filament::link :href="$incident['url']" size="sm">
-                                                    {{ $incident['target'] }}
-                                                </x-filament::link>
-                                            </div>
+                                    <li data-needs-attention-incident class="flex min-w-0 items-center gap-2 text-sm">
+                                        <x-filament::badge
+                                            :color="$incident['severityColor']"
+                                            size="sm"
+                                            class="shrink-0"
+                                        >
+                                            {{ $incident['severity'] }}
+                                        </x-filament::badge>
 
-                                            <x-filament::badge
-                                                :color="$incident['severityColor']"
-                                                size="sm"
-                                                class="shrink-0"
-                                            >
-                                                {{ $incident['severity'] }}
-                                            </x-filament::badge>
-                                        </div>
+                                        <a
+                                            href="{{ $incident['url'] }}"
+                                            title="{{ $incident['target'] }}"
+                                            class="text-primary-600 dark:text-primary-400 min-w-0 truncate font-semibold hover:underline focus-visible:underline"
+                                        >
+                                            {{ $incident['target'] }}
+                                        </a>
 
-                                        <p class="text-gray-500 dark:text-gray-400">
-                                            {{ __('admin/dashboard.needs_attention.incidents.since', ['time' => $incident['since']]) }} · {{ $incident['reviewer'] === null ? __('admin/dashboard.needs_attention.incidents.nobody') : __('admin/dashboard.needs_attention.incidents.reviewed_by', ['name' => $incident['reviewer']]) }}
-                                        </p>
+                                        <span
+                                            class="ms-auto shrink-0 text-gray-500 dark:text-gray-400"
+                                            title="{{ $incident['openedAt'] }}"
+                                        >
+                                            {{ $incident['since'] }}
+                                        </span>
                                     </li>
                                 @endforeach
                             </ul>
@@ -187,7 +189,11 @@
                                 icon="heroicon-m-arrow-right"
                                 icon-position="after"
                             >
-                                {{ __('admin/dashboard.needs_attention.incidents.action') }}
+                                @if ($incidents['more'] > 0)
+                                    {{ trans_choice('admin/dashboard.needs_attention.incidents.more', $incidents['more']) }}
+                                @else
+                                    {{ __('admin/dashboard.needs_attention.incidents.action') }}
+                                @endif
                             </x-filament::link>
                         </div>
                     </section>

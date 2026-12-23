@@ -13,6 +13,7 @@ use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use Carbon\CarbonImmutable;
+use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -42,32 +43,95 @@ function incidentKeys(MonitoringIncident ...$monitoringIncidents): array
     return array_values(array_map(FilamentTableRecords::recordKey(...), $monitoringIncidents));
 }
 
-it('lists the active incidents first with their translated name and duration', function (): void {
+/**
+ * The keys of the incidents the inbox shows in the tab.
+ *
+ * @return list<string>
+ */
+function incidentKeysInTab(string $tab): array
+{
+    return FilamentTableRecords::shownKeys(Livewire::test(ListMonitoringIncidents::class)->set('activeTab', $tab), MonitoringIncident::class);
+}
+
+it('shows in each tab only the incidents of its status, newest first, and counts them', function (): void {
     actingAsIncidentReader($this);
 
-    $monitoringIncident = MonitoringFactories::incident()->resolved()->createOne(['opened_at' => now()->subMinutes(5)]);
-    $oldActive = MonitoringFactories::incident()->anomaly('activity_log')->createOne(['opened_at' => now()->subDays(2)]);
-    $newActive = MonitoringFactories::incident()->acknowledged()->createOne([
-        'opened_at' => now()->subMinutes(90),
-        'acknowledged_by_user_id' => createUserNamed('Ana López')->id,
-    ]);
+    $monitoringIncident = MonitoringFactories::incident()->createOne(['opened_at' => now()->subDays(2)]);
+    $newerOpen = MonitoringFactories::incident()->anomaly()->createOne(['opened_at' => now()->subMinutes(5)]);
+    $acknowledged = MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->acknowledged()->createOne();
+    $resolved = MonitoringFactories::incident()->resolved()->createOne();
+    $resolvedByHand = MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Horizon')->resolvedByHand()->createOne(['opened_at' => now()->subDay()]);
 
-    expect(FilamentTableRecords::shownKeys(Livewire::test(ListMonitoringIncidents::class), MonitoringIncident::class))
-        ->toBe(incidentKeys($newActive, $oldActive, $monitoringIncident));
+    $tabs = new ListMonitoringIncidents()->getTabs();
+
+    expect(incidentKeysInTab('waiting'))->toBe(incidentKeys($newerOpen, $monitoringIncident))
+        ->and(incidentKeysInTab('reviewing'))->toBe(incidentKeys($acknowledged))
+        ->and(incidentKeysInTab('resolved'))->toBe(incidentKeys($resolved, $resolvedByHand))
+        ->and(array_map(static fn (Tab $tab): mixed => $tab->getBadge(), $tabs))->toBe(['waiting' => '2', 'reviewing' => '1', 'resolved' => '2'])
+        ->and($tabs['waiting']->getBadgeColor())->toBe('danger')
+        ->and($tabs['reviewing']->getBadgeTooltip())->toBe('One incident');
+});
+
+it('opens on the incidents waiting for someone when there is any, and on the ones under review otherwise', function (bool $hasOpenIncident, string $tab): void {
+    actingAsIncidentReader($this);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->acknowledged()->createOne();
+
+    if ($hasOpenIncident) {
+        MonitoringFactories::incident()->createOne();
+    }
+
+    Livewire::test(ListMonitoringIncidents::class)->assertSet('activeTab', $tab);
+})->with([
+    'with one waiting' => [true, 'waiting'],
+    'with none waiting' => [false, 'reviewing'],
+]);
+
+it('says under each target its type, its problem and its last message', function (): void {
+    actingAsIncidentReader($this);
+    MonitoringFactories::incident()->createOne(['message' => str_repeat('Connection refused. ', 10)]);
 
     $this->get(MonitoringIncidentResource::getUrl(isAbsolute: false))
         ->assertOk()
-        ->assertSeeText(['Incidents', 'Redis', ' · activity_log', '1 hour 30 minutes', 'Under review', 'Ana López', 'Nobody yet']);
+        ->assertSeeText(['Redis', 'Health check · Failure · Connection refused.', 'Started', '10 minutes'])
+        ->assertDontSeeText(str_repeat('Connection refused. ', 5));
 });
 
-it('narrows the list by each filter', function (string $filter, string $value, array $expectedTargets): void {
+it('says who reviews each incident under review and since when', function (): void {
+    actingAsIncidentReader($this);
+    MonitoringFactories::incident()->acknowledged()->createOne([
+        'acknowledged_at' => now()->subHour(),
+        'acknowledged_by_user_id' => createUserNamed('Ana López')->id,
+    ]);
+
+    Livewire::withQueryParams(['tab' => 'reviewing'])->test(ListMonitoringIncidents::class)
+        ->assertSeeTextInOrder(['Ana López', '1 hour ago'])
+        ->assertDontSeeText('is reviewing it');
+});
+
+it('says how each resolved incident ended', function (): void {
+    actingAsIncidentReader($this);
+    $user = createUserNamed('Ana López');
+    MonitoringFactories::incident()->resolved()->createOne(['opened_at' => now()->subMinutes(30)]);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->resolvedByHand()->createOne(['opened_at' => now()->subMinutes(20), 'resolved_by_user_id' => $user->id]);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Horizon')->resolvedByHand()->createOne([
+        'opened_at' => now()->subMinutes(10),
+        'resolved_by_user_id' => $user->id,
+        'recovered_at' => now(),
+    ]);
+
+    Livewire::withQueryParams(['tab' => 'resolved'])->test(ListMonitoringIncidents::class)
+        ->assertSeeTextInOrder(['Ana López resolved it', 'The problem is still there', 'Recovered on its own']);
+});
+
+it('keeps the severity, type, problem and period filters inside each tab', function (string $tab, string $filter, string $value, array $expectedTargets): void {
     actingAsIncidentReader($this);
 
     MonitoringFactories::incident()->createOne();
     MonitoringFactories::incident()->anomaly()->createOne(['opened_at' => now()->subDays(10)]);
     MonitoringFactories::incident()->forTarget(MonitoringTargetType::ScheduledTask, 'database-backup')->resolved()->createOne(['opened_at' => now()->subDays(3)]);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::ScheduledTask, 'prune-logs')->resolved()->createOne(['opened_at' => now()->subDays(20)]);
 
-    $testable = Livewire::test(ListMonitoringIncidents::class);
+    $testable = Livewire::test(ListMonitoringIncidents::class)->set('activeTab', $tab);
     $testable->__call('filterTable', [$filter, $value]);
 
     $shownTargets = MonitoringIncident::query()
@@ -78,14 +142,23 @@ it('narrows the list by each filter', function (string $filter, string $value, a
 
     expect($shownTargets)->toBe($expectedTargets);
 })->with([
-    'status' => ['status', 'resolved', ['database-backup']],
-    'severity' => ['severity', 'warning', ['DatabaseTableSize']],
-    'type' => ['target_type', 'scheduled_task', ['database-backup']],
-    'problem' => ['kind', 'anomaly', ['DatabaseTableSize']],
-    'last day' => ['period', 'day', ['Redis']],
-    'last week' => ['period', 'week', ['Redis', 'database-backup']],
-    'any period' => ['period', 'all', ['Redis', 'DatabaseTableSize', 'database-backup']],
+    'severity' => ['waiting', 'severity', 'warning', ['DatabaseTableSize']],
+    'type' => ['waiting', 'target_type', 'health_check', ['Redis', 'DatabaseTableSize']],
+    'problem' => ['waiting', 'kind', 'anomaly', ['DatabaseTableSize']],
+    'last day' => ['waiting', 'period', 'day', ['Redis']],
+    'last week of the resolved' => ['resolved', 'period', 'week', ['database-backup']],
+    'any period of the resolved' => ['resolved', 'period', 'all', ['database-backup', 'prune-logs']],
 ]);
+
+it('has no status filter, since each tab is a status', function (): void {
+    actingAsIncidentReader($this);
+
+    $component = Livewire::test(ListMonitoringIncidents::class)->instance();
+
+    throw_unless($component instanceof ListMonitoringIncidents, LogicException::class, 'The page must be the incidents list.');
+
+    expect($component->getTable()->getFilter('status'))->toBeNull();
+});
 
 it('marks the active incidents whose target is silenced now', function (): void {
     actingAsIncidentReader($this);
@@ -125,13 +198,28 @@ it('shows the stored name of a check that no longer exists', function (): void {
     actingAsIncidentReader($this);
     MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'RetiredCheck')->resolved()->createOne();
 
-    $this->get(MonitoringIncidentResource::getUrl(isAbsolute: false))->assertOk()->assertSeeText('RetiredCheck');
+    $this->get(MonitoringIncidentResource::getUrl(parameters: ['tab' => 'resolved'], isAbsolute: false))->assertOk()->assertSeeText('RetiredCheck');
 });
 
-it('shows the empty state without incidents', function (): void {
+it('shows the empty state of each tab', function (string $tab, array $texts): void {
+    actingAsIncidentReader($this);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->acknowledged()->createOne();
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Horizon')->acknowledged()->createOne();
+
+    Livewire::withQueryParams(['tab' => $tab])->test(ListMonitoringIncidents::class)
+        ->assertSeeText($texts);
+})->with([
+    'waiting, with two under review' => ['waiting', ['Nothing is waiting for someone', 'When a health check or a scheduled task fails, the incident appears here. 2 incidents are still in review.']],
+    'resolved' => ['resolved', ['No resolved incidents yet', 'Incidents resolved by hand or that recovered on their own appear here.']],
+]);
+
+it('shows the tab under review empty without incidents', function (): void {
     actingAsIncidentReader($this);
 
-    $this->get(MonitoringIncidentResource::getUrl(isAbsolute: false))->assertOk()->assertSeeText('No incidents');
+    $this->get(MonitoringIncidentResource::getUrl(isAbsolute: false))
+        ->assertOk()
+        ->assertSeeText(['Nobody is reviewing an incident', 'Incidents someone starts reviewing appear here.'])
+        ->assertDontSeeText('still in review');
 });
 
 it('forbids the list and hides it from the navigation without the monitoring view', function (): void {
