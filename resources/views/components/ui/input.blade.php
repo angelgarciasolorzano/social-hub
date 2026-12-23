@@ -39,7 +39,7 @@
         @if ($hasLeading)
             <span
                 data-slot="input-leading"
-                class="text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0 pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3"
+                class="[&_svg]:size-4 [&_svg]:shrink-0 pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-muted-foreground"
             >
                 {{ $leading }}
             </span>
@@ -65,7 +65,7 @@
                 aria-label="{{ __('Show password') }}"
                 x-bind:aria-label="show ? @js(__('Hide password')) : @js(__('Show password'))"
                 x-bind:aria-pressed="show"
-                class="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 absolute inset-y-0 end-0 flex items-center rounded-md px-3 transition-colors outline-none focus-visible:ring-[3px]"
+                class="absolute inset-y-0 end-0 flex items-center rounded-md px-3 text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
                 {{-- eye (password hidden) --}}
                 <svg
@@ -106,7 +106,7 @@
         @elseif ($hasTrailing)
             <span
                 data-slot="input-trailing"
-                class="text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0 absolute inset-y-0 end-0 flex items-center pe-3"
+                class="[&_svg]:size-4 [&_svg]:shrink-0 absolute inset-y-0 end-0 flex items-center pe-3 text-muted-foreground"
             >
                 {{ $trailing }}
             </span>
