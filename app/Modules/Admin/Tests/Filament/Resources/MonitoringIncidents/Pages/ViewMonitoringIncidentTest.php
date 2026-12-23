@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Enums\MonitoringIncidentEventType;
+use App\Modules\Admin\Enums\MonitoringIncidentNotice;
 use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Pages\Health\Pages\ViewHealthCheck;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ViewMonitoringIncident;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Schemas\MonitoringIncidentInfolist;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
@@ -38,6 +40,22 @@ function openIncidentPage(TestCase $testCase, int $incidentId, AdminRole ...$adm
         ->saveAppAuthenticationSecret('filament-test-secret');
 
     return $testCase->get(MonitoringIncidentResource::getUrl('view', ['record' => $incidentId], isAbsolute: false));
+}
+
+/**
+ * The value of each fact of the header's grid, by its key, with its link when it has one.
+ *
+ * @return array<string, array{value: string, url: string|null, color: string|null}>
+ */
+function incidentHeaderGrid(MonitoringIncident $monitoringIncident): array
+{
+    $grid = [];
+
+    foreach (MonitoringIncidentInfolist::header($monitoringIncident)['grid'] as $fact) {
+        $grid[$fact['key']] = ['value' => $fact['value'], 'url' => $fact['url'], 'color' => $fact['color']];
+    }
+
+    return $grid;
 }
 
 it('shows the header, the timeline in order and a link to the check', function (): void {
@@ -262,3 +280,70 @@ it('says that the notices are off, even for a silenced target', function (): voi
         ->assertSeeTextInOrder(['Notices', 'The panel notices are off.', 'Timeline'])
         ->assertDontSeeText('Silenced until');
 });
+
+it('describes the page by the type of its target', function (MonitoringTargetType $monitoringTargetType, string $targetKey, string $description): void {
+    $monitoringIncident = MonitoringFactories::incident()->forTarget($monitoringTargetType, $targetKey)->createOne();
+
+    openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
+        ->assertOk()
+        ->assertSeeText($description);
+})->with([
+    'check' => [MonitoringTargetType::HealthCheck, 'Redis', 'What happened with this check, how it behaved before and during the problem, and what the team did.'],
+    'scheduled task' => [MonitoringTargetType::ScheduledTask, 'backup:run', 'What happened with this scheduled task, how it behaved before and during the problem, and what the team did.'],
+]);
+
+it('gives the header the six facts of its grid in order, with how many notices were sent', function (): void {
+    config()->set('health.notifications.enabled', true);
+    $monitoringIncident = MonitoringFactories::incident()->createOne(['opened_at' => now()->subMinutes(90)]);
+    MonitoringFactories::event()->for($monitoringIncident)->notified(MonitoringIncidentNotice::Opened)->createOne();
+    MonitoringFactories::event()->for($monitoringIncident)->notified(MonitoringIncidentNotice::Escalated)->createOne();
+
+    $header = MonitoringIncidentInfolist::header($monitoringIncident);
+
+    expect(array_column($header['grid'], 'label'))->toBe(['Severity', 'Affected', 'Problem', 'Started', 'Duration', 'Notices'])
+        ->and(incidentHeaderGrid($monitoringIncident))->toBe([
+            'severity' => ['value' => 'Critical', 'url' => null, 'color' => 'danger'],
+            'target' => ['value' => 'Redis', 'url' => ViewHealthCheck::getUrl(['check' => 'Redis'], panel: 'admin'), 'color' => null],
+            'problem' => ['value' => 'Failure', 'url' => null, 'color' => null],
+            'started' => ['value' => 'Dec 16, 2026 10:30', 'url' => null, 'color' => null],
+            'duration' => ['value' => '1 hour 30 minutes', 'url' => null, 'color' => null],
+            'notices' => ['value' => '2 sent', 'url' => null, 'color' => null],
+        ])
+        ->and($header['takenAfter'])->toBeNull();
+});
+
+it('says in the grid that a target no longer exists, without a link', function (): void {
+    $monitoringIncident = MonitoringFactories::incident()->forTarget(MonitoringTargetType::ScheduledTask, 'old:task')->createOne();
+
+    expect(incidentHeaderGrid($monitoringIncident)['target'])->toBe(['value' => 'old:task (no longer exists)', 'url' => null, 'color' => null]);
+});
+
+it('says in the grid that the notices are silenced or off', function (bool $isEnabled, string $value, string $color): void {
+    config()->set('health.notifications.enabled', $isEnabled);
+    MonitoringFactories::target()->silenced()->createOne();
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    expect(incidentHeaderGrid($monitoringIncident)['notices'])->toBe(['value' => $value, 'url' => null, 'color' => $color]);
+})->with([
+    'silenced' => [true, 'Silenced', 'warning'],
+    'off, even when silenced' => [false, 'Off', 'gray'],
+]);
+
+it('says how long after it started someone took it, also a deleted account', function (bool $isUserDeleted): void {
+    $user = createUserNamed('Ana López');
+    $monitoringIncident = MonitoringFactories::incident()->createOne([
+        'status' => MonitoringIncidentStatus::Acknowledged,
+        'opened_at' => now()->subMinutes(90),
+        'acknowledged_at' => now()->subMinutes(65),
+        'acknowledged_by_user_id' => $user->id,
+    ]);
+
+    if ($isUserDeleted) {
+        $user->delete();
+    }
+
+    $header = MonitoringIncidentInfolist::header($monitoringIncident->refresh());
+
+    expect($header['takenAfter'])->toBe('Taken 25 minutes after it started')
+        ->and($header['description'])->toStartWith($isUserDeleted ? 'A deleted account' : 'Ana López');
+})->with(['present user' => false, 'deleted user' => true]);
