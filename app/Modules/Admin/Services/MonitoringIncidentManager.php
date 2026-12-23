@@ -73,6 +73,30 @@ final readonly class MonitoringIncidentManager
     }
 
     /**
+     * Resolve each of the incidents as `resolve()` does, each one in its own transaction and with its own audit entry,
+     * and return how many changed. One that someone else resolved meanwhile, or that recovered, is skipped. Nothing
+     * changes when the administrator may not run checks.
+     *
+     * @param  list<MonitoringIncident>  $monitoringIncidents
+     *
+     * @throws AuthorizationException when the administrator may not run checks
+     */
+    public function resolveMany(User $user, array $monitoringIncidents): int
+    {
+        throw_unless($user->can(AdminPermission::AdminMonitoringRunChecks->value), AuthorizationException::class);
+
+        $resolvedCount = 0;
+
+        foreach ($monitoringIncidents as $monitoringIncident) {
+            if ($this->resolve($user, $monitoringIncident)) {
+                $resolvedCount++;
+            }
+        }
+
+        return $resolvedCount;
+    }
+
+    /**
      * Add a note to the incident's timeline with the administrator as its author, in any status, resolved included; the
      * incident itself does not change. The text is kept without its surrounding spaces and the audit never has it.
      *
