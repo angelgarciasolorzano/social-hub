@@ -8,7 +8,7 @@
   },
   "planningMode": "EXPANSION",
   "reviewDefault": "claude",
-  "revision": "v4",
+  "revision": "v5",
   "executionStyle": "Un solo PR en la rama soc-110-chore-update-backend-and-frontend-dependencies, dentro de gitbutler/workspace (sin cambiar de rama; el usuario hace los commits). Una tarea a la vez; al terminar se resume y se pausa. La suite completa y `composer doctor` corren únicamente en la última tarea.",
   "overview": "Se actualizan las dependencias directas de Composer y npm por grupos pequeños, para saber qué paquete causa cada fallo. Además, Pint excluye la carpeta de correos completa, `tests/Pest.php` usa comodines y una prueba nueva avisa si un módulo queda fuera de `phpunit.xml`.",
   "scopeChallenge": [
@@ -719,7 +719,8 @@
         "TASK-003",
         "TASK-021",
         "TASK-022",
-        "TASK-028"
+        "TASK-028",
+        "TASK-037"
       ],
       "filesToCreate": [],
       "filesToModify": [],
@@ -1171,6 +1172,37 @@
       ],
       "validateCommand": "vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Admin/Tests/Services/MonitoringNavigationCountsTest.php app/Modules/Admin/Tests/Services/MonitoringStateReaderTest.php app/Modules/Admin/Tests/Services/ScheduledTaskMonitorTest.php && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Services",
       "review": "claude"
+    },
+    {
+      "id": "TASK-037",
+      "title": "Aplicar el formato de Pint 1.33 a tres vistas",
+      "description": "Añadida el 2026-12-23. Pint 1.33 ya reconoce la hoja de estilos de Tailwind v4 y reordena las clases de estas vistas; hasta entonces `composer pint-ci` falla.",
+      "type": "style",
+      "priority": "P1",
+      "effort": "XS",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-012"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/UI/Views/invitations/accept-admin-invitation.blade.php",
+        "resources/views/components/ui/input.blade.php",
+        "resources/views/layouts/blatui-livewire.blade.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Admin/UI/Views/invitations/accept-admin-invitation.blade.php",
+        "resources/views/components/ui/input.blade.php",
+        "resources/views/layouts/blatui-livewire.blade.php"
+      ],
+      "acceptanceCriteria": [
+        "`composer pint-ci` termina con 0.",
+        "Pasan las pruebas de invitaciones.",
+        "Borde: cada vista conserva exactamente las mismas clases, solo en otro orden, y ninguna vista de correo cambia."
+      ],
+      "validateCommand": "composer pint-ci && php artisan test --compact --exclude-group=browser --filter=Invitation app/Modules/Admin/Tests",
+      "review": "claude"
     }
   ],
   "dependencies": {
@@ -1249,7 +1281,8 @@
       "TASK-003",
       "TASK-021",
       "TASK-022",
-      "TASK-028"
+      "TASK-028",
+      "TASK-037"
     ],
     "TASK-024": [
       "TASK-006"
@@ -1290,10 +1323,13 @@
     ],
     "TASK-036": [
       "TASK-011"
+    ],
+    "TASK-037": [
+      "TASK-012"
     ]
   },
   "executionSummary": {
-    "taskCount": 36,
+    "taskCount": 37,
     "layers": [
       [
         "TASK-001",
@@ -1348,7 +1384,8 @@
         "TASK-021"
       ],
       [
-        "TASK-022"
+        "TASK-022",
+        "TASK-037"
       ],
       [
         "TASK-023"

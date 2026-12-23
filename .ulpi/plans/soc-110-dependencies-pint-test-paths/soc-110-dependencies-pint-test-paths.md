@@ -1,6 +1,6 @@
 # Plan: SOC-110: Actualizar dependencias, excluir los correos de Pint y simplificar las rutas de pruebas
 
-Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v4
+Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v5
 
 ## Overview
 
@@ -672,7 +672,7 @@ Instalar desde cero en una copia temporal con `composer install` y `npm ci`, y p
 **Effort:** M  
 **Agent:** laravel-senior-engineer  
 **Priority:** P1  
-**Depends on:** TASK-001, TASK-003, TASK-021, TASK-022, TASK-028  
+**Depends on:** TASK-001, TASK-003, TASK-021, TASK-022, TASK-028, TASK-037  
 **Review:** claude
 
 **writeScope:**
@@ -1080,6 +1080,35 @@ Describir los atributos que recibe `forceFill()` en las tareas programadas de pr
 vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Admin/Tests/Services/MonitoringNavigationCountsTest.php app/Modules/Admin/Tests/Services/MonitoringStateReaderTest.php app/Modules/Admin/Tests/Services/ScheduledTaskMonitorTest.php && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Services
 ```
 
+### TASK-037: Aplicar el formato de Pint 1.33 a tres vistas
+
+Añadida el 2026-12-23. Pint 1.33 ya reconoce la hoja de estilos de Tailwind v4 y reordena las clases de estas vistas; hasta entonces `composer pint-ci` falla.
+
+**Type:** style  
+**Effort:** XS  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-012  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Admin/UI/Views/invitations/accept-admin-invitation.blade.php` (modificar)
+- `resources/views/components/ui/input.blade.php` (modificar)
+- `resources/views/layouts/blatui-livewire.blade.php` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] `composer pint-ci` termina con 0.
+- [ ] Pasan las pruebas de invitaciones.
+- [ ] Borde: cada vista conserva exactamente las mismas clases, solo en otro orden, y ninguna vista de correo cambia.
+
+**validateCommand:**
+
+```bash
+composer pint-ci && php artisan test --compact --exclude-group=browser --filter=Invitation app/Modules/Admin/Tests
+```
+
 ## Failure Modes
 
 - PHPStan 2.4 o Rector 2.9 marcan mucho código: TASK-011 se detiene y las correcciones van en tareas nuevas.
@@ -1104,7 +1133,7 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
 
 ## Execution Summary
 
-- Tareas: 36
+- Tareas: 37
 - Capa 1: TASK-001, TASK-002, TASK-003, TASK-006, TASK-013
 - Capa 2: TASK-004, TASK-005, TASK-014, TASK-024, TASK-025, TASK-026, TASK-027
 - Capa 3: TASK-007, TASK-015
@@ -1114,7 +1143,7 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
 - Capa 7: TASK-011, TASK-019, TASK-028
 - Capa 8: TASK-020, TASK-029, TASK-030, TASK-031, TASK-032, TASK-033, TASK-034, TASK-035, TASK-036
 - Capa 9: TASK-012, TASK-021
-- Capa 10: TASK-022
+- Capa 10: TASK-022, TASK-037
 - Capa 11: TASK-023
 - Ruta crítica: TASK-006 → TASK-024 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-029 → TASK-012 → TASK-022 → TASK-023
 
@@ -1197,7 +1226,8 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
     "TASK-003",
     "TASK-021",
     "TASK-022",
-    "TASK-028"
+    "TASK-028",
+    "TASK-037"
   ],
   "TASK-024": [
     "TASK-006"
@@ -1238,6 +1268,9 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
   ],
   "TASK-036": [
     "TASK-011"
+  ],
+  "TASK-037": [
+    "TASK-012"
   ]
 }
 ```
