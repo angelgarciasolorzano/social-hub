@@ -27,16 +27,22 @@ use Illuminate\Support\Facades\Config;
  * still shows its resolution notice, from `resolution_notified_at`.
  *
  * Each entry also says its kind (a change of status, a notice or a note), the day it fell on in the panel's timezone
- * and how long after the entry before it came. `phases()` gives the four steps of the incident and `summary()` its
- * response times and the team's activity. The events are read once per incident and request.
+ * and how long after the entry before it came. An entry an administrator did (taking it, resolving it, a note) has
+ * that person with their picture, and its title split around their name so the view can link it to their profile.
+ * `phases()` gives the four steps of the incident and `summary()` its response times and the team's activity: one row
+ * per step someone took, with the time, even when the same person took both. The events, their authors and the
+ * pictures are read once per incident and request.
+ *
+ * @phpstan-import-type IncidentPerson from MonitoringIncidentPeople
  *
  * @phpstan-type TimelineTone 'success'|'danger'|'warning'|'info'|'gray'
  * @phpstan-type TimelineKind 'change'|'notice'|'note'
- * @phpstan-type TimelineEntry array{key: string, kind: TimelineKind, icon: Heroicon, tone: TimelineTone, title: string, date: string, time: string, day: string, dayLabel: string, ago: string, sincePrevious: string|null, badge: array{label: string, icon: string}|null, detail: array{label: string, text: string}|null}
+ * @phpstan-type TimelineEntry array{key: string, kind: TimelineKind, icon: Heroicon, tone: TimelineTone, title: string, person: IncidentPerson|null, titleParts: array{before: string, after: string}|null, date: string, time: string, day: string, dayLabel: string, ago: string, sincePrevious: string|null, badge: array{label: string, icon: string}|null, detail: array{label: string, text: string}|null}
  * @phpstan-type TimelineDraft array{entry: TimelineEntry, moment: CarbonImmutable}
  * @phpstan-type TimelinePhase array{key: 'started'|'opened'|'acknowledged'|'resolved'|'recovered', label: string, icon: Heroicon, tone: TimelineTone, date: string|null, sincePrevious: string|null, isPending: bool}
  * @phpstan-type TimelineSummaryRow array{label: string, value: string, isMissing: bool}
- * @phpstan-type TimelineSummary array{response: list<TimelineSummaryRow>, activity: list<TimelineSummaryRow>, notes: int, notices: int}
+ * @phpstan-type TimelinePersonRow array{role: 'reviewing'|'reviewed'|'resolved', label: string, person: IncidentPerson}
+ * @phpstan-type TimelineSummary array{response: list<TimelineSummaryRow>, people: list<TimelinePersonRow>, activity: list<TimelineSummaryRow>, notes: int, notices: int}
  */
 final readonly class MonitoringIncidentTimeline
 {
@@ -76,7 +82,7 @@ final readonly class MonitoringIncidentTimeline
             $isNote = $event->type === MonitoringIncidentEventType::NoteAdded;
             $recordedAt = $event->created_at ?? $monitoringIncident->opened_at;
 
-            $drafts[] = $this->draft(
+            $draft = $this->draft(
                 key: 'event-'.$event->id,
                 kind: $this->kind($event->type),
                 heroicon: $this->icon($event->type),
@@ -91,6 +97,7 @@ final readonly class MonitoringIncidentTimeline
                 wait: $isOpening ? $this->openingWait($monitoringIncident->opened_at, $recordedAt) : null,
                 messageLabelKey: $isNote ? 'admin/incidents.note.field' : 'admin/incidents.timeline.message',
             );
+            $drafts[] = $this->withPerson($draft, $event);
         }
 
         return $this->withGaps($this->withStoredResolutionNotice($monitoringIncident, $events, $drafts));
@@ -146,7 +153,8 @@ final readonly class MonitoringIncidentTimeline
 
     /**
      * How long each step took and who took part: the time until the incident opened, until someone took it and until
-     * it was resolved, or what is still missing; who reviewed it, who resolved it, and how many notes and notices it has.
+     * it was resolved, or what is still missing; who reviews or reviewed it and who resolved it, with the time; and how
+     * many notes and notices it has.
      *
      * @return TimelineSummary
      */
@@ -179,9 +187,8 @@ final readonly class MonitoringIncidentTimeline
                     $isAcknowledged ? 'response.still_reviewing' : 'response.still_open',
                 ),
             ],
+            'people' => $this->people($monitoringIncident),
             'activity' => [
-                $row('activity.reviewer', $this->personName($isAcknowledged, $monitoringIncident->acknowledgedBy), 'activity.nobody'),
-                $row('activity.resolver', $this->personName($monitoringIncident->wasResolvedByHand(), $monitoringIncident->resolvedBy), 'activity.nobody'),
                 ['label' => $text('activity.notes'), 'value' => (string) $notes, 'isMissing' => $notes === 0],
                 ['label' => $text('activity.notices'), 'value' => (string) $notices, 'isMissing' => $notices === 0],
             ],
@@ -191,13 +198,14 @@ final readonly class MonitoringIncidentTimeline
     }
 
     /**
-     * The incident's events with their authors, read once and kept on the incident for the rest of the request.
+     * The incident's events with their authors, and who reviewed and resolved it, with their pictures, read once and
+     * kept on the incident for the rest of the request.
      *
      * @return Collection<int, MonitoringIncidentEvent>
      */
     private function events(MonitoringIncident $monitoringIncident): Collection
     {
-        $monitoringIncident->loadMissing('events.user');
+        $monitoringIncident->loadMissing(['events.user.media', 'acknowledgedBy.media', 'resolvedBy.media']);
 
         return $monitoringIncident->events;
     }
@@ -213,15 +221,66 @@ final readonly class MonitoringIncidentTimeline
     }
 
     /**
-     * The name of who did it, that a deleted account did it, or null when nobody did.
+     * Who reviews or reviewed the incident and who resolved it by hand, each with the time, in that order. A step
+     * nobody took has no row; a deleted account is still a row.
+     *
+     * @return list<TimelinePersonRow>
      */
-    private function personName(bool $hasHappened, ?User $user): ?string
+    private function people(MonitoringIncident $monitoringIncident): array
     {
-        if (! $hasHappened) {
-            return null;
+        $this->events($monitoringIncident);
+        $isReviewing = $monitoringIncident->status === MonitoringIncidentStatus::Acknowledged;
+        $steps = [
+            [$isReviewing ? 'reviewing' : 'reviewed', $monitoringIncident->acknowledged_at, $monitoringIncident->acknowledgedBy],
+            ['resolved', $monitoringIncident->wasResolvedByHand() ? $monitoringIncident->resolved_at : null, $monitoringIncident->resolvedBy],
+        ];
+        $people = [];
+
+        foreach ($steps as [$role, $moment, $user]) {
+            if (! $moment instanceof CarbonImmutable) {
+                continue;
+            }
+
+            $people[] = [
+                'role' => $role,
+                'label' => TranslatedText::of('admin/incidents.people.role_at', [
+                    'role' => TranslatedText::of('admin/incidents.people.roles.'.$role),
+                    'time' => $moment->setTimezone(Config::string('app.timezone'))->format('H:i'),
+                ]),
+                'person' => MonitoringIncidentPeople::of($user),
+            ];
         }
 
-        return $user->name ?? TranslatedText::of('admin/incidents.timeline.summary.activity.deleted_user');
+        return $people;
+    }
+
+    /**
+     * The entry of an event an administrator did with that person and its title split around their name. An event of
+     * a deleted account keeps its title whole, without a person.
+     *
+     * @param  TimelineDraft  $draft
+     * @return TimelineDraft
+     */
+    private function withPerson(array $draft, MonitoringIncidentEvent $monitoringIncidentEvent): array
+    {
+        $user = $monitoringIncidentEvent->user;
+
+        if (! $monitoringIncidentEvent->type->isDoneByAdministrator() || ! $user instanceof User) {
+            return $draft;
+        }
+
+        $marker = "\u{1F}";
+        $withMarker = TranslatedText::of('admin/incidents.timeline.events.'.$monitoringIncidentEvent->type->value, ['name' => $marker]);
+
+        if (substr_count($withMarker, $marker) !== 1) {
+            return $draft;
+        }
+
+        [$before, $after] = explode($marker, $withMarker);
+        $draft['entry']['person'] = MonitoringIncidentPeople::of($user);
+        $draft['entry']['titleParts'] = ['before' => $before, 'after' => $after];
+
+        return $draft;
     }
 
     /**
@@ -343,6 +402,8 @@ final readonly class MonitoringIncidentTimeline
                 'icon' => $heroicon,
                 'tone' => $tone,
                 'title' => $title,
+                'person' => null,
+                'titleParts' => null,
                 'date' => $localMoment->translatedFormat(TranslatedText::of('admin/incidents.date_format')),
                 'time' => $localMoment->format('H:i'),
                 'day' => $localMoment->toDateString(),

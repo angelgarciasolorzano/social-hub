@@ -2,19 +2,26 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Enums\MonitoringIncidentEventType;
 use App\Modules\Admin\Enums\MonitoringIncidentNotice;
 use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
+use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Admin\Models\MonitoringIncident;
+use App\Modules\Admin\Services\MonitoringIncidentPeople;
 use App\Modules\Admin\Services\MonitoringIncidentTimeline;
+use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use Carbon\CarbonImmutable;
+use Filament\Facades\Filament;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
 
 beforeEach(function (): void {
+    Filament::setCurrentPanel('admin');
     $this->travelTo(CarbonImmutable::parse('2026-12-22 18:30:00'));
 });
 
@@ -144,8 +151,32 @@ it('shows a note with its author and its text as written', function (): void {
         'icon' => Heroicon::OutlinedPencilSquare,
         'tone' => 'info',
         'title' => 'Note by Ana López',
+        'titleParts' => ['before' => 'Note by ', 'after' => ''],
         'detail' => ['label' => 'Note', 'text' => "Restarted Redis.\n<b>Check</b> the reports job."],
-    ]);
+    ])
+        ->and($entries[2]['person'])->toBe(MonitoringIncidentPeople::of($user));
+});
+
+it('gives the person and the title around their name of what an administrator did, and nothing of the rest', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+
+    AdminFilamentTestContext::configure($testCase);
+    AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminMonitoringReader, AdminRole::AdminUsersReader);
+    $monitoringIncident = incidentOpenedAt('2026-12-22 18:04:00');
+    $user = createUserNamed('Ana López');
+    $deletedUser = createUser();
+    MonitoringFactories::event()->for($monitoringIncident)->createOne(['type' => MonitoringIncidentEventType::Acknowledged, 'user_id' => $user->id]);
+    MonitoringFactories::event()->for($monitoringIncident)->createOne(['type' => MonitoringIncidentEventType::Resolved, 'user_id' => $deletedUser->id]);
+    $deletedUser->delete();
+
+    $entries = resolve(MonitoringIncidentTimeline::class)->entries($monitoringIncident->refresh());
+
+    expect($entries[2]['titleParts'])->toBe(['before' => '', 'after' => ' started reviewing it'])
+        ->and($entries[2]['person']['url'] ?? null)->toBe(UserResource::getUrl('view', ['record' => $user]))
+        ->and($entries[3]['title'])->toBe('A deleted account resolved it')
+        ->and($entries[3]['person'])->toBeNull()
+        ->and(array_column([$entries[0], $entries[1]], 'person'))->toBe([null, null]);
 });
 
 it('shows the resolution notice of an incident announced before notices were kept, at its place in time', function (): void {
@@ -256,13 +287,42 @@ it('sums up the response times and the activity of the team', function (): void 
         'Until it opened: 3 minutes',
         'Until someone took it: 13 minutes',
         'Until it was resolved: Still in review',
-        'Reviewed by: Ana López',
-        'Resolved by: Nobody',
         'Notes: 1',
         'Notices sent: 2',
     ])
+        ->and($summary['people'])->toBe([
+            ['role' => 'reviewing', 'label' => 'Reviewing it · 18:17', 'person' => MonitoringIncidentPeople::of($user)],
+        ])
         ->and($summary['notes'])->toBe(1)
         ->and($summary['notices'])->toBe(2);
+});
+
+it('gives one row per step someone took, even when the same person took both, and none for a recovery', function (): void {
+    $user = createUserNamed('Ana López');
+    $monitoringIncident = incidentOpenedAt('2026-12-22 18:07:00');
+    $monitoringIncident->update([
+        'status' => MonitoringIncidentStatus::Resolved,
+        'active_key' => null,
+        'acknowledged_at' => CarbonImmutable::parse('2026-12-22 18:17:00'),
+        'acknowledged_by_user_id' => $user->id,
+        'resolved_at' => CarbonImmutable::parse('2026-12-22 18:25:00'),
+        'resolved_by_user_id' => $user->id,
+    ]);
+    $recoveredIncident = incidentOpenedAt('2026-12-22 18:07:00');
+    $recoveredIncident->update([
+        'status' => MonitoringIncidentStatus::Resolved,
+        'active_key' => null,
+        'acknowledged_at' => CarbonImmutable::parse('2026-12-22 18:17:00'),
+        'acknowledged_by_user_id' => $user->id,
+        'resolved_at' => CarbonImmutable::parse('2026-12-22 18:30:00'),
+        'recovered_at' => CarbonImmutable::parse('2026-12-22 18:30:00'),
+    ]);
+    $monitoringIncidentTimeline = resolve(MonitoringIncidentTimeline::class);
+
+    expect(array_column($monitoringIncidentTimeline->summary($monitoringIncident->refresh())['people'], 'label'))->toBe(['Reviewed it · 18:17', 'Resolved it · 18:25'])
+        ->and(array_column($monitoringIncidentTimeline->summary($recoveredIncident->refresh())['people'], 'label'))->toBe(['Reviewed it · 18:17'])
+        ->and($monitoringIncidentTimeline->summary(incidentOpenedAt('2026-12-22 18:07:00'))['people'])
+        ->toBeEmpty();
 });
 
 it('sums up zero notes and notices, and a reviewer whose account was deleted', function (): void {
@@ -274,8 +334,9 @@ it('sums up zero notes and notices, and a reviewer whose account was deleted', f
 
     $summary = resolve(MonitoringIncidentTimeline::class)->summary($monitoringIncident->refresh());
 
-    expect(array_column($summary['activity'], 'value'))->toBe(['A deleted account', 'Nobody', '0', '0'])
-        ->and(array_column($summary['activity'], 'isMissing'))->toBe([false, true, true, true])
+    expect(array_column($summary['activity'], 'value'))->toBe(['0', '0'])
+        ->and(array_column($summary['activity'], 'isMissing'))->toBe([true, true])
+        ->and(array_column(array_column($summary['people'], 'person'), 'name'))->toBe(['A deleted account'])
         ->and($summary['notes'])->toBe(0)
         ->and($summary['notices'])->toBe(0);
 });
