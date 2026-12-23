@@ -4,9 +4,10 @@
     One mark per run (or per day, or per any other period), from the oldest to the newest, with the first and the last
     date under them and a legend that counts each result in use. Every result has an icon of its own shape, and every
     mark says its date and its result, so nothing depends on the color. Pointing at a mark shows the same with its details, such as how long the run took. The marks share the width, and wrap on a narrow
-    screen instead of making the page scroll.
+    screen instead of making the page scroll. A highlighted mark, such as one that fell while an incident lasted, has a
+    red border; whoever highlights marks says what the border means.
 
-    @param  list<array{date: string, result: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}, details?: list<string>, url?: string|null}>  $runs
+    @param  list<array{date: string, result: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'|'gray'}, details?: list<string>, url?: string|null, highlighted?: bool}>  $runs
 --}}
 
 @use('App\Modules\Admin\Filament\Widgets\KeyIndicatorsWidget')
@@ -35,7 +36,8 @@
                         $text = __('admin/monitoring.components.run_strip.item', ['date' => $run['date'], 'result' => $run['result']['label']]);
                         $tone = $run['result']['tone'];
                         $iconClasses = 'size-5 '.KeyIndicatorsWidget::TONE_CLASSES[$tone]['text'];
-                        $boxClasses = 'flex h-9 items-center justify-center rounded-md '.$markClasses[$tone];
+                        $boxClasses = 'flex h-9 items-center justify-center rounded-md '.$markClasses[$tone]
+                            .(($run['highlighted'] ?? false) ? ' ring-2 ring-danger-500 dark:ring-danger-400' : '');
                     @endphp
 
                     <li

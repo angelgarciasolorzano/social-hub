@@ -9,6 +9,7 @@ use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Tables\MonitoringIncidentsTable;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Services\HealthCheckTexts;
+use App\Modules\Admin\Services\MonitoringIncidentTargetContext;
 use App\Support\Translation\TranslatedText;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
@@ -18,8 +19,9 @@ use Filament\Support\Icons\Heroicon;
 
 /**
  * The detail of an incident: a header with its status, what that means now and only the facts that apply, with a
- * link to the check or task; what it last reported, when it reported something; and everything that happened to it,
- * oldest first. The stored messages are shown as plain text.
+ * link to the check or task; the context of its target (its runs around the incident, its earlier incidents and its
+ * notices); what it last reported, when it reported something; and everything that happened to it, oldest first.
+ * The stored messages are shown as plain text.
  *
  * @phpstan-type IncidentHeader array{icon: Heroicon, status: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'}, description: string, severity: array{label: string, color: string}, context: string, facts: list<array{label: string, value: string}>, stillFailing: string|null, target: array{label: string, url: string}|null}
  */
@@ -31,6 +33,15 @@ class MonitoringIncidentInfolist
             ->columns(1)
             ->components([
                 View::make('admin::filament.incidents.incident-header'),
+                Section::make(static fn (MonitoringIncident $record): string => TranslatedText::of('admin/incidents.detail.context.heading.'.$record->target_type->value))
+                    ->description(static fn (MonitoringIncident $record): string => TranslatedText::of(
+                        'admin/incidents.detail.context.description.'.$record->target_type->value,
+                        ['hours' => MonitoringIncidentTargetContext::HOURS_BEFORE],
+                    ))
+                    ->icon(Heroicon::OutlinedSignal)
+                    ->schema([
+                        View::make('admin::filament.incidents.incident-target-context'),
+                    ]),
                 Section::make(TranslatedText::of('admin/incidents.detail.message_heading'))
                     ->icon(Heroicon::OutlinedChatBubbleBottomCenterText)
                     ->visible(static fn (MonitoringIncident $record): bool => $record->message !== null)

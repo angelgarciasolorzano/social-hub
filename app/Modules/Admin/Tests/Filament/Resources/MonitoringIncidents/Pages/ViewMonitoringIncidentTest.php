@@ -15,6 +15,7 @@ use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use Carbon\CarbonImmutable;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
+use Spatie\ScheduleMonitor\Models\MonitoredScheduledTask;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
@@ -190,4 +191,74 @@ it('answers 404 for an unknown incident and 403 without the monitoring view', fu
 
     openIncidentPage($this, $monitoringIncident->id)->assertForbidden();
     openIncidentPage($this, $monitoringIncident->id + 1, AdminRole::AdminMonitoringReader)->assertNotFound();
+});
+
+it('shows the context of a check between the header and the timeline: its runs, its earlier incidents and its notices', function (): void {
+    storeHealthHistoryRun('Redis', 'ok', [], '2026-12-16 06:20:00');
+    storeHealthHistoryRun('Redis', 'failed', [], '2026-12-16 11:40:00');
+    $earlier = MonitoringFactories::incident()->resolved()->createOne(['opened_at' => CarbonImmutable::parse('2026-12-10 08:00:00'), 'resolved_at' => CarbonImmutable::parse('2026-12-10 08:45:00')]);
+    $monitoringIncident = MonitoringFactories::incident()->createOne(['opened_at' => CarbonImmutable::parse('2026-12-16 11:40:00')]);
+    config()->set('health.notifications.enabled', true);
+
+    openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
+        ->assertOk()
+        ->assertSeeTextInOrder([
+            'Incident: Redis',
+            'Context of the check',
+            'Its worst result of each hour from 6 hours before',
+            'While the incident lasted',
+            'Earlier incidents',
+            '1 in 30 days',
+            'Dec 10, 2026 08:00',
+            'lasted 45 minutes',
+            'Notices',
+            'Notices are on.',
+            'Timeline',
+        ])
+        ->assertSeeHtml(MonitoringIncidentResource::getUrl('view', ['record' => $earlier]))
+        ->assertSeeHtml('ring-danger-500');
+});
+
+it('shows the context of a scheduled task with its due runs', function (): void {
+    $monitoredScheduledTask = new MonitoredScheduledTask;
+    $monitoredScheduledTask->forceFill(['name' => 'reports:send', 'type' => 'command', 'cron_expression' => '0 * * * *', 'grace_time_in_minutes' => 5, 'created_at' => now()->subMonth()])->save();
+    $monitoringIncident = MonitoringFactories::incident()->forTarget(MonitoringTargetType::ScheduledTask, 'reports:send')->createOne(['opened_at' => CarbonImmutable::parse('2026-12-16 11:00:00')]);
+
+    openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
+        ->assertOk()
+        ->assertSeeText(['Context of the task', 'Its due runs from before it started until it recovered', 'It had no incidents before this one.'])
+        ->assertSeeHtml('data-incident-runs');
+});
+
+it('says when the target is no longer registered instead of its runs, and keeps its earlier incidents', function (): void {
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'RetiredCheck')->resolved()->createOne(['opened_at' => now()->subDays(3)]);
+    $monitoringIncident = MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'RetiredCheck')->createOne();
+
+    openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
+        ->assertOk()
+        ->assertSeeText('The "RetiredCheck" check is no longer registered, so there are no runs to show.', escape: false)
+        ->assertDontSeeHtml('data-incident-runs')
+        ->assertSeeText('1 in 30 days');
+});
+
+it('says until when the notices of the target are silenced, by whom and why', function (): void {
+    config()->set('health.notifications.enabled', true);
+    $user = createUserNamed('Ana López');
+    MonitoringFactories::target()->silenced(CarbonImmutable::parse('2026-12-16 18:00:00'))->createOne(['silenced_by_user_id' => $user->id]);
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
+        ->assertOk()
+        ->assertSeeTextInOrder(['Notices', 'Silenced until Dec 16, 2026 18:00', 'Silenced by Ana López', 'Reason', 'Planned maintenance', 'Timeline']);
+});
+
+it('says that the notices are off, even for a silenced target', function (): void {
+    config()->set('health.notifications.enabled', false);
+    MonitoringFactories::target()->silenced()->createOne();
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
+        ->assertOk()
+        ->assertSeeTextInOrder(['Notices', 'The panel notices are off.', 'Timeline'])
+        ->assertDontSeeText('Silenced until');
 });
