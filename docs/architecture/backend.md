@@ -198,7 +198,7 @@ Inside each `Tests/`, group by responsibility:
 
 Create a new folder (for example `Services/`) only when there is code of that kind to test. When you add a new modular test folder, register it as a suite in `phpunit.xml`; `tests/Feature/Console/TestSuiteRegistrationTest.php` fails if it is missing. `tests/Pest.php` needs no change: its wildcards (`app/Modules/*/Tests` and `app/Modules/*/Modules/*/Tests`) already apply the base case and shared traits. The test infrastructure (parallel runs, shared helpers) is described in [infrastructure.md](infrastructure.md#test-infrastructure).
 
-Browser tests use the `browser` Pest group. `tests/Pest.php` assigns that group to module `Tests/Browser/` folders and runs a shared `beforeEach` hook to restore Vite and load the compiled manifest. Run the group with `composer test:browser`; `composer test` excludes it from the parallel suite.
+Browser tests use the `browser` Pest group. `tests/Pest.php` assigns that group to module `Tests/Browser/` folders and runs a shared `beforeEach` hook to restore Vite and load the compiled manifest. A shared `afterEach` hook closes the pages of each test: the browser plugin does it only for files under `tests/`, and pages left open keep sending requests to the process that runs the next tests (SOC-110). Run the group with `composer test:browser`; `composer test` excludes it from the parallel suite.
 
 ## 5. How to create a new module
 

@@ -33,6 +33,8 @@ use Illuminate\Testing\TestResponse;
 use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Pest\Browser\Playwright\Playwright;
+use Pest\Browser\ServerManager;
 use PragmaRX\Google2FA\Google2FA;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
 use Spatie\Permission\Models\Permission;
@@ -64,6 +66,12 @@ pest()->group('browser')
         $this->withVite();
 
         Vite::useHotFile(storage_path('framework/testing-vite.hot'));
+    })
+    ->afterEach(function (): void {
+        // The browser plugin closes the pages of a test only for files under `tests/`. Without this, the pages of
+        // every module test stay open and keep sending requests to the single process that serves the next tests.
+        ServerManager::instance()->http()->flush();
+        Playwright::reset();
     })
     ->in(
         __DIR__.'/../app/Modules/*/Tests/Browser',

@@ -1,6 +1,6 @@
 # Plan: SOC-110: Actualizar dependencias, excluir los correos de Pint y simplificar las rutas de pruebas
 
-Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v8
+Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v9
 
 ## Overview
 
@@ -804,7 +804,7 @@ vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/User/Modu
 
 ### TASK-028: Investigar los bloqueos de las pruebas de navegador
 
-Añadida el 2026-12-23. En ejecuciones completas del grupo `browser`, alguna prueba de páginas React agota los 5 segundos, cada vez una distinta; con un límite de 20 segundos pasan todas, pero algunas tardan entre 12 y 40. Se vio por primera vez en TASK-007, antes de actualizar Pest. Quitar la fuente externa de `app.blade.php` no lo eliminó. Pista (TASK-014): el servidor de pruebas registra una petición sin sesión a una ruta del panel mientras se ejecutan pruebas de otras páginas; puede venir de una página que dejó abierta una prueba anterior y ocupar el servidor. Los archivos pasan siempre cuando se ejecutan solos. Repetir la medición con Playwright 1.65.2 y buscar la causa antes de tocar el límite de tiempo.
+Añadida el 2026-12-23. En ejecuciones completas del grupo `browser`, alguna prueba de páginas React agota los 5 segundos, cada vez una distinta; con un límite de 20 segundos pasan todas, pero algunas tardan entre 12 y 40. Se vio por primera vez en TASK-007, antes de actualizar Pest. Quitar la fuente externa de `app.blade.php` no lo eliminó. Pista (TASK-014): el servidor de pruebas registra una petición sin sesión a una ruta del panel mientras se ejecutan pruebas de otras páginas; puede venir de una página que dejó abierta una prueba anterior y ocupar el servidor. Los archivos pasan siempre cuando se ejecutan solos. **Causa encontrada:** el plugin cierra las páginas de cada prueba solo en `tests/`, no en `app/Modules`; se corrige con un `afterEach` en `tests/Pest.php` (y una línea en `docs/architecture/backend.md`). Plan original: repetir la medición con Playwright 1.65.2 y buscar la causa antes de tocar el límite de tiempo.
 
 **Type:** bug  
 **Effort:** M  
