@@ -270,12 +270,8 @@ return [
             'activity' => [
                 'heading' => 'Team activity',
                 'description' => 'Who took part and how much',
-                'reviewer' => 'Reviewed by',
-                'resolver' => 'Resolved by',
                 'notes' => 'Notes',
                 'notices' => 'Notices sent',
-                'nobody' => 'Nobody',
-                'deleted_user' => 'A deleted account',
             ],
         ],
     ],

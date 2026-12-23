@@ -5,8 +5,10 @@
     Changes, Notices, Notes, each with its count) that show only some entries in the browser, without asking the server;
     a filter without entries says why. The entries go along a vertical line, grouped by day, with how long after the
     one before each came: a change of status in a bordered box with its message, a notice as a quiet line, a note in a
-    blue box with its author and its text. On the right (under them on small screens), its response times and the
-    team's activity. Every text, the stored messages and notes included, is printed escaped.
+    blue box with its author and its text. Whoever took the incident or wrote a note shows with their picture, and their
+    name links to their profile when whoever looks may view users. On the right (under them on small screens), its
+    response times and the team's activity: one row per step someone took, with the person and the time, then the
+    notes and notices. Every text, the stored messages and notes included, is printed escaped.
 --}}
 
 @php
@@ -163,7 +165,15 @@
                                             'font-semibold '.$toneClasses[$entry['tone']]['title'] => $entry['kind'] !== 'notice',
                                             'text-gray-600 dark:text-gray-300' => $entry['kind'] === 'notice',
                                         ])>
-                                            {{ $entry['title'] }}
+                                            @if ($entry['person'] !== null && $entry['titleParts'] !== null)
+                                                <x-admin::monitoring.person
+                                                    :person="$entry['person']"
+                                                    :before="$entry['titleParts']['before']"
+                                                    :after="$entry['titleParts']['after']"
+                                                />
+                                            @else
+                                                {{ $entry['title'] }}
+                                            @endif
                                         </p>
 
                                         @if ($entry['badge'] !== null)
@@ -260,6 +270,21 @@
                     </div>
 
                     <dl class="flex flex-col divide-y divide-gray-200 text-sm dark:divide-white/10">
+                        @if ($group === 'activity')
+                            @foreach ($summary['people'] as $personRow)
+                                <div class="py-2 first:pt-0 last:pb-0" data-incident-summary-person="{{ $personRow['role'] }}">
+                                    <dt class="sr-only">{{ $personRow['label'] }}</dt>
+                                    <dd class="font-medium text-gray-950 dark:text-white">
+                                        <x-admin::monitoring.person
+                                            :person="$personRow['person']"
+                                            :label="$personRow['label']"
+                                            size="md"
+                                        />
+                                    </dd>
+                                </div>
+                            @endforeach
+                        @endif
+
                         @foreach ($summary[$group] as $row)
                             <div class="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0">
                                 <dt class="text-gray-500 dark:text-gray-400">{{ $row['label'] }}</dt>

@@ -4,14 +4,19 @@
     A person who took part in an incident: the round profile picture and the name, which links to the profile when
     whoever looks may view users. The name keeps the color of the text around it, so it can sit inside a colored title,
     and is underlined when it is a link. A deleted account shows a grey circle with a crossed-out user instead of the
-    picture, and its name is not a link. An optional description goes under the name, such as when it happened.
+    picture, and its name is not a link. The name can sit inside a sentence, with the text before and after it, such as
+    «Note by» and the name. An optional label goes above the name, such as what the person did, and an optional
+    description under it, such as when.
 
     @param  array{name: string, pictureUrl: string|null, url: string|null, isDeleted: bool}  $person
     @param  'sm'|'md'  $size  24 or 32 pixels.
+    @param  string  $before
+    @param  string  $after
+    @param  string|null  $label
     @param  string|null  $description
 --}}
 
-@props(['person', 'size' => 'sm', 'description' => null])
+@props(['person', 'size' => 'sm', 'before' => '', 'after' => '', 'label' => null, 'description' => null])
 
 @php
     $pictureClasses = $size === 'md' ? 'size-8' : 'size-6';
@@ -33,14 +38,14 @@
     @endif
 
     <span class="flex min-w-0 flex-col">
-        @if ($person['url'] !== null)
-            <a
-                href="{{ $person['url'] }}"
-                class="break-words underline decoration-gray-300 underline-offset-4 hover:decoration-current focus-visible:decoration-current dark:decoration-white/20"
-            >{{ $person['name'] }}</a>
-        @else
-            <span @class(['break-words', 'text-gray-500 dark:text-gray-400' => $person['isDeleted']])>{{ $person['name'] }}</span>
+        @if ($label !== null)
+            <span class="text-xs font-normal text-gray-500 dark:text-gray-400">{{ $label }}</span>
         @endif
+
+        <span class="break-words">{{ $before }}@if ($person['url'] !== null)<a
+                href="{{ $person['url'] }}"
+                class="underline decoration-gray-300 underline-offset-4 hover:decoration-current focus-visible:decoration-current dark:decoration-white/20"
+            >{{ $person['name'] }}</a>@else<span @class(['text-gray-500 dark:text-gray-400' => $person['isDeleted']])>{{ $person['name'] }}</span>@endif{{ $after }}</span>
 
         @if ($description !== null)
             <span class="text-xs font-normal text-gray-500 dark:text-gray-400">{{ $description }}</span>

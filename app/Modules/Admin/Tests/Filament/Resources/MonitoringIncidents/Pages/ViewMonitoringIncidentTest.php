@@ -11,6 +11,7 @@ use App\Modules\Admin\Filament\Pages\Health\Pages\ViewHealthCheck;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ViewMonitoringIncident;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Schemas\MonitoringIncidentInfolist;
+use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
@@ -198,9 +199,9 @@ it('takes and resolves the incident from its page and shows it in the timeline',
 
     $testable = Livewire::test(ViewMonitoringIncident::class, ['record' => $monitoringIncident->id]);
     $testable->__call('callAction', ['acknowledgeIncident']);
-    $testable->assertSee("{$user->name} started reviewing it");
+    $testable->assertSeeText("{$user->name} started reviewing it");
     $testable->__call('callAction', ['resolveIncident']);
-    $testable->assertSee("{$user->name} resolved it");
+    $testable->assertSeeText("{$user->name} resolved it");
     $testable->__call('assertActionHidden', ['resolveIncident']);
 
     expect(MonitoringIncident::query()->sole()->status)->toBe(MonitoringIncidentStatus::Resolved);
@@ -373,10 +374,34 @@ it('shows the timeline with its phases, its filters with their counts, its entri
         ->assertSeeHtml('Restarted &lt;b&gt;Redis&lt;/b&gt;.')
         ->assertSeeHtml('data-incident-timeline-entry="note"')
         ->assertSeeTextInOrder(['Response times', 'Until someone took it', '20 minutes', 'Until it was resolved', 'Still in review'])
-        ->assertSeeTextInOrder(['Team activity', 'Reviewed by', 'Ana López', 'Notes', '1', 'Notices sent', '1'])
+        ->assertSeeTextInOrder(['Team activity', 'Reviewing it · 11:40', 'Ana López', 'Notes', '1', 'Notices sent', '1'])
+        ->assertSeeHtml('data-incident-summary-person="reviewing"')
+        ->assertDontSeeHtml('data-incident-summary-person="resolved"')
         ->assertDontSeeHtml('data-incident-no-notices')
         ->assertDontSeeHtml('data-incident-no-notes');
 });
+
+it('shows the pictures of the people in the timeline and links their names to their profiles only for whoever may view users', function (bool $mayViewUsers): void {
+    $user = createUserNamed('Ana López');
+    $monitoringIncident = MonitoringFactories::incident()->resolved()->createOne([
+        'acknowledged_at' => now()->subMinutes(20),
+        'acknowledged_by_user_id' => $user->id,
+        'resolved_at' => now()->subMinutes(10),
+        'resolved_by_user_id' => $user->id,
+    ]);
+    MonitoringFactories::event()->for($monitoringIncident)->createOne(['type' => MonitoringIncidentEventType::Acknowledged, 'user_id' => $user->id, 'message' => null, 'created_at' => now()->subMinutes(20)]);
+    MonitoringFactories::event()->for($monitoringIncident)->note($user, 'Restarted Redis.')->createOne(['created_at' => now()->subMinutes(5)]);
+    $profileLink = 'href="'.UserResource::getUrl('view', ['record' => $user]).'"';
+    $adminRoles = $mayViewUsers ? [AdminRole::AdminMonitoringReader, AdminRole::AdminUsersReader] : [AdminRole::AdminMonitoringReader];
+
+    $testResponse = openIncidentPage($this, $monitoringIncident->id, ...$adminRoles)
+        ->assertOk()
+        ->assertSeeText(['Ana López started reviewing it', 'Note by Ana López'])
+        ->assertSeeTextInOrder(['Team activity', 'Reviewed it · 11:40', 'Ana López', 'Resolved it · 11:50', 'Ana López'])
+        ->assertSeeHtml('alt="Profile picture of Ana López"');
+
+    expect(substr_count((string) $testResponse->getContent(), $profileLink))->toBe($mayViewUsers ? 4 : 0);
+})->with(['who may view users' => [true], 'who may not' => [false]]);
 
 it('says in the timeline why no notice was sent, and that nobody added notes', function (bool $isEnabled, string $reason, string $text): void {
     config()->set('health.notifications.enabled', $isEnabled);

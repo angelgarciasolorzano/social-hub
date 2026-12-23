@@ -270,12 +270,8 @@ return [
             'activity' => [
                 'heading' => 'Actividad del equipo',
                 'description' => 'Quién participó y cuánto',
-                'reviewer' => 'Lo revisa',
-                'resolver' => 'Lo resolvió',
                 'notes' => 'Notas',
                 'notices' => 'Avisos enviados',
-                'nobody' => 'Nadie',
-                'deleted_user' => 'Una cuenta borrada',
             ],
         ],
     ],
