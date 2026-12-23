@@ -26,9 +26,7 @@ class AccountStatusChangeFactory extends Factory
     /**
      * Define the model's default state: a suspension made by another account.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<AccountStatusChange>, mixed>
+     * @return array<model-property<AccountStatusChange>, mixed>
      */
     public function definition(): array
     {

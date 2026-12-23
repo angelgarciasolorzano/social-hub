@@ -13,7 +13,7 @@ beforeEach(function (): void {
 /**
  * A task due daily at 03:00, registered a week ago, that last ran today at 03:00 unless told otherwise.
  *
- * @param  array<string, mixed>  $attributes
+ * @param  array<model-property<MonitoredScheduledTask>, mixed>  $attributes
  */
 function checkedTask(string $name, array $attributes = []): MonitoredScheduledTask
 {

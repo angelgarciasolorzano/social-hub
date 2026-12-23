@@ -7,7 +7,6 @@ use App\Modules\Admin\Database\Seeders\AdminUserSeeder;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Factories\Factory;
 use Tests\TestCase;
 
 /**
@@ -18,7 +17,6 @@ function seedAdminsForUsers(TestCase $testCase, int $userCount): User
     $user = createUser();
     $user->forceFill(['email' => 'angel@gmail.com'])->save();
 
-    /** @var Factory<User> $userFactory */
     $userFactory = User::factory();
     $userFactory->count($userCount - 1)->create();
 
@@ -121,7 +119,6 @@ it('does not promote anyone outside the local and testing environments', functio
     $user = createUser();
     $user->forceFill(['email' => 'angel@gmail.com'])->save();
 
-    /** @var Factory<User> $userFactory */
     $userFactory = User::factory();
     $userFactory->count(9)->create();
 

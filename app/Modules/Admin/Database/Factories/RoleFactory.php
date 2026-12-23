@@ -28,9 +28,7 @@ class RoleFactory extends Factory
      * Define the model's default state: a custom role of the `admin` guard. Some job titles are longer
      * than a role label may be, so the label is cut to `Role::LABEL_MAX_LENGTH`.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<Role>, mixed>
+     * @return array<model-property<Role>, mixed>
      */
     public function definition(): array
     {

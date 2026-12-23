@@ -44,9 +44,7 @@ class AnnouncementFactory extends Factory
      * Define the model's default state: an active toast for everyone written in Spanish, without a
      * button.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<Announcement>, mixed>
+     * @return array<model-property<Announcement>, mixed>
      */
     public function definition(): array
     {

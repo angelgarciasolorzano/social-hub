@@ -25,9 +25,7 @@ class HealthCheckDailySummaryFactory extends Factory
     /**
      * Define the model's default state: a day of disk checks, all of them OK.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<HealthCheckDailySummary>, mixed>
+     * @return array<model-property<HealthCheckDailySummary>, mixed>
      */
     public function definition(): array
     {
