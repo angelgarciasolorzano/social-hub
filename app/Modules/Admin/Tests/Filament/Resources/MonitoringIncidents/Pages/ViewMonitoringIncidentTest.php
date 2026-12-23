@@ -180,7 +180,7 @@ it('starts the timeline with the start of the problem and how long after it the 
     MonitoringFactories::event()->for($monitoringIncident)->createOne(['created_at' => now()->subMinutes(15)]);
 
     openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
-        ->assertSeeTextInOrder(['The problem started', 'Dec 16, 2026 11:40', 'Could not connect to Redis.', 'The incident opened', '5 minutes later', 'Dec 16, 2026 11:45']);
+        ->assertSeeTextInOrder(['December 16, 2026', 'The problem started', '11:40', 'Could not connect to Redis.', 'The incident opened', '5 minutes later', '11:45']);
 });
 
 it('offers no link to a target that no longer exists', function (): void {
@@ -349,3 +349,45 @@ it('says how long after it started someone took it, also a deleted account', fun
     expect($header['takenAfter'])->toBe('Taken 25 minutes after it started')
         ->and($header['description'])->toStartWith($isUserDeleted ? 'A deleted account' : 'Ana López');
 })->with(['present user' => false, 'deleted user' => true]);
+
+it('shows the timeline with its phases, its filters with their counts, its entries by kind and its summary', function (): void {
+    config()->set('health.notifications.enabled', true);
+    $user = createUserNamed('Ana López');
+    $monitoringIncident = MonitoringFactories::incident()->createOne([
+        'status' => MonitoringIncidentStatus::Acknowledged,
+        'opened_at' => now()->subMinutes(40),
+        'acknowledged_at' => now()->subMinutes(20),
+        'acknowledged_by_user_id' => $user->id,
+    ]);
+    MonitoringFactories::event()->for($monitoringIncident)->createOne(['created_at' => now()->subMinutes(38)]);
+    MonitoringFactories::event()->for($monitoringIncident)->notified(MonitoringIncidentNotice::Opened)->createOne(['created_at' => now()->subMinutes(38)]);
+    MonitoringFactories::event()->for($monitoringIncident)->createOne(['type' => MonitoringIncidentEventType::Acknowledged, 'user_id' => $user->id, 'message' => null, 'created_at' => now()->subMinutes(20)]);
+    MonitoringFactories::event()->for($monitoringIncident)->note($user, "Restarted <b>Redis</b>.\nWatching it.")->createOne(['created_at' => now()->subMinutes(5)]);
+
+    openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
+        ->assertOk()
+        ->assertSeeText('Everything that happened with the incident, from oldest to newest: status changes, notices sent and team notes.')
+        ->assertSeeTextInOrder(['Started', 'Opened', '2 minutes later', 'Taken', '18 minutes later', 'Resolved', 'Pending'])
+        ->assertSeeTextInOrder(['All', '5', 'Changes', '3', 'Notices', '1', 'Notes', '1'])
+        ->assertSeeTextInOrder(['The opening notice was sent', 'Ana López started reviewing it', '15 minutes later', 'Note by Ana López'])
+        ->assertSeeHtml('Restarted &lt;b&gt;Redis&lt;/b&gt;.')
+        ->assertSeeHtml('data-incident-timeline-entry="note"')
+        ->assertSeeTextInOrder(['Response times', 'Until someone took it', '20 minutes', 'Until it was resolved', 'Still in review'])
+        ->assertSeeTextInOrder(['Team activity', 'Reviewed by', 'Ana López', 'Notes', '1', 'Notices sent', '1'])
+        ->assertDontSeeHtml('data-incident-no-notices')
+        ->assertDontSeeHtml('data-incident-no-notes');
+});
+
+it('says in the timeline why no notice was sent, and that nobody added notes', function (bool $isEnabled, string $reason, string $text): void {
+    config()->set('health.notifications.enabled', $isEnabled);
+    MonitoringFactories::target()->silenced()->createOne();
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
+        ->assertOk()
+        ->assertSeeHtml('data-incident-no-notices="'.$reason.'"')
+        ->assertSeeText([$text, 'Nobody has added notes yet.']);
+})->with([
+    'silenced' => [true, 'silenced', 'No notice was sent: the affected item is silenced.'],
+    'off' => [false, 'off', 'No notice was sent: notices are off.'],
+]);

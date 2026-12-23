@@ -274,7 +274,7 @@ it('sums up zero notes and notices, and a reviewer whose account was deleted', f
 
     $summary = resolve(MonitoringIncidentTimeline::class)->summary($monitoringIncident->refresh());
 
-    expect(array_column($summary['activity'], 'value'))->toBe(['A deleted account', 'Nobody', 'None', 'None'])
+    expect(array_column($summary['activity'], 'value'))->toBe(['A deleted account', 'Nobody', '0', '0'])
         ->and(array_column($summary['activity'], 'isMissing'))->toBe([false, true, true, true])
         ->and($summary['notes'])->toBe(0)
         ->and($summary['notices'])->toBe(0);

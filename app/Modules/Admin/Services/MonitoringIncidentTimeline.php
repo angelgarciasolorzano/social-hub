@@ -182,8 +182,8 @@ final readonly class MonitoringIncidentTimeline
             'activity' => [
                 $row('activity.reviewer', $this->personName($isAcknowledged, $monitoringIncident->acknowledgedBy), 'activity.nobody'),
                 $row('activity.resolver', $this->personName($monitoringIncident->wasResolvedByHand(), $monitoringIncident->resolvedBy), 'activity.nobody'),
-                $row('activity.notes', $notes === 0 ? null : (string) $notes, 'activity.none'),
-                $row('activity.notices', $notices === 0 ? null : (string) $notices, 'activity.none'),
+                ['label' => $text('activity.notes'), 'value' => (string) $notes, 'isMissing' => $notes === 0],
+                ['label' => $text('activity.notices'), 'value' => (string) $notices, 'isMissing' => $notices === 0],
             ],
             'notes' => $notes,
             'notices' => $notices,

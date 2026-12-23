@@ -22,12 +22,12 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 
 /**
- * The detail of an incident: a header with its status, what that means now and only the facts that apply, with a
+ * The detail of an incident: a header with its status, what that means now and the six facts of its grid, with a
  * link to the check or task; the context of its target (its runs around the incident, its earlier incidents and its
  * notices); what it last reported, when it reported something; and everything that happened to it, oldest first.
  * The stored messages are shown as plain text.
  *
- * @phpstan-type IncidentHeader array{icon: Heroicon, status: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'}, description: string, severity: array{label: string, color: string}, context: string, facts: list<array{label: string, value: string}>, stillFailing: string|null, target: array{label: string, url: string}|null, takenAfter: string|null, grid: list<array{key: 'severity'|'target'|'problem'|'started'|'duration'|'notices', label: string, icon: Heroicon, value: string, url: string|null, color: string|null}>}
+ * @phpstan-type IncidentHeader array{icon: Heroicon, status: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'}, description: string, stillFailing: string|null, target: array{label: string, url: string}|null, takenAfter: string|null, grid: list<array{key: 'severity'|'target'|'problem'|'started'|'duration'|'notices', label: string, icon: Heroicon, value: string, url: string|null, color: string|null}>}
  * @phpstan-type IncidentHeaderFact array{key: 'severity'|'target'|'problem'|'started'|'duration'|'notices', label: string, icon: Heroicon, value: string, url: string|null, color: string|null}
  */
 class MonitoringIncidentInfolist
@@ -58,7 +58,9 @@ class MonitoringIncidentInfolist
                             ->placeholder(TranslatedText::of('admin/incidents.detail.no_message')),
                     ]),
                 Section::make(TranslatedText::of('admin/incidents.timeline.heading'))
+                    ->description(TranslatedText::of('admin/incidents.timeline.description'))
                     ->icon(Heroicon::OutlinedListBullet)
+                    ->iconColor('primary')
                     ->schema([
                         View::make('admin::filament.incidents.incident-timeline'),
                     ]),
@@ -66,10 +68,9 @@ class MonitoringIncidentInfolist
     }
 
     /**
-     * What the header of the detail shows: the status with what it means now, the severity, the type and problem,
-     * only the facts that apply (when it started, how long it lasted, when someone resolved it and when it recovered),
-     * the notice of a problem still there after someone resolved it, and the link to its check or task. For the header
-     * of two columns it adds how long after it started someone took it, and the six facts of its grid.
+     * What the header of the detail shows: the status with what it means now, how long after it started someone took
+     * it, the link to its check or task, the six facts of its grid, and the notice of a problem still there after
+     * someone resolved it.
      *
      * @return IncidentHeader
      */
@@ -90,12 +91,6 @@ class MonitoringIncidentInfolist
                 },
             ],
             'description' => self::statusSentence($monitoringIncident, $dateFormat),
-            'severity' => [
-                'label' => $monitoringIncident->severity->label(),
-                'color' => MonitoringIncidentsTable::severityColor($monitoringIncident->severity),
-            ],
-            'context' => $monitoringIncident->target_type->label().' · '.$monitoringIncident->kind->label(),
-            'facts' => self::facts($monitoringIncident, $dateFormat),
             'stillFailing' => $monitoringIncident->isStillFailing()
                 ? TranslatedText::of('admin/incidents.detail.header.still_failing.'.$monitoringIncident->target_type->value)
                 : null,
@@ -216,29 +211,6 @@ class MonitoringIncidentInfolist
         return $monitoringIncident->resolvedBy === null
             ? TranslatedText::of('admin/incidents.detail.header.resolved_by_deleted_user', ['duration' => $duration])
             : TranslatedText::of('admin/incidents.detail.header.resolved', ['name' => $monitoringIncident->resolvedBy->name, 'duration' => $duration]);
-    }
-
-    /**
-     * When it started and how long it lasted, plus when someone resolved it and when it recovered, once they happened.
-     *
-     * @return list<array{label: string, value: string}>
-     */
-    private static function facts(MonitoringIncident $monitoringIncident, string $dateFormat): array
-    {
-        $facts = [
-            ['label' => TranslatedText::of('admin/incidents.detail.header.facts.started'), 'value' => $monitoringIncident->opened_at->translatedFormat($dateFormat)],
-            ['label' => TranslatedText::of('admin/incidents.detail.header.facts.duration'), 'value' => $monitoringIncident->durationLabel()],
-        ];
-
-        if ($monitoringIncident->wasResolvedByHand() && $monitoringIncident->resolved_at !== null) {
-            $facts[] = ['label' => TranslatedText::of('admin/incidents.detail.fields.resolved_at'), 'value' => $monitoringIncident->resolved_at->translatedFormat($dateFormat)];
-
-            if ($monitoringIncident->recovered_at !== null) {
-                $facts[] = ['label' => TranslatedText::of('admin/incidents.detail.fields.recovered_at'), 'value' => $monitoringIncident->recovered_at->translatedFormat($dateFormat)];
-            }
-        }
-
-        return $facts;
     }
 
     /**
