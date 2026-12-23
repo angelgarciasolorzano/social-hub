@@ -55,24 +55,8 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in(
         'Feature',
-        __DIR__.'/../app/Modules/Comment/Tests',
-        __DIR__.'/../app/Modules/Like/Tests',
-        __DIR__.'/../app/Modules/Post/Tests',
-        __DIR__.'/../app/Modules/Admin/Tests',
-        __DIR__.'/../app/Modules/ActivityLog/Tests',
-        __DIR__.'/../app/Modules/Announcement/Tests',
-        __DIR__.'/../app/Modules/Notification/Tests',
-        __DIR__.'/../app/Modules/Friendship/Tests',
-        __DIR__.'/../app/Modules/Home/Tests',
-        __DIR__.'/../app/Modules/Auth/Modules/TrustedDevice/Tests',
-        __DIR__.'/../app/Modules/Auth/Modules/Password/Tests',
-        __DIR__.'/../app/Modules/Auth/Modules/Login/Tests',
-        __DIR__.'/../app/Modules/Auth/Modules/Register/Tests',
-        __DIR__.'/../app/Modules/Auth/Modules/Email/Tests',
-        __DIR__.'/../app/Modules/User/Modules/TwoFactor/Tests',
-        __DIR__.'/../app/Modules/User/Modules/AccountSettings/Tests',
-        __DIR__.'/../app/Modules/User/Modules/AccountStatus/Tests',
-        __DIR__.'/../app/Modules/User/Tests',
+        __DIR__.'/../app/Modules/*/Tests',
+        __DIR__.'/../app/Modules/*/Modules/*/Tests',
     );
 
 pest()->group('browser')
@@ -82,11 +66,8 @@ pest()->group('browser')
         Vite::useHotFile(storage_path('framework/testing-vite.hot'));
     })
     ->in(
-        __DIR__.'/../app/Modules/Auth/Modules/Login/Tests/Browser/LoginBrowserTest.php',
         __DIR__.'/../app/Modules/*/Tests/Browser',
         __DIR__.'/../app/Modules/*/Modules/*/Tests/Browser',
-        __DIR__.'/../app/*/Tests/Browser',
-        __DIR__.'/../app/*/Modules/*/Tests/Browser',
     );
 
 /*
