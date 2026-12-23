@@ -54,6 +54,36 @@ function incidentKeysInTab(string $tab): array
     return FilamentTableRecords::shownKeys(Livewire::test(ListMonitoringIncidents::class)->set('activeTab', $tab), MonitoringIncident::class);
 }
 
+/**
+ * Earlier incidents of the target in the last days, already resolved, so that it repeats with its open one.
+ */
+function earlierIncidentsOf(string $checkName, int $count): void
+{
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, $checkName)->resolved()->count($count)->create(['opened_at' => now()->subDays(2)]);
+}
+
+/**
+ * The checks whose incidents the waiting tab shows with the given filters on.
+ *
+ * @param  array<string, mixed>  $filters
+ * @return list<string>
+ */
+function waitingTargetsFilteredBy(array $filters): array
+{
+    $testable = Livewire::test(ListMonitoringIncidents::class)->set('activeTab', 'waiting');
+
+    foreach ($filters as $filter => $value) {
+        $testable->__call('filterTable', [$filter, $value]);
+    }
+
+    return array_values(MonitoringIncident::query()
+        ->whereKey(FilamentTableRecords::shownKeys($testable, MonitoringIncident::class))
+        ->orderBy('id')
+        ->get()
+        ->map(static fn (MonitoringIncident $monitoringIncident): string => $monitoringIncident->target_key)
+        ->all());
+}
+
 it('shows in each tab only the incidents of its status, newest first, and counts them', function (): void {
     actingAsIncidentReader($this);
 
@@ -199,6 +229,48 @@ it('keeps the severity, type, problem and period filters inside each tab', funct
     'any period of the resolved' => ['resolved', 'period', 'all', ['database-backup', 'prune-logs']],
 ]);
 
+it('says under a target that opened 3 incidents this week how many times it repeated, and nothing under the rest', function (): void {
+    actingAsIncidentReader($this);
+    MonitoringFactories::incident()->createOne();
+    earlierIncidentsOf('Redis', 2);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->createOne(['message' => 'The queue is slow.']);
+    earlierIncidentsOf('Queue', 1);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->resolved()->createOne(['opened_at' => now()->subDays(8)]);
+
+    $html = Livewire::test(ListMonitoringIncidents::class)->set('activeTab', 'waiting')->html();
+
+    expect($html)->toMatch('/Could not connect to Redis\.<span[^>]*It opened 3 incidents in the last 7 days[^>]*data-repeats/')
+        ->and($html)->toContain('Repeated 3 times this week')
+        ->and($html)->toContain('The queue is slow.')
+        ->and($html)->not->toMatch('/The queue is slow\.<span/')
+        ->and($html)->not->toContain('Repeated 2 times');
+});
+
+it('keeps only the targets that repeat, together with the other filters', function (): void {
+    actingAsIncidentReader($this);
+    MonitoringFactories::incident()->createOne();
+    earlierIncidentsOf('Redis', 2);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Horizon')->createOne(['severity' => MonitoringSeverity::Warning]);
+    earlierIncidentsOf('Horizon', 2);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->createOne(['severity' => MonitoringSeverity::Warning]);
+
+    expect(waitingTargetsFilteredBy(['repeating' => true]))->toBe(['Redis', 'Horizon'])
+        ->and(waitingTargetsFilteredBy(['repeating' => true, 'severity' => 'warning']))->toBe(['Horizon']);
+});
+
+it('says that nothing repeats when only those are shown and none does', function (): void {
+    actingAsIncidentReader($this);
+    MonitoringFactories::incident()->createOne();
+
+    $testable = Livewire::test(ListMonitoringIncidents::class)->set('activeTab', 'waiting');
+    $testable->__call('filterTable', ['repeating', true]);
+
+    $testable->assertSeeText('Nothing affected repeats this week.');
+
+    expect(FilamentTableRecords::shownKeys($testable, MonitoringIncident::class))
+        ->toBeEmpty();
+});
+
 it('has no status filter, since each tab is a status', function (): void {
     actingAsIncidentReader($this);
 
@@ -238,6 +310,7 @@ it('does not query the database once per incident', function (): void {
 
     foreach (['Queue', 'Horizon', 'Reverb'] as $checkName) {
         MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, $checkName)->acknowledged()->createOne();
+        earlierIncidentsOf($checkName, 2);
     }
 
     expect($countQueries())->toBe($queriesForOne);
