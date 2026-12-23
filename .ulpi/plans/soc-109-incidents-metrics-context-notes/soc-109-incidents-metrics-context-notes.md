@@ -1,6 +1,6 @@
 # Plan: SOC-109: Cifras, repeticiones, contexto del objetivo, avisos y notas en Incidentes
 
-Issue: [SOC-109](https://linear.app/social-hub-ang/issue/SOC-109/improvement-make-the-incidents-inbox-and-detail-more-useful-with) (subtarea de SOC-104) · Modo: **EXPANSION** · Revisión por defecto: **none** · Revisión del plan: v1
+Issue: [SOC-109](https://linear.app/social-hub-ang/issue/SOC-109/improvement-make-the-incidents-inbox-and-detail-more-useful-with) (subtarea de SOC-104) · Modo: **EXPANSION** · Revisión por defecto: **none** · Revisión del plan: v2 (seguimiento: personas con foto y enlace, TASK-026 a TASK-034)
 
 ## Overview
 
@@ -542,6 +542,174 @@ Suite completa, pruebas de navegador, puertas de frontend y, al final, `composer
 
 **validateCommand:** `composer test && composer test:browser && npm run format:check && npm run lint:check && npm run types && npm run build && npm run build:ssr && composer doctor`
 
+<!-- 9. Seguimiento: personas con foto y enlace -->
+
+### TASK-026: Textos de las personas del incidente
+
+Agregar a `admin/incidents` en los dos idiomas los textos de la franja de responsables de la cabecera, de las filas por persona de «Actividad del equipo» («Lo revisó · 18:24», «Lo resolvió · 18:25») y el texto alternativo de la foto de perfil.
+
+**Type:** feature · **Priority:** P0 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** none
+
+**Depends on:** TASK-021
+
+**Acceptance Criteria:**
+
+- [ ] Cada texto nuevo existe en `en` y en `es` con los mismos marcadores.
+- [ ] Borde: no quedan claves sin usar de las filas «Lo revisa» y «Lo resolvió» que reemplaza la actividad por persona.
+
+**writeScope:** `lang/en/admin/incidents.php`, `lang/es/admin/incidents.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php`
+
+### TASK-027: Persona de un incidente: datos y componente
+
+Crear `MonitoringIncidentPeople::of(?User)`, que da el nombre, la URL de la foto de perfil (la de `UserImageType::PROFILE_PICTURE`, o `User::DEFAULT_PROFILE_PICTURE_PATH` sin foto), la URL del perfil solo si `UserResource::canView()` lo permite a quien mira, y si la cuenta se borró; y el componente `<x-admin::monitoring.person>` (foto redonda en tres tamaños, nombre como enlace o como texto, círculo gris con usuario tachado y «Una cuenta borrada» para una cuenta borrada).
+
+**Type:** feature · **Priority:** P0 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** none
+
+**Depends on:** TASK-026
+
+**Acceptance Criteria:**
+
+- [ ] Un usuario con foto da su URL; sin foto, la imagen por defecto.
+- [ ] Borde: quien no puede ver usuarios recibe la persona sin URL de perfil, y una cuenta borrada no tiene foto ni enlace.
+- [ ] El nombre se escapa en el componente.
+
+**writeScope:** `app/Modules/Admin/Services/MonitoringIncidentPeople.php`, `app/Modules/Admin/UI/Views/components/monitoring/person.blade.php`, `app/Modules/Admin/Tests/Services/MonitoringIncidentPeopleTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/MonitoringIncidentPeopleTest.php`
+
+**Diseño aprobado:**
+
+- Aprobado el 2026-12-23 (mockup en el chat): bandeja con foto y enlace; cabecera opción B (franja de responsables al pie); actividad opción B (un paso por persona).
+- El enlace al perfil solo aparece si quien mira puede ver usuarios, como en la lista de reportes; si no, foto y nombre sin enlace.
+- Sin foto se usa la imagen de perfil por defecto del proyecto (como en los reportes), no iniciales.
+- En la cronología la foto va antes del nombre en el título y el icono del evento se queda.
+
+### TASK-028: Bandeja: foto y enlace en «Lo revisa»
+
+La columna «Lo revisa» muestra la foto de 32 px, el nombre enlazado al perfil y debajo «hace N», con `MonitoringIncidentPeople`. La consulta carga `acknowledgedBy` con sus fotos, así que el número de consultas no crece con las filas.
+
+**Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** none
+
+**Depends on:** TASK-027
+
+**Acceptance Criteria:**
+
+- [ ] La fila de un incidente en revisión muestra la foto y el enlace al perfil.
+- [ ] Borde: sin permiso para ver usuarios el nombre no es enlace; una cuenta borrada muestra «Una cuenta borrada».
+- [ ] El número de consultas de la bandeja no cambia con más filas.
+
+**writeScope:** `app/Modules/Admin/Filament/Resources/MonitoringIncidents/Tables/MonitoringIncidentsTable.php`, `app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ListMonitoringIncidentsTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ListMonitoringIncidentsTest.php`
+
+### TASK-029: Cronología: personas en las entradas y en la actividad
+
+`MonitoringIncidentTimeline` agrega `person` a las entradas de revisar, resolver y nota, y el resumen de actividad pasa a filas por persona (`people`: papel, hora y persona, una por paso, aunque sea la misma persona), con las notas y los avisos como cifras. Las fotos se cargan con los eventos, una vez por petición.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** none
+
+**Depends on:** TASK-027
+
+**Acceptance Criteria:**
+
+- [ ] La entrada «empezó a revisarlo» y la nota llevan la persona con su foto.
+- [ ] Borde: un paso sin persona (se recuperó solo) no tiene fila; el autor borrado de una nota es «Una cuenta borrada».
+- [ ] Las cifras de notas y avisos no cambian.
+
+**writeScope:** `app/Modules/Admin/Services/MonitoringIncidentTimeline.php`, `app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php`
+
+### TASK-030: Cronología: vista con fotos y actividad por persona
+
+En `incident-timeline` la foto de 24 px va antes del nombre en el título de la entrada, sin reemplazar el icono del evento, y el nombre enlaza al perfil. «Actividad del equipo» usa la opción B: una fila por paso con la hora arriba y la persona debajo, y luego las filas de notas y avisos enviados.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** none
+
+**Depends on:** TASK-029
+
+**Acceptance Criteria:**
+
+- [ ] Las entradas y la actividad muestran la foto y el enlace al perfil.
+- [ ] Borde: sin permiso para ver usuarios no hay enlaces; sin nadie que lo revisara no aparece esa fila.
+- [ ] Los filtros de la cronología siguen funcionando.
+
+**writeScope:** `app/Modules/Admin/UI/Views/filament/incidents/incident-timeline.blade.php`, `app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+### TASK-031: Cabecera: franja de responsables
+
+`MonitoringIncidentInfolist::header()` da `people` (quien lo revisó y quien lo resolvió, con su hora) y `incident-header` los dibuja en una franja al pie de la cabecera, bajo una línea divisoria: papel, foto de 26 px, nombre enlazado y hora. Sin nadie, la franja no aparece.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** none
+
+**Depends on:** TASK-027, TASK-030
+
+**Acceptance Criteria:**
+
+- [ ] Un incidente revisado y resuelto muestra las dos personas con foto, enlace y hora.
+- [ ] Borde: un incidente abierto sin revisar no tiene franja; un incidente que se recuperó solo muestra solo a quien lo revisó.
+- [ ] En móvil la franja se apila sin desbordar.
+
+**writeScope:** `app/Modules/Admin/Filament/Resources/MonitoringIncidents/Schemas/MonitoringIncidentInfolist.php`, `app/Modules/Admin/UI/Views/filament/incidents/incident-header.blade.php`, `app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+### TASK-032: Prueba de navegador de las personas
+
+Extender `IncidentsLayoutTest` con la foto y el enlace en la bandeja, la franja de la cabecera, las entradas y la actividad, en escritorio y móvil, claro y oscuro, los dos idiomas, con un nombre largo.
+
+**Type:** test · **Priority:** P2 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** none
+
+**Depends on:** TASK-028, TASK-030, TASK-031
+
+**Acceptance Criteria:**
+
+- [ ] Las fotos cargan y los nombres largos se parten sin desbordar.
+- [ ] Borde: en móvil la franja de responsables se apila.
+
+**writeScope:** `app/Modules/Admin/Tests/Browser/IncidentsLayoutTest.php`
+
+**validateCommand:** `npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/IncidentsLayoutTest.php`
+
+### TASK-033: Documentación de las personas
+
+Actualizar la sección de incidentes de `admin.md`: la foto y el enlace al perfil en la bandeja, la cabecera y la cronología, `MonitoringIncidentPeople` y el componente, y cuándo no hay enlace.
+
+**Type:** docs · **Priority:** P3 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** none
+
+**Depends on:** TASK-028, TASK-030, TASK-031
+
+**Acceptance Criteria:**
+
+- [ ] `admin.md` nombra `MonitoringIncidentPeople` y `<x-admin::monitoring.person>`.
+- [ ] Borde: dice que sin permiso para ver usuarios el nombre no es enlace.
+
+**writeScope:** `docs/architecture/modules/admin.md`
+
+**validateCommand:** `grep -q "MonitoringIncidentPeople" docs/architecture/modules/admin.md`
+
+### TASK-034: Comprobación final del seguimiento
+
+Suite completa, pruebas de navegador, puertas de frontend y, al final, `composer doctor`. Se anotan los resultados en el plan.
+
+**Type:** test · **Priority:** P3 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** none
+
+**Depends on:** TASK-032, TASK-033
+
+**Acceptance Criteria:**
+
+- [ ] `composer test` y `composer test:browser` pasan.
+- [ ] Pint, Rector, PHPStan, `npm run format:check`, `lint:check`, `types`, `build` y `build:ssr` pasan.
+- [ ] Borde: `composer doctor` corre al final sin fallos; nada corre después.
+
+**writeScope:** `.ulpi/plans/soc-109-incidents-metrics-context-notes/soc-109-incidents-metrics-context-notes.md`
+
+**validateCommand:** `composer test && composer test:browser && npm run format:check && npm run lint:check && npm run types && npm run build && npm run build:ssr && composer doctor`
+
 ## Failure Modes
 
 - Un canal de aviso falla: no queda evento hasta que se envía (TASK-006).
@@ -569,9 +737,9 @@ Cada fase es un corte usable: con solo la fase 1 la bandeja y el detalle ya tien
 
 ## Execution Summary
 
-- Tareas: 25
-- Orden: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-022 → TASK-023 → TASK-024 → TASK-025 → TASK-019 → TASK-020 → TASK-021
-- Camino crítico: TASK-001 → TASK-003 → TASK-004 → TASK-006 → TASK-022 → TASK-016 → TASK-018 → TASK-019 → TASK-021
+- Tareas: 34
+- Orden: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-022 → TASK-023 → TASK-024 → TASK-025 → TASK-019 → TASK-020 → TASK-021 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-033 → TASK-034
+- Camino crítico: TASK-001 → TASK-003 → TASK-004 → TASK-006 → TASK-022 → TASK-016 → TASK-018 → TASK-019 → TASK-021 → TASK-026 → TASK-027 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-034
 - Capa 0: TASK-001, TASK-002, TASK-005, TASK-008, TASK-011, TASK-014
 - Capa 1: TASK-003, TASK-012
 - Capa 2: TASK-004, TASK-009, TASK-013
@@ -581,6 +749,13 @@ Cada fase es un corte usable: con solo la fase 1 la bandeja y el detalle ya tien
 - Capa 6: TASK-018
 - Capa 7: TASK-019, TASK-020
 - Capa 8: TASK-021
+- Capa 9: TASK-026
+- Capa 10: TASK-027
+- Capa 11: TASK-028, TASK-029
+- Capa 12: TASK-030
+- Capa 13: TASK-031
+- Capa 14: TASK-032, TASK-033
+- Capa 15: TASK-034
 
 ## Task Dependencies
 
@@ -611,3 +786,12 @@ Cada fase es un corte usable: con solo la fase 1 la bandeja y el detalle ya tien
 | TASK-019 | TASK-007, TASK-010, TASK-013, TASK-016, TASK-018, TASK-006, TASK-023, TASK-025 |
 | TASK-020 | TASK-010, TASK-013, TASK-016, TASK-018, TASK-007, TASK-023, TASK-025 |
 | TASK-021 | TASK-019, TASK-020 |
+| TASK-026 | TASK-021 |
+| TASK-027 | TASK-026 |
+| TASK-028 | TASK-027 |
+| TASK-029 | TASK-027 |
+| TASK-030 | TASK-029 |
+| TASK-031 | TASK-027, TASK-030 |
+| TASK-032 | TASK-028, TASK-030, TASK-031 |
+| TASK-033 | TASK-028, TASK-030, TASK-031 |
+| TASK-034 | TASK-032, TASK-033 |

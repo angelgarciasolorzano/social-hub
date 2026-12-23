@@ -9,7 +9,7 @@
   },
   "planningMode": "EXPANSION",
   "reviewDefault": "none",
-  "revision": "v1",
+  "revision": "v2 (seguimiento: personas con foto y enlace, TASK-026 a TASK-034)",
   "executionStyle": "Un solo PR en la rama soc-109-improvement-make-the-incidents-inbox-and-detail-more, dentro de gitbutler/workspace (sin cambiar de rama; el usuario hace los commits). Primero los dos mockups, que el usuario aprueba en el chat. Una tarea a la vez; al terminar se resume y se pausa. Cada tarea PHP pasa Pint, Rector (clear-cache, dry, apply), PHPStan y solo sus propias pruebas, en secuencia. La suite completa y `composer doctor` corren únicamente en la última tarea.",
   "overview": "La bandeja de Incidentes gana un resumen (abiertos, críticos y los tiempos medios hasta tomar y resolver), marca los objetivos que se repiten y permite resolver varios a la vez. El detalle muestra el contexto del objetivo (sus ejecuciones alrededor del incidente, sus incidentes anteriores y su silencio) y la línea de tiempo suma los avisos enviados y las notas del revisor.",
   "scopeChallenge": [
@@ -818,6 +818,265 @@
       ],
       "validateCommand": "composer test && composer test:browser && npm run format:check && npm run lint:check && npm run types && npm run build && npm run build:ssr && composer doctor",
       "review": "none"
+    },
+    {
+      "id": "TASK-026",
+      "title": "Textos de las personas del incidente",
+      "description": "Agregar a `admin/incidents` en los dos idiomas los textos de la franja de responsables de la cabecera, de las filas por persona de «Actividad del equipo» («Lo revisó · 18:24», «Lo resolvió · 18:25») y el texto alternativo de la foto de perfil.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-021"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "lang/en/admin/incidents.php",
+        "lang/es/admin/incidents.php"
+      ],
+      "writeScope": [
+        "lang/en/admin/incidents.php",
+        "lang/es/admin/incidents.php"
+      ],
+      "acceptanceCriteria": [
+        "Cada texto nuevo existe en `en` y en `es` con los mismos marcadores.",
+        "Borde: no quedan claves sin usar de las filas «Lo revisa» y «Lo resolvió» que reemplaza la actividad por persona."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Translations/AdminTranslationKeysTest.php app/Modules/Admin/Tests/Translations/AdminHardcodedTextTest.php",
+      "review": "none"
+    },
+    {
+      "id": "TASK-027",
+      "title": "Persona de un incidente: datos y componente",
+      "description": "Crear `MonitoringIncidentPeople::of(?User)`, que da el nombre, la URL de la foto de perfil (la de `UserImageType::PROFILE_PICTURE`, o `User::DEFAULT_PROFILE_PICTURE_PATH` sin foto), la URL del perfil solo si `UserResource::canView()` lo permite a quien mira, y si la cuenta se borró; y el componente `<x-admin::monitoring.person>` (foto redonda en tres tamaños, nombre como enlace o como texto, círculo gris con usuario tachado y «Una cuenta borrada» para una cuenta borrada).",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-026"
+      ],
+      "filesToCreate": [
+        "app/Modules/Admin/Services/MonitoringIncidentPeople.php",
+        "app/Modules/Admin/UI/Views/components/monitoring/person.blade.php",
+        "app/Modules/Admin/Tests/Services/MonitoringIncidentPeopleTest.php"
+      ],
+      "filesToModify": [],
+      "writeScope": [
+        "app/Modules/Admin/Services/MonitoringIncidentPeople.php",
+        "app/Modules/Admin/UI/Views/components/monitoring/person.blade.php",
+        "app/Modules/Admin/Tests/Services/MonitoringIncidentPeopleTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Un usuario con foto da su URL; sin foto, la imagen por defecto.",
+        "Borde: quien no puede ver usuarios recibe la persona sin URL de perfil, y una cuenta borrada no tiene foto ni enlace.",
+        "El nombre se escapa en el componente."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Services/MonitoringIncidentPeopleTest.php",
+      "review": "none",
+      "approvedDesign": [
+        "Aprobado el 2026-12-23 (mockup en el chat): bandeja con foto y enlace; cabecera opción B (franja de responsables al pie); actividad opción B (un paso por persona).",
+        "El enlace al perfil solo aparece si quien mira puede ver usuarios, como en la lista de reportes; si no, foto y nombre sin enlace.",
+        "Sin foto se usa la imagen de perfil por defecto del proyecto (como en los reportes), no iniciales.",
+        "En la cronología la foto va antes del nombre en el título y el icono del evento se queda."
+      ]
+    },
+    {
+      "id": "TASK-028",
+      "title": "Bandeja: foto y enlace en «Lo revisa»",
+      "description": "La columna «Lo revisa» muestra la foto de 32 px, el nombre enlazado al perfil y debajo «hace N», con `MonitoringIncidentPeople`. La consulta carga `acknowledgedBy` con sus fotos, así que el número de consultas no crece con las filas.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-027"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/MonitoringIncidents/Tables/MonitoringIncidentsTable.php",
+        "app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ListMonitoringIncidentsTest.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/MonitoringIncidents/Tables/MonitoringIncidentsTable.php",
+        "app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ListMonitoringIncidentsTest.php"
+      ],
+      "acceptanceCriteria": [
+        "La fila de un incidente en revisión muestra la foto y el enlace al perfil.",
+        "Borde: sin permiso para ver usuarios el nombre no es enlace; una cuenta borrada muestra «Una cuenta borrada».",
+        "El número de consultas de la bandeja no cambia con más filas."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ListMonitoringIncidentsTest.php",
+      "review": "none"
+    },
+    {
+      "id": "TASK-029",
+      "title": "Cronología: personas en las entradas y en la actividad",
+      "description": "`MonitoringIncidentTimeline` agrega `person` a las entradas de revisar, resolver y nota, y el resumen de actividad pasa a filas por persona (`people`: papel, hora y persona, una por paso, aunque sea la misma persona), con las notas y los avisos como cifras. Las fotos se cargan con los eventos, una vez por petición.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-027"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Services/MonitoringIncidentTimeline.php",
+        "app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Services/MonitoringIncidentTimeline.php",
+        "app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php"
+      ],
+      "acceptanceCriteria": [
+        "La entrada «empezó a revisarlo» y la nota llevan la persona con su foto.",
+        "Borde: un paso sin persona (se recuperó solo) no tiene fila; el autor borrado de una nota es «Una cuenta borrada».",
+        "Las cifras de notas y avisos no cambian."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php",
+      "review": "none"
+    },
+    {
+      "id": "TASK-030",
+      "title": "Cronología: vista con fotos y actividad por persona",
+      "description": "En `incident-timeline` la foto de 24 px va antes del nombre en el título de la entrada, sin reemplazar el icono del evento, y el nombre enlaza al perfil. «Actividad del equipo» usa la opción B: una fila por paso con la hora arriba y la persona debajo, y luego las filas de notas y avisos enviados.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-029"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/UI/Views/filament/incidents/incident-timeline.blade.php",
+        "app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/UI/Views/filament/incidents/incident-timeline.blade.php",
+        "app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Las entradas y la actividad muestran la foto y el enlace al perfil.",
+        "Borde: sin permiso para ver usuarios no hay enlaces; sin nadie que lo revisara no aparece esa fila.",
+        "Los filtros de la cronología siguen funcionando."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php",
+      "review": "none"
+    },
+    {
+      "id": "TASK-031",
+      "title": "Cabecera: franja de responsables",
+      "description": "`MonitoringIncidentInfolist::header()` da `people` (quien lo revisó y quien lo resolvió, con su hora) y `incident-header` los dibuja en una franja al pie de la cabecera, bajo una línea divisoria: papel, foto de 26 px, nombre enlazado y hora. Sin nadie, la franja no aparece.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-027",
+        "TASK-030"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/MonitoringIncidents/Schemas/MonitoringIncidentInfolist.php",
+        "app/Modules/Admin/UI/Views/filament/incidents/incident-header.blade.php",
+        "app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/MonitoringIncidents/Schemas/MonitoringIncidentInfolist.php",
+        "app/Modules/Admin/UI/Views/filament/incidents/incident-header.blade.php",
+        "app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Un incidente revisado y resuelto muestra las dos personas con foto, enlace y hora.",
+        "Borde: un incidente abierto sin revisar no tiene franja; un incidente que se recuperó solo muestra solo a quien lo revisó.",
+        "En móvil la franja se apila sin desbordar."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php",
+      "review": "none"
+    },
+    {
+      "id": "TASK-032",
+      "title": "Prueba de navegador de las personas",
+      "description": "Extender `IncidentsLayoutTest` con la foto y el enlace en la bandeja, la franja de la cabecera, las entradas y la actividad, en escritorio y móvil, claro y oscuro, los dos idiomas, con un nombre largo.",
+      "type": "test",
+      "priority": "P2",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-028",
+        "TASK-030",
+        "TASK-031"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Tests/Browser/IncidentsLayoutTest.php"
+      ],
+      "writeScope": [
+        "app/Modules/Admin/Tests/Browser/IncidentsLayoutTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Las fotos cargan y los nombres largos se parten sin desbordar.",
+        "Borde: en móvil la franja de responsables se apila."
+      ],
+      "validateCommand": "npm run build && php -d memory_limit=2G vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser/IncidentsLayoutTest.php",
+      "review": "none"
+    },
+    {
+      "id": "TASK-033",
+      "title": "Documentación de las personas",
+      "description": "Actualizar la sección de incidentes de `admin.md`: la foto y el enlace al perfil en la bandeja, la cabecera y la cronología, `MonitoringIncidentPeople` y el componente, y cuándo no hay enlace.",
+      "type": "docs",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-028",
+        "TASK-030",
+        "TASK-031"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "docs/architecture/modules/admin.md"
+      ],
+      "writeScope": [
+        "docs/architecture/modules/admin.md"
+      ],
+      "acceptanceCriteria": [
+        "`admin.md` nombra `MonitoringIncidentPeople` y `<x-admin::monitoring.person>`.",
+        "Borde: dice que sin permiso para ver usuarios el nombre no es enlace."
+      ],
+      "validateCommand": "grep -q \"MonitoringIncidentPeople\" docs/architecture/modules/admin.md",
+      "review": "none"
+    },
+    {
+      "id": "TASK-034",
+      "title": "Comprobación final del seguimiento",
+      "description": "Suite completa, pruebas de navegador, puertas de frontend y, al final, `composer doctor`. Se anotan los resultados en el plan.",
+      "type": "test",
+      "priority": "P3",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-032",
+        "TASK-033"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        ".ulpi/plans/soc-109-incidents-metrics-context-notes/soc-109-incidents-metrics-context-notes.md"
+      ],
+      "writeScope": [
+        ".ulpi/plans/soc-109-incidents-metrics-context-notes/soc-109-incidents-metrics-context-notes.md"
+      ],
+      "acceptanceCriteria": [
+        "`composer test` y `composer test:browser` pasan.",
+        "Pint, Rector, PHPStan, `npm run format:check`, `lint:check`, `types`, `build` y `build:ssr` pasan.",
+        "Borde: `composer doctor` corre al final sin fallos; nada corre después."
+      ],
+      "validateCommand": "composer test && composer test:browser && npm run format:check && npm run lint:check && npm run types && npm run build && npm run build:ssr && composer doctor",
+      "review": "none"
     }
   ],
   "fileLimitExceptions": {
@@ -913,10 +1172,43 @@
     "TASK-021": [
       "TASK-019",
       "TASK-020"
+    ],
+    "TASK-026": [
+      "TASK-021"
+    ],
+    "TASK-027": [
+      "TASK-026"
+    ],
+    "TASK-028": [
+      "TASK-027"
+    ],
+    "TASK-029": [
+      "TASK-027"
+    ],
+    "TASK-030": [
+      "TASK-029"
+    ],
+    "TASK-031": [
+      "TASK-027",
+      "TASK-030"
+    ],
+    "TASK-032": [
+      "TASK-028",
+      "TASK-030",
+      "TASK-031"
+    ],
+    "TASK-033": [
+      "TASK-028",
+      "TASK-030",
+      "TASK-031"
+    ],
+    "TASK-034": [
+      "TASK-032",
+      "TASK-033"
     ]
   },
   "executionSummary": {
-    "taskCount": 25,
+    "taskCount": 34,
     "executionOrder": [
       "TASK-001",
       "TASK-002",
@@ -942,7 +1234,16 @@
       "TASK-025",
       "TASK-019",
       "TASK-020",
-      "TASK-021"
+      "TASK-021",
+      "TASK-026",
+      "TASK-027",
+      "TASK-028",
+      "TASK-029",
+      "TASK-030",
+      "TASK-031",
+      "TASK-032",
+      "TASK-033",
+      "TASK-034"
     ],
     "criticalPath": [
       "TASK-001",
@@ -953,7 +1254,14 @@
       "TASK-016",
       "TASK-018",
       "TASK-019",
-      "TASK-021"
+      "TASK-021",
+      "TASK-026",
+      "TASK-027",
+      "TASK-029",
+      "TASK-030",
+      "TASK-031",
+      "TASK-032",
+      "TASK-034"
     ],
     "parallelLayers": [
       [
@@ -998,6 +1306,29 @@
       ],
       [
         "TASK-021"
+      ],
+      [
+        "TASK-026"
+      ],
+      [
+        "TASK-027"
+      ],
+      [
+        "TASK-028",
+        "TASK-029"
+      ],
+      [
+        "TASK-030"
+      ],
+      [
+        "TASK-031"
+      ],
+      [
+        "TASK-032",
+        "TASK-033"
+      ],
+      [
+        "TASK-034"
       ]
     ]
   }
