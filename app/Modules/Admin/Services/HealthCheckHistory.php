@@ -10,7 +10,8 @@ use Spatie\Health\Models\HealthCheckResultHistoryItem;
 
 /**
  * Reads the stored runs of one health check from the health check history (7 days): its latest run, since when
- * it has had its current status, how often it was OK and when its status changed. Nothing runs the check again.
+ * it has had its current status, how often it was OK, when its status changed and its results hour by hour.
+ * Nothing runs the check again.
  * A check's runs are matched by its exact name, like the Health page's history, even where the column's
  * collation ignores case.
  *
@@ -170,6 +171,31 @@ final readonly class HealthCheckHistory
         }
 
         return \array_slice(array_reverse($periods), 0, $limit);
+    }
+
+    /**
+     * How many of the check's runs between the two moments, both included, ended in each status, by the hour they ran
+     * in (`Y-m-d H:00` in the application time), oldest hour first. An hour without runs is left out.
+     *
+     * @return array<string, array<string, int>>
+     */
+    public function statusCountsByHour(string $checkName, CarbonImmutable $from, CarbonImmutable $until): array
+    {
+        $countsByHour = [];
+
+        $lazyCollection = $this->runsOf($checkName)
+            ->whereBetween('created_at', [$from, $until])
+            ->oldest('created_at')
+            ->orderBy('id')
+            ->select(['id', 'status', 'created_at'])
+            ->lazy(self::CHUNK_SIZE);
+
+        foreach ($lazyCollection as $historyItem) {
+            $hour = CarbonImmutable::instance($historyItem->created_at)->format('Y-m-d H:00');
+            $countsByHour[$hour][$historyItem->status] = ($countsByHour[$hour][$historyItem->status] ?? 0) + 1;
+        }
+
+        return $countsByHour;
     }
 
     /**
