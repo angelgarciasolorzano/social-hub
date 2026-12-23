@@ -109,7 +109,7 @@ it('links each report to the page it is about while that page exists', function 
 
     if ($subjectUrl !== null) {
         $this->get(MonitoringReportResource::getUrl(isAbsolute: false))
-            ->assertSeeHtml('href="' . $subjectUrl . '"');
+            ->assertSeeHtml('href="'.$subjectUrl.'"');
     }
 })->with([
     'the system page' => [MonitoringReportType::System, null, true],

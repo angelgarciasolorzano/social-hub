@@ -54,7 +54,11 @@
                 >
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="flex items-center gap-2 font-medium text-gray-950 dark:text-white">
-                            <x-filament::icon :icon="$card['icon']" class="size-5 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+                            <x-filament::icon
+                                :icon="$card['icon']"
+                                class="size-5 text-gray-400 dark:text-gray-500"
+                                aria-hidden="true"
+                            />
                             {{ $card['label'] }}
                         </span>
 
@@ -66,13 +70,11 @@
                     <p class="text-sm text-gray-500 dark:text-gray-400">{{ $card['description'] }}</p>
 
                     @if ($card['problem'] !== null)
-                        <p
-                            @class([
-                                'text-sm wrap-anywhere',
-                                'text-danger-700 dark:text-danger-300' => $card['status']['tone'] === 'danger',
-                                'text-warning-700 dark:text-warning-300' => $card['status']['tone'] === 'warning',
-                            ])
-                        >
+                        <p @class([
+                            'text-sm wrap-anywhere',
+                            'text-danger-700 dark:text-danger-300' => $card['status']['tone'] === 'danger',
+                            'text-warning-700 dark:text-warning-300' => $card['status']['tone'] === 'warning',
+                        ])>
                             {{ $card['problem'] }}
                         </p>
                     @endif
@@ -81,7 +83,12 @@
                         <span>{{ $card['checkedAt'] ?? __('admin/system-info.values.no_data') }}</span>
 
                         @if ($card['url'] !== null)
-                            <x-filament::link :href="$card['url']" icon="heroicon-m-arrow-right" icon-position="after" size="sm">
+                            <x-filament::link
+                                :href="$card['url']"
+                                icon="heroicon-m-arrow-right"
+                                icon-position="after"
+                                size="sm"
+                            >
                                 {{ __('admin/system-info.services.view_check') }}
                             </x-filament::link>
                         @endif
@@ -106,13 +113,22 @@
 
         <div class="grid items-start gap-3 lg:grid-cols-2">
             @foreach ($sheet as $group)
-                <div data-system-group="{{ $group['key'] }}" class="min-w-0 overflow-hidden rounded-xl ring-1 ring-gray-950/10 dark:ring-white/10">
+                <div
+                    data-system-group="{{ $group['key'] }}"
+                    class="min-w-0 overflow-hidden rounded-xl ring-1 ring-gray-950/10 dark:ring-white/10"
+                >
                     <div class="flex items-start gap-2 border-b border-gray-950/10 bg-gray-50 px-4 py-2.5 dark:border-white/10 dark:bg-white/5">
-                        <x-filament::icon :icon="$group['icon']" class="size-5 shrink-0 text-primary-500" aria-hidden="true" />
+                        <x-filament::icon
+                            :icon="$group['icon']"
+                            class="text-primary-500 size-5 shrink-0"
+                            aria-hidden="true"
+                        />
 
                         <div class="min-w-0">
                             <h3 class="text-sm font-medium text-gray-950 dark:text-white">{{ $group['label'] }}</h3>
-                            <p data-system-group-description class="text-xs text-gray-500 dark:text-gray-400">{{ $group['description'] }}</p>
+                            <p data-system-group-description class="text-xs text-gray-500 dark:text-gray-400">
+                                {{ $group['description'] }}
+                            </p>
                         </div>
                     </div>
 
@@ -137,11 +153,19 @@
                     @if ($group['key'] === 'optimization' && $suggestsOptimizing)
                         @php
                             [$hintBefore, $hintAfter] = array_pad(explode('%command%', __('admin/system-info.sheet.optimize_hint', ['command' => '%command%']), 2), 2, '');
+                            $optimizeHint = new \Illuminate\Support\HtmlString(e($hintBefore).'<code class="font-mono">'.e($this::OPTIMIZE_COMMAND).'</code>'.e($hintAfter));
                         @endphp
 
-                        <p data-system-optimize-hint class="flex gap-2 px-4 pb-3 text-xs text-warning-700 dark:text-warning-400">
-                            <x-filament::icon icon="heroicon-m-exclamation-triangle" class="size-4 shrink-0" aria-hidden="true" />
-                            <span>{{ $hintBefore }}<code class="font-mono">{{ $this::OPTIMIZE_COMMAND }}</code>{{ $hintAfter }}</span>
+                        <p
+                            data-system-optimize-hint
+                            class="text-warning-700 dark:text-warning-400 flex gap-2 px-4 pb-3 text-xs"
+                        >
+                            <x-filament::icon
+                                icon="heroicon-m-exclamation-triangle"
+                                class="size-4 shrink-0"
+                                aria-hidden="true"
+                            />
+                            <span>{{ $optimizeHint }}</span>
                         </p>
                     @endif
                 </div>

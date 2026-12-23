@@ -34,7 +34,11 @@
         <div class="space-y-4">
             @if ($healthChecks === null || $uptime === null)
                 <div data-system-health-empty class="flex flex-col items-center gap-2 py-4 text-center">
-                    <x-filament::icon icon="heroicon-o-heart" class="size-8 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+                    <x-filament::icon
+                        icon="heroicon-o-heart"
+                        class="size-8 text-gray-400 dark:text-gray-500"
+                        aria-hidden="true"
+                    />
 
                     <p class="text-sm font-semibold text-gray-950 dark:text-white">
                         {{ __('admin/dashboard.system_health.empty_heading') }}
@@ -72,7 +76,9 @@
 
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div data-system-health-uptime class="rounded-lg bg-gray-50 px-3 py-2 dark:bg-white/5">
-                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('admin/dashboard.system_health.uptime') }}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                            {{ __('admin/dashboard.system_health.uptime') }}
+                        </p>
 
                         <p class="text-xl font-semibold text-gray-950 dark:text-white">
                             {{ $uptime['last24Hours'] ?? __('admin/dashboard.system_health.no_runs') }}
@@ -84,7 +90,9 @@
                     </div>
 
                     <div data-system-health-hourly class="rounded-lg bg-gray-50 px-3 py-2 dark:bg-white/5">
-                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('admin/dashboard.system_health.hourly') }}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                            {{ __('admin/dashboard.system_health.hourly') }}
+                        </p>
 
                         <div class="mt-2 flex h-8 items-end gap-0.5">
                             @foreach ($uptime['bars'] as $bar)
