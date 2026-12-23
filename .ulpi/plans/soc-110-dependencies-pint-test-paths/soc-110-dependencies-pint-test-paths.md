@@ -1,6 +1,6 @@
 # Plan: SOC-110: Actualizar dependencias, excluir los correos de Pint y simplificar las rutas de pruebas
 
-Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v2
+Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v3
 
 ## Overview
 
@@ -329,7 +329,7 @@ composer validate --no-check-publish && php artisan test --compact --exclude-gro
 
 ### TASK-011: Composer: PHPStan y Rector
 
-Actualizar larastan (3.16), extension-installer, deprecation-rules, strict-rules (2.1), disallowed-calls, `tomasvotruba/type-coverage` (2.5), `driftingly/rector-laravel` (2.7) y los plugins de Pest para PHPStan y Rector. Arrastra PHPStan 2.4 y Rector 2.9, que pueden marcar código nuevo. Procedimiento común de Composer: ver Contracts. Si las correcciones pasan de un archivo, se dejan en una tarea nueva y se avisa: no se ocultan con `ignoreErrors` ni un baseline.
+Actualizar larastan (3.16), extension-installer, deprecation-rules, strict-rules (2.1), disallowed-calls, `tomasvotruba/type-coverage` (2.5), `driftingly/rector-laravel` (2.7) y los plugins de Pest para PHPStan y Rector. Arrastra PHPStan 2.4 y Rector 2.9, que pueden marcar código nuevo. Procedimiento común de Composer: ver Contracts. Desde TASK-010 ya están instalados PHPStan 2.4 y type-coverage 2.5: PHPStan marca tres `foreach` sobre un valor que puede ser nulo en `TrustedDeviceIndexController`, `type_coverage.declare` de `phpstan.neon` ya no tiene efecto, y Rector 2.6 falla hasta subir a la 2.9. Son cuatro archivos porque la tarea no puede quedar en verde sin las correcciones. Si las correcciones pasan de esos dos archivos, se dejan en una tarea nueva y se avisa: no se ocultan con `ignoreErrors` ni un baseline.
 
 **Type:** chore  
 **Effort:** L  
@@ -342,6 +342,8 @@ Actualizar larastan (3.16), extension-installer, deprecation-rules, strict-rules
 
 - `composer.json` (modificar)
 - `composer.lock` (modificar)
+- `phpstan.neon` (modificar)
+- `app/Modules/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceIndexController.php` (modificar)
 
 **Acceptance Criteria:**
 
@@ -669,7 +671,7 @@ Instalar desde cero en una copia temporal con `composer install` y `npm ci`, y p
 **Effort:** M  
 **Agent:** laravel-senior-engineer  
 **Priority:** P1  
-**Depends on:** TASK-001, TASK-003, TASK-021, TASK-022  
+**Depends on:** TASK-001, TASK-003, TASK-021, TASK-022, TASK-028  
 **Review:** claude
 
 **writeScope:**
@@ -799,6 +801,33 @@ El mismo cambio en los dos controladores restantes. Al terminar, PHPStan vuelve 
 vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/User/Modules/AccountSettings/Controllers/AccountSettingsController.php app/Modules/User/Modules/TwoFactor/Controllers/TwoFactorController.php && php artisan test --compact --exclude-group=browser app/Modules/User/Modules/AccountSettings/Tests app/Modules/User/Modules/TwoFactor/Tests
 ```
 
+### TASK-028: Investigar los bloqueos de las pruebas de navegador
+
+Añadida el 2026-12-23. En ejecuciones completas del grupo `browser`, alguna prueba de páginas React agota los 5 segundos, cada vez una distinta; con un límite de 20 segundos pasan todas, pero algunas tardan entre 12 y 40. Se vio por primera vez en TASK-007, antes de actualizar Pest. Quitar la fuente externa de `app.blade.php` no lo eliminó. Repetir la medición con Playwright 1.66 y buscar la causa antes de tocar el límite de tiempo.
+
+**Type:** bug  
+**Effort:** M  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-010, TASK-015  
+**Review:** claude
+
+**writeScope:**
+
+- `tests/Pest.php` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] Se conoce la causa, o queda descrita con las mediciones que descartan las demás.
+- [ ] El grupo `browser` completo pasa tres veces seguidas.
+- [ ] Borde: si la solución es subir el límite, se justifica con datos y no oculta un bloqueo real; si hay que tocar otro archivo, se avisa antes.
+
+**validateCommand:**
+
+```bash
+npm run build && vendor/bin/pest --compact --group=browser
+```
+
 ## Failure Modes
 
 - PHPStan 2.4 o Rector 2.9 marcan mucho código: TASK-011 se detiene y las correcciones van en tareas nuevas.
@@ -823,14 +852,14 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
 
 ## Execution Summary
 
-- Tareas: 27
+- Tareas: 28
 - Capa 1: TASK-001, TASK-002, TASK-003, TASK-006, TASK-013
 - Capa 2: TASK-004, TASK-005, TASK-014, TASK-024, TASK-025, TASK-026, TASK-027
 - Capa 3: TASK-007, TASK-015
 - Capa 4: TASK-008, TASK-016
 - Capa 5: TASK-009, TASK-017
 - Capa 6: TASK-010, TASK-018
-- Capa 7: TASK-011, TASK-019
+- Capa 7: TASK-011, TASK-019, TASK-028
 - Capa 8: TASK-012, TASK-020
 - Capa 9: TASK-021, TASK-022
 - Capa 10: TASK-023
@@ -906,7 +935,8 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
     "TASK-001",
     "TASK-003",
     "TASK-021",
-    "TASK-022"
+    "TASK-022",
+    "TASK-028"
   ],
   "TASK-024": [
     "TASK-006"
@@ -919,6 +949,10 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
   ],
   "TASK-027": [
     "TASK-006"
+  ],
+  "TASK-028": [
+    "TASK-010",
+    "TASK-015"
   ]
 }
 ```
