@@ -49,7 +49,7 @@ Se actualizan las dependencias directas de Composer y npm por grupos pequeños, 
 
 ### TASK-001: Excluir en Pint la carpeta de correos
 
-Cambiar las tres entradas de `notPath` por `app/Modules/Admin/UI/Views/email` y corregir los dos textos que piden listar cada correo a mano: la regla «Pint also formats Blade views» y la sección `composer pint-dirty`.
+Cambiar las tres entradas de `notPath` por una expresión regular que excluye `UI/Views/email/` en cualquier módulo o submódulo (ampliado a petición del usuario el 2026-12-23) y corregir los dos textos que piden listar cada correo a mano: la regla «Pint also formats Blade views» y la sección `composer pint-dirty`.
 
 **Type:** chore  
 **Effort:** XS  
@@ -66,14 +66,14 @@ Cambiar las tres entradas de `notPath` por `app/Modules/Admin/UI/Views/email` y 
 
 **Acceptance Criteria:**
 
-- [ ] `pint.json` tiene una sola entrada en `notPath`, la carpeta `email`, y `composer pint-ci` pasa.
+- [ ] `pint.json` tiene una sola entrada en `notPath`, válida para la carpeta `email` de cualquier módulo, y `composer pint-ci` pasa.
 - [ ] La regla y el documento dicen que un correo nuevo en esa carpeta queda excluido sin tocar `pint.json`.
-- [ ] Borde: una vista temporal mal formateada dentro de `email/` no la marca Pint, y la misma vista en otra carpeta sí. Las dos se borran al terminar.
+- [ ] Borde: una vista temporal mal formateada dentro de `email/` de un módulo o submódulo no la marca Pint, y la misma vista en otra carpeta sí. Las dos se borran al terminar.
 
 **validateCommand:**
 
 ```bash
-python3 -c "import json; assert json.load(open('pint.json'))['notPath'] == ['app/Modules/Admin/UI/Views/email']" && composer pint-ci && git diff --exit-code -- app/Modules/Admin/UI/Views/email
+python3 -c "import json; assert json.load(open('pint.json'))['notPath'] == ['#^app/Modules/.+/UI/Views/email/#']" && composer pint-ci && git diff --exit-code -- app/Modules/Admin/UI/Views/email
 ```
 
 ### TASK-002: Usar comodines en tests/Pest.php

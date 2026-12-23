@@ -14,7 +14,7 @@ These keep the project consistent. **AI agents must run them in order** before f
 composer pint-dirty
 ```
 
-Formats **only the modified PHP files** (uncommitted), Blade views (`.blade.php`) included, with Laravel Pint following the project's rules. CI checks the views too (`Pint/laravel_blade`), so a changed view must go through Pint like any class. Mail views are the exception: they are listed in `notPath` in `pint.json`, because reformatting their markup breaks how mail clients show them; a new mail view is added there in the same change.
+Formats **only the modified PHP files** (uncommitted), Blade views (`.blade.php`) included, with Laravel Pint following the project's rules. CI checks the views too (`Pint/laravel_blade`), so a changed view must go through Pint like any class. Mail views are the exception: `notPath` in `pint.json` excludes the `UI/Views/email/` folder of every module and submodule, because reformatting their markup breaks how mail clients show them. A new mail view in that folder is excluded without touching `pint.json`.
 
 - ⚡ Faster than `pint-fix` because it skips unchanged files
 - ✅ Fixes style automatically
