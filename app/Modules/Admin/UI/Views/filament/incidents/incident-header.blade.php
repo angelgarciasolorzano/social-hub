@@ -18,14 +18,12 @@
     <div class="flex flex-col gap-4">
         <div class="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <div class="flex items-start gap-4">
-                <div
-                    @class([
-                        'flex size-12 shrink-0 items-center justify-center rounded-xl',
-                        'bg-danger-50 text-danger-600 dark:bg-danger-400/10 dark:text-danger-400' => $header['status']['tone'] === 'danger',
-                        'bg-warning-50 text-warning-600 dark:bg-warning-400/10 dark:text-warning-400' => $header['status']['tone'] === 'warning',
-                        'bg-success-50 text-success-600 dark:bg-success-400/10 dark:text-success-400' => $header['status']['tone'] === 'success',
-                    ])
-                >
+                <div @class([
+                    'flex size-12 shrink-0 items-center justify-center rounded-xl',
+                    'bg-danger-50 text-danger-600 dark:bg-danger-400/10 dark:text-danger-400' => $header['status']['tone'] === 'danger',
+                    'bg-warning-50 text-warning-600 dark:bg-warning-400/10 dark:text-warning-400' => $header['status']['tone'] === 'warning',
+                    'bg-success-50 text-success-600 dark:bg-success-400/10 dark:text-success-400' => $header['status']['tone'] === 'success',
+                ])>
                     <x-filament::icon :icon="$header['icon']" class="size-6" aria-hidden="true" />
                 </div>
 

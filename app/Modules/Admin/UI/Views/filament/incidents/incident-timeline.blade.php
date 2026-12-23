@@ -69,7 +69,9 @@
                     </p>
 
                     @if ($phase['isPending'])
-                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('admin/incidents.timeline.phases.pending') }}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                            {{ __('admin/incidents.timeline.phases.pending') }}
+                        </p>
                     @else
                         <p class="text-xs text-gray-600 tabular-nums dark:text-gray-300">{{ $phase['date'] }}</p>
 
@@ -103,7 +105,7 @@
                         data-incident-timeline-filter="{{ $kind }}"
                     >
                         {{ __('admin/incidents.timeline.filters.'.$kind) }}
-                        <span class="rounded-md bg-gray-100 px-1.5 text-xs tabular-nums text-gray-600 dark:bg-white/10 dark:text-gray-300">{{ $counts[$kind] }}</span>
+                        <span class="rounded-md bg-gray-100 px-1.5 text-xs text-gray-600 tabular-nums dark:bg-white/10 dark:text-gray-300">{{ $counts[$kind] }}</span>
                     </button>
                 @endforeach
             </div>
@@ -148,14 +150,12 @@
                                 </p>
                             @endif
 
-                            <div
-                                @class([
-                                    'flex flex-col gap-2',
-                                    $boxClasses.' bg-white dark:bg-white/5' => $entry['kind'] === 'change',
-                                    'rounded-xl border-s-4 border-info-500 bg-info-50/50 p-4 ring-1 ring-info-600/20 dark:border-info-400 dark:bg-info-400/5 dark:ring-info-400/20' => $entry['kind'] === 'note',
-                                    'pt-1.5' => $entry['kind'] === 'notice',
-                                ])
-                            >
+                            <div @class([
+                                'flex flex-col gap-2',
+                                $boxClasses.' bg-white dark:bg-white/5' => $entry['kind'] === 'change',
+                                'rounded-xl border-s-4 border-info-500 bg-info-50/50 p-4 ring-1 ring-info-600/20 dark:border-info-400 dark:bg-info-400/5 dark:ring-info-400/20' => $entry['kind'] === 'note',
+                                'pt-1.5' => $entry['kind'] === 'notice',
+                            ])>
                                 <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                                         <p @class([
@@ -173,18 +173,27 @@
                                         @endif
                                     </div>
 
-                                    <span class="shrink-0 text-xs text-gray-500 tabular-nums dark:text-gray-400" title="{{ $entry['date'] }}">
+                                    <span
+                                        class="shrink-0 text-xs text-gray-500 tabular-nums dark:text-gray-400"
+                                        title="{{ $entry['date'] }}"
+                                    >
                                         {{ $entry['time'] }} · {{ $entry['ago'] }}
                                     </span>
                                 </div>
 
                                 @if ($entry['detail'] !== null)
                                     @if ($entry['kind'] === 'note')
-                                        <p class="text-sm whitespace-pre-line text-gray-800 wrap-anywhere dark:text-gray-200">{{ $entry['detail']['text'] }}</p>
+                                        <p class="text-sm wrap-anywhere whitespace-pre-line text-gray-800 dark:text-gray-200">
+                                            {{ $entry['detail']['text'] }}
+                                        </p>
                                     @else
                                         <div class="rounded-lg bg-gray-50 p-3 text-xs ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10">
-                                            <p class="font-medium text-gray-600 dark:text-gray-300">{{ $entry['detail']['label'] }}</p>
-                                            <p class="mt-1 font-mono whitespace-pre-line text-gray-800 wrap-anywhere dark:text-gray-200">{{ $entry['detail']['text'] }}</p>
+                                            <p class="font-medium text-gray-600 dark:text-gray-300">
+                                                {{ $entry['detail']['label'] }}
+                                            </p>
+                                            <p class="mt-1 font-mono wrap-anywhere whitespace-pre-line text-gray-800 dark:text-gray-200">
+                                                {{ $entry['detail']['text'] }}
+                                            </p>
                                         </div>
                                     @endif
                                 @endif
@@ -197,7 +206,9 @@
             @if ($counts['notice'] === 0)
                 <p
                     class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400"
-                    @if ($noNoticesReason === 'none') x-show="filter === 'notice'" x-cloak @else x-show="filter === 'all' || filter === 'notice'" @endif
+                    @if ($noNoticesReason === 'none') x-show="filter === 'notice'" x-cloak @else x-show="
+                        filter === 'all' || filter === 'notice'
+                    " @endif
                     data-incident-no-notices="{{ $noNoticesReason }}"
                 >
                     <x-filament::icon icon="heroicon-m-bell-slash" class="size-4 shrink-0" aria-hidden="true" />
@@ -206,7 +217,12 @@
             @endif
 
             @if ($counts['note'] === 0)
-                <p class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400" x-show="filter === 'note'" x-cloak data-incident-no-notes>
+                <p
+                    class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400"
+                    x-show="filter === 'note'"
+                    x-cloak
+                    data-incident-no-notes
+                >
                     <x-filament::icon icon="heroicon-m-pencil-square" class="size-4 shrink-0" aria-hidden="true" />
                     {{ __('admin/incidents.timeline.no_notes') }}
                 </p>
@@ -224,15 +240,22 @@
                     'iconBox' => 'bg-primary-50 text-primary-600 dark:bg-primary-400/10 dark:text-primary-400',
                 ],
             ] as $group => $look)
-                <section class="flex flex-col gap-3 rounded-xl bg-gray-50 p-4 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10" data-incident-summary="{{ $group }}">
+                <section
+                    class="flex flex-col gap-3 rounded-xl bg-gray-50 p-4 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10"
+                    data-incident-summary="{{ $group }}"
+                >
                     <div class="flex items-start gap-3">
                         <div class="{{ $look['iconBox'] }} flex size-8 shrink-0 items-center justify-center rounded-lg">
                             <x-filament::icon :icon="$look['icon']" class="size-4" aria-hidden="true" />
                         </div>
 
                         <div class="min-w-0">
-                            <h3 class="text-sm font-semibold text-gray-950 dark:text-white">{{ __('admin/incidents.timeline.summary.'.$group.'.heading') }}</h3>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('admin/incidents.timeline.summary.'.$group.'.description') }}</p>
+                            <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
+                                {{ __('admin/incidents.timeline.summary.'.$group.'.heading') }}
+                            </h3>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">
+                                {{ __('admin/incidents.timeline.summary.'.$group.'.description') }}
+                            </p>
                         </div>
                     </div>
 
@@ -244,7 +267,9 @@
                                     'text-end tabular-nums',
                                     'text-gray-500 dark:text-gray-400' => $row['isMissing'],
                                     'font-medium text-gray-950 dark:text-white' => ! $row['isMissing'],
-                                ])>{{ $row['value'] }}</dd>
+                                ])>
+                                    {{ $row['value'] }}
+                                </dd>
                             </div>
                         @endforeach
                     </dl>

@@ -15,7 +15,11 @@
             class="flex flex-col gap-1 rounded-xl bg-white p-4 shadow-xs ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10"
         >
             <dt class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                <x-filament::icon :icon="$card['icon']" class="size-5 shrink-0 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+                <x-filament::icon
+                    :icon="$card['icon']"
+                    class="size-5 shrink-0 text-gray-400 dark:text-gray-500"
+                    aria-hidden="true"
+                />
                 {{ $card['label'] }}
             </dt>
 

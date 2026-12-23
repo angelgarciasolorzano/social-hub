@@ -29,7 +29,11 @@
             class="flex items-start gap-2 rounded-lg bg-gray-50 p-3 text-sm text-gray-600 ring-1 ring-gray-950/5 dark:bg-white/5 dark:text-gray-300 dark:ring-white/10"
             data-target-removed
         >
-            <x-filament::icon icon="heroicon-o-information-circle" class="size-5 shrink-0 text-gray-400" aria-hidden="true" />
+            <x-filament::icon
+                icon="heroicon-o-information-circle"
+                class="size-5 shrink-0 text-gray-400"
+                aria-hidden="true"
+            />
             {{ __('admin/incidents.detail.context.target_removed.'.$monitoringIncident->target_type->value, ['target' => $monitoringIncident->targetLabel()]) }}
         </p>
     @else
@@ -37,7 +41,10 @@
             <x-admin::monitoring.run-strip :runs="$runs" spacious>
                 @if (in_array(true, array_column($runs, 'duringIncident'), true))
                     <x-slot:legend>
-                        <span class="ring-danger-500 dark:ring-danger-400 size-4 shrink-0 rounded-sm ring-2 ring-inset" aria-hidden="true"></span>
+                        <span
+                            class="ring-danger-500 dark:ring-danger-400 size-4 shrink-0 rounded-sm ring-2 ring-inset"
+                            aria-hidden="true"
+                        ></span>
                         {{ __('admin/incidents.detail.context.during') }}
                     </x-slot:legend>
                 @endif
@@ -67,11 +74,17 @@
                 <ul class="flex flex-col divide-y divide-gray-100 text-sm dark:divide-white/5">
                     @foreach ($context['previous'] as $previousIncident)
                         <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0">
-                            <x-filament::badge :color="MonitoringIncidentsTable::severityColor($previousIncident->severity)" size="sm">
+                            <x-filament::badge
+                                :color="MonitoringIncidentsTable::severityColor($previousIncident->severity)"
+                                size="sm"
+                            >
                                 {{ $previousIncident->severity->label() }}
                             </x-filament::badge>
 
-                            <x-filament::link :href="MonitoringIncidentResource::getUrl('view', ['record' => $previousIncident])" size="sm">
+                            <x-filament::link
+                                :href="MonitoringIncidentResource::getUrl('view', ['record' => $previousIncident])"
+                                size="sm"
+                            >
                                 {{ $previousIncident->opened_at->translatedFormat($dateFormat) }}
                             </x-filament::link>
 

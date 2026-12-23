@@ -33,13 +33,11 @@
 @else
     <div {{ $attributes->class('flex flex-col gap-3') }}>
         <div class="flex flex-col gap-2">
-            <ol
-                @class([
-                    'grid',
-                    'grid-cols-[repeat(auto-fit,minmax(1.75rem,1fr))] gap-1' => ! $spacious,
-                    'grid-cols-[repeat(auto-fit,minmax(2.5rem,1fr))] gap-2' => $spacious,
-                ])
-            >
+            <ol @class([
+                'grid',
+                'grid-cols-[repeat(auto-fit,minmax(1.75rem,1fr))] gap-1' => ! $spacious,
+                'grid-cols-[repeat(auto-fit,minmax(2.5rem,1fr))] gap-2' => $spacious,
+            ])>
                 @foreach ($runs as $run)
                     @php
                         $text = __('admin/monitoring.components.run_strip.item', ['date' => $run['date'], 'result' => $run['result']['label']]);
