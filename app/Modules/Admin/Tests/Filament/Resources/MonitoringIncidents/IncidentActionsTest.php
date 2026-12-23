@@ -5,7 +5,9 @@ declare(strict_types=1);
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ListMonitoringIncidents;
+use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ViewMonitoringIncident;
 use App\Modules\Admin\Models\MonitoringIncident;
+use App\Modules\Admin\Models\MonitoringIncidentEvent;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FakeNotificationChannel;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
@@ -120,3 +122,41 @@ it('offers each action only while it makes sense and to who may use it', functio
     'operator, resolved' => [AdminRole::AdminMonitoringOperator, 'resolved', []],
     'reader, open' => [AdminRole::AdminMonitoringReader, 'open', []],
 ]);
+
+it('adds a note from the detail of an incident, in any status, and shows it in the timeline with its author', function (string $state): void {
+    $user = AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $monitoringIncidentFactory = MonitoringFactories::incident();
+    $monitoringIncident = ($state === 'resolved' ? $monitoringIncidentFactory->resolvedByHand() : $monitoringIncidentFactory)->createOne();
+
+    $testable = Livewire::test(ViewMonitoringIncident::class, ['record' => $monitoringIncident->id]);
+    $testable->__call('callAction', ['addIncidentNote', ['note' => '  Restarted <b>Redis</b>.  ']]);
+    $testable->__call('assertHasNoActionErrors', []);
+    $testable->assertSee("Note by {$user->name}")->assertSee('Restarted &lt;b&gt;Redis&lt;/b&gt;.', escape: false);
+
+    Notification::assertNotified('The note was added to the timeline.');
+
+    expect(MonitoringIncidentEvent::query()->sole()->message)->toBe('Restarted <b>Redis</b>.')
+        ->and($monitoringIncident->refresh()->status)->toBe($state === 'resolved' ? MonitoringIncidentStatus::Resolved : MonitoringIncidentStatus::Open);
+})->with(['open', 'resolved']);
+
+it('says under the field when the note is missing or too long and keeps nothing', function (string $note, string $error): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    $testable = Livewire::test(ViewMonitoringIncident::class, ['record' => $monitoringIncident->id]);
+    $testable->__call('callAction', ['addIncidentNote', ['note' => $note]]);
+    $testable->__call('assertHasActionErrors', [['note' => [$error]]]);
+
+    expect(MonitoringIncidentEvent::query()->count())->toBe(0);
+})->with([
+    'empty' => ['   ', 'Write the note.'],
+    'too long' => [str_repeat('a', MonitoringIncidentEvent::NOTE_MAX_LENGTH + 1), 'The note may not have more than 1000 characters.'],
+]);
+
+it('does not offer notes to a monitoring reader', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringReader);
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    Livewire::test(ViewMonitoringIncident::class, ['record' => $monitoringIncident->id])
+        ->__call('assertActionHidden', ['addIncidentNote']);
+});
