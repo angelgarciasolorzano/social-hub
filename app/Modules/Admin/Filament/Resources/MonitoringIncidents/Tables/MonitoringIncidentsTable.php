@@ -14,6 +14,7 @@ use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ListMonitorin
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Models\MonitoringTarget;
 use App\Modules\Admin\Services\MonitoringIncidentManager;
+use App\Modules\Admin\Services\MonitoringIncidentPeople;
 use App\Modules\Admin\Services\MonitoringIncidentStats;
 use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
@@ -97,7 +98,9 @@ class MonitoringIncidentsTable
                 TextColumn::make('acknowledged_by')
                     ->label(TranslatedText::of('admin/incidents.columns.acknowledged_by'))
                     ->state(static fn (MonitoringIncident $monitoringIncident): ?string => self::reviewerLabel($monitoringIncident))
-                    ->description(static fn (MonitoringIncident $monitoringIncident): ?string => $monitoringIncident->acknowledged_at?->diffForHumans())
+                    ->formatStateUsing(static fn (MonitoringIncident $monitoringIncident): HtmlString => self::reviewer($monitoringIncident))
+                    ->html()
+                    ->disabledClick()
                     ->tooltip(static fn (MonitoringIncident $monitoringIncident): ?string => $monitoringIncident->acknowledged_at?->translatedFormat($dateFormat))
                     ->visible(static fn (Component $livewire): bool => self::activeTab($livewire) === ListMonitoringIncidents::REVIEWING_TAB),
                 TextColumn::make('outcome')
@@ -175,6 +178,20 @@ class MonitoringIncidentsTable
         }
 
         return $monitoringIncident->acknowledgedBy->name ?? TranslatedText::of('admin/common.deleted_user');
+    }
+
+    /**
+     * Who is reviewing the incident with their profile picture and a link to their profile, and since when.
+     */
+    private static function reviewer(MonitoringIncident $monitoringIncident): HtmlString
+    {
+        return new HtmlString(Blade::render(
+            '<x-admin::monitoring.person :person="$person" :description="$description" size="md" />',
+            [
+                'person' => MonitoringIncidentPeople::of($monitoringIncident->acknowledgedBy),
+                'description' => $monitoringIncident->acknowledged_at?->diffForHumans(),
+            ],
+        ));
     }
 
     /**
@@ -347,7 +364,7 @@ class MonitoringIncidentsTable
     }
 
     /**
-     * Load who reviews each incident and until when its target is silenced now.
+     * Load who reviews each incident with their pictures, who resolved it, and until when its target is silenced now.
      *
      * @param  Builder<MonitoringIncident>  $query
      * @return Builder<MonitoringIncident>
@@ -355,7 +372,7 @@ class MonitoringIncidentsTable
     private static function withRelatedData(Builder $query): Builder
     {
         return $query
-            ->with(['acknowledgedBy', 'resolvedBy'])
+            ->with(['acknowledgedBy.media', 'resolvedBy'])
             ->addSelect([
                 self::SILENCED_UNTIL_ATTRIBUTE => MonitoringTarget::query()
                     ->select('silenced_until')

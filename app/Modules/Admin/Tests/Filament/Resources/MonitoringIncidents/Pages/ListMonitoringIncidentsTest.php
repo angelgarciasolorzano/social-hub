@@ -7,16 +7,21 @@ use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ListMonitoringIncidents;
+use App\Modules\Admin\Filament\Resources\Users\UserResource;
 use App\Modules\Admin\Jobs\GenerateMonitoringReport;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Models\MonitoringReport;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
+use App\Modules\User\Enums\UserImageType;
+use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -185,6 +190,67 @@ it('says who reviews each incident under review and since when', function (): vo
     Livewire::withQueryParams(['tab' => 'reviewing'])->test(ListMonitoringIncidents::class)
         ->assertSeeTextInOrder(['Ana López', '1 hour ago'])
         ->assertDontSeeText('is reviewing it');
+});
+
+it('shows the reviewer with their profile picture and links to their profile for whoever may view users', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+
+    Storage::fake((string) config('media-library.disk_name'));
+    AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminMonitoringReader, AdminRole::AdminUsersReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+    $user = createUserNamed('Ana López');
+    $user->addMedia(UploadedFile::fake()->image('ana.jpg'))->toMediaCollection(UserImageType::PROFILE_PICTURE->value());
+    MonitoringFactories::incident()->acknowledged()->createOne(['acknowledged_by_user_id' => $user->id]);
+
+    Livewire::withQueryParams(['tab' => 'reviewing'])->test(ListMonitoringIncidents::class)
+        ->assertSeeHtml('href="'.UserResource::getUrl('view', ['record' => $user]).'"')
+        ->assertSeeHtml('src="'.url($user->getFirstMediaUrl(UserImageType::PROFILE_PICTURE->value())).'"')
+        ->assertSeeHtml('alt="Profile picture of Ana López"');
+});
+
+it('shows the reviewer without a link to whoever may not view users, and a deleted reviewer as a deleted account', function (): void {
+    actingAsIncidentReader($this);
+    $user = createUserNamed('Ana López');
+    MonitoringFactories::incident()->acknowledged()->createOne(['acknowledged_by_user_id' => $user->id]);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->acknowledged()->createOne(['acknowledged_by_user_id' => null]);
+
+    Livewire::withQueryParams(['tab' => 'reviewing'])->test(ListMonitoringIncidents::class)
+        ->assertSeeText('Ana López')
+        ->assertSeeHtml('src="'.url(User::DEFAULT_PROFILE_PICTURE_PATH).'"')
+        ->assertDontSeeHtml('href="'.UserResource::getUrl('view', ['record' => $user]).'"')
+        ->assertSeeText('A deleted account');
+});
+
+it('reads the reviewers and their pictures without a query per incident', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+
+    Storage::fake((string) config('media-library.disk_name'));
+    AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminMonitoringReader, AdminRole::AdminUsersReader)
+        ->saveAppAuthenticationSecret('filament-test-secret');
+    $reviewedIncident = static function (string $checkName): void {
+        $user = createUser();
+        $user->addMedia(UploadedFile::fake()->image($checkName.'.jpg'))->toMediaCollection(UserImageType::PROFILE_PICTURE->value());
+        MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, $checkName)->acknowledged()->createOne(['acknowledged_by_user_id' => $user->id]);
+    };
+    $countQueries = static function (): int {
+        DB::flushQueryLog();
+        Livewire::withQueryParams(['tab' => 'reviewing'])->test(ListMonitoringIncidents::class);
+
+        return \count(DB::getQueryLog());
+    };
+
+    $reviewedIncident('Redis');
+    DB::enableQueryLog();
+    Livewire::withQueryParams(['tab' => 'reviewing'])->test(ListMonitoringIncidents::class);
+    $queriesForOne = $countQueries();
+
+    foreach (['Queue', 'Horizon', 'Reverb'] as $checkName) {
+        $reviewedIncident($checkName);
+    }
+
+    expect($countQueries())->toBe($queriesForOne);
 });
 
 it('says how each resolved incident ended', function (): void {
