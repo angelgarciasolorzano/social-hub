@@ -1,6 +1,6 @@
 # Plan: SOC-110: Actualizar dependencias, excluir los correos de Pint y simplificar las rutas de pruebas
 
-Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v3
+Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v4
 
 ## Overview
 
@@ -329,7 +329,7 @@ composer validate --no-check-publish && php artisan test --compact --exclude-gro
 
 ### TASK-011: Composer: PHPStan y Rector
 
-Actualizar larastan (3.16), extension-installer, deprecation-rules, strict-rules (2.1), disallowed-calls, `tomasvotruba/type-coverage` (2.5), `driftingly/rector-laravel` (2.7) y los plugins de Pest para PHPStan y Rector. Arrastra PHPStan 2.4 y Rector 2.9, que pueden marcar código nuevo. Procedimiento común de Composer: ver Contracts. Desde TASK-010 ya están instalados PHPStan 2.4 y type-coverage 2.5: PHPStan marca tres `foreach` sobre un valor que puede ser nulo en `TrustedDeviceIndexController`, `type_coverage.declare` de `phpstan.neon` ya no tiene efecto, y Rector 2.6 falla hasta subir a la 2.9. Son cuatro archivos porque la tarea no puede quedar en verde sin las correcciones. Si las correcciones pasan de esos dos archivos, se dejan en una tarea nueva y se avisa: no se ocultan con `ignoreErrors` ni un baseline.
+Actualizar larastan (3.16), extension-installer, deprecation-rules, strict-rules (2.1), disallowed-calls, `tomasvotruba/type-coverage` (2.5), `driftingly/rector-laravel` (2.7) y los plugins de Pest para PHPStan y Rector. Arrastra PHPStan 2.4 y Rector 2.9, que pueden marcar código nuevo. Procedimiento común de Composer: ver Contracts. Desde TASK-010 ya están instalados PHPStan 2.4 y type-coverage 2.5: PHPStan marca tres `foreach` sobre un valor que puede ser nulo en `TrustedDeviceIndexController`, `type_coverage.declare` de `phpstan.neon` ya no tiene efecto, y Rector 2.6 falla hasta subir a la 2.9. Son cinco archivos porque las herramientas nuevas no arrancan sin esos ajustes. Si las correcciones pasan de esos dos archivos, se dejan en una tarea nueva y se avisa: no se ocultan con `ignoreErrors` ni un baseline.
 
 **Type:** chore  
 **Effort:** L  
@@ -343,12 +343,13 @@ Actualizar larastan (3.16), extension-installer, deprecation-rules, strict-rules
 - `composer.json` (modificar)
 - `composer.lock` (modificar)
 - `phpstan.neon` (modificar)
+- `rector.php` (modificar)
 - `app/Modules/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceIndexController.php` (modificar)
 
 **Acceptance Criteria:**
 
 - [ ] `composer.json` exige las versiones instaladas de los nueve paquetes.
-- [ ] PHPStan termina con 0 (sin las variables de agente, que ocultan errores) y Rector no deja cambios pendientes.
+- [ ] PHPStan y Rector se ejecutan sin avisos de configuración; lo que marcan en el código queda repartido en TASK-029 a TASK-036.
 - [ ] Borde: si aparecen errores nuevos, se corrigen en el código y no se bajan el nivel ni la cobertura de tipos.
 
 **validateCommand:**
@@ -365,7 +366,7 @@ Actualizar Pint (1.33), ide-helper (3.8), debugbar, Boost (2.11), Doctor, Pail, 
 **Effort:** M  
 **Agent:** laravel-senior-engineer  
 **Priority:** P1  
-**Depends on:** TASK-011  
+**Depends on:** TASK-011, TASK-029, TASK-030, TASK-031, TASK-032, TASK-033, TASK-034, TASK-035, TASK-036  
 **Review:** claude
 
 **writeScope:**
@@ -828,6 +829,257 @@ Añadida el 2026-12-23. En ejecuciones completas del grupo `browser`, alguna pru
 npm run build && vendor/bin/pest --compact --group=browser
 ```
 
+### TASK-029: Aplicar Rector 2.9
+
+Añadida el 2026-12-23. Rector 2.9 cambia 30 archivos: une `@return` y `@phpstan-return` en 22 factories y quita `authorize()` de 8 requests donde solo devolvía `true`, que es lo que Laravel hace por defecto. Son 30 archivos porque `composer rector` los cambia de una sola pasada.
+
+**Type:** refactor  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-011  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/ActivityLog/Database/Factories/ActivityLogFactory.php` (modificar)
+- `app/Modules/Admin/Database/Factories/AdminInvitationFactory.php` (modificar)
+- `app/Modules/Admin/Database/Factories/FailedJobFactory.php` (modificar)
+- `app/Modules/Admin/Database/Factories/HealthCheckDailySummaryFactory.php` (modificar)
+- `app/Modules/Admin/Database/Factories/MonitoringIncidentEventFactory.php` (modificar)
+- `app/Modules/Admin/Database/Factories/MonitoringIncidentFactory.php` (modificar)
+- `app/Modules/Admin/Database/Factories/MonitoringReportFactory.php` (modificar)
+- `app/Modules/Admin/Database/Factories/MonitoringTargetFactory.php` (modificar)
+- `app/Modules/Admin/Database/Factories/RoleFactory.php` (modificar)
+- `app/Modules/Announcement/Database/Factories/AnnouncementClickFactory.php` (modificar)
+- `app/Modules/Announcement/Database/Factories/AnnouncementDismissalFactory.php` (modificar)
+- `app/Modules/Announcement/Database/Factories/AnnouncementFactory.php` (modificar)
+- `app/Modules/Announcement/Database/Factories/AnnouncementReviewFactory.php` (modificar)
+- `app/Modules/Auth/Database/Factories/TrustedDeviceEventFactory.php` (modificar)
+- `app/Modules/Auth/Database/Factories/TrustedDeviceFactory.php` (modificar)
+- `app/Modules/Auth/Modules/Login/Requests/LoginRequest.php` (modificar)
+- `app/Modules/Auth/Modules/Password/Requests/PasswordNewRequest.php` (modificar)
+- `app/Modules/Auth/Modules/Password/Requests/PasswordRequest.php` (modificar)
+- `app/Modules/Auth/Modules/Password/Requests/PasswordResetLinkRequest.php` (modificar)
+- `app/Modules/Auth/Modules/Register/Requests/RegisterRequest.php` (modificar)
+- `app/Modules/Comment/Database/Factories/CommentFactory.php` (modificar)
+- `app/Modules/Comment/Requests/CommentUpdateRequest.php` (modificar)
+- `app/Modules/Friendship/Database/Factories/FriendRequestDeclineFactory.php` (modificar)
+- `app/Modules/Friendship/Database/Factories/FriendshipFactory.php` (modificar)
+- `app/Modules/Friendship/Requests/FriendshipIndexRequest.php` (modificar)
+- `app/Modules/Friendship/Requests/FriendshipSearchRequest.php` (modificar)
+- `app/Modules/Like/Database/Factories/LikeFactory.php` (modificar)
+- `app/Modules/Post/Database/Factories/PostFactory.php` (modificar)
+- `app/Modules/User/Database/Factories/AccountStatusChangeFactory.php` (modificar)
+- `app/Modules/User/Database/Factories/UserFactory.php` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] Rector no deja cambios pendientes con la caché limpia.
+- [ ] Pasan las pruebas de los módulos afectados.
+- [ ] Borde: ninguna request que comprobaba algo en `authorize()` lo pierde.
+
+**validateCommand:**
+
+```bash
+composer rector-clear-cache && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT vendor/bin/rector process --dry-run && php artisan test --compact --exclude-group=browser app/Modules/Auth app/Modules/Comment/Tests app/Modules/Friendship/Tests app/Modules/Post/Tests
+```
+
+### TASK-030: Copias de seguridad y guía de comandos
+
+Comparar `available` con un booleano en `BackupsTable`. Quitar de `backend-commands.md` la cobertura de `declare`, que ahora comprueba Rector, y la regla de nombres que ya no existe. Añadida el 2026-12-23: lo marca PHPStan 2.4 con larastan 3.16.
+
+**Type:** refactor  
+**Effort:** XS  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-011  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Pages/Backups/Tables/BackupsTable.php` (modificar)
+- `docs/development/backend-commands.md` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] PHPStan no marca los archivos de la tarea.
+- [ ] Borde: se corrige el tipo; no se usa `ignoreErrors`, `@phpstan-ignore` ni un baseline.
+
+**validateCommand:**
+
+```bash
+vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Admin/Filament/Pages/Backups/Tables/BackupsTable.php && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Filament/Pages/Backups
+```
+
+### TASK-031: Tipos de factories en pruebas del panel
+
+Usar el tipo de la factory concreta en lugar de `Factory<Modelo>`. Añadida el 2026-12-23: lo marca PHPStan 2.4 con larastan 3.16.
+
+**Type:** refactor  
+**Effort:** XS  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-011  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Admin/Tests/Database/AdminUserSeederRandomAdminsTest.php` (modificar)
+- `app/Modules/Admin/Tests/Database/AdminUserSeederTest.php` (modificar)
+- `app/Modules/Admin/Tests/Models/AdminInvitationTest.php` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] PHPStan no marca los archivos de la tarea.
+- [ ] Borde: se corrige el tipo; no se usa `ignoreErrors`, `@phpstan-ignore` ni un baseline.
+
+**validateCommand:**
+
+```bash
+vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Admin/Tests/Database/AdminUserSeederRandomAdminsTest.php app/Modules/Admin/Tests/Database/AdminUserSeederTest.php app/Modules/Admin/Tests/Models/AdminInvitationTest.php && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Database app/Modules/Admin/Tests/Models
+```
+
+### TASK-032: Tipos de factories en seeders
+
+Usar el tipo de la factory concreta en lugar de `Factory<Modelo>`. Añadida el 2026-12-23: lo marca PHPStan 2.4 con larastan 3.16.
+
+**Type:** refactor  
+**Effort:** XS  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-011  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Auth/Database/Seeders/TrustedDeviceSeeder.php` (modificar)
+- `app/Modules/Comment/Database/Seeders/CommentSeeder.php` (modificar)
+- `app/Modules/User/Database/Seeders/AccountStatusSeeder.php` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] PHPStan no marca los archivos de la tarea.
+- [ ] Borde: se corrige el tipo; no se usa `ignoreErrors`, `@phpstan-ignore` ni un baseline.
+
+**validateCommand:**
+
+```bash
+vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Auth/Database/Seeders/TrustedDeviceSeeder.php app/Modules/Comment/Database/Seeders/CommentSeeder.php app/Modules/User/Database/Seeders/AccountStatusSeeder.php && php artisan test --compact --exclude-group=browser app/Modules/Auth/Modules/TrustedDevice/Tests app/Modules/Comment/Tests app/Modules/User
+```
+
+### TASK-033: Tipos en pruebas de publicaciones, roles y tareas
+
+Usar el tipo de la factory concreta y describir los atributos que reciben `fill()` y `forceFill()`. Añadida el 2026-12-23: lo marca PHPStan 2.4 con larastan 3.16.
+
+**Type:** refactor  
+**Effort:** XS  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-011  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Post/Tests/Factories/PostFactoryTest.php` (modificar)
+- `app/Modules/Admin/Tests/Models/UserRoleTest.php` (modificar)
+- `app/Modules/Admin/Tests/Services/ScheduledTaskRunSlotsTest.php` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] PHPStan no marca los archivos de la tarea.
+- [ ] Borde: se corrige el tipo; no se usa `ignoreErrors`, `@phpstan-ignore` ni un baseline.
+
+**validateCommand:**
+
+```bash
+vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Post/Tests/Factories/PostFactoryTest.php app/Modules/Admin/Tests/Models/UserRoleTest.php app/Modules/Admin/Tests/Services/ScheduledTaskRunSlotsTest.php && php artisan test --compact --exclude-group=browser app/Modules/Post/Tests/Factories app/Modules/Admin/Tests/Models app/Modules/Admin/Tests/Services/ScheduledTaskRunSlotsTest.php
+```
+
+### TASK-034: Tipos de los índices en pruebas de migraciones
+
+Quitar el `@var` de `Schema::getIndexes()`, que ya tiene un tipo más preciso. Añadida el 2026-12-23: lo marca PHPStan 2.4 con larastan 3.16.
+
+**Type:** refactor  
+**Effort:** XS  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-011  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Admin/Tests/Database/HealthHistoryIndexMigrationTest.php` (modificar)
+- `app/Modules/Admin/Tests/Database/MonitoringIncidentsMigrationTest.php` (modificar)
+- `app/Modules/Admin/Tests/Models/MonitoringReportTest.php` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] PHPStan no marca los archivos de la tarea.
+- [ ] Borde: se corrige el tipo; no se usa `ignoreErrors`, `@phpstan-ignore` ni un baseline.
+
+**validateCommand:**
+
+```bash
+vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Admin/Tests/Database/HealthHistoryIndexMigrationTest.php app/Modules/Admin/Tests/Database/MonitoringIncidentsMigrationTest.php app/Modules/Admin/Tests/Models/MonitoringReportTest.php && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Database app/Modules/Admin/Tests/Models
+```
+
+### TASK-035: Atributos de tareas programadas (1)
+
+Describir los atributos que recibe `forceFill()` en las tareas programadas de prueba. Añadida el 2026-12-23: lo marca PHPStan 2.4 con larastan 3.16.
+
+**Type:** refactor  
+**Effort:** XS  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-011  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTaskTest.php` (modificar)
+- `app/Modules/Admin/Tests/Filament/Widgets/NeedsAttentionWidgetTest.php` (modificar)
+- `app/Modules/Admin/Tests/Monitoring/ScheduledTasksCheckTest.php` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] PHPStan no marca los archivos de la tarea.
+- [ ] Borde: se corrige el tipo; no se usa `ignoreErrors`, `@phpstan-ignore` ni un baseline.
+
+**validateCommand:**
+
+```bash
+vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks/Pages/ViewScheduledTaskTest.php app/Modules/Admin/Tests/Filament/Widgets/NeedsAttentionWidgetTest.php app/Modules/Admin/Tests/Monitoring/ScheduledTasksCheckTest.php && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Filament/Pages/ScheduledTasks app/Modules/Admin/Tests/Filament/Widgets app/Modules/Admin/Tests/Monitoring
+```
+
+### TASK-036: Atributos de tareas programadas (2)
+
+Describir los atributos que recibe `forceFill()` en las tareas programadas de prueba. Con esta y las anteriores, PHPStan pasa en todo el proyecto. Añadida el 2026-12-23: lo marca PHPStan 2.4 con larastan 3.16.
+
+**Type:** refactor  
+**Effort:** XS  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-011  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Admin/Tests/Services/MonitoringNavigationCountsTest.php` (modificar)
+- `app/Modules/Admin/Tests/Services/MonitoringStateReaderTest.php` (modificar)
+- `app/Modules/Admin/Tests/Services/ScheduledTaskMonitorTest.php` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] PHPStan no marca los archivos de la tarea.
+- [ ] Borde: se corrige el tipo; no se usa `ignoreErrors`, `@phpstan-ignore` ni un baseline.
+
+**validateCommand:**
+
+```bash
+vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Admin/Tests/Services/MonitoringNavigationCountsTest.php app/Modules/Admin/Tests/Services/MonitoringStateReaderTest.php app/Modules/Admin/Tests/Services/ScheduledTaskMonitorTest.php && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Services
+```
+
 ## Failure Modes
 
 - PHPStan 2.4 o Rector 2.9 marcan mucho código: TASK-011 se detiene y las correcciones van en tareas nuevas.
@@ -852,7 +1104,7 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
 
 ## Execution Summary
 
-- Tareas: 28
+- Tareas: 36
 - Capa 1: TASK-001, TASK-002, TASK-003, TASK-006, TASK-013
 - Capa 2: TASK-004, TASK-005, TASK-014, TASK-024, TASK-025, TASK-026, TASK-027
 - Capa 3: TASK-007, TASK-015
@@ -860,10 +1112,11 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
 - Capa 5: TASK-009, TASK-017
 - Capa 6: TASK-010, TASK-018
 - Capa 7: TASK-011, TASK-019, TASK-028
-- Capa 8: TASK-012, TASK-020
-- Capa 9: TASK-021, TASK-022
-- Capa 10: TASK-023
-- Ruta crítica: TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-023
+- Capa 8: TASK-020, TASK-029, TASK-030, TASK-031, TASK-032, TASK-033, TASK-034, TASK-035, TASK-036
+- Capa 9: TASK-012, TASK-021
+- Capa 10: TASK-022
+- Capa 11: TASK-023
+- Ruta crítica: TASK-006 → TASK-024 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-029 → TASK-012 → TASK-022 → TASK-023
 
 ## Task Dependencies
 
@@ -899,7 +1152,15 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
     "TASK-010"
   ],
   "TASK-012": [
-    "TASK-011"
+    "TASK-011",
+    "TASK-029",
+    "TASK-030",
+    "TASK-031",
+    "TASK-032",
+    "TASK-033",
+    "TASK-034",
+    "TASK-035",
+    "TASK-036"
   ],
   "TASK-013": [],
   "TASK-014": [
@@ -953,6 +1214,30 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
   "TASK-028": [
     "TASK-010",
     "TASK-015"
+  ],
+  "TASK-029": [
+    "TASK-011"
+  ],
+  "TASK-030": [
+    "TASK-011"
+  ],
+  "TASK-031": [
+    "TASK-011"
+  ],
+  "TASK-032": [
+    "TASK-011"
+  ],
+  "TASK-033": [
+    "TASK-011"
+  ],
+  "TASK-034": [
+    "TASK-011"
+  ],
+  "TASK-035": [
+    "TASK-011"
+  ],
+  "TASK-036": [
+    "TASK-011"
   ]
 }
 ```
