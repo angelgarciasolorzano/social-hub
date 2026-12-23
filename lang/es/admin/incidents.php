@@ -274,6 +274,7 @@ return [
                 'notes' => 'Notas',
                 'notices' => 'Avisos enviados',
                 'nobody' => 'Nadie',
+                'deleted_user' => 'Una cuenta borrada',
                 'none' => 'Ninguno',
             ],
         ],

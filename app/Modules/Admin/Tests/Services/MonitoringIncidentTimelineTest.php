@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Enums\MonitoringIncidentEventType;
 use App\Modules\Admin\Enums\MonitoringIncidentNotice;
+use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Models\MonitoringIncident;
@@ -11,6 +12,7 @@ use App\Modules\Admin\Services\MonitoringIncidentTimeline;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-12-22 18:30:00'));
@@ -179,4 +181,113 @@ it('shows no notice when none was sent', function (): void {
     $titles = array_column(resolve(MonitoringIncidentTimeline::class)->entries(incidentOpenedAt('2026-12-22 18:04:00')), 'title');
 
     expect($titles)->toBe(['The problem started', 'The incident opened']);
+});
+
+it('says the kind, the day and how long after the entry before each entry came', function (): void {
+    $user = createUserNamed('Ana López');
+    $monitoringIncident = incidentOpenedAt('2026-12-22 18:07:00');
+    MonitoringFactories::event()->for($monitoringIncident)->notified(MonitoringIncidentNotice::Opened)->createOne(['created_at' => CarbonImmutable::parse('2026-12-22 18:07:20')]);
+    MonitoringFactories::event()->for($monitoringIncident)->note($user, 'Restarted Redis.')->createOne(['created_at' => CarbonImmutable::parse('2026-12-22 18:25:00')]);
+
+    $entries = resolve(MonitoringIncidentTimeline::class)->entries($monitoringIncident);
+
+    expect(array_map(static fn (array $entry): array => [$entry['kind'], $entry['day'], $entry['time'], $entry['sincePrevious']], $entries))->toBe([
+        ['change', '2026-12-22', '18:04', null],
+        ['change', '2026-12-22', '18:07', null],
+        ['notice', '2026-12-22', '18:07', null],
+        ['note', '2026-12-22', '18:25', '17 minutes 40 seconds later'],
+    ])
+        ->and($entries[0]['dayLabel'])->toBe('December 22, 2026');
+});
+
+it('starts a new day at midnight in the timezone of the panel', function (): void {
+    config()->set('app.timezone', 'America/Mexico_City');
+    $monitoringIncident = MonitoringFactories::incident()->createOne(['opened_at' => CarbonImmutable::parse('2026-12-22 05:30:00', 'UTC')]);
+    MonitoringFactories::event()->for($monitoringIncident)->createOne(['created_at' => CarbonImmutable::parse('2026-12-22 06:30:00', 'UTC')]);
+
+    $entries = resolve(MonitoringIncidentTimeline::class)->entries($monitoringIncident);
+
+    expect(array_column($entries, 'day'))->toBe(['2026-12-21', '2026-12-22'])
+        ->and(array_column($entries, 'time'))->toBe(['23:30', '00:30']);
+});
+
+it('gives the phases of an incident taken and resolved by hand, with how long each one took', function (): void {
+    $monitoringIncident = incidentOpenedAt('2026-12-22 18:07:00');
+    $monitoringIncident->update([
+        'status' => MonitoringIncidentStatus::Resolved,
+        'acknowledged_at' => CarbonImmutable::parse('2026-12-22 18:17:00'),
+        'resolved_at' => CarbonImmutable::parse('2026-12-22 18:27:00'),
+        'resolved_by_user_id' => createUser()->id,
+    ]);
+
+    $phases = resolve(MonitoringIncidentTimeline::class)->phases($monitoringIncident->refresh());
+
+    expect(array_map(static fn (array $phase): array => [$phase['key'], $phase['label'], $phase['date'], $phase['sincePrevious'], $phase['isPending']], $phases))->toBe([
+        ['started', 'Started', 'Dec 22, 2026 18:04', null, false],
+        ['opened', 'Opened', 'Dec 22, 2026 18:07', '3 minutes later', false],
+        ['acknowledged', 'Taken', 'Dec 22, 2026 18:17', '10 minutes later', false],
+        ['resolved', 'Resolved', 'Dec 22, 2026 18:27', '10 minutes later', false],
+    ]);
+});
+
+it('leaves pending the phases of an open incident, and ends with the recovery of one that recovered on its own', function (): void {
+    $monitoringIncidentTimeline = resolve(MonitoringIncidentTimeline::class);
+    $monitoringIncident = incidentOpenedAt('2026-12-22 18:07:00');
+    $recoveredIncident = MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->resolved()->createOne([
+        'opened_at' => CarbonImmutable::parse('2026-12-22 18:00:00'),
+    ]);
+
+    expect(array_column($monitoringIncidentTimeline->phases($monitoringIncident), 'isPending', 'key'))->toBe(['started' => false, 'opened' => false, 'acknowledged' => true, 'resolved' => true])
+        ->and(array_column($monitoringIncidentTimeline->phases($recoveredIncident), 'isPending', 'key'))->toBe(['started' => false, 'opened' => false, 'acknowledged' => true, 'recovered' => false])
+        ->and($monitoringIncidentTimeline->phases($recoveredIncident)[3]['sincePrevious'])->toBe('30 minutes later');
+});
+
+it('sums up the response times and the activity of the team', function (): void {
+    $user = createUserNamed('Ana López');
+    $monitoringIncident = incidentOpenedAt('2026-12-22 18:07:00');
+    $monitoringIncident->update(['status' => MonitoringIncidentStatus::Acknowledged, 'acknowledged_at' => CarbonImmutable::parse('2026-12-22 18:17:00'), 'acknowledged_by_user_id' => $user->id]);
+    MonitoringFactories::event()->for($monitoringIncident)->notified(MonitoringIncidentNotice::Opened)->createOne();
+    MonitoringFactories::event()->for($monitoringIncident)->notified(MonitoringIncidentNotice::Acknowledged)->createOne();
+    MonitoringFactories::event()->for($monitoringIncident)->note($user, 'Looking into it.')->createOne();
+
+    $summary = resolve(MonitoringIncidentTimeline::class)->summary($monitoringIncident->refresh());
+
+    expect(array_map(static fn (array $row): string => $row['label'].': '.$row['value'], [...$summary['response'], ...$summary['activity']]))->toBe([
+        'Until it opened: 3 minutes',
+        'Until someone took it: 13 minutes',
+        'Until it was resolved: Still in review',
+        'Reviewed by: Ana López',
+        'Resolved by: Nobody',
+        'Notes: 1',
+        'Notices sent: 2',
+    ])
+        ->and($summary['notes'])->toBe(1)
+        ->and($summary['notices'])->toBe(2);
+});
+
+it('sums up zero notes and notices, and a reviewer whose account was deleted', function (): void {
+    $user = createUser();
+    $monitoringIncident = incidentOpenedAt('2026-12-22 18:07:00');
+    $monitoringIncident->update(['status' => MonitoringIncidentStatus::Acknowledged, 'acknowledged_at' => CarbonImmutable::parse('2026-12-22 18:17:00'), 'acknowledged_by_user_id' => $user->id]);
+
+    $user->delete();
+
+    $summary = resolve(MonitoringIncidentTimeline::class)->summary($monitoringIncident->refresh());
+
+    expect(array_column($summary['activity'], 'value'))->toBe(['A deleted account', 'Nobody', 'None', 'None'])
+        ->and(array_column($summary['activity'], 'isMissing'))->toBe([false, true, true, true])
+        ->and($summary['notes'])->toBe(0)
+        ->and($summary['notices'])->toBe(0);
+});
+
+it('reads the events of the incident only once for the entries, phases and summary', function (): void {
+    $monitoringIncident = incidentOpenedAt('2026-12-22 18:07:00');
+    $monitoringIncidentTimeline = resolve(MonitoringIncidentTimeline::class);
+
+    DB::enableQueryLog();
+    $monitoringIncidentTimeline->entries($monitoringIncident);
+    $monitoringIncidentTimeline->phases($monitoringIncident);
+    $monitoringIncidentTimeline->summary($monitoringIncident);
+
+    expect(collect(DB::getQueryLog())->filter(static fn (array $query): bool => str_contains($query['query'], 'monitoring_incident_events'))->count())->toBe(1);
 });

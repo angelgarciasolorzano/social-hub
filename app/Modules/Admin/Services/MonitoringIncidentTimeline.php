@@ -6,14 +6,17 @@ namespace App\Modules\Admin\Services;
 
 use App\Modules\Admin\Enums\MonitoringIncidentEventType;
 use App\Modules\Admin\Enums\MonitoringIncidentNotice;
+use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Models\MonitoringIncidentEvent;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterval;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Config;
 
 /**
  * The timeline of an incident as the entries of `<x-admin::monitoring.timeline>`: first when its problem started, which
@@ -23,8 +26,17 @@ use Illuminate\Database\Eloquent\Collection;
  * note shows its text as written (the view escapes it). An incident announced before each notice was kept as an event
  * still shows its resolution notice, from `resolution_notified_at`.
  *
+ * Each entry also says its kind (a change of status, a notice or a note), the day it fell on in the panel's timezone
+ * and how long after the entry before it came. `phases()` gives the four steps of the incident and `summary()` its
+ * response times and the team's activity. The events are read once per incident and request.
+ *
  * @phpstan-type TimelineTone 'success'|'danger'|'warning'|'info'|'gray'
- * @phpstan-type TimelineEntry array{key: string, icon: Heroicon, tone: TimelineTone, title: string, date: string, ago: string, badge: array{label: string, icon: string}|null, detail: array{label: string, text: string}|null}
+ * @phpstan-type TimelineKind 'change'|'notice'|'note'
+ * @phpstan-type TimelineEntry array{key: string, kind: TimelineKind, icon: Heroicon, tone: TimelineTone, title: string, date: string, time: string, day: string, dayLabel: string, ago: string, sincePrevious: string|null, badge: array{label: string, icon: string}|null, detail: array{label: string, text: string}|null}
+ * @phpstan-type TimelineDraft array{entry: TimelineEntry, moment: CarbonImmutable}
+ * @phpstan-type TimelinePhase array{key: 'started'|'opened'|'acknowledged'|'resolved'|'recovered', label: string, icon: Heroicon, tone: TimelineTone, date: string|null, sincePrevious: string|null, isPending: bool}
+ * @phpstan-type TimelineSummaryRow array{label: string, value: string, isMissing: bool}
+ * @phpstan-type TimelineSummary array{response: list<TimelineSummaryRow>, activity: list<TimelineSummaryRow>, notes: int, notices: int}
  */
 final readonly class MonitoringIncidentTimeline
 {
@@ -33,6 +45,11 @@ final readonly class MonitoringIncidentTimeline
      */
     private const int SHOWN_OPENING_WAIT_SECONDS = 60;
 
+    /**
+     * The shortest time between two entries that the timeline shows.
+     */
+    private const int SHOWN_GAP_SECONDS = 60;
+
     public function __construct(private HealthCheckTexts $healthCheckTexts) {}
 
     /**
@@ -40,11 +57,12 @@ final readonly class MonitoringIncidentTimeline
      */
     public function entries(MonitoringIncident $monitoringIncident): array
     {
-        $events = $monitoringIncident->events()->with('user')->get();
+        $events = $this->events($monitoringIncident);
         $openingEvent = $events->first(static fn (MonitoringIncidentEvent $monitoringIncidentEvent): bool => $monitoringIncidentEvent->type === MonitoringIncidentEventType::Opened);
-        $entries = [
-            $this->entry(
+        $drafts = [
+            $this->draft(
                 key: 'started',
+                kind: 'change',
                 heroicon: Heroicon::OutlinedExclamationTriangle,
                 tone: 'danger',
                 title: TranslatedText::of('admin/incidents.timeline.events.started'),
@@ -53,15 +71,14 @@ final readonly class MonitoringIncidentTimeline
             ),
         ];
 
-        $moments = [$monitoringIncident->opened_at];
-
         foreach ($events as $event) {
             $isOpening = $event->type === MonitoringIncidentEventType::Opened;
             $isNote = $event->type === MonitoringIncidentEventType::NoteAdded;
             $recordedAt = $event->created_at ?? $monitoringIncident->opened_at;
 
-            $entries[] = $this->entry(
+            $drafts[] = $this->draft(
                 key: 'event-'.$event->id,
+                kind: $this->kind($event->type),
                 heroicon: $this->icon($event->type),
                 tone: $this->tone($event->type),
                 title: $event->description(),
@@ -74,10 +91,180 @@ final readonly class MonitoringIncidentTimeline
                 wait: $isOpening ? $this->openingWait($monitoringIncident->opened_at, $recordedAt) : null,
                 messageLabelKey: $isNote ? 'admin/incidents.note.field' : 'admin/incidents.timeline.message',
             );
-            $moments[] = $recordedAt;
         }
 
-        return $this->withStoredResolutionNotice($monitoringIncident, $events, $entries, $moments);
+        return $this->withGaps($this->withStoredResolutionNotice($monitoringIncident, $events, $drafts));
+    }
+
+    /**
+     * The four steps of the incident: when its problem started, when it opened, when someone took it and when it was
+     * resolved, or when it recovered on its own. Each one has its date and how long after the step before it came; a
+     * step that did not happen yet is pending. An incident resolved without anybody taking it leaves that step pending.
+     *
+     * @return list<TimelinePhase>
+     */
+    public function phases(MonitoringIncident $monitoringIncident): array
+    {
+        $isResolved = $monitoringIncident->status === MonitoringIncidentStatus::Resolved;
+        $wasRecovered = $isResolved && ! $monitoringIncident->wasResolvedByHand();
+        $moments = [
+            'started' => $monitoringIncident->opened_at,
+            'opened' => $this->openedAt($monitoringIncident),
+            'acknowledged' => $monitoringIncident->acknowledged_at,
+            $wasRecovered ? 'recovered' : 'resolved' => $isResolved
+                ? ($wasRecovered ? $monitoringIncident->recovered_at ?? $monitoringIncident->resolved_at : $monitoringIncident->resolved_at)
+                : null,
+        ];
+        $looks = [
+            'started' => [Heroicon::OutlinedExclamationTriangle, 'danger'],
+            'opened' => [Heroicon::OutlinedBellAlert, 'danger'],
+            'acknowledged' => [Heroicon::OutlinedEye, 'warning'],
+            'resolved' => [Heroicon::OutlinedCheckCircle, 'success'],
+            'recovered' => [Heroicon::OutlinedArrowUturnLeft, 'success'],
+        ];
+
+        $phases = [];
+        $previousMoment = null;
+
+        foreach ($moments as $key => $moment) {
+            [$heroicon, $tone] = $looks[$key];
+            $phases[] = [
+                'key' => $key,
+                'label' => TranslatedText::of('admin/incidents.timeline.phases.'.$key),
+                'icon' => $heroicon,
+                'tone' => $moment === null ? 'gray' : $tone,
+                'date' => $moment?->translatedFormat(TranslatedText::of('admin/incidents.date_format')),
+                'sincePrevious' => $moment === null || $previousMoment === null ? null : $this->after($previousMoment, $moment),
+                'isPending' => $moment === null,
+            ];
+
+            $previousMoment = $moment ?? $previousMoment;
+        }
+
+        return $phases;
+    }
+
+    /**
+     * How long each step took and who took part: the time until the incident opened, until someone took it and until
+     * it was resolved, or what is still missing; who reviewed it, who resolved it, and how many notes and notices it has.
+     *
+     * @return TimelineSummary
+     */
+    public function summary(MonitoringIncident $monitoringIncident): array
+    {
+        $events = $this->events($monitoringIncident);
+        $isResolved = $monitoringIncident->status === MonitoringIncidentStatus::Resolved;
+        $isAcknowledged = $monitoringIncident->acknowledged_at !== null;
+        $endedAt = $isResolved ? $monitoringIncident->resolved_at ?? $monitoringIncident->recovered_at : null;
+        $notes = $events->filter(static fn (MonitoringIncidentEvent $monitoringIncidentEvent): bool => $monitoringIncidentEvent->type === MonitoringIncidentEventType::NoteAdded)->count();
+        $notices = \count(array_filter($this->entries($monitoringIncident), static fn (array $entry): bool => $entry['kind'] === 'notice'));
+        $text = static fn (string $key): string => TranslatedText::of('admin/incidents.timeline.summary.'.$key);
+        $row = static fn (string $labelKey, ?string $value, string $missingKey): array => [
+            'label' => $text($labelKey),
+            'value' => $value ?? $text($missingKey),
+            'isMissing' => $value === null,
+        ];
+
+        return [
+            'response' => [
+                $row('response.until_opened', $this->duration($monitoringIncident->opened_at, $this->openedAt($monitoringIncident)), 'response.still_open'),
+                $row(
+                    'response.until_acknowledged',
+                    $isAcknowledged ? $this->duration($monitoringIncident->opened_at, $monitoringIncident->acknowledged_at) : null,
+                    $isResolved ? 'response.nobody_took_it' : 'response.still_open',
+                ),
+                $row(
+                    'response.until_resolved',
+                    $endedAt === null ? null : $this->duration($monitoringIncident->opened_at, $endedAt),
+                    $isAcknowledged ? 'response.still_reviewing' : 'response.still_open',
+                ),
+            ],
+            'activity' => [
+                $row('activity.reviewer', $this->personName($isAcknowledged, $monitoringIncident->acknowledgedBy), 'activity.nobody'),
+                $row('activity.resolver', $this->personName($monitoringIncident->wasResolvedByHand(), $monitoringIncident->resolvedBy), 'activity.nobody'),
+                $row('activity.notes', $notes === 0 ? null : (string) $notes, 'activity.none'),
+                $row('activity.notices', $notices === 0 ? null : (string) $notices, 'activity.none'),
+            ],
+            'notes' => $notes,
+            'notices' => $notices,
+        ];
+    }
+
+    /**
+     * The incident's events with their authors, read once and kept on the incident for the rest of the request.
+     *
+     * @return Collection<int, MonitoringIncidentEvent>
+     */
+    private function events(MonitoringIncident $monitoringIncident): Collection
+    {
+        $monitoringIncident->loadMissing('events.user');
+
+        return $monitoringIncident->events;
+    }
+
+    /**
+     * When the incident opened: its opening event, or the start of the problem when it has none.
+     */
+    private function openedAt(MonitoringIncident $monitoringIncident): CarbonImmutable
+    {
+        $openingEvent = $this->events($monitoringIncident)->first(static fn (MonitoringIncidentEvent $monitoringIncidentEvent): bool => $monitoringIncidentEvent->type === MonitoringIncidentEventType::Opened);
+
+        return $openingEvent->created_at ?? $monitoringIncident->opened_at;
+    }
+
+    /**
+     * The name of who did it, that a deleted account did it, or null when nobody did.
+     */
+    private function personName(bool $hasHappened, ?User $user): ?string
+    {
+        if (! $hasHappened) {
+            return null;
+        }
+
+        return $user->name ?? TranslatedText::of('admin/incidents.timeline.summary.activity.deleted_user');
+    }
+
+    /**
+     * Each entry with the day it fell on in the panel's timezone and how long after the entry before it came, when it
+     * was at least a minute and the entry does not already say it.
+     *
+     * @param  list<TimelineDraft>  $drafts
+     * @return list<TimelineEntry>
+     */
+    private function withGaps(array $drafts): array
+    {
+        $entries = [];
+        $previousMoment = null;
+
+        foreach ($drafts as $draft) {
+            $entry = $draft['entry'];
+            $moment = $draft['moment'];
+
+            if ($previousMoment instanceof CarbonImmutable && $entry['badge'] === null && $previousMoment->diffInSeconds($moment, true) >= self::SHOWN_GAP_SECONDS) {
+                $entry['sincePrevious'] = $this->after($previousMoment, $moment);
+            }
+
+            $entries[] = $entry;
+            $previousMoment = $moment;
+        }
+
+        return $entries;
+    }
+
+    /**
+     * «N later», with the two largest units of the time between both moments.
+     */
+    private function after(CarbonImmutable $from, CarbonImmutable $to): string
+    {
+        return TranslatedText::of('admin/incidents.timeline.after', ['after' => $this->duration($from, $to)]);
+    }
+
+    /**
+     * The time between both moments with its two largest units, in the panel's language.
+     */
+    private function duration(CarbonImmutable $from, CarbonImmutable $to): string
+    {
+        return CarbonInterval::seconds((int) $from->diffInSeconds($to, true))->cascade()->locale(app()->getLocale())->forHumans(['parts' => 2]);
     }
 
     /**
@@ -85,32 +272,32 @@ final readonly class MonitoringIncidentTimeline
      * `resolution_notified_at`, at its place in time. An incident that has the event already gets nothing.
      *
      * @param  Collection<int, MonitoringIncidentEvent>  $events
-     * @param  list<TimelineEntry>  $entries
-     * @param  list<CarbonImmutable>  $moments  The moment of each entry, in the same order.
-     * @return list<TimelineEntry>
+     * @param  list<TimelineDraft>  $drafts
+     * @return list<TimelineDraft>
      */
-    private function withStoredResolutionNotice(MonitoringIncident $monitoringIncident, Collection $events, array $entries, array $moments): array
+    private function withStoredResolutionNotice(MonitoringIncident $monitoringIncident, Collection $events, array $drafts): array
     {
         $notifiedAt = $monitoringIncident->resolution_notified_at;
         $hasResolutionNoticeEvent = $events->contains(static fn (MonitoringIncidentEvent $monitoringIncidentEvent): bool => $monitoringIncidentEvent->type === MonitoringIncidentEventType::Notified
             && $monitoringIncidentEvent->message === MonitoringIncidentNotice::Resolved->value);
 
         if ($notifiedAt === null || $hasResolutionNoticeEvent) {
-            return $entries;
+            return $drafts;
         }
 
-        $position = \count($entries);
+        $position = \count($drafts);
 
-        foreach ($moments as $index => $moment) {
-            if ($moment->greaterThan($notifiedAt)) {
+        foreach ($drafts as $index => $draft) {
+            if ($draft['moment']->greaterThan($notifiedAt)) {
                 $position = $index;
 
                 break;
             }
         }
 
-        array_splice($entries, $position, 0, [$this->entry(
+        array_splice($drafts, $position, 0, [$this->draft(
             key: 'resolution-notice',
+            kind: 'notice',
             heroicon: $this->icon(MonitoringIncidentEventType::Notified),
             tone: $this->tone(MonitoringIncidentEventType::Notified),
             title: TranslatedText::of('admin/incidents.timeline.events.notified.resolved'),
@@ -118,7 +305,7 @@ final readonly class MonitoringIncidentTimeline
             message: null,
         )]);
 
-        return $entries;
+        return $drafts;
     }
 
     /**
@@ -133,26 +320,52 @@ final readonly class MonitoringIncidentTimeline
         }
 
         return TranslatedText::of('admin/incidents.timeline.events.opened_after', [
-            'after' => CarbonInterval::seconds($waitSeconds)->cascade()->locale(app()->getLocale())->forHumans(['parts' => 2]),
+            'after' => $this->duration($startedAt, $openedAt),
         ]);
     }
 
     /**
+     * An entry with its moment, before `withGaps()` says how long after the one before it came.
+     *
+     * @param  TimelineKind  $kind
      * @param  TimelineTone  $tone
-     * @return TimelineEntry
+     * @return TimelineDraft
      */
-    private function entry(string $key, Heroicon $heroicon, string $tone, string $title, CarbonImmutable $moment, ?string $message, ?string $wait = null, string $messageLabelKey = 'admin/incidents.timeline.message'): array
+    private function draft(string $key, string $kind, Heroicon $heroicon, string $tone, string $title, CarbonImmutable $moment, ?string $message, ?string $wait = null, string $messageLabelKey = 'admin/incidents.timeline.message'): array
     {
+        $localMoment = $moment->setTimezone(Config::string('app.timezone'))->locale(app()->getLocale());
+        assert($localMoment instanceof CarbonImmutable);
+
         return [
-            'key' => $key,
-            'icon' => $heroicon,
-            'tone' => $tone,
-            'title' => $title,
-            'date' => $moment->translatedFormat(TranslatedText::of('admin/incidents.date_format')),
-            'ago' => $moment->diffForHumans(),
-            'badge' => $wait === null ? null : ['label' => $wait, 'icon' => 'heroicon-m-clock'],
-            'detail' => $message === null ? null : ['label' => TranslatedText::of($messageLabelKey), 'text' => $message],
+            'entry' => [
+                'key' => $key,
+                'kind' => $kind,
+                'icon' => $heroicon,
+                'tone' => $tone,
+                'title' => $title,
+                'date' => $localMoment->translatedFormat(TranslatedText::of('admin/incidents.date_format')),
+                'time' => $localMoment->format('H:i'),
+                'day' => $localMoment->toDateString(),
+                'dayLabel' => $localMoment->isoFormat('LL'),
+                'ago' => $moment->diffForHumans(),
+                'sincePrevious' => null,
+                'badge' => $wait === null ? null : ['label' => $wait, 'icon' => 'heroicon-m-clock'],
+                'detail' => $message === null ? null : ['label' => TranslatedText::of($messageLabelKey), 'text' => $message],
+            ],
+            'moment' => $moment,
         ];
+    }
+
+    /**
+     * @return TimelineKind
+     */
+    private function kind(MonitoringIncidentEventType $monitoringIncidentEventType): string
+    {
+        return match ($monitoringIncidentEventType) {
+            MonitoringIncidentEventType::Notified => 'notice',
+            MonitoringIncidentEventType::NoteAdded => 'note',
+            default => 'change',
+        };
     }
 
     /**
