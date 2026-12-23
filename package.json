@@ -20,7 +20,7 @@
     "@floating-ui/dom": "^1.8.1",
     "@laravel/echo-react": "^2.6.5",
     "@laravel/vite-plugin-wayfinder": "^0.1.15",
-    "@rolldown/plugin-babel": "^0.2.4",
+    "@rolldown/plugin-babel": "^0.3.2",
     "@stylistic/eslint-plugin": "^6.1.1",
     "@tanstack/devtools-vite": "^0.8.8",
     "@tanstack/react-devtools": "^0.10.17",
