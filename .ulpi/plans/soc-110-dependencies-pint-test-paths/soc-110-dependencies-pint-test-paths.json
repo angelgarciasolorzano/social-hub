@@ -8,7 +8,7 @@
   },
   "planningMode": "EXPANSION",
   "reviewDefault": "claude",
-  "revision": "v9",
+  "revision": "v10",
   "executionStyle": "Un solo PR en la rama soc-110-chore-update-backend-and-frontend-dependencies, dentro de gitbutler/workspace (sin cambiar de rama; el usuario hace los commits). Una tarea a la vez; al terminar se resume y se pausa. La suite completa y `composer doctor` corren únicamente en la última tarea.",
   "overview": "Se actualizan las dependencias directas de Composer y npm por grupos pequeños, para saber qué paquete causa cada fallo. Además, Pint excluye la carpeta de correos completa, `tests/Pest.php` usa comodines y una prueba nueva avisa si un módulo queda fuera de `phpunit.xml`.",
   "scopeChallenge": [
@@ -709,7 +709,7 @@
     {
       "id": "TASK-023",
       "title": "Comprobación final del plan",
-      "description": "Instalar desde cero en una copia temporal con `composer install` y `npm ci`, y pasar en secuencia todos los gates, el grupo `browser`, la suite completa y, al final, `composer doctor`. Preparar en el chat el resumen para la PR y Linear, con las excepciones: TypeScript 7 (`typescript-eslint` exige `<6.1.0`) y ESLint 10 (`eslint-plugin-react` y `eslint-plugin-import` llegan hasta la 9).",
+      "description": "Instalar desde cero en una copia temporal con `composer install` y `npm ci`, y pasar en secuencia todos los gates, el grupo `browser`, la suite completa y, al final, `composer doctor`. Preparar en el chat el resumen para la PR y Linear, con las excepciones: TypeScript 7 (`typescript-eslint` exige `<6.1.0`; en la TASK-023 se subió a la 6.0.3) y ESLint 10 (`eslint-plugin-react` y `eslint-plugin-import` llegan hasta la 9).",
       "type": "test",
       "priority": "P1",
       "effort": "M",

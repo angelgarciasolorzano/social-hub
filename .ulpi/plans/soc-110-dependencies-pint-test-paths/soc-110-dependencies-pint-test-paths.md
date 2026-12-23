@@ -1,6 +1,6 @@
 # Plan: SOC-110: Actualizar dependencias, excluir los correos de Pint y simplificar las rutas de pruebas
 
-Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v9
+Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v10
 
 ## Overview
 
@@ -666,7 +666,7 @@ grep -q 'filament/filament` v5.12.7' CLAUDE.md && grep -q 'filament/filament` v5
 
 ### TASK-023: Comprobación final del plan
 
-Instalar desde cero en una copia temporal con `composer install` y `npm ci`, y pasar en secuencia todos los gates, el grupo `browser`, la suite completa y, al final, `composer doctor`. Preparar en el chat el resumen para la PR y Linear, con las excepciones: TypeScript 7 (`typescript-eslint` exige `<6.1.0`) y ESLint 10 (`eslint-plugin-react` y `eslint-plugin-import` llegan hasta la 9).
+Instalar desde cero en una copia temporal con `composer install` y `npm ci`, y pasar en secuencia todos los gates, el grupo `browser`, la suite completa y, al final, `composer doctor`. Preparar en el chat el resumen para la PR y Linear, con las excepciones: TypeScript 7 (`typescript-eslint` exige `<6.1.0`; en la TASK-023 se subió a la 6.0.3) y ESLint 10 (`eslint-plugin-react` y `eslint-plugin-import` llegan hasta la 9).
 
 **Type:** test  
 **Effort:** M  

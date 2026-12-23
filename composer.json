@@ -185,6 +185,9 @@
         "audit": {
             "ignore": {
                 "PKSA-fzw3-cjhk-3239": "openspout/openspout (GHSA-84qc-g7hh-cwgg) is only fixed in 5.16.1, but filament/actions 5.12.x requires ^4.23. The app imports no ODS or XLSX files. Remove once Filament allows openspout 5."
+            },
+            "ignore-abandoned": {
+                "symplify/rule-doc-generator-contracts": "Dev-only dependency that driftingly/rector-laravel 2.7.x still requires. Remove once rector-laravel drops it."
             }
         }
     },
