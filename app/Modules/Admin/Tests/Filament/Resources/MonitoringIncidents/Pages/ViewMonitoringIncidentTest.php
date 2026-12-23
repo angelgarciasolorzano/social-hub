@@ -400,8 +400,40 @@ it('shows the pictures of the people in the timeline and links their names to th
         ->assertSeeTextInOrder(['Team activity', 'Reviewed it · 11:40', 'Ana López', 'Resolved it · 11:50', 'Ana López'])
         ->assertSeeHtml('alt="Profile picture of Ana López"');
 
-    expect(substr_count((string) $testResponse->getContent(), $profileLink))->toBe($mayViewUsers ? 4 : 0);
+    expect(substr_count((string) $testResponse->getContent(), $profileLink))->toBe($mayViewUsers ? 6 : 0);
 })->with(['who may view users' => [true], 'who may not' => [false]]);
+
+it('shows under the header who reviewed and who resolved the incident, and no strip when nobody took it', function (): void {
+    $user = createUserNamed('Ana López');
+    $monitoringIncident = MonitoringFactories::incident()->resolved()->createOne([
+        'acknowledged_at' => now()->subMinutes(20),
+        'acknowledged_by_user_id' => $user->id,
+        'resolved_at' => now()->subMinutes(10),
+        'resolved_by_user_id' => $user->id,
+    ]);
+    $recoveredIncident = MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->resolved()->createOne([
+        'acknowledged_at' => now()->subMinutes(20),
+        'acknowledged_by_user_id' => $user->id,
+        'resolved_at' => now()->subMinutes(5),
+        'resolved_by_user_id' => null,
+        'recovered_at' => now()->subMinutes(5),
+    ]);
+    $openIncident = MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Horizon')->createOne();
+
+    expect(array_column(MonitoringIncidentInfolist::header($monitoringIncident)['people'], 'label'))->toBe(['Reviewed it · 11:40', 'Resolved it · 11:50'])
+        ->and(array_column(MonitoringIncidentInfolist::header($recoveredIncident)['people'], 'role'))->toBe(['reviewed'])
+        ->and(MonitoringIncidentInfolist::header($openIncident)['people'])
+        ->toBeEmpty();
+
+    openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader, AdminRole::AdminUsersReader)
+        ->assertOk()
+        ->assertSeeHtml('data-incident-header-person="reviewed"')
+        ->assertSeeHtml('data-incident-header-person="resolved"')
+        ->assertSeeHtml('href="'.UserResource::getUrl('view', ['record' => $user]).'"');
+    $this->get(MonitoringIncidentResource::getUrl('view', ['record' => $openIncident->id], isAbsolute: false))
+        ->assertOk()
+        ->assertDontSeeHtml('data-incident-header-people');
+});
 
 it('says in the timeline why no notice was sent, and that nobody added notes', function (bool $isEnabled, string $reason, string $text): void {
     config()->set('health.notifications.enabled', $isEnabled);

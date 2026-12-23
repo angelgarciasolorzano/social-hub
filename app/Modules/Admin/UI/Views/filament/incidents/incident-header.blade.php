@@ -5,7 +5,9 @@
     it started someone took it and the link to its check or task (none when it no longer exists). On the right, after
     a vertical line, a grid of 3 × 2 facts with an icon each: severity, the affected check or task, the problem, when
     it started, how long it lasted and its notices. On small screens the grid goes under the status, in 2 columns.
-    The notice of a problem that is still there after someone resolved it goes under both. Every text is escaped.
+    Under both, a strip with who reviews or reviewed it and who resolved it, each with their picture, a link to their
+    profile when whoever looks may view users, and the time; it is left out when nobody took the incident. The notice
+    of a problem that is still there after someone resolved it goes last. Every text is escaped.
 --}}
 
 @php
@@ -85,6 +87,20 @@
                 @endforeach
             </dl>
         </div>
+
+        @if ($header['people'] !== [])
+            <ul
+                class="flex flex-col gap-3 border-t border-gray-200 pt-4 sm:flex-row sm:flex-wrap sm:gap-x-10 dark:border-white/10"
+                aria-label="{{ __('admin/incidents.people.heading') }}"
+                data-incident-header-people
+            >
+                @foreach ($header['people'] as $personRow)
+                    <li class="min-w-0 text-sm font-medium text-gray-950 dark:text-white" data-incident-header-person="{{ $personRow['role'] }}">
+                        <x-admin::monitoring.person :person="$personRow['person']" :label="$personRow['label']" size="md" />
+                    </li>
+                @endforeach
+            </ul>
+        @endif
 
         @if ($header['stillFailing'] !== null)
             <p

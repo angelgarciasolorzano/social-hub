@@ -11,6 +11,7 @@ use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Tables\MonitoringIn
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Services\HealthCheckTexts;
 use App\Modules\Admin\Services\MonitoringIncidentTargetContext;
+use App\Modules\Admin\Services\MonitoringIncidentTimeline;
 use App\Modules\Admin\Services\MonitoringNoticeSender;
 use App\Modules\Admin\Services\MonitoringTargetSettings;
 use App\Support\Translation\TranslatedText;
@@ -27,7 +28,9 @@ use Filament\Support\Icons\Heroicon;
  * notices); what it last reported, when it reported something; and everything that happened to it, oldest first.
  * The stored messages are shown as plain text.
  *
- * @phpstan-type IncidentHeader array{icon: Heroicon, status: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'}, description: string, stillFailing: string|null, target: array{label: string, url: string}|null, takenAfter: string|null, grid: list<array{key: 'severity'|'target'|'problem'|'started'|'duration'|'notices', label: string, icon: Heroicon, value: string, url: string|null, color: string|null}>}
+ * @phpstan-import-type TimelinePersonRow from MonitoringIncidentTimeline
+ *
+ * @phpstan-type IncidentHeader array{icon: Heroicon, status: array{label: string, icon: Heroicon, tone: 'success'|'danger'|'warning'}, description: string, stillFailing: string|null, target: array{label: string, url: string}|null, takenAfter: string|null, grid: list<array{key: 'severity'|'target'|'problem'|'started'|'duration'|'notices', label: string, icon: Heroicon, value: string, url: string|null, color: string|null}>, people: list<TimelinePersonRow>}
  * @phpstan-type IncidentHeaderFact array{key: 'severity'|'target'|'problem'|'started'|'duration'|'notices', label: string, icon: Heroicon, value: string, url: string|null, color: string|null}
  */
 class MonitoringIncidentInfolist
@@ -71,8 +74,8 @@ class MonitoringIncidentInfolist
 
     /**
      * What the header of the detail shows: the status with what it means now, how long after it started someone took
-     * it, the link to its check or task, the six facts of its grid, and the notice of a problem still there after
-     * someone resolved it.
+     * it, the link to its check or task, the six facts of its grid, who reviewed and resolved it with their pictures,
+     * and the notice of a problem still there after someone resolved it.
      *
      * @return IncidentHeader
      */
@@ -108,6 +111,7 @@ class MonitoringIncidentInfolist
                 ['after' => $monitoringIncident->opened_at->diffForHumans($monitoringIncident->acknowledged_at, CarbonInterface::DIFF_ABSOLUTE, parts: 2)],
             ),
             'grid' => self::grid($monitoringIncident, $dateFormat, $targetUrl),
+            'people' => resolve(MonitoringIncidentTimeline::class)->people($monitoringIncident),
         ];
     }
 

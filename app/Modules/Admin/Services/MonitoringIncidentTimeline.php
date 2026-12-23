@@ -222,11 +222,11 @@ final readonly class MonitoringIncidentTimeline
 
     /**
      * Who reviews or reviewed the incident and who resolved it by hand, each with the time, in that order. A step
-     * nobody took has no row; a deleted account is still a row.
+     * nobody took has no row; a deleted account is still a row. The header of the detail shows the same people.
      *
      * @return list<TimelinePersonRow>
      */
-    private function people(MonitoringIncident $monitoringIncident): array
+    public function people(MonitoringIncident $monitoringIncident): array
     {
         $this->events($monitoringIncident);
         $isReviewing = $monitoringIncident->status === MonitoringIncidentStatus::Acknowledged;
