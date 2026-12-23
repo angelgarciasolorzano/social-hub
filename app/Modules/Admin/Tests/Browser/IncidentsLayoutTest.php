@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Enums\MonitoringIncidentEventType;
 use App\Modules\Admin\Enums\MonitoringIncidentNotice;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
@@ -38,6 +39,16 @@ const INCIDENTS_VISIBLE_ENTRY_KINDS = 'Array.from(document.querySelectorAll("[da
  * Whether the grid of the header's facts sits to the right of the status, as on a desktop, or under it, as on a phone.
  */
 const INCIDENTS_FACTS_BESIDE_STATUS = '(() => { const header = document.querySelector("[data-incident-header]"); const facts = header.querySelector("[data-incident-facts]"); const status = header.querySelector(".fi-badge"); return facts.getBoundingClientRect().left > status.getBoundingClientRect().right; })()';
+
+/**
+ * How many pictures of people on the page did not load, or are broken.
+ */
+const INCIDENTS_BROKEN_PICTURES = 'Array.from(document.querySelectorAll("[data-incident-person] img")).filter((picture) => ! picture.complete || picture.naturalWidth === 0).length';
+
+/**
+ * Whether the people of the header's strip sit one under the other, as on a phone, instead of side by side.
+ */
+const INCIDENTS_HEADER_PEOPLE_STACKED = '(() => { const people = Array.from(document.querySelectorAll("[data-incident-header-person]")).map((person) => person.getBoundingClientRect()); return people.length > 1 && people[1].top >= people[0].bottom; })()';
 
 /**
  * Pick a filter of the timeline once Alpine started it, and wait until the filter says it is pressed and the entries
@@ -208,5 +219,63 @@ it('fits the summary, the repeats, the header, the context, the phases, the filt
         expect($page->script(LayoutScripts::PAGE_OVERFLOW))->toBeLessThanOrEqual(0, "removed target at {$width}px")
             ->and($page->script(incidentsBlockOverflow('[data-incident-context]')))->toBeLessThanOrEqual(0, "removed target context at {$width}px")
             ->and($page->script(incidentsBlockOverflow('[data-incident-header]')))->toBeLessThanOrEqual(0, "removed target header at {$width}px");
+    }
+})->with(PreferredLocale::cases())->with(['light' => false, 'dark' => true]);
+
+it('fits the pictures and the long names of the people in the inbox, the header, the timeline and the team activity', function (PreferredLocale $preferredLocale, bool $isDark): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+
+    AdminFilamentTestContext::configure($testCase);
+    $user = AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminMonitoringReader, AdminRole::AdminUsersReader);
+    $user->saveAppAuthenticationSecret('filament-test-secret');
+    $user->forceFill(['preferred_locale' => $preferredLocale])->save();
+
+    $reviewer = createUserNamed('María Fernanda de los Ángeles Villalobos-Castellanos Hernández');
+    $monitoringIncident = incidentWithOpening('Queue');
+    $monitoringIncident->forceFill(['status' => 'acknowledged', 'acknowledged_at' => now()->subMinutes(20), 'acknowledged_by_user_id' => $reviewer->id])->save();
+    $resolvedIncident = incidentWithOpening('Redis');
+    $resolvedIncident->forceFill([
+        'status' => 'resolved',
+        'active_key' => null,
+        'acknowledged_at' => now()->subMinutes(30),
+        'acknowledged_by_user_id' => $reviewer->id,
+        'resolved_at' => now()->subMinutes(5),
+        'resolved_by_user_id' => $reviewer->id,
+    ])->save();
+    MonitoringFactories::event()->for($resolvedIncident)->createOne(['type' => MonitoringIncidentEventType::Acknowledged, 'user_id' => $reviewer->id, 'message' => null, 'created_at' => now()->subMinutes(30)]);
+    MonitoringFactories::event()->for($resolvedIncident)->note($reviewer, 'Restarted Redis.')->createOne(['created_at' => now()->subMinutes(10)]);
+
+    foreach ([INCIDENTS_DESKTOP, INCIDENTS_MOBILE] as [$width, $height]) {
+        $isDesktop = [$width, $height] === INCIDENTS_DESKTOP;
+
+        $visit = visit(MonitoringIncidentResource::getUrl(parameters: ['tab' => 'reviewing'], isAbsolute: false));
+        $page = ($isDark ? $visit->inDarkMode() : $visit->inLightMode())->resize($width, $height)
+            ->assertSee('Villalobos-Castellanos')
+            ->assertPresent('[data-incident-person] a')
+            ->assertNoJavaScriptErrors();
+
+        expect($page->script(INCIDENTS_BROKEN_PICTURES))->toBe(0, "inbox pictures at {$width}px")
+            ->and($page->script(LayoutScripts::PAGE_OVERFLOW))->toBeLessThanOrEqual(0, "inbox at {$width}px");
+
+        if ($isDesktop) {
+            expect($page->script(LayoutScripts::TABLE_OVERFLOW))->toBeLessThanOrEqual(0, 'inbox table');
+        }
+
+        $visit = visit(MonitoringIncidentResource::getUrl('view', ['record' => $resolvedIncident->id], isAbsolute: false));
+        $page = ($isDark ? $visit->inDarkMode() : $visit->inLightMode())->resize($width, $height)
+            ->assertPresent('[data-incident-header-person="reviewed"]')
+            ->assertPresent('[data-incident-header-person="resolved"]')
+            ->assertPresent('[data-incident-summary-person="resolved"]')
+            ->assertPresent('[data-incident-timeline-entry="note"] [data-incident-person] a')
+            ->assertNoJavaScriptErrors();
+
+        expect($page->script(INCIDENTS_BROKEN_PICTURES))->toBe(0, "detail pictures at {$width}px")
+            ->and($page->script('document.querySelectorAll("[data-incident-person]").length'))->toBeGreaterThanOrEqual(6)
+            ->and($page->script(LayoutScripts::PAGE_OVERFLOW))->toBeLessThanOrEqual(0, "detail at {$width}px")
+            ->and($page->script(incidentsBlockOverflow('[data-incident-header-people]')))->toBeLessThanOrEqual(0, "header people at {$width}px")
+            ->and($page->script(incidentsBlockOverflow('[data-incident-summary="activity"]')))->toBeLessThanOrEqual(0, "team activity at {$width}px")
+            ->and($page->script(incidentsBlockOverflow('[data-incident-timeline-entry="note"]')))->toBeLessThanOrEqual(0, "note at {$width}px")
+            ->and($page->script(INCIDENTS_HEADER_PEOPLE_STACKED))->toBe(! $isDesktop, "header people stacked at {$width}px");
     }
 })->with(PreferredLocale::cases())->with(['light' => false, 'dark' => true]);

@@ -90,12 +90,12 @@
 
         @if ($header['people'] !== [])
             <ul
-                class="flex flex-col gap-3 border-t border-gray-200 pt-4 sm:flex-row sm:flex-wrap sm:gap-x-10 dark:border-white/10"
+                class="flex flex-col gap-3 border-t border-gray-200 pt-4 sm:flex-row sm:gap-x-10 dark:border-white/10"
                 aria-label="{{ __('admin/incidents.people.heading') }}"
                 data-incident-header-people
             >
                 @foreach ($header['people'] as $personRow)
-                    <li class="min-w-0 text-sm font-medium text-gray-950 dark:text-white" data-incident-header-person="{{ $personRow['role'] }}">
+                    <li class="min-w-0 text-sm font-medium text-gray-950 sm:max-w-sm dark:text-white" data-incident-header-person="{{ $personRow['role'] }}">
                         <x-admin::monitoring.person :person="$personRow['person']" :label="$personRow['label']" size="md" />
                     </li>
                 @endforeach
