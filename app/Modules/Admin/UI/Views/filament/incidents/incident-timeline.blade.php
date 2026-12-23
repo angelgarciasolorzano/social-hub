@@ -54,7 +54,7 @@
             <li
                 @class([
                     'flex items-start gap-3 rounded-xl p-3',
-                    'ring-1 ring-gray-950/5 dark:ring-white/10' => ! $phase['isPending'],
+                    'bg-gray-50 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10' => ! $phase['isPending'],
                     'border border-dashed border-gray-300 dark:border-white/15' => $phase['isPending'],
                 ])
                 data-incident-phase="{{ $phase['key'] }}"
@@ -215,13 +215,19 @@
 
         <div class="flex flex-col gap-4" data-incident-timeline-summary>
             @foreach ([
-                'response' => 'heroicon-o-clock',
-                'activity' => 'heroicon-o-user-group',
-            ] as $group => $icon)
-                <section class="{{ $boxClasses }} flex flex-col gap-3" data-incident-summary="{{ $group }}">
+                'response' => [
+                    'icon' => 'heroicon-o-clock',
+                    'iconBox' => 'bg-primary-50 text-primary-600 dark:bg-primary-400/10 dark:text-primary-400',
+                ],
+                'activity' => [
+                    'icon' => 'heroicon-o-user-group',
+                    'iconBox' => 'bg-primary-50 text-primary-600 dark:bg-primary-400/10 dark:text-primary-400',
+                ],
+            ] as $group => $look)
+                <section class="flex flex-col gap-3 rounded-xl bg-gray-50 p-4 ring-1 ring-gray-950/5 dark:bg-white/5 dark:ring-white/10" data-incident-summary="{{ $group }}">
                     <div class="flex items-start gap-3">
-                        <div class="bg-primary-50 text-primary-600 dark:bg-primary-400/10 dark:text-primary-400 flex size-8 shrink-0 items-center justify-center rounded-lg">
-                            <x-filament::icon :icon="$icon" class="size-4" aria-hidden="true" />
+                        <div class="{{ $look['iconBox'] }} flex size-8 shrink-0 items-center justify-center rounded-lg">
+                            <x-filament::icon :icon="$look['icon']" class="size-4" aria-hidden="true" />
                         </div>
 
                         <div class="min-w-0">
@@ -230,7 +236,7 @@
                         </div>
                     </div>
 
-                    <dl class="flex flex-col divide-y divide-gray-100 text-sm dark:divide-white/5">
+                    <dl class="flex flex-col divide-y divide-gray-200 text-sm dark:divide-white/10">
                         @foreach ($summary[$group] as $row)
                             <div class="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0">
                                 <dt class="text-gray-500 dark:text-gray-400">{{ $row['label'] }}</dt>

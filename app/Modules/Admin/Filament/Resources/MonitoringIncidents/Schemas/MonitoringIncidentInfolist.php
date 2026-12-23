@@ -49,7 +49,9 @@ class MonitoringIncidentInfolist
                         View::make('admin::filament.incidents.incident-target-context'),
                     ]),
                 Section::make(TranslatedText::of('admin/incidents.detail.message_heading'))
+                    ->description(TranslatedText::of('admin/incidents.detail.message_description'))
                     ->icon(Heroicon::OutlinedChatBubbleBottomCenterText)
+                    ->iconColor('primary')
                     ->visible(static fn (MonitoringIncident $record): bool => $record->message !== null)
                     ->schema([
                         TextEntry::make('message')

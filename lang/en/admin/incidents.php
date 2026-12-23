@@ -136,6 +136,7 @@ return [
         'title' => 'Incident: :target',
         'breadcrumb' => 'Detail',
         'message_heading' => 'Last message',
+        'message_description' => 'What the check or scheduled task reported the last time it failed.',
         'no_message' => 'There is no message.',
         'fields' => [
             'resolved_at' => 'Resolved',

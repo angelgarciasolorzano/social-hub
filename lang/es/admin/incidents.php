@@ -136,6 +136,7 @@ return [
         'title' => 'Incidente: :target',
         'breadcrumb' => 'Detalle',
         'message_heading' => 'Último mensaje',
+        'message_description' => 'Lo que informó la comprobación o la tarea programada la última vez que falló.',
         'no_message' => 'No hay ningún mensaje.',
         'fields' => [
             'resolved_at' => 'Resuelto',
