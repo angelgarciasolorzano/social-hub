@@ -13,16 +13,23 @@ use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Actions\ResolveInci
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ListMonitoringIncidents;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Models\MonitoringTarget;
+use App\Modules\Admin\Services\MonitoringIncidentManager;
 use App\Modules\Admin\Services\MonitoringIncidentStats;
+use App\Modules\User\Models\User;
 use App\Support\Translation\TranslatedText;
 use Carbon\CarbonImmutable;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
+use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
@@ -34,7 +41,8 @@ use Livewire\Component;
  * it is active and its target is silenced, until when, read in the same query as the incidents. The tab under review
  * says who reviews each one, with since when under the name; the resolved one, how it ended. A target that keeps
  * opening incidents carries how many times it repeated this week, from `MonitoringIncidentStats::repeatCounts()` read
- * once per request, and a filter keeps only those targets.
+ * once per request, and a filter keeps only those targets. In the tabs of the active incidents, whoever may resolve
+ * them can select rows and resolve them together.
  */
 class MonitoringIncidentsTable
 {
@@ -130,7 +138,9 @@ class MonitoringIncidentsTable
                     ResolveIncidentAction::make(),
                 ]),
             ])
-            ->toolbarActions([])
+            ->toolbarActions([
+                self::resolveManyAction(),
+            ])
             ->paginated([10, 25, 50])
             ->defaultPaginationPageOption(25)
             ->emptyStateIcon(Heroicon::OutlinedShieldCheck)
@@ -177,6 +187,52 @@ class MonitoringIncidentsTable
         return \is_string($activeTab) && isset(ListMonitoringIncidents::TAB_STATUSES[$activeTab])
             ? $activeTab
             : ListMonitoringIncidents::WAITING_TAB;
+    }
+
+    /**
+     * Resolves the selected incidents after a confirmation, and says how many were resolved and how many were skipped
+     * because someone else had resolved them meanwhile. Only in the tabs of the active incidents, so the resolved tab
+     * has no selection, and only for whoever may resolve them.
+     */
+    private static function resolveManyAction(): BulkAction
+    {
+        return BulkAction::make('resolveIncidents')
+            ->label(TranslatedText::of('admin/incidents.resolve_many.action'))
+            ->icon(Heroicon::OutlinedCheckCircle)
+            ->color('success')
+            ->authorize('resolve')
+            ->visible(static fn (Component $livewire): bool => self::activeTab($livewire) !== ListMonitoringIncidents::RESOLVED_TAB)
+            ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedCheckCircle)
+            ->modalIconColor('success')
+            ->modalHeading(static fn (Collection $records): string => trans_choice('admin/incidents.resolve_many.confirmation_heading', $records->count(), ['count' => $records->count()]))
+            ->modalDescription(TranslatedText::of('admin/incidents.resolve_many.confirmation_description'))
+            ->modalSubmitActionLabel(TranslatedText::of('admin/incidents.resolve_many.confirm'))
+            ->deselectRecordsAfterCompletion()
+            ->action(static function (Collection $records): void {
+                $authenticatedUser = Filament::auth()->user();
+                $monitoringIncidents = array_values(array_filter(
+                    $records->all(),
+                    static fn (mixed $record): bool => $record instanceof MonitoringIncident,
+                ));
+
+                try {
+                    throw_unless($authenticatedUser instanceof User, AuthorizationException::class);
+                    $resolvedCount = resolve(MonitoringIncidentManager::class)->resolveMany($authenticatedUser, $monitoringIncidents);
+                } catch (AuthorizationException) {
+                    Notification::make()->title(TranslatedText::of('admin/incidents.not_allowed'))->danger()->send();
+
+                    return;
+                }
+
+                $skippedCount = \count($monitoringIncidents) - $resolvedCount;
+
+                Notification::make()
+                    ->title(trans_choice('admin/incidents.resolve_many.done', $resolvedCount, ['count' => $resolvedCount]))
+                    ->body($skippedCount > 0 ? trans_choice('admin/incidents.resolve_many.skipped', $skippedCount, ['count' => $skippedCount]) : null)
+                    ->status($skippedCount > 0 ? 'warning' : 'success')
+                    ->send();
+            });
     }
 
     /**

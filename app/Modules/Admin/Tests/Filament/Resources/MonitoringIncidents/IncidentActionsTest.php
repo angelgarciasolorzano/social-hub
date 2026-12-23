@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Enums\MonitoringIncidentStatus;
+use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ListMonitoringIncidents;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ViewMonitoringIncident;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Models\MonitoringIncidentEvent;
 use App\Modules\Admin\Tests\Support\AdminFilamentTestContext;
 use App\Modules\Admin\Tests\Support\FakeNotificationChannel;
+use App\Modules\Admin\Tests\Support\FilamentTableRecords;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
 use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\Notification;
@@ -160,3 +162,64 @@ it('does not offer notes to a monitoring reader', function (): void {
     Livewire::test(ViewMonitoringIncident::class, ['record' => $monitoringIncident->id])
         ->__call('assertActionHidden', ['addIncidentNote']);
 });
+
+it('resolves the selected incidents together and takes them out of the tab', function (string $tab): void {
+    $user = AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $monitoringIncidentFactory = MonitoringFactories::incident();
+
+    if ($tab === 'reviewing') {
+        $monitoringIncidentFactory = $monitoringIncidentFactory->acknowledged();
+    }
+
+    $selected = [
+        $monitoringIncidentFactory->createOne(),
+        $monitoringIncidentFactory->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->createOne(),
+    ];
+    $notSelected = $monitoringIncidentFactory->forTarget(MonitoringTargetType::HealthCheck, 'Horizon')->createOne();
+
+    $testable = Livewire::test(ListMonitoringIncidents::class)->set('activeTab', $tab);
+    $testable->__call('selectTableRecords', [$selected]);
+    $testable->__call('callAction', [TestAction::make('resolveIncidents')->table()->bulk()]);
+
+    Notification::assertNotified('2 incidents resolved.');
+
+    expect(MonitoringIncident::query()->where('status', MonitoringIncidentStatus::Resolved)->where('resolved_by_user_id', $user->id)->pluck('id')->sort()->values()->all())
+        ->toBe(array_map(static fn (MonitoringIncident $monitoringIncident): int => $monitoringIncident->id, $selected))
+        ->and(FilamentTableRecords::shownKeys($testable, MonitoringIncident::class))->toBe([(string) $notSelected->id]);
+})->with(['waiting', 'reviewing']);
+
+it('leaves out an incident someone else resolved after it was selected', function (): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminMonitoringOperator);
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+    $resolvedMeanwhile = MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->createOne();
+
+    $testable = Livewire::test(ListMonitoringIncidents::class)->set('activeTab', 'waiting');
+    $testable->__call('selectTableRecords', [[$monitoringIncident, $resolvedMeanwhile]]);
+
+    $resolvedMeanwhile->update(['status' => MonitoringIncidentStatus::Resolved, 'resolved_at' => now()]);
+    $testable->__call('callAction', [TestAction::make('resolveIncidents')->table()->bulk()]);
+
+    Notification::assertNotified('1 incident resolved.');
+
+    expect($monitoringIncident->refresh()->status)->toBe(MonitoringIncidentStatus::Resolved)
+        ->and($resolvedMeanwhile->refresh()->resolved_by_user_id)->toBeNull()
+        ->and(MonitoringIncidentEvent::query()->count())->toBe(1);
+});
+
+it('offers the selection only in the active tabs and only to who may resolve', function (AdminRole $adminRole, string $tab, bool $isOffered): void {
+    AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, $adminRole);
+    MonitoringFactories::incident()->createOne();
+
+    $testable = Livewire::test(ListMonitoringIncidents::class)->set('activeTab', $tab);
+    $testable->__call($isOffered ? 'assertActionVisible' : 'assertActionHidden', [TestAction::make('resolveIncidents')->table()->bulk()]);
+
+    $component = $testable->instance();
+    assert($component instanceof ListMonitoringIncidents);
+
+    expect($component->getTable()->isSelectionEnabled())->toBe($isOffered);
+})->with([
+    'operator, waiting' => [AdminRole::AdminMonitoringOperator, 'waiting', true],
+    'operator, under review' => [AdminRole::AdminMonitoringOperator, 'reviewing', true],
+    'operator, resolved' => [AdminRole::AdminMonitoringOperator, 'resolved', false],
+    'reader, waiting' => [AdminRole::AdminMonitoringReader, 'waiting', false],
+]);
