@@ -10,7 +10,7 @@
 
     @livewireStyles
 </head>
-<body class="bg-background text-foreground min-h-svh font-sans antialiased">
+<body class="min-h-svh bg-background font-sans text-foreground antialiased">
     <main>{{ $slot }}</main>
 
     @livewireScripts

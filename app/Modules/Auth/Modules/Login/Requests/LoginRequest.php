@@ -24,14 +24,6 @@ class LoginRequest extends FormRequest
     private const int TIMEBOX_DURATION = 200_000;
 
     /**
-     * Determine if the user is authorized to make this request.
-     */
-    public function authorize(): bool
-    {
-        return true;
-    }
-
-    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -62,7 +54,7 @@ class LoginRequest extends FormRequest
             $this->ensureIsNotRateLimited($throttleKey);
 
             if (! $this->passwordMatches($user)) {
-                RateLimiter::hit($throttleKey);
+                RateLimiter::increment($throttleKey);
 
                 event(new Failed('web', $user, $this->only('email')));
 

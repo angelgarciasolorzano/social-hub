@@ -1,16 +1,16 @@
 <?php declare(strict_types=1); ?>
 
-<div class="bg-muted/30 flex min-h-svh items-center justify-center px-4 py-10 sm:px-6">
+<div class="flex min-h-svh items-center justify-center bg-muted/30 px-4 py-10 sm:px-6">
     @if (! $isInvitationValid)
         <x-ui.card variant="sectioned" class="w-full max-w-lg shadow-md">
             <x-ui.card-header class="gap-4">
                 <div class="flex items-center gap-4">
-                    <div class="bg-destructive/10 text-destructive flex size-12 shrink-0 items-center justify-center rounded-full">
+                    <div class="flex size-12 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
                         <x-lucide-triangle-alert class="size-6" aria-hidden="true" />
                     </div>
 
                     <div class="min-w-0 space-y-2">
-                        <p class="text-destructive text-sm font-medium">{{ __('Administrator invitation') }}</p>
+                        <p class="text-sm font-medium text-destructive">{{ __('Administrator invitation') }}</p>
                         <h1 id="invitation-unavailable-title" class="text-2xl font-semibold tracking-tight">
                             {{ __('Invitation unavailable') }}
                         </h1>
@@ -36,21 +36,21 @@
                     </div>
 
                     <div class="min-w-0 space-y-2">
-                        <p class="text-primary text-sm font-medium">{{ __('Administrator invitation') }}</p>
+                        <p class="text-sm font-medium text-primary">{{ __('Administrator invitation') }}</p>
                         <h1 id="invitation-title" class="text-2xl font-semibold tracking-tight">
                             {{ __('Set up administrator access') }}
                         </h1>
                     </div>
                 </div>
 
-                <div class="bg-muted/60 flex items-center gap-3 rounded-lg p-4">
-                    <span class="bg-background text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-full shadow-xs">
+                <div class="flex items-center gap-3 rounded-lg bg-muted/60 p-4">
+                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-background text-muted-foreground shadow-xs">
                         <x-lucide-mail class="size-5" aria-hidden="true" />
                     </span>
 
                     <dl class="min-w-0 space-y-1">
-                        <dt class="text-muted-foreground text-xs font-medium">{{ __('Invitation email') }}</dt>
-                        <dd class="text-foreground text-sm font-semibold break-all">{{ $email }}</dd>
+                        <dt class="text-xs font-medium text-muted-foreground">{{ __('Invitation email') }}</dt>
+                        <dd class="text-sm font-semibold break-all text-foreground">{{ $email }}</dd>
                     </dl>
                 </div>
             </x-ui.card-header>
@@ -83,7 +83,7 @@
                             />
 
                             @error('name')
-                                <p id="name-error" role="alert" class="text-destructive text-sm">{{ $message }}</p>
+                                <p id="name-error" role="alert" class="text-sm text-destructive">{{ $message }}</p>
                             @enderror
                         </div>
 
@@ -102,7 +102,7 @@
                             />
 
                             @error('password')
-                                <p id="password-error" role="alert" class="text-destructive text-sm">{{ $message }}</p>
+                                <p id="password-error" role="alert" class="text-sm text-destructive">{{ $message }}</p>
                             @enderror
                         </div>
 

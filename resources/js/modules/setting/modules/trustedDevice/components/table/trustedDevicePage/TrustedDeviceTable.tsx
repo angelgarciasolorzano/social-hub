@@ -1,7 +1,7 @@
 import type { JSX } from "react";
 import { Fragment, useRef } from "react";
 
-import { useHotkeySequences } from "@tanstack/react-hotkeys";
+import { useHotkeys } from "@tanstack/react-hotkeys";
 import {
   columnFilteringFeature,
   columnResizingFeature,
@@ -257,7 +257,7 @@ function TrustedDeviceTable({
   const rowActionShortcutDefinitions = trustedDeviceRowActions
     .flatMap((group) => group.actions)
     .map((action) => ({
-      sequence: [...action.shortcut],
+      hotkey: [...action.shortcut],
       callback: createTrustedDeviceShortcutHandler(() => {
         if (selectedDevice !== null) {
           handleDeviceAction(action.key, selectedDevice);
@@ -271,7 +271,7 @@ function TrustedDeviceTable({
       },
     }));
 
-  useHotkeySequences(rowActionShortcutDefinitions, {
+  useHotkeys(rowActionShortcutDefinitions, {
     enabled: true,
     ignoreInputs: true,
     preventDefault: true,

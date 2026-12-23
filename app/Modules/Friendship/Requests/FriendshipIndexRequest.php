@@ -22,14 +22,6 @@ class FriendshipIndexRequest extends FormRequest
     public const int TERM_MAX_LENGTH = FriendshipSearchRequest::TERM_MAX_LENGTH;
 
     /**
-     * Any signed-in user may list their own friendships; the route's middleware already requires it.
-     */
-    public function authorize(): bool
-    {
-        return true;
-    }
-
-    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, FluentRuleContract>

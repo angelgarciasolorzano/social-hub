@@ -540,7 +540,7 @@ The two-factor code fields shared by the settings dialogs (`TwoFactorOtpField`, 
 
 All styling uses **Tailwind utility classes**. Do not create per-component CSS files.
 
-- **Combine classes** with `cn()` from `@/shared/lib` (`clsx` + `tailwind-merge`):
+- **Combine classes** with `cn()` from `@/shared/lib` (shadcn's `cn` package, which replaces `clsx` + `tailwind-merge`):
 
   ```tsx
   import { cn } from "@/shared/lib";

@@ -33,6 +33,8 @@ use Illuminate\Testing\TestResponse;
 use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Pest\Browser\Playwright\Playwright;
+use Pest\Browser\ServerManager;
 use PragmaRX\Google2FA\Google2FA;
 use Spatie\Health\Models\HealthCheckResultHistoryItem;
 use Spatie\Permission\Models\Permission;
@@ -55,24 +57,8 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in(
         'Feature',
-        __DIR__.'/../app/Modules/Comment/Tests',
-        __DIR__.'/../app/Modules/Like/Tests',
-        __DIR__.'/../app/Modules/Post/Tests',
-        __DIR__.'/../app/Modules/Admin/Tests',
-        __DIR__.'/../app/Modules/ActivityLog/Tests',
-        __DIR__.'/../app/Modules/Announcement/Tests',
-        __DIR__.'/../app/Modules/Notification/Tests',
-        __DIR__.'/../app/Modules/Friendship/Tests',
-        __DIR__.'/../app/Modules/Home/Tests',
-        __DIR__.'/../app/Modules/Auth/Modules/TrustedDevice/Tests',
-        __DIR__.'/../app/Modules/Auth/Modules/Password/Tests',
-        __DIR__.'/../app/Modules/Auth/Modules/Login/Tests',
-        __DIR__.'/../app/Modules/Auth/Modules/Register/Tests',
-        __DIR__.'/../app/Modules/Auth/Modules/Email/Tests',
-        __DIR__.'/../app/Modules/User/Modules/TwoFactor/Tests',
-        __DIR__.'/../app/Modules/User/Modules/AccountSettings/Tests',
-        __DIR__.'/../app/Modules/User/Modules/AccountStatus/Tests',
-        __DIR__.'/../app/Modules/User/Tests',
+        __DIR__.'/../app/Modules/*/Tests',
+        __DIR__.'/../app/Modules/*/Modules/*/Tests',
     );
 
 pest()->group('browser')
@@ -81,12 +67,15 @@ pest()->group('browser')
 
         Vite::useHotFile(storage_path('framework/testing-vite.hot'));
     })
+    ->afterEach(function (): void {
+        // The browser plugin closes the pages of a test only for files under `tests/`. Without this, the pages of
+        // every module test stay open and keep sending requests to the single process that serves the next tests.
+        ServerManager::instance()->http()->flush();
+        Playwright::reset();
+    })
     ->in(
-        __DIR__.'/../app/Modules/Auth/Modules/Login/Tests/Browser/LoginBrowserTest.php',
         __DIR__.'/../app/Modules/*/Tests/Browser',
         __DIR__.'/../app/Modules/*/Modules/*/Tests/Browser',
-        __DIR__.'/../app/*/Tests/Browser',
-        __DIR__.'/../app/*/Modules/*/Tests/Browser',
     );
 
 /*

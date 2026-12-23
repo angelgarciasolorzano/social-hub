@@ -1,7 +1,7 @@
 import type { JSX } from "react";
-import { Fragment, useSyncExternalStore } from "react";
+import { Fragment } from "react";
 
-import { detectPlatform, formatForDisplay } from "@tanstack/react-hotkeys";
+import { useFormatForDisplay } from "@tanstack/react-hotkeys";
 import { Keyboard } from "lucide-react";
 
 import {
@@ -26,14 +26,6 @@ import { Separator } from "@/shared/components/shadcn/ui/separator";
 
 import { useTranslation } from "@/shared/hooks";
 
-function subscribeToPlatformChanges(): () => void {
-  return () => undefined;
-}
-
-function getServerPlatformSnapshot(): ReturnType<typeof detectPlatform> {
-  return "linux";
-}
-
 interface TrustedDeviceKeyboardShortcutsDialogProps {
   onClose: () => void;
   open: boolean;
@@ -46,17 +38,13 @@ export default function TrustedDeviceKeyboardShortcutsDialog({
   const { t } = useTranslation();
   const dialogFocusRestoration = useDialogFocusRestoration();
 
-  const platform = useSyncExternalStore(
-    subscribeToPlatformChanges,
-    detectPlatform,
-    getServerPlatformSnapshot,
-  );
+  const formatForDisplay = useFormatForDisplay();
 
   const generalKeyboardShortcuts = [
     {
       accessibleKeys: t("setting/trusted-device-dialogs.keyboard_shortcuts.open_help_keys"),
       description: t("setting/trusted-device-dialogs.keyboard_shortcuts.open_help"),
-      keys: [formatForDisplay({ key: "?", shift: true }, { platform })],
+      keys: [formatForDisplay({ key: "?", shift: true })],
     },
   ];
 
@@ -64,29 +52,29 @@ export default function TrustedDeviceKeyboardShortcutsDialog({
 
   const navigationKeyboardShortcuts = Object.values(navigationShortcuts).map((shortcut) => ({
     accessibleKeys: shortcut.sequence
-      .map((key) => formatForDisplay(key, { platform }))
+      .map((key) => formatForDisplay(key))
       .join(t("setting/trusted-device-dialogs.keyboard_shortcuts.then")),
     description: t(shortcut.description),
-    keys: shortcut.sequence.map((key) => formatForDisplay(key, { platform })),
+    keys: shortcut.sequence.map((key) => formatForDisplay(key)),
   }));
 
   const revokeAllKeyboardShortcut = {
     accessibleKeys: revokeAllShortcut.sequence
-      .map((key) => formatForDisplay(key, { platform }))
+      .map((key) => formatForDisplay(key))
       .join(t("setting/trusted-device-dialogs.keyboard_shortcuts.then")),
     description: t(revokeAllShortcut.description),
-    keys: revokeAllShortcut.sequence.map((key) => formatForDisplay(key, { platform })),
+    keys: revokeAllShortcut.sequence.map((key) => formatForDisplay(key)),
   };
 
   const rowKeyboardShortcuts = trustedDeviceRowActions.flatMap((group) =>
     group.actions.map((action) => ({
       accessibleKeys: action.shortcut
-        .map((key) => formatForDisplay(key, { platform }))
+        .map((key) => formatForDisplay(key))
         .join(t("setting/trusted-device-dialogs.keyboard_shortcuts.then")),
       description: t("setting/trusted-device-dialogs.keyboard_shortcuts.for_selected_row", {
         action: t(action.label),
       }),
-      keys: action.shortcut.map((key) => formatForDisplay(key, { platform })),
+      keys: action.shortcut.map((key) => formatForDisplay(key)),
     })),
   );
 

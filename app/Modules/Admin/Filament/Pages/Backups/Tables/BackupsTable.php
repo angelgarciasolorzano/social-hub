@@ -63,7 +63,7 @@ class BackupsTable
                     ->modalHeading(TranslatedText::of('admin/backups.actions.download.modal_heading'))
                     ->modalSubmitActionLabel(TranslatedText::of('admin/backups.actions.download.submit'))
                     ->authorize(fn (): bool => $backupManagementPage->hasPermission(AdminPermission::AdminBackupsDownload))
-                    ->visible(fn (array $record): bool => $record['available']
+                    ->visible(fn (array $record): bool => $record['available'] === true
                         && $backupManagementPage->hasPermission(AdminPermission::AdminBackupsDownload))
                     ->action(
                         /**

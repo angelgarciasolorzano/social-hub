@@ -9,8 +9,8 @@ use App\Modules\Auth\Modules\Password\Actions\UpdatePasswordAction;
 use App\Modules\Auth\Modules\Password\Events\PasswordUpdated;
 use App\Modules\Auth\Modules\Password\Requests\PasswordRequest;
 use App\Support\Translation\TranslatedText;
+use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 
 class PasswordController extends Controller
 {

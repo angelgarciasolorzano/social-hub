@@ -8,7 +8,6 @@ use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\AdminRole;
 use App\Modules\Admin\Models\Role;
 use App\Modules\User\Models\User;
-use Illuminate\Database\Eloquent\Factories\Factory;
 
 it('assigns Angel backup operations, user moderation, role management and all reader roles while preserving existing assignments', function (string $environment): void {
     $this->app->detectEnvironment(fn (): string => $environment);
@@ -92,7 +91,6 @@ it('preserves the roles that other users already have', function (): void {
     $limitedAdmin = createUser();
     $reader = createUser();
 
-    /** @var Factory<User> $userFactory */
     $userFactory = User::factory();
 
     $userFactory->count(28)->create();
@@ -115,7 +113,6 @@ it('never gives the role management roles to random administrators', function ()
     $user = createUser();
     $user->forceFill(['email' => 'angel@gmail.com'])->save();
 
-    /** @var Factory<User> $userFactory */
     $userFactory = User::factory();
 
     $userFactory->count(29)->create();

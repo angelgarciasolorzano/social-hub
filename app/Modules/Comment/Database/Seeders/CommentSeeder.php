@@ -9,7 +9,6 @@ use App\Modules\Post\Models\Post;
 use App\Modules\User\Models\User;
 use App\Support\Seeding\SkewedRandom;
 use App\Support\Seeding\WeightedRandom;
-use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
 
@@ -67,7 +66,6 @@ class CommentSeeder extends Seeder
      */
     private function createComments(int $count, array $usersIds, int $commentableId, string $commentableType): Collection
     {
-        /** @var Factory<Comment> $factory */
         $factory = Comment::factory();
 
         return Collection::times($count, fn (): Comment => $factory->createOne([

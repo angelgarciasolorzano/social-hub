@@ -3,9 +3,7 @@
 declare(strict_types=1);
 
 use Pest\Rector\Set\PestSetList;
-use Rector\CodingStyle\Rector\PostInc\PostIncDecToPreIncDecRector;
 use Rector\Config\RectorConfig;
-use Rector\Naming\Rector\ClassMethod\RenameParamToMatchTypeRector;
 use Rector\ValueObject\PhpVersion;
 use RectorLaravel\Set\LaravelSetList;
 
@@ -27,17 +25,10 @@ return RectorConfig::configure()
         typeDeclarations: true,
         typeDeclarationDocblocks: true,
         privatization: true,
-        naming: true,
         carbon: true,
         phpunitCodeQuality: true,
         rectorPreset: true,
     )
-    ->withSkip([
-        PostIncDecToPreIncDecRector::class,
-        RenameParamToMatchTypeRector::class => [
-            __DIR__.'/app/Modules/Admin/Filament/*',
-        ],
-    ])
     ->withImportNames(
         removeUnusedImports: true,
         importShortClasses: true,

@@ -27,9 +27,7 @@ class AnnouncementReviewFactory extends Factory
     /**
      * Define a submitted review with a user actor.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<AnnouncementReview>, mixed>
+     * @return array<model-property<AnnouncementReview>, mixed>
      */
     public function definition(): array
     {

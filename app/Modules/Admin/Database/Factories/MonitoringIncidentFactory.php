@@ -31,9 +31,7 @@ class MonitoringIncidentFactory extends Factory
      * Define the model's default state: an open critical failure of the Redis check that nobody announced yet. A
      * target has one active incident of each kind, so several of them need `forTarget()`.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<MonitoringIncident>, mixed>
+     * @return array<model-property<MonitoringIncident>, mixed>
      */
     public function definition(): array
     {

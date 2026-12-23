@@ -19,7 +19,7 @@
 ## Testing
 
 - Place new module-specific tests under `app/Modules/{Domain}/Tests/` or the owning feature submodule's `Tests/` directory (for example `app/Modules/User/Tests/` and `app/Modules/User/Modules/TwoFactor/Tests/`). Reserve root `tests/` for cross-module and infrastructure tests.
-- Register new module test directories in `phpunit.xml` and configure their Pest base case/shared traits in `tests/Pest.php` as needed.
+- Register each new module test directory as a suite in `phpunit.xml`; `TestSuiteRegistrationTest` fails if one is missing. Do not add it to `tests/Pest.php`: its wildcards already give every module and feature submodule the base case and shared traits.
 - For browser test placement, this project's module-owned `Tests/Browser/` paths and the locations configured in `tests/Pest.php` take precedence over the generic `tests/Browser` example in Laravel Boost's `testing-best-practices` skill. Put browser tests in the owning module's `Tests/Browser/` subdirectory so Pest assigns them to the `browser` group and applies the shared Vite setup; run them with `composer test:browser`.
 - When creating models for tests, use the factories for the models. Check if the factory has custom states that can be used before manually setting up the model.
 - Faker: Use methods such as `$this->faker->word()` or `fake()->randomDigit()`. Follow existing conventions whether to use `$this->faker` or `fake()`.
