@@ -8,7 +8,7 @@ use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\User\Models\User;
 
 /**
- * Who sees the monitoring incidents and who takes or resolves them. The monitoring opens, updates and prunes them,
+ * Who sees the monitoring incidents and who takes, resolves or adds notes to them. The monitoring opens, updates and prunes them,
  * so nobody creates, edits or deletes one. Filament allows an ability its policy does not name, so every one that
  * changes a record is named and denied here.
  */
@@ -30,6 +30,14 @@ final class MonitoringIncidentPolicy
     }
 
     public function resolve(User $authenticatedUser): bool
+    {
+        return $authenticatedUser->can(AdminPermission::AdminMonitoringRunChecks->value);
+    }
+
+    /**
+     * Add a note to the incident's timeline, as whoever takes or resolves it.
+     */
+    public function addNote(User $authenticatedUser): bool
     {
         return $authenticatedUser->can(AdminPermission::AdminMonitoringRunChecks->value);
     }

@@ -49,6 +49,7 @@ it('catalogs the monitoring events in both languages', function (
 })->with([
     [ActivityLogAdminEvent::MonitoringIncidentAcknowledged, 'admin.monitoring_incident_acknowledged', 'Monitoring Incident Acknowledged', 'Incidente de monitoreo tomado'],
     [ActivityLogAdminEvent::MonitoringIncidentResolved, 'admin.monitoring_incident_resolved', 'Monitoring Incident Resolved', 'Incidente de monitoreo resuelto'],
+    [ActivityLogAdminEvent::MonitoringIncidentNoteAdded, 'admin.monitoring_incident_note_added', 'Monitoring Incident Note Added', 'Nota agregada a un incidente de monitoreo'],
     [ActivityLogAdminEvent::MonitoringTargetSilenced, 'admin.monitoring_target_silenced', 'Monitoring Notices Silenced', 'Avisos de monitoreo silenciados'],
     [ActivityLogAdminEvent::MonitoringTargetUnsilenced, 'admin.monitoring_target_unsilenced', 'Monitoring Notices Resumed', 'Avisos de monitoreo reactivados'],
     [ActivityLogAdminEvent::MonitoringSeverityChanged, 'admin.monitoring_severity_changed', 'Monitoring Severity Changed', 'Gravedad de monitoreo cambiada'],

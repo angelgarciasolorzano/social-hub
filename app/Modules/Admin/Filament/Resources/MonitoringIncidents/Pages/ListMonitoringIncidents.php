@@ -10,18 +10,31 @@ use App\Modules\Admin\Filament\Concerns\HasPageDescription;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Filament\Resources\MonitoringReports\Actions\RequestReportAction;
 use App\Modules\Admin\Models\MonitoringIncident;
+use App\Modules\Admin\Services\MonitoringIncidentStats;
 use App\Support\Translation\TranslatedText;
+use Carbon\CarbonInterval;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\View;
+use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Number;
 use Override;
 
 /**
  * The incidents as an inbox of three tabs, one per status: the ones waiting for someone, the ones under review and the
- * resolved ones, each with how many it holds.
+ * resolved ones, each with how many it holds. Above the tabs, a summary of what is waiting and how long the team took
+ * to take and to resolve the incidents of the last days, from `MonitoringIncidentStats`.
+ *
+ * @phpstan-import-type ResponseTime from MonitoringIncidentStats
+ *
+ * @phpstan-type SummaryCard array{key: string, icon: Heroicon, label: string, value: string, isMissing: bool, detail: string, tone: 'danger'|'success'|'gray'}
  */
 class ListMonitoringIncidents extends ListRecords
 {
@@ -51,6 +64,13 @@ class ListMonitoringIncidents extends ListRecords
      */
     private ?array $statusCounts = null;
 
+    /**
+     * The cards of the summary, read once per request.
+     *
+     * @var list<SummaryCard>|null
+     */
+    private ?array $summaryCards = null;
+
     #[Override]
     protected static string $resource = MonitoringIncidentResource::class;
 
@@ -64,6 +84,59 @@ class ListMonitoringIncidents extends ListRecords
     public function getSubheading(): HtmlString
     {
         return self::pageDescription(TranslatedText::of('admin/incidents.description'));
+    }
+
+    /**
+     * Filament's list page with the summary above the tabs.
+     */
+    #[Override]
+    public function content(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                View::make('admin::filament.incidents.incident-summary')
+                    ->viewData(fn (): array => ['cards' => $this->summaryCards()]),
+                $this->getTabsContentComponent(),
+                RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
+                EmbeddedTable::make(),
+                RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
+            ]);
+    }
+
+    /**
+     * The three cards of the summary: the unresolved incidents with how many are critical, and the two average
+     * response times of the last days, or why there is none.
+     *
+     * @return list<SummaryCard>
+     */
+    public function summaryCards(): array
+    {
+        if ($this->summaryCards !== null) {
+            return $this->summaryCards;
+        }
+
+        $summary = resolve(MonitoringIncidentStats::class)->summary();
+        $hasNothingWaiting = $summary['unresolved'] === 0;
+
+        return $this->summaryCards = [
+            [
+                'key' => 'unresolved',
+                'icon' => Heroicon::OutlinedBellAlert,
+                'label' => TranslatedText::of('admin/incidents.inbox.summary.unresolved'),
+                'value' => (string) Number::format($summary['unresolved'], locale: app()->getLocale()),
+                'isMissing' => false,
+                'detail' => $hasNothingWaiting
+                    ? TranslatedText::of('admin/incidents.inbox.summary.nothing_waiting')
+                    : trans_choice('admin/incidents.inbox.summary.critical', $summary['critical'], ['count' => $summary['critical']]),
+                'tone' => match (true) {
+                    $hasNothingWaiting => 'success',
+                    $summary['critical'] > 0 => 'danger',
+                    default => 'gray',
+                },
+            ],
+            $this->responseTimeCard('time_to_acknowledge', Heroicon::OutlinedEye, $summary['timeToAcknowledge'], 'nobody_acknowledged'),
+            $this->responseTimeCard('time_to_resolve', Heroicon::OutlinedCheckCircle, $summary['timeToResolve'], 'none_resolved'),
+        ];
     }
 
     /**
@@ -129,6 +202,30 @@ class ListMonitoringIncidents extends ListRecords
         }
 
         return $statusCounts;
+    }
+
+    /**
+     * @param  ResponseTime  $responseTime
+     * @return SummaryCard
+     */
+    private function responseTimeCard(string $key, Heroicon $heroicon, array $responseTime, string $withoutDataKey): array
+    {
+        $days = MonitoringIncidentStats::AVERAGE_WINDOW_DAYS;
+        $averageSeconds = $responseTime['averageSeconds'];
+
+        return [
+            'key' => $key,
+            'icon' => $heroicon,
+            'label' => TranslatedText::of("admin/incidents.inbox.summary.{$key}"),
+            'value' => $averageSeconds === null
+                ? TranslatedText::of('admin/incidents.inbox.summary.no_data')
+                : CarbonInterval::seconds($averageSeconds)->cascade()->locale(app()->getLocale())->forHumans(['parts' => 2]),
+            'isMissing' => $averageSeconds === null,
+            'detail' => $averageSeconds === null
+                ? TranslatedText::of("admin/incidents.inbox.summary.{$withoutDataKey}", ['days' => $days])
+                : trans_choice('admin/incidents.inbox.summary.average_of', $responseTime['count'], ['count' => $responseTime['count'], 'days' => $days]),
+            'tone' => 'gray',
+        ];
     }
 
     private function tab(string $tab, Heroicon $heroicon): Tab

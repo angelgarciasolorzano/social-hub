@@ -36,12 +36,12 @@ it('is the policy of the incidents', function (): void {
     expect(Gate::getPolicyFor(MonitoringIncident::class))->toBeInstanceOf(MonitoringIncidentPolicy::class);
 });
 
-it('lets a reader see the incidents and an operator also take and resolve them', function (array $adminRoles, array $expectedAbilities): void {
+it('lets a reader see the incidents and an operator also take, resolve and add notes to them', function (array $adminRoles, array $expectedAbilities): void {
     /** @var list<AdminRole> $adminRoles */
-    expect(allowedIncidentAbilities(['viewAny', 'view', 'acknowledge', 'resolve'], ...$adminRoles))->toBe($expectedAbilities);
+    expect(allowedIncidentAbilities(['viewAny', 'view', 'acknowledge', 'resolve', 'addNote'], ...$adminRoles))->toBe($expectedAbilities);
 })->with([
     'reader' => [[AdminRole::Admin, AdminRole::AdminMonitoringReader], ['viewAny', 'view']],
-    'operator' => [[AdminRole::Admin, AdminRole::AdminMonitoringOperator], ['viewAny', 'view', 'acknowledge', 'resolve']],
+    'operator' => [[AdminRole::Admin, AdminRole::AdminMonitoringOperator], ['viewAny', 'view', 'acknowledge', 'resolve', 'addNote']],
     'another section' => [[AdminRole::Admin, AdminRole::AdminUsersReader], []],
 ]);
 

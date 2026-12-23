@@ -47,6 +47,8 @@ enum ActivityLogAdminEvent: string implements ActivityLogEvent
 
     case MonitoringIncidentResolved = 'admin.monitoring_incident_resolved';
 
+    case MonitoringIncidentNoteAdded = 'admin.monitoring_incident_note_added';
+
     case MonitoringTargetSilenced = 'admin.monitoring_target_silenced';
 
     case MonitoringTargetUnsilenced = 'admin.monitoring_target_unsilenced';

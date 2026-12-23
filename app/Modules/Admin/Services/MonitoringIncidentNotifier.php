@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Services;
 
+use App\Modules\Admin\Enums\MonitoringIncidentEventType;
 use App\Modules\Admin\Enums\MonitoringIncidentNotice;
 use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Models\MonitoringIncident;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\Cache;
  * Decides which notices of the monitoring incidents to send, and sends them through MonitoringNoticeSender while
  * the notices are on. What was already announced is stored in each incident, so a notice is sent once: it counts as
  * sent when at least one channel sent it, and is tried again on the next pass when none did. A silenced target sends
- * nothing until its silence ends.
+ * nothing until its silence ends. Each notice sent is also an entry of the incident's timeline (`notified`).
  */
 final readonly class MonitoringIncidentNotifier
 {
@@ -135,7 +136,8 @@ final readonly class MonitoringIncidentNotifier
     }
 
     /**
-     * Send the incident's notice unless its target is silenced. Returns whether at least one channel sent it.
+     * Send the incident's notice unless its target is silenced, and keep it in the incident's timeline once at least
+     * one channel sent it. Returns whether one did.
      */
     private function send(MonitoringIncident $monitoringIncident, MonitoringIncidentNotice $monitoringIncidentNotice): bool
     {
@@ -145,10 +147,20 @@ final readonly class MonitoringIncidentNotifier
 
         $monitoringIncidentNotification = new MonitoringIncidentNotification($monitoringIncident, $monitoringIncidentNotice);
 
-        return $this->monitoringNoticeSender->send(
+        $wasSent = $this->monitoringNoticeSender->send(
             $monitoringIncidentNotification,
             $monitoringIncidentNotification->via(),
             "the monitoring incident {$monitoringIncident->id}",
         );
+
+        if ($wasSent) {
+            $monitoringIncident->events()->create([
+                'type' => MonitoringIncidentEventType::Notified,
+                'severity' => $monitoringIncident->severity,
+                'message' => $monitoringIncidentNotice->value,
+            ]);
+        }
+
+        return $wasSent;
     }
 }

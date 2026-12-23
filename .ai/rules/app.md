@@ -3,6 +3,7 @@ paths:
   - 'app/**/*.php'
   - 'resources/js/**/*.tsx'
   - 'resources/js/**/*.ts'
+  - 'app/**/*.blade.php'
 ---
 
 # App
@@ -12,3 +13,6 @@ Variables, parameters, and closure-captured values must be full descriptive word
 
 ## Reuse utility functions instead of repeating code
 Whenever possible, reuse existing utility functions, helpers and shared components instead of repeating code. Extract a shared helper when the same logic appears in more than one place, for example test helpers in tests/Pest.php or shared React components.
+
+## Pint also formats Blade views
+CI runs `composer pint-ci` (Pint `--test` over the whole repo), and the `Pint/laravel_blade` fixer checks the `.blade.php` views too, **except mail views**: reformatting their markup breaks how mail clients show them, so each one is listed in `notPath` in `pint.json` (today the three in `app/Modules/Admin/UI/Views/email/`). A new mail view must be added there in the same change, and never formatted. After touching any other view, format it like PHP: run `composer pint-dirty` (or `vendor/bin/pint --format agent` with no paths), never a hand-picked list of only the `.php` classes, or CI fails on the view. Pint may split inline markup across lines: when the exact text matters (a name inside a sentence), build that piece in `@php` and print it in one line, escaped with `e()`.

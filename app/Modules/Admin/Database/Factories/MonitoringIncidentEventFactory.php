@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Database\Factories;
 
 use App\Modules\Admin\Enums\MonitoringIncidentEventType;
+use App\Modules\Admin\Enums\MonitoringIncidentNotice;
 use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Models\MonitoringIncident;
 use App\Modules\Admin\Models\MonitoringIncidentEvent;
@@ -53,6 +54,32 @@ class MonitoringIncidentEventFactory extends Factory
             'user_id' => $user->id,
             'severity' => null,
             'message' => null,
+        ]);
+    }
+
+    /**
+     * A notice that was sent while the incident was critical.
+     */
+    public function notified(MonitoringIncidentNotice $monitoringIncidentNotice): static
+    {
+        return $this->state([
+            'type' => MonitoringIncidentEventType::Notified,
+            'user_id' => null,
+            'severity' => MonitoringSeverity::Critical,
+            'message' => $monitoringIncidentNotice->value,
+        ]);
+    }
+
+    /**
+     * A note the given administrator wrote.
+     */
+    public function note(User $user, string $text): static
+    {
+        return $this->state([
+            'type' => MonitoringIncidentEventType::NoteAdded,
+            'user_id' => $user->id,
+            'severity' => null,
+            'message' => $text,
         ]);
     }
 }

@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Enums\MonitoringIncidentEventType;
 use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Models\MonitoringIncident;
+use App\Modules\Admin\Models\MonitoringIncidentEvent;
 use App\Modules\Admin\Services\MonitoringIncidentNotifier;
 use App\Modules\Admin\Tests\Support\FakeNotificationChannel;
 use App\Modules\Admin\Tests\Support\MonitoringFactories;
@@ -43,6 +45,25 @@ function recoverIncident(MonitoringIncident $monitoringIncident): void
         'resolved_at' => now(),
         'recovered_at' => now(),
     ]);
+}
+
+/**
+ * The notices kept in the incident's timeline, oldest first, as `notice severity at time`.
+ *
+ * @return list<string>
+ */
+function notifiedEntries(MonitoringIncident $monitoringIncident): array
+{
+    return array_values($monitoringIncident->events()
+        ->where('type', MonitoringIncidentEventType::Notified)
+        ->get()
+        ->map(static fn (MonitoringIncidentEvent $monitoringIncidentEvent): string => \sprintf(
+            '%s %s at %s',
+            $monitoringIncidentEvent->message,
+            $monitoringIncidentEvent->severity?->value,
+            $monitoringIncidentEvent->created_at?->format('H:i'),
+        ))
+        ->all());
 }
 
 it('announces a critical incident once when it opens and once when it is resolved', function (): void {
@@ -168,4 +189,79 @@ it('writes the notices in the application language whatever the current one is',
 
     expect($this->mailChannel->sent)->toBe([['notice' => 'acknowledged', 'locale' => 'en']])
         ->and(app()->getLocale())->toBe('es');
+});
+
+it('keeps each notice that was sent in the timeline, with its severity and time', function (): void {
+    $monitoringIncident = MonitoringFactories::incident()->createOne(['severity' => MonitoringSeverity::Warning]);
+    notifyPendingIncidents(passes: 2);
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-16 12:10:00'));
+    $monitoringIncident->refresh()->update(['severity' => MonitoringSeverity::Critical]);
+    notifyPendingIncidents(passes: 2);
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-16 12:20:00'));
+    $monitoringIncident->refresh()->update(['status' => MonitoringIncidentStatus::Acknowledged]);
+    resolve(MonitoringIncidentNotifier::class)->notifyAcknowledged($monitoringIncident->refresh());
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-16 12:30:00'));
+    recoverIncident($monitoringIncident);
+    notifyPendingIncidents(passes: 2);
+
+    $monitoringIncident->refresh();
+
+    expect(notifiedEntries($monitoringIncident))->toBe([
+        'opened warning at 12:00',
+        'escalated critical at 12:10',
+        'acknowledged critical at 12:20',
+        'resolved critical at 12:30',
+    ])->and($monitoringIncident->notified_severity)->toBe(MonitoringSeverity::Critical)
+        ->and($monitoringIncident->resolution_notified_at?->format('H:i'))->toBe('12:30');
+});
+
+it('keeps no notice in the timeline when none was sent', function (string $reason): void {
+    if ($reason === 'silenced') {
+        MonitoringFactories::target()->silenced()->createOne();
+    }
+
+    if ($reason === 'notices off') {
+        config()->set('health.notifications.enabled', false);
+    }
+
+    if ($reason === 'every channel failed') {
+        $this->mailChannel->failure = 'Connection refused';
+        $this->slackChannel->failure = 'Connection refused';
+    }
+
+    $monitoringIncident = MonitoringFactories::incident()->acknowledged()->createOne();
+
+    notifyPendingIncidents(passes: 2);
+    resolve(MonitoringIncidentNotifier::class)->notifyAcknowledged($monitoringIncident);
+
+    expect(notifiedEntries($monitoringIncident))->toBeEmpty();
+})->with(['silenced', 'notices off', 'every channel failed']);
+
+it('keeps a single notice when it is sent after failed tries', function (): void {
+    $this->mailChannel->failure = 'Connection refused';
+    $this->slackChannel->failure = 'Connection refused';
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    notifyPendingIncidents(passes: 2);
+
+    $this->mailChannel->failure = null;
+    $this->slackChannel->failure = null;
+    notifyPendingIncidents(passes: 2);
+
+    expect(notifiedEntries($monitoringIncident))->toBe(['opened critical at 12:00']);
+});
+
+it('keeps no notice of an incident resolved before it was announced', function (): void {
+    MonitoringFactories::target()->silenced(CarbonImmutable::parse('2026-12-16 14:00:00'))->createOne();
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    notifyPendingIncidents();
+    recoverIncident($monitoringIncident);
+    $this->travelTo(CarbonImmutable::parse('2026-12-16 15:00:00'));
+    notifyPendingIncidents();
+
+    expect(notifiedEntries($monitoringIncident))->toBeEmpty();
 });

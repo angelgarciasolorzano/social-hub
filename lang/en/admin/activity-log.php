@@ -153,6 +153,7 @@ return [
             'failed_job_forgotten' => 'Failed Job Discarded',
             'monitoring_incident_acknowledged' => 'Monitoring Incident Acknowledged',
             'monitoring_incident_resolved' => 'Monitoring Incident Resolved',
+            'monitoring_incident_note_added' => 'Monitoring Incident Note Added',
             'monitoring_target_silenced' => 'Monitoring Notices Silenced',
             'monitoring_target_unsilenced' => 'Monitoring Notices Resumed',
             'monitoring_severity_changed' => 'Monitoring Severity Changed',
