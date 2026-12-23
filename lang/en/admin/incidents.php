@@ -279,6 +279,17 @@ return [
             ],
         ],
     ],
+    'people' => [
+        'heading' => 'Who handled it',
+        'picture_alt' => 'Profile picture of :name',
+        'deleted_user' => 'A deleted account',
+        'roles' => [
+            'reviewing' => 'Reviewing it',
+            'reviewed' => 'Reviewed it',
+            'resolved' => 'Resolved it',
+        ],
+        'role_at' => ':role · :time',
+    ],
     'anomalies' => [
         'slow_task' => 'The last run took :runtime, and it usually takes :usual.',
         'table_growth' => 'The :table table grew :current MB in the last 7 days, and :previous MB in the 7 days before.',

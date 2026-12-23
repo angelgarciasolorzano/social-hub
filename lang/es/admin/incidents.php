@@ -279,6 +279,17 @@ return [
             ],
         ],
     ],
+    'people' => [
+        'heading' => 'Quién lo atendió',
+        'picture_alt' => 'Foto de perfil de :name',
+        'deleted_user' => 'Una cuenta borrada',
+        'roles' => [
+            'reviewing' => 'Lo revisa',
+            'reviewed' => 'Lo revisó',
+            'resolved' => 'Lo resolvió',
+        ],
+        'role_at' => ':role · :time',
+    ],
     'anomalies' => [
         'slow_task' => 'La última ejecución tardó :runtime, y suele tardar :usual.',
         'table_growth' => 'La tabla :table creció :current MB en los últimos 7 días, y :previous MB en los 7 anteriores.',
