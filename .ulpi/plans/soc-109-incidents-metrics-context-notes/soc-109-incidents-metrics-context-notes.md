@@ -72,6 +72,15 @@ Preparar un mockup HTML de la bandeja de Incidentes y mostrarlo en el chat (widg
 
 **validateCommand:** `test -z "$(git ls-files --others --exclude-standard | grep -i mockup)"`
 
+**Diseño aprobado:**
+
+- Aprobado el 2026-12-23.
+- Resumen entre la descripción y la tabla: tres cifras en tarjetas neutras con icono y etiqueta pequeña. «Sin resolver» con el total y debajo «N críticos» en rojo, o «Nada espera a alguien» en verde cuando no hay ninguno. «Hasta que alguien lo toma» y «Hasta que se resuelve» con el promedio de 30 días y «Promedio de N incidentes · 30 días»; sin datos, «Sin datos» en gris y por qué («Nadie tomó un incidente en 30 días», «No se resolvió ninguno en 30 días»).
+- Repetición: etiqueta ámbar con icono de repetir bajo la descripción de la fila, «Se repitió N veces esta semana», con el tooltip «Abrió N incidentes en los últimos 7 días».
+- Filtro «Solo los que se repiten» junto a los demás filtros; activo se ve como chip quitable; sin resultados, «Ningún afectado se repite esta semana».
+- Resolver en grupo: casillas en «Esperan a alguien» y «En revisión»; con selección, «N seleccionados» y el botón «Resolver»; confirmación con icono verde, «¿Resolver N incidentes?» y la explicación de qué pasa si el problema sigue o empeora; aviso final con cuántos se resolvieron y cuántos se saltaron porque otra persona ya los había resuelto. Un lector no ve casillas ni botón.
+- Móvil: gravedad, inicio y duración bajan a una línea bajo el nombre; las tres cifras se apilan.
+
 ### TASK-002: Mockup de el detalle de un incidente
 
 Preparar un mockup HTML de el detalle de un incidente y mostrarlo en el chat (widget o artifact privado), en claro y oscuro, escritorio y móvil, con los estados: contexto del objetivo de un check y de una tarea (ejecuciones alrededor del incidente, incidentes anteriores, silencio activo o no), objetivo que ya no existe, avisos en la línea de tiempo (enviado, con los avisos apagados o el objetivo silenciado), notas del revisor y el formulario «Agregar nota». Se itera hasta que el usuario lo apruebe; la aprobación fija lo que construyen las tareas siguientes. No se crea ningún archivo en el repositorio.
@@ -90,11 +99,23 @@ Preparar un mockup HTML de el detalle de un incidente y mostrarlo en el chat (wi
 
 **validateCommand:** `test -z "$(git ls-files --others --exclude-standard | grep -i mockup)"`
 
+**Diseño aprobado:**
+
+- Aprobado el 2026-12-23: la cabecera de la segunda versión del mockup y el resto de la tercera.
+- Página: descripción pequeña bajo el título («Qué pasó con esta comprobación / tarea programada, cómo se comportó antes y durante el problema, y qué hizo el equipo»). Acciones arriba a la derecha: «Agregar nota» y «Resolver»; un lector no ve ninguna.
+- Cabecera (versión 2), en dos columnas: a la izquierda el icono del estado, su etiqueta, la frase de estado («Lo revisa Ana Pérez»), desde cuándo y cuánto tardaron en tomarlo, y el enlace «Abrir la comprobación / la tarea programada» (sin enlace si el afectado ya no existe). A la derecha, separada por una línea vertical, una cuadrícula de 3 × 2 con icono por dato: Gravedad (insignia), Afectado (enlace o «(ya no existe)»), Problema, Empezó, Duración y Avisos («N enviados», «Silenciados» en ámbar o «Apagados»). En móvil la cuadrícula pasa a 2 columnas bajo el estado.
+- Contexto (entre la cabecera y la cronología): tarjeta con icono, título «Contexto de la comprobación / de la tarea» y descripción. Tira de ejecuciones (`run-strip`): un check, su peor resultado por hora desde 6 horas antes hasta que se recuperó; una tarea, sus turnos. Las marcas del incidente llevan borde rojo; debajo la primera y la última fecha, «Mientras duró el incidente» y la leyenda con conteos. Afectado que ya no existe: aviso gris en lugar de la tira. Debajo, en dos columnas: «Incidentes anteriores» (los 5 últimos, gravedad, fecha como enlace y duración, con la etiqueta ámbar «N en 30 días») y «Avisos» (activos, o silenciados hasta cuándo, por quién y con qué motivo, o apagados).
+- Cronología (versión 3): icono, título y descripción («Todo lo que pasó con el incidente, del más viejo al más nuevo: cambios de estado, avisos enviados y notas del equipo»), y filtros Todo, Cambios, Avisos y Notas con su cantidad, que filtran en el navegador.
+- Fases: barra con Empezó → Se abrió → Lo tomaron → Se resolvió (o «Se recuperó»), cada una con su icono, su hora y el tiempo desde la anterior; la que falta se ve punteada como «Pendiente». En móvil, 2 × 2.
+- Entradas: separador por día, línea vertical que une los iconos, «N después» entre dos entradas y la hora con el «hace…» alineados a la derecha (en móvil, debajo de cada entrada). Los cambios de estado van en una caja con borde y el mensaje en monoespaciada; los avisos son una línea discreta sin caja («Se envió el aviso de apertura / de gravedad crítica / de que alguien lo revisa / de resolución»); las notas van en una caja con borde azul, «Nota de Nombre» y el texto completo, escapado y partido. Silenciado o avisos apagados: sin entradas de aviso y una línea final que dice por qué.
+- Columna derecha de la cronología (en móvil, debajo): dos cajas con borde, icono, título y descripción: «Tiempos de respuesta» (hasta que se abrió, hasta que alguien lo tomó, hasta que se resolvió o «Sigue en revisión / Sigue abierto») y «Actividad del equipo» (quién lo revisa, cuántas notas y cuántos avisos enviados).
+- Agregar nota: ventana con título, «Queda en la cronología con tu nombre. No se puede editar ni borrar.», campo «Nota» con contador de 1000 y los errores «Escribe la nota.» y «La nota no puede tener más de 1000 caracteres.» bajo el campo.
+
 <!-- 2. Base: textos, eventos y auditoría -->
 
 ### TASK-003: Textos nuevos de Incidentes
 
-Agregar a los dos idiomas los textos de los dos mockups aprobados: el resumen de la bandeja (abiertos, críticos, tiempo medio hasta que alguien lo toma y hasta que se resuelve, sin datos), las repeticiones («se repitió N veces esta semana») y su filtro, el contexto del objetivo (ejecuciones, incidentes anteriores, silencio, objetivo que ya no existe), los eventos nuevos de la línea de tiempo (`notified` por tipo de aviso, `note_added` y su variante de usuario borrado), la acción «Agregar nota» y «Resolver» en grupo con sus confirmaciones y avisos. No se borra ninguna clave.
+Agregar a los dos idiomas los textos de los dos mockups aprobados: el resumen de la bandeja (abiertos, críticos, tiempo medio hasta que alguien lo toma y hasta que se resuelve, sin datos), las repeticiones («se repitió N veces esta semana») y su filtro, el contexto del objetivo (ejecuciones, incidentes anteriores, silencio, objetivo que ya no existe), los eventos nuevos de la línea de tiempo (`notified` por tipo de aviso, `note_added` y su variante de usuario borrado), la acción «Agregar nota» y «Resolver» en grupo con sus confirmaciones y avisos, la descripción de la página del detalle, los datos de la cabecera, las fases, los filtros, los separadores y la columna de resumen de la cronología. No se borra ninguna clave.
 
 **Type:** feature · **Priority:** P0 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** none
 
@@ -337,7 +358,7 @@ Nueva `Actions/AddIncidentNoteAction` en el detalle, con un campo de texto (`Flu
 
 **Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** none
 
-**Depends on:** TASK-003, TASK-015
+**Depends on:** TASK-003, TASK-015, TASK-022
 
 **Acceptance Criteria:**
 
@@ -373,7 +394,7 @@ La tabla permite seleccionar filas en las pestañas «Esperando a alguien» y «
 
 **Type:** feature · **Priority:** P2 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** none
 
-**Depends on:** TASK-003, TASK-010, TASK-017
+**Depends on:** TASK-003, TASK-010, TASK-016, TASK-017
 
 **Acceptance Criteria:**
 
@@ -385,6 +406,79 @@ La tabla permite seleccionar filas en las pestañas «Esperando a alguien» y «
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/IncidentActionsTest.php`
 
+<!-- 7b. Detalle: cabecera y cronología -->
+
+### TASK-022: Descripción de la página y datos de la cabecera del detalle
+
+`ViewMonitoringIncident::getSubheading()` con `HasPageDescription` y el texto por tipo de afectado. `MonitoringIncidentInfolist::header()` devuelve, además de lo que ya da, los seis datos de la cuadrícula aprobada (gravedad, afectado con su enlace o «ya no existe», problema, inicio, duración y avisos con su estado y cuántos se enviaron) y la línea «lo tomaron N después». El estado de los avisos sale de `MonitoringTargetSettings` y de `config` (avisos apagados); la cuenta, de los eventos `notified`.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** none
+
+**Depends on:** TASK-003, TASK-006, TASK-013
+
+**Acceptance Criteria:**
+
+- [ ] La página muestra la descripción del tipo de afectado y la cabecera recibe los seis datos con sus textos.
+- [ ] Borde: un afectado que ya no existe no tiene enlace; con el objetivo silenciado los avisos dicen «Silenciados» y con los avisos apagados, «Apagados».
+- [ ] Borde: un incidente que nadie tomó no muestra «lo tomaron»; uno de un usuario borrado dice «Usuario borrado».
+
+**writeScope:** `app/Modules/Admin/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncident.php`, `app/Modules/Admin/Filament/Resources/MonitoringIncidents/Schemas/MonitoringIncidentInfolist.php`, `app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+### TASK-023: Vista de la cabecera en dos columnas
+
+`incident-header.blade.php` con el diseño aprobado (versión 2): estado a la izquierda y la cuadrícula de 3 × 2 con iconos a la derecha, separada por una línea; 2 columnas bajo el estado en móvil.
+
+**Type:** feature · **Priority:** P1 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** none
+
+**Depends on:** TASK-022
+
+**Acceptance Criteria:**
+
+- [ ] La cabecera muestra los seis datos con su icono y su etiqueta, y el aviso de «el problema sigue» cuando aplica.
+- [ ] Borde: un afectado que ya no existe se muestra sin enlace y sin el enlace «Abrir…».
+
+**writeScope:** `app/Modules/Admin/UI/Views/filament/incidents/incident-header.blade.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+### TASK-024: Fases, días, tiempos entre entradas y resumen de la cronología
+
+`MonitoringIncidentTimeline` agrega a cada entrada su clase (`change`, `notice`, `note`), su día y el tiempo desde la entrada anterior, y dos métodos: `phases()` (empezó, se abrió, lo tomaron, se resolvió o se recuperó, con su hora y el tiempo desde la anterior, o pendiente) y `summary()` (tiempos de respuesta, quién lo revisa, cuántas notas y cuántos avisos). Lee los eventos una sola vez por petición.
+
+**Type:** feature · **Priority:** P1 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** none
+
+**Depends on:** TASK-007
+
+**Acceptance Criteria:**
+
+- [ ] Cada entrada trae su clase, su día y el tiempo desde la anterior; las fases y el resumen coinciden con los eventos.
+- [ ] Borde: un incidente abierto tiene «Lo tomaron» y «Se resolvió» pendientes; uno que se recuperó solo usa «Se recuperó» como última fase.
+- [ ] Borde: un incidente sin notas ni avisos da cero en el resumen; un día nuevo empieza en la zona horaria del panel.
+
+**writeScope:** `app/Modules/Admin/Services/MonitoringIncidentTimeline.php`, `app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php`
+
+### TASK-025: Vista de la cronología con fases, filtros y resumen
+
+`incident-timeline.blade.php` con el diseño aprobado (versión 3): fases arriba, filtros Todo / Cambios / Avisos / Notas que filtran en el navegador (Alpine, sin peticiones), separadores por día, línea vertical, tiempos entre entradas, cajas por tipo y la columna derecha con «Tiempos de respuesta» y «Actividad del equipo». La sección de la cronología en `MonitoringIncidentInfolist` recibe su descripción.
+
+**Type:** feature · **Priority:** P1 · **Effort:** L · **Agent:** laravel-senior-engineer · **Review:** none
+
+**Depends on:** TASK-022, TASK-024
+
+**Acceptance Criteria:**
+
+- [ ] La cronología muestra fases, días, entradas por tipo, notas escapadas y la columna de resumen.
+- [ ] Borde: el filtro de avisos sin avisos (silenciado o apagado) dice por qué; el de notas sin notas dice que nadie agregó una.
+- [ ] Los filtros no hacen peticiones al servidor y funcionan con teclado.
+
+**writeScope:** `app/Modules/Admin/UI/Views/filament/incidents/incident-timeline.blade.php`, `app/Modules/Admin/Filament/Resources/MonitoringIncidents/Schemas/MonitoringIncidentInfolist.php`, `app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents/Pages/ViewMonitoringIncidentTest.php`
+
 <!-- 8. Cierre -->
 
 ### TASK-019: Documentación de Incidentes
@@ -393,7 +487,7 @@ Actualizar `admin.md` (resumen y repeticiones de la bandeja, contexto del objeti
 
 **Type:** docs · **Priority:** P3 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** none
 
-**Depends on:** TASK-007, TASK-010, TASK-013, TASK-016, TASK-018, TASK-006
+**Depends on:** TASK-007, TASK-010, TASK-013, TASK-016, TASK-018, TASK-006, TASK-023, TASK-025
 
 **Acceptance Criteria:**
 
@@ -406,11 +500,11 @@ Actualizar `admin.md` (resumen y repeticiones de la bandeja, contexto del objeti
 
 ### TASK-020: Prueba de navegador de Incidentes
 
-Extender `IncidentsLayoutTest`: el resumen, una fila repetida, el contexto del objetivo y una nota en la línea de tiempo, en escritorio y móvil, claro y oscuro, en los dos idiomas, sin desbordes.
+Extender `IncidentsLayoutTest`: el resumen, una fila repetida, la cabecera en dos columnas, el contexto del objetivo, las fases, los filtros y una nota en la cronología, en escritorio y móvil, claro y oscuro, en los dos idiomas, sin desbordes.
 
 **Type:** test · **Priority:** P2 · **Effort:** M · **Agent:** laravel-senior-engineer · **Review:** none
 
-**Depends on:** TASK-010, TASK-013, TASK-016, TASK-018, TASK-007
+**Depends on:** TASK-010, TASK-013, TASK-016, TASK-018, TASK-007, TASK-023, TASK-025
 
 **Acceptance Criteria:**
 
@@ -466,17 +560,18 @@ Cada fase es un corte usable: con solo la fase 1 la bandeja y el detalle ya tien
 
 ## Execution Summary
 
-- Tareas: 21
-- Orden: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021
-- Camino crítico: TASK-001 → TASK-003 → TASK-004 → TASK-015 → TASK-017 → TASK-018 → TASK-019 → TASK-021
+- Tareas: 25
+- Orden: TASK-001 → TASK-002 → TASK-003 → TASK-004 → TASK-005 → TASK-006 → TASK-007 → TASK-008 → TASK-009 → TASK-010 → TASK-011 → TASK-012 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-022 → TASK-023 → TASK-024 → TASK-025 → TASK-019 → TASK-020 → TASK-021
+- Camino crítico: TASK-001 → TASK-003 → TASK-004 → TASK-006 → TASK-022 → TASK-016 → TASK-018 → TASK-019 → TASK-021
 - Capa 0: TASK-001, TASK-002, TASK-005, TASK-008, TASK-011, TASK-014
 - Capa 1: TASK-003, TASK-012
 - Capa 2: TASK-004, TASK-009, TASK-013
 - Capa 3: TASK-006, TASK-007, TASK-010, TASK-015
-- Capa 4: TASK-016, TASK-017
-- Capa 5: TASK-018
-- Capa 6: TASK-019, TASK-020
-- Capa 7: TASK-021
+- Capa 4: TASK-017, TASK-022, TASK-024
+- Capa 5: TASK-016, TASK-023, TASK-025
+- Capa 6: TASK-018
+- Capa 7: TASK-019, TASK-020
+- Capa 8: TASK-021
 
 ## Task Dependencies
 
@@ -497,9 +592,13 @@ Cada fase es un corte usable: con solo la fase 1 la bandeja y el detalle ya tien
 | TASK-013 | TASK-003, TASK-012 |
 | TASK-014 | — |
 | TASK-015 | TASK-004, TASK-005, TASK-014 |
-| TASK-016 | TASK-003, TASK-015 |
+| TASK-016 | TASK-003, TASK-015, TASK-022 |
 | TASK-017 | TASK-015 |
-| TASK-018 | TASK-003, TASK-010, TASK-017 |
-| TASK-019 | TASK-007, TASK-010, TASK-013, TASK-016, TASK-018, TASK-006 |
-| TASK-020 | TASK-010, TASK-013, TASK-016, TASK-018, TASK-007 |
+| TASK-018 | TASK-003, TASK-010, TASK-016, TASK-017 |
+| TASK-022 | TASK-003, TASK-006, TASK-013 |
+| TASK-023 | TASK-022 |
+| TASK-024 | TASK-007 |
+| TASK-025 | TASK-022, TASK-024 |
+| TASK-019 | TASK-007, TASK-010, TASK-013, TASK-016, TASK-018, TASK-006, TASK-023, TASK-025 |
+| TASK-020 | TASK-010, TASK-013, TASK-016, TASK-018, TASK-007, TASK-023, TASK-025 |
 | TASK-021 | TASK-019, TASK-020 |
