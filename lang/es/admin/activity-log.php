@@ -153,6 +153,7 @@ return [
             'failed_job_forgotten' => 'Trabajo fallido descartado',
             'monitoring_incident_acknowledged' => 'Incidente de monitoreo tomado',
             'monitoring_incident_resolved' => 'Incidente de monitoreo resuelto',
+            'monitoring_incident_note_added' => 'Nota agregada a un incidente de monitoreo',
             'monitoring_target_silenced' => 'Avisos de monitoreo silenciados',
             'monitoring_target_unsilenced' => 'Avisos de monitoreo reactivados',
             'monitoring_severity_changed' => 'Gravedad de monitoreo cambiada',
