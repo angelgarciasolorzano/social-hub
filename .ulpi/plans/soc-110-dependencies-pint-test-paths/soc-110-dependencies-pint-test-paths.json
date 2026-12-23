@@ -8,7 +8,7 @@
   },
   "planningMode": "EXPANSION",
   "reviewDefault": "claude",
-  "revision": "v1",
+  "revision": "v2",
   "executionStyle": "Un solo PR en la rama soc-110-chore-update-backend-and-frontend-dependencies, dentro de gitbutler/workspace (sin cambiar de rama; el usuario hace los commits). Una tarea a la vez; al terminar se resume y se pausa. La suite completa y `composer doctor` corren únicamente en la última tarea.",
   "overview": "Se actualizan las dependencias directas de Composer y npm por grupos pequeños, para saber qué paquete causa cada fallo. Además, Pint excluye la carpeta de correos completa, `tests/Pest.php` usa comodines y una prueba nueva avisa si un módulo queda fuera de `phpunit.xml`.",
   "scopeChallenge": [
@@ -35,6 +35,7 @@
     "Procedimiento de npm: `npm install <paquete>@^<versión>` (con `--save-dev` si corresponde), que cambia `package.json` y el lock. Nunca `@latest`. Se revisa que ningún paquete nuevo traiga scripts de instalación inesperados.",
     "Las versiones citadas son las del 2026-12-23; si hay una más nueva al ejecutar la tarea, se usa y se anota.",
     "Si una actualización obliga a cambiar código fuera de los archivos de la tarea, se avisa y se añade una tarea al plan; ninguna pasa de 3 archivos sin justificarlo.",
+    "`composer validate` se ejecuta con `--no-check-publish`: el campo `script-descriptions` de `composer.json` da un error que solo importa al publicar un paquete, y ya existía.",
     "Las tareas que tocan PHP pasan Pint, Rector y PHPStan antes de cerrarse."
   ],
   "existingCodeLeverage": [
@@ -221,7 +222,7 @@
         "Wayfinder regenera los helpers y `npm run types` pasa.",
         "Borde: las pruebas de autenticación, inicio y middleware pasan; si una falla por un cambio de versión, se lee su nota de versión antes de corregir."
       ],
-      "validateCommand": "composer validate && php artisan wayfinder:generate --with-form --path=resources/js/shared/wayfinder --no-interaction && npm run types && php artisan test --compact --exclude-group=browser app/Modules/Auth app/Modules/Home/Tests tests/Feature/Http tests/Feature/Exceptions",
+      "validateCommand": "composer validate --no-check-publish && php artisan wayfinder:generate --with-form --path=resources/js/shared/wayfinder --no-interaction && npm run types && php artisan test --compact --exclude-group=browser app/Modules/Auth app/Modules/Home/Tests tests/Feature/Http tests/Feature/Exceptions",
       "review": "claude"
     },
     {
@@ -233,7 +234,11 @@
       "effort": "M",
       "agent": "laravel-senior-engineer",
       "dependsOn": [
-        "TASK-006"
+        "TASK-006",
+        "TASK-024",
+        "TASK-025",
+        "TASK-026",
+        "TASK-027"
       ],
       "filesToCreate": [],
       "filesToModify": [
@@ -250,7 +255,7 @@
         "Pasan las pruebas de navegador del panel, que detectan cambios de diseño.",
         "Borde: el aviso ignorado de `openspout` se conserva mientras Filament siga pidiendo la versión 4, y se quita si ya no hace falta."
       ],
-      "validateCommand": "composer validate && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Filament app/Modules/Admin/Tests/Monitoring app/Modules/Admin/Tests/Translations && npm run build && vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser",
+      "validateCommand": "composer validate --no-check-publish && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Filament app/Modules/Admin/Tests/Monitoring app/Modules/Admin/Tests/Translations && npm run build && vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser",
       "review": "claude"
     },
     {
@@ -279,7 +284,7 @@
         "Pasan las pruebas de permisos, copias de seguridad, actividad, medios y anuncios.",
         "Borde: si un paquete trae una migración o configuración nueva, se avisa antes de publicarla y va en una tarea aparte."
       ],
-      "validateCommand": "composer validate && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Backups app/Modules/Admin/Tests/Policies app/Modules/Admin/Tests/Services app/Modules/Admin/Tests/Commands app/Modules/Admin/Tests/Monitoring app/Modules/ActivityLog/Tests app/Modules/Announcement/Tests app/Modules/Post/Tests tests/Feature/MediaLibrary",
+      "validateCommand": "composer validate --no-check-publish && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Backups app/Modules/Admin/Tests/Policies app/Modules/Admin/Tests/Services app/Modules/Admin/Tests/Commands app/Modules/Admin/Tests/Monitoring app/Modules/ActivityLog/Tests app/Modules/Announcement/Tests app/Modules/Post/Tests tests/Feature/MediaLibrary",
       "review": "claude"
     },
     {
@@ -308,7 +313,7 @@
         "Pasan las pruebas de los módulos con formularios y de dispositivos de confianza.",
         "Borde: los datos inválidos siguen dando los mismos errores y mensajes en inglés y español."
       ],
-      "validateCommand": "composer validate && php artisan test --compact --exclude-group=browser app/Modules/Auth app/Modules/User app/Modules/Comment/Tests app/Modules/Post/Tests app/Modules/Friendship/Tests app/Modules/Announcement/Tests",
+      "validateCommand": "composer validate --no-check-publish && php artisan test --compact --exclude-group=browser app/Modules/Auth app/Modules/User app/Modules/Comment/Tests app/Modules/Post/Tests app/Modules/Friendship/Tests app/Modules/Announcement/Tests",
       "review": "claude"
     },
     {
@@ -337,7 +342,7 @@
         "Una carpeta pasa en paralelo con las opciones de `composer test`, y `LoginBrowserTest` pasa en el navegador.",
         "Borde: los comodines de `tests/Pest.php` siguen aplicando `RefreshDatabase` con la versión nueva."
       ],
-      "validateCommand": "composer validate && php artisan test --compact --exclude-group=browser app/Modules/Like/Tests app/Modules/User/Modules/AccountStatus/Tests && LARAVEL_PARALLEL_TESTING=1 php -d memory_limit=2G vendor/bin/pest --parallel --max-processes=5 --exclude-group=browser app/Modules/Like/Tests && npm run build && vendor/bin/pest --compact --group=browser app/Modules/Auth/Modules/Login/Tests/Browser",
+      "validateCommand": "composer validate --no-check-publish && php artisan test --compact --exclude-group=browser app/Modules/Like/Tests app/Modules/User/Modules/AccountStatus/Tests && LARAVEL_PARALLEL_TESTING=1 php -d memory_limit=2G vendor/bin/pest --parallel --max-processes=5 --exclude-group=browser app/Modules/Like/Tests && npm run build && vendor/bin/pest --compact --group=browser app/Modules/Auth/Modules/Login/Tests/Browser",
       "review": "claude"
     },
     {
@@ -366,7 +371,7 @@
         "PHPStan termina con 0 (sin las variables de agente, que ocultan errores) y Rector no deja cambios pendientes.",
         "Borde: si aparecen errores nuevos, se corrigen en el código y no se bajan el nivel ni la cobertura de tipos."
       ],
-      "validateCommand": "composer validate && composer phpstan-clear-cache && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT composer phpstan && composer rector-clear-cache && composer rector-dry",
+      "validateCommand": "composer validate --no-check-publish && composer phpstan-clear-cache && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT composer phpstan && composer rector-clear-cache && composer rector-dry",
       "review": "claude"
     },
     {
@@ -395,7 +400,7 @@
         "`composer audit` no muestra avisos activos y `composer bump --dry-run` no propone cambios.",
         "Borde: si Pint 1.33 cambia el formato de archivos existentes, esos cambios van en una tarea nueva y ninguna vista de correo cambia."
       ],
-      "validateCommand": "composer validate && composer outdated --direct --strict && composer audit && composer bump --dry-run && composer pint-ci && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT composer phpstan",
+      "validateCommand": "composer validate --no-check-publish && composer outdated --direct --strict && composer audit && composer bump --dry-run && composer pint-ci && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT composer phpstan",
       "review": "claude"
     },
     {
@@ -710,7 +715,125 @@
         "Pasan todos los gates, `composer test:browser` y `composer test`; el número de pruebas solo crece por TASK-003.",
         "Borde: si algo falla, se corrige y se repiten la suite y el doctor; `composer doctor` es siempre la última comprobación."
       ],
-      "validateCommand": "composer validate && composer pint-ci && composer rector-clear-cache && composer rector-dry && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build:ssr && composer test:browser && composer test && composer doctor",
+      "validateCommand": "composer validate --no-check-publish && composer pint-ci && composer rector-clear-cache && composer rector-dry && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build:ssr && composer test:browser && composer test && composer doctor",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-024",
+      "title": "RateLimiter: cambiar hit() por increment()",
+      "description": "Laravel 13.49 marca `RateLimiter::hit()` como obsoleto. `increment()` recibe los mismos argumentos y `hit()` ya lo llamaba por dentro. Añadida el 2026-12-23: TASK-006 hizo que PHPStan marcara 20 puntos en 11 archivos.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "XS",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-006"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Concerns/ConfirmsCurrentPassword.php",
+        "app/Modules/Admin/Services/BackupManagementService.php",
+        "app/Modules/Comment/Props/CommentThreadProps.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Concerns/ConfirmsCurrentPassword.php",
+        "app/Modules/Admin/Services/BackupManagementService.php",
+        "app/Modules/Comment/Props/CommentThreadProps.php"
+      ],
+      "acceptanceCriteria": [
+        "Ninguno de los tres usa `hit()` y conservan su clave y su tiempo de espera.",
+        "Borde: tras superar el límite de intentos, la acción sigue bloqueada."
+      ],
+      "validateCommand": "vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Admin/Filament/Concerns/ConfirmsCurrentPassword.php app/Modules/Admin/Services/BackupManagementService.php app/Modules/Comment/Props/CommentThreadProps.php && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Filament/Concerns app/Modules/Admin/Tests/Backups app/Modules/Comment/Tests",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-025",
+      "title": "Login, contraseña y migración de medios",
+      "description": "Cambiar `hit()` por `increment()` en el login, `nullableTimestamps()` por `timestamps()` en la migración (crea las mismas columnas) y precisar el tipo de retorno de `PasswordController`. Añadida el 2026-12-23: TASK-006 hizo que PHPStan marcara 20 puntos en 11 archivos.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "XS",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-006"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Auth/Modules/Login/Requests/LoginRequest.php",
+        "app/Modules/Auth/Modules/Password/Controllers/PasswordController.php",
+        "database/migrations/2025_09_26_155957_create_media_table.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Auth/Modules/Login/Requests/LoginRequest.php",
+        "app/Modules/Auth/Modules/Password/Controllers/PasswordController.php",
+        "database/migrations/2025_09_26_155957_create_media_table.php"
+      ],
+      "acceptanceCriteria": [
+        "Los tres quedan sin avisos y la tabla `media` conserva `created_at` y `updated_at` como nulos permitidos.",
+        "Borde: el login sigue bloqueado tras demasiados intentos fallidos."
+      ],
+      "validateCommand": "vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Auth/Modules/Login/Requests/LoginRequest.php app/Modules/Auth/Modules/Password/Controllers/PasswordController.php database/migrations/2025_09_26_155957_create_media_table.php && php artisan test --compact --exclude-group=browser app/Modules/Auth/Modules/Login/Tests app/Modules/Auth/Modules/Password/Tests tests/Feature/MediaLibrary",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-026",
+      "title": "Tipo de retorno en dispositivos, comentarios y usuarios",
+      "description": "Inertia 3.4 devuelve `Illuminate\\Http\\RedirectResponse` en `back()`; los métodos deben declarar ese tipo y no el de Symfony. Añadida el 2026-12-23: TASK-006 hizo que PHPStan marcara 20 puntos en 11 archivos.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "XS",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-006"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceController.php",
+        "app/Modules/Comment/Controllers/CommentController.php",
+        "app/Modules/User/Controllers/UserController.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceController.php",
+        "app/Modules/Comment/Controllers/CommentController.php",
+        "app/Modules/User/Controllers/UserController.php"
+      ],
+      "acceptanceCriteria": [
+        "Los métodos marcados declaran el tipo de Illuminate y no queda el import de Symfony si nadie lo usa.",
+        "Borde: las respuestas de cada acción no cambian."
+      ],
+      "validateCommand": "vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceController.php app/Modules/Comment/Controllers/CommentController.php app/Modules/User/Controllers/UserController.php && php artisan test --compact --exclude-group=browser app/Modules/Auth/Modules/TrustedDevice/Tests app/Modules/Comment/Tests app/Modules/User/Tests",
+      "review": "claude"
+    },
+    {
+      "id": "TASK-027",
+      "title": "Tipo de retorno en ajustes de cuenta y 2FA",
+      "description": "El mismo cambio en los dos controladores restantes. Al terminar, PHPStan vuelve a pasar en todo el proyecto. Añadida el 2026-12-23: TASK-006 hizo que PHPStan marcara 20 puntos en 11 archivos.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "XS",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-006"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/User/Modules/AccountSettings/Controllers/AccountSettingsController.php",
+        "app/Modules/User/Modules/TwoFactor/Controllers/TwoFactorController.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/User/Modules/AccountSettings/Controllers/AccountSettingsController.php",
+        "app/Modules/User/Modules/TwoFactor/Controllers/TwoFactorController.php"
+      ],
+      "acceptanceCriteria": [
+        "Los métodos marcados declaran el tipo de Illuminate y `composer phpstan` termina con 0 cuando están hechas las cuatro correcciones.",
+        "Borde: los errores de validación y de código 2FA siguen volviendo a la página anterior."
+      ],
+      "validateCommand": "vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/User/Modules/AccountSettings/Controllers/AccountSettingsController.php app/Modules/User/Modules/TwoFactor/Controllers/TwoFactorController.php && php artisan test --compact --exclude-group=browser app/Modules/User/Modules/AccountSettings/Tests app/Modules/User/Modules/TwoFactor/Tests",
       "review": "claude"
     }
   ],
@@ -726,7 +849,11 @@
     ],
     "TASK-006": [],
     "TASK-007": [
-      "TASK-006"
+      "TASK-006",
+      "TASK-024",
+      "TASK-025",
+      "TASK-026",
+      "TASK-027"
     ],
     "TASK-008": [
       "TASK-007"
@@ -778,10 +905,22 @@
       "TASK-003",
       "TASK-021",
       "TASK-022"
+    ],
+    "TASK-024": [
+      "TASK-006"
+    ],
+    "TASK-025": [
+      "TASK-006"
+    ],
+    "TASK-026": [
+      "TASK-006"
+    ],
+    "TASK-027": [
+      "TASK-006"
     ]
   },
   "executionSummary": {
-    "taskCount": 23,
+    "taskCount": 27,
     "layers": [
       [
         "TASK-001",
@@ -793,35 +932,39 @@
       [
         "TASK-004",
         "TASK-005",
-        "TASK-007",
-        "TASK-014"
+        "TASK-014",
+        "TASK-024",
+        "TASK-025",
+        "TASK-026",
+        "TASK-027"
       ],
       [
-        "TASK-008",
+        "TASK-007",
         "TASK-015"
       ],
       [
-        "TASK-009",
+        "TASK-008",
         "TASK-016"
       ],
       [
-        "TASK-010",
+        "TASK-009",
         "TASK-017"
       ],
       [
-        "TASK-011",
+        "TASK-010",
         "TASK-018"
       ],
       [
-        "TASK-012",
+        "TASK-011",
         "TASK-019"
       ],
       [
-        "TASK-020",
-        "TASK-022"
+        "TASK-012",
+        "TASK-020"
       ],
       [
-        "TASK-021"
+        "TASK-021",
+        "TASK-022"
       ],
       [
         "TASK-023"

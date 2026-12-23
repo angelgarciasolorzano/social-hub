@@ -1,6 +1,6 @@
 # Plan: SOC-110: Actualizar dependencias, excluir los correos de Pint y simplificar las rutas de pruebas
 
-Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v1
+Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v2
 
 ## Overview
 
@@ -36,6 +36,7 @@ Se actualizan las dependencias directas de Composer y npm por grupos pequeños, 
 - Procedimiento de npm: `npm install <paquete>@^<versión>` (con `--save-dev` si corresponde), que cambia `package.json` y el lock. Nunca `@latest`. Se revisa que ningún paquete nuevo traiga scripts de instalación inesperados.
 - Las versiones citadas son las del 2026-12-23; si hay una más nueva al ejecutar la tarea, se usa y se anota.
 - Si una actualización obliga a cambiar código fuera de los archivos de la tarea, se avisa y se añade una tarea al plan; ninguna pasa de 3 archivos sin justificarlo.
+- `composer validate` se ejecuta con `--no-check-publish`: el campo `script-descriptions` de `composer.json` da un error que solo importa al publicar un paquete, y ya existía.
 - Las tareas que tocan PHP pasan Pint, Rector y PHPStan antes de cerrarse.
 
 ## Existing Code Leverage
@@ -211,7 +212,7 @@ Actualizar `laravel/framework` (13.49), `inertiajs/inertia-laravel` (3.8), `lara
 **validateCommand:**
 
 ```bash
-composer validate && php artisan wayfinder:generate --with-form --path=resources/js/shared/wayfinder --no-interaction && npm run types && php artisan test --compact --exclude-group=browser app/Modules/Auth app/Modules/Home/Tests tests/Feature/Http tests/Feature/Exceptions
+composer validate --no-check-publish && php artisan wayfinder:generate --with-form --path=resources/js/shared/wayfinder --no-interaction && npm run types && php artisan test --compact --exclude-group=browser app/Modules/Auth app/Modules/Home/Tests tests/Feature/Http tests/Feature/Exceptions
 ```
 
 ### TASK-007: Composer: Filament y componentes del panel
@@ -222,7 +223,7 @@ Actualizar `filament/filament` y su plugin de MediaLibrary (5.12.7), `bezhansall
 **Effort:** M  
 **Agent:** laravel-senior-engineer  
 **Priority:** P1  
-**Depends on:** TASK-006  
+**Depends on:** TASK-006, TASK-024, TASK-025, TASK-026, TASK-027  
 **Review:** claude
 
 **writeScope:**
@@ -239,7 +240,7 @@ Actualizar `filament/filament` y su plugin de MediaLibrary (5.12.7), `bezhansall
 **validateCommand:**
 
 ```bash
-composer validate && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Filament app/Modules/Admin/Tests/Monitoring app/Modules/Admin/Tests/Translations && npm run build && vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser
+composer validate --no-check-publish && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Filament app/Modules/Admin/Tests/Monitoring app/Modules/Admin/Tests/Translations && npm run build && vendor/bin/pest --compact --group=browser app/Modules/Admin/Tests/Browser
 ```
 
 ### TASK-008: Composer: paquetes de Spatie
@@ -267,7 +268,7 @@ Actualizar activitylog (5.1.8), backup (10.6), data (4.24), health (1.43), media
 **validateCommand:**
 
 ```bash
-composer validate && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Backups app/Modules/Admin/Tests/Policies app/Modules/Admin/Tests/Services app/Modules/Admin/Tests/Commands app/Modules/Admin/Tests/Monitoring app/Modules/ActivityLog/Tests app/Modules/Announcement/Tests app/Modules/Post/Tests tests/Feature/MediaLibrary
+composer validate --no-check-publish && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Backups app/Modules/Admin/Tests/Policies app/Modules/Admin/Tests/Services app/Modules/Admin/Tests/Commands app/Modules/Admin/Tests/Monitoring app/Modules/ActivityLog/Tests app/Modules/Announcement/Tests app/Modules/Post/Tests tests/Feature/MediaLibrary
 ```
 
 ### TASK-009: Composer: validación y detección de dispositivos
@@ -295,7 +296,7 @@ Actualizar `sandermuller/laravel-fluent-validation` (1.34 → 1.58, el salto má
 **validateCommand:**
 
 ```bash
-composer validate && php artisan test --compact --exclude-group=browser app/Modules/Auth app/Modules/User app/Modules/Comment/Tests app/Modules/Post/Tests app/Modules/Friendship/Tests app/Modules/Announcement/Tests
+composer validate --no-check-publish && php artisan test --compact --exclude-group=browser app/Modules/Auth app/Modules/User app/Modules/Comment/Tests app/Modules/Post/Tests app/Modules/Friendship/Tests app/Modules/Announcement/Tests
 ```
 
 ### TASK-010: Composer: Pest y herramientas de pruebas
@@ -323,7 +324,7 @@ Actualizar `pestphp/pest` (5.5) con sus plugins browser y type-coverage, `nunoma
 **validateCommand:**
 
 ```bash
-composer validate && php artisan test --compact --exclude-group=browser app/Modules/Like/Tests app/Modules/User/Modules/AccountStatus/Tests && LARAVEL_PARALLEL_TESTING=1 php -d memory_limit=2G vendor/bin/pest --parallel --max-processes=5 --exclude-group=browser app/Modules/Like/Tests && npm run build && vendor/bin/pest --compact --group=browser app/Modules/Auth/Modules/Login/Tests/Browser
+composer validate --no-check-publish && php artisan test --compact --exclude-group=browser app/Modules/Like/Tests app/Modules/User/Modules/AccountStatus/Tests && LARAVEL_PARALLEL_TESTING=1 php -d memory_limit=2G vendor/bin/pest --parallel --max-processes=5 --exclude-group=browser app/Modules/Like/Tests && npm run build && vendor/bin/pest --compact --group=browser app/Modules/Auth/Modules/Login/Tests/Browser
 ```
 
 ### TASK-011: Composer: PHPStan y Rector
@@ -351,7 +352,7 @@ Actualizar larastan (3.16), extension-installer, deprecation-rules, strict-rules
 **validateCommand:**
 
 ```bash
-composer validate && composer phpstan-clear-cache && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT composer phpstan && composer rector-clear-cache && composer rector-dry
+composer validate --no-check-publish && composer phpstan-clear-cache && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT composer phpstan && composer rector-clear-cache && composer rector-dry
 ```
 
 ### TASK-012: Composer: resto de herramientas y cierre del lock
@@ -379,7 +380,7 @@ Actualizar Pint (1.33), ide-helper (3.8), debugbar, Boost (2.11), Doctor, Pail, 
 **validateCommand:**
 
 ```bash
-composer validate && composer outdated --direct --strict && composer audit && composer bump --dry-run && composer pint-ci && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT composer phpstan
+composer validate --no-check-publish && composer outdated --direct --strict && composer audit && composer bump --dry-run && composer pint-ci && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT composer phpstan
 ```
 
 ### TASK-013: npm: React, Inertia, Vite y Tailwind
@@ -684,7 +685,118 @@ Instalar desde cero en una copia temporal con `composer install` y `npm ci`, y p
 **validateCommand:**
 
 ```bash
-composer validate && composer pint-ci && composer rector-clear-cache && composer rector-dry && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build:ssr && composer test:browser && composer test && composer doctor
+composer validate --no-check-publish && composer pint-ci && composer rector-clear-cache && composer rector-dry && env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u AI_AGENT composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build:ssr && composer test:browser && composer test && composer doctor
+```
+
+### TASK-024: RateLimiter: cambiar hit() por increment()
+
+Laravel 13.49 marca `RateLimiter::hit()` como obsoleto. `increment()` recibe los mismos argumentos y `hit()` ya lo llamaba por dentro. Añadida el 2026-12-23: TASK-006 hizo que PHPStan marcara 20 puntos en 11 archivos.
+
+**Type:** refactor  
+**Effort:** XS  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-006  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Admin/Filament/Concerns/ConfirmsCurrentPassword.php` (modificar)
+- `app/Modules/Admin/Services/BackupManagementService.php` (modificar)
+- `app/Modules/Comment/Props/CommentThreadProps.php` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] Ninguno de los tres usa `hit()` y conservan su clave y su tiempo de espera.
+- [ ] Borde: tras superar el límite de intentos, la acción sigue bloqueada.
+
+**validateCommand:**
+
+```bash
+vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Admin/Filament/Concerns/ConfirmsCurrentPassword.php app/Modules/Admin/Services/BackupManagementService.php app/Modules/Comment/Props/CommentThreadProps.php && php artisan test --compact --exclude-group=browser app/Modules/Admin/Tests/Filament/Concerns app/Modules/Admin/Tests/Backups app/Modules/Comment/Tests
+```
+
+### TASK-025: Login, contraseña y migración de medios
+
+Cambiar `hit()` por `increment()` en el login, `nullableTimestamps()` por `timestamps()` en la migración (crea las mismas columnas) y precisar el tipo de retorno de `PasswordController`. Añadida el 2026-12-23: TASK-006 hizo que PHPStan marcara 20 puntos en 11 archivos.
+
+**Type:** refactor  
+**Effort:** XS  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-006  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Auth/Modules/Login/Requests/LoginRequest.php` (modificar)
+- `app/Modules/Auth/Modules/Password/Controllers/PasswordController.php` (modificar)
+- `database/migrations/2025_09_26_155957_create_media_table.php` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] Los tres quedan sin avisos y la tabla `media` conserva `created_at` y `updated_at` como nulos permitidos.
+- [ ] Borde: el login sigue bloqueado tras demasiados intentos fallidos.
+
+**validateCommand:**
+
+```bash
+vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Auth/Modules/Login/Requests/LoginRequest.php app/Modules/Auth/Modules/Password/Controllers/PasswordController.php database/migrations/2025_09_26_155957_create_media_table.php && php artisan test --compact --exclude-group=browser app/Modules/Auth/Modules/Login/Tests app/Modules/Auth/Modules/Password/Tests tests/Feature/MediaLibrary
+```
+
+### TASK-026: Tipo de retorno en dispositivos, comentarios y usuarios
+
+Inertia 3.4 devuelve `Illuminate\Http\RedirectResponse` en `back()`; los métodos deben declarar ese tipo y no el de Symfony. Añadida el 2026-12-23: TASK-006 hizo que PHPStan marcara 20 puntos en 11 archivos.
+
+**Type:** refactor  
+**Effort:** XS  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-006  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceController.php` (modificar)
+- `app/Modules/Comment/Controllers/CommentController.php` (modificar)
+- `app/Modules/User/Controllers/UserController.php` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] Los métodos marcados declaran el tipo de Illuminate y no queda el import de Symfony si nadie lo usa.
+- [ ] Borde: las respuestas de cada acción no cambian.
+
+**validateCommand:**
+
+```bash
+vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceController.php app/Modules/Comment/Controllers/CommentController.php app/Modules/User/Controllers/UserController.php && php artisan test --compact --exclude-group=browser app/Modules/Auth/Modules/TrustedDevice/Tests app/Modules/Comment/Tests app/Modules/User/Tests
+```
+
+### TASK-027: Tipo de retorno en ajustes de cuenta y 2FA
+
+El mismo cambio en los dos controladores restantes. Al terminar, PHPStan vuelve a pasar en todo el proyecto. Añadida el 2026-12-23: TASK-006 hizo que PHPStan marcara 20 puntos en 11 archivos.
+
+**Type:** refactor  
+**Effort:** XS  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Depends on:** TASK-006  
+**Review:** claude
+
+**writeScope:**
+
+- `app/Modules/User/Modules/AccountSettings/Controllers/AccountSettingsController.php` (modificar)
+- `app/Modules/User/Modules/TwoFactor/Controllers/TwoFactorController.php` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] Los métodos marcados declaran el tipo de Illuminate y `composer phpstan` termina con 0 cuando están hechas las cuatro correcciones.
+- [ ] Borde: los errores de validación y de código 2FA siguen volviendo a la página anterior.
+
+**validateCommand:**
+
+```bash
+vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/User/Modules/AccountSettings/Controllers/AccountSettingsController.php app/Modules/User/Modules/TwoFactor/Controllers/TwoFactorController.php && php artisan test --compact --exclude-group=browser app/Modules/User/Modules/AccountSettings/Tests app/Modules/User/Modules/TwoFactor/Tests
 ```
 
 ## Failure Modes
@@ -711,16 +823,16 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
 
 ## Execution Summary
 
-- Tareas: 23
+- Tareas: 27
 - Capa 1: TASK-001, TASK-002, TASK-003, TASK-006, TASK-013
-- Capa 2: TASK-004, TASK-005, TASK-007, TASK-014
-- Capa 3: TASK-008, TASK-015
-- Capa 4: TASK-009, TASK-016
-- Capa 5: TASK-010, TASK-017
-- Capa 6: TASK-011, TASK-018
-- Capa 7: TASK-012, TASK-019
-- Capa 8: TASK-020, TASK-022
-- Capa 9: TASK-021
+- Capa 2: TASK-004, TASK-005, TASK-014, TASK-024, TASK-025, TASK-026, TASK-027
+- Capa 3: TASK-007, TASK-015
+- Capa 4: TASK-008, TASK-016
+- Capa 5: TASK-009, TASK-017
+- Capa 6: TASK-010, TASK-018
+- Capa 7: TASK-011, TASK-019
+- Capa 8: TASK-012, TASK-020
+- Capa 9: TASK-021, TASK-022
 - Capa 10: TASK-023
 - Ruta crítica: TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-023
 
@@ -739,7 +851,11 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
   ],
   "TASK-006": [],
   "TASK-007": [
-    "TASK-006"
+    "TASK-006",
+    "TASK-024",
+    "TASK-025",
+    "TASK-026",
+    "TASK-027"
   ],
   "TASK-008": [
     "TASK-007"
@@ -791,6 +907,18 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
     "TASK-003",
     "TASK-021",
     "TASK-022"
+  ],
+  "TASK-024": [
+    "TASK-006"
+  ],
+  "TASK-025": [
+    "TASK-006"
+  ],
+  "TASK-026": [
+    "TASK-006"
+  ],
+  "TASK-027": [
+    "TASK-006"
   ]
 }
 ```
