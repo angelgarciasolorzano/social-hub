@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Enums\AdminRole;
+use App\Modules\Admin\Enums\MonitoringSeverity;
 use App\Modules\Admin\Enums\MonitoringTargetType;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\MonitoringIncidentResource;
 use App\Modules\Admin\Filament\Resources\MonitoringIncidents\Pages\ListMonitoringIncidents;
@@ -70,6 +71,54 @@ it('shows in each tab only the incidents of its status, newest first, and counts
         ->and(array_map(static fn (Tab $tab): mixed => $tab->getBadge(), $tabs))->toBe(['waiting' => '2', 'reviewing' => '1', 'resolved' => '2'])
         ->and($tabs['waiting']->getBadgeColor())->toBe('danger')
         ->and($tabs['reviewing']->getBadgeTooltip())->toBe('One incident');
+});
+
+it('sums up above the tabs what waits and how long the team took in the last 30 days', function (): void {
+    actingAsIncidentReader($this);
+    MonitoringFactories::incident()->createOne();
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Queue')->createOne(['severity' => MonitoringSeverity::Warning]);
+    MonitoringFactories::incident()->forTarget(MonitoringTargetType::HealthCheck, 'Horizon')->resolvedByHand()->createOne([
+        'opened_at' => now()->subHours(2),
+        'acknowledged_at' => now()->subHours(2)->addMinutes(15),
+        'resolved_at' => now()->subHour(),
+    ]);
+
+    $cards = new ListMonitoringIncidents()->summaryCards();
+
+    expect(array_map(static fn (array $card): array => [$card['label'], $card['value'], $card['detail'], $card['tone']], $cards))->toBe([
+        ['Unresolved', '2', '1 critical', 'danger'],
+        ['Until someone takes it', '15 minutes', 'Average of 1 incident · 30 days', 'gray'],
+        ['Until it is resolved', '1 hour', 'Average of 1 incident · 30 days', 'gray'],
+    ]);
+
+    $this->get(MonitoringIncidentResource::getUrl(isAbsolute: false))
+        ->assertOk()
+        ->assertSeeTextInOrder(['Unresolved', '1 critical', 'Until someone takes it', '15 minutes', 'Until it is resolved', 'Waiting for someone']);
+});
+
+it('says when nothing waits and that there is no response time without data', function (): void {
+    actingAsIncidentReader($this);
+    app()->setLocale('es');
+    MonitoringFactories::incident()->resolvedByHand()->createOne([
+        'opened_at' => now()->subDays(40),
+        'acknowledged_at' => now()->subDays(40),
+        'resolved_at' => now()->subDays(39),
+    ]);
+
+    $cards = new ListMonitoringIncidents()->summaryCards();
+
+    expect(array_map(static fn (array $card): array => [$card['value'], $card['detail'], $card['tone'], $card['isMissing']], $cards))->toBe([
+        ['0', 'Nada espera a alguien', 'success', false],
+        ['Sin datos', 'Nadie tomó un incidente en 30 días', 'gray', true],
+        ['Sin datos', 'No se resolvió ninguno en 30 días', 'gray', true],
+    ]);
+});
+
+it('does not paint the summary red when no unresolved incident is critical', function (): void {
+    actingAsIncidentReader($this);
+    MonitoringFactories::incident()->createOne(['severity' => MonitoringSeverity::Warning]);
+
+    expect(new ListMonitoringIncidents()->summaryCards()[0])->toMatchArray(['detail' => 'None is critical', 'tone' => 'gray']);
 });
 
 it('opens on the incidents waiting for someone when there is any, and on the ones under review otherwise', function (bool $hasOpenIncident, string $tab): void {
