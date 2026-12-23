@@ -120,6 +120,8 @@ final readonly class MonitoringIncidentTimeline
             MonitoringIncidentEventType::Resolved => Heroicon::OutlinedCheckCircle,
             MonitoringIncidentEventType::Recovered => Heroicon::OutlinedArrowUturnLeft,
             MonitoringIncidentEventType::TargetRemoved => Heroicon::OutlinedTrash,
+            MonitoringIncidentEventType::Notified => Heroicon::OutlinedEnvelope,
+            MonitoringIncidentEventType::NoteAdded => Heroicon::OutlinedPencilSquare,
         };
     }
 
@@ -132,7 +134,8 @@ final readonly class MonitoringIncidentTimeline
             MonitoringIncidentEventType::Opened, MonitoringIncidentEventType::Escalated => 'danger',
             MonitoringIncidentEventType::Acknowledged => 'warning',
             MonitoringIncidentEventType::Resolved, MonitoringIncidentEventType::Recovered => 'success',
-            MonitoringIncidentEventType::TargetRemoved => 'gray',
+            MonitoringIncidentEventType::TargetRemoved, MonitoringIncidentEventType::Notified => 'gray',
+            MonitoringIncidentEventType::NoteAdded => 'info',
         };
     }
 }

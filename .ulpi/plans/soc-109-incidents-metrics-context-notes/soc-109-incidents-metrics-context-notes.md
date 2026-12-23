@@ -132,7 +132,7 @@ Agregar a los dos idiomas los textos de los dos mockups aprobados: el resumen de
 
 ### TASK-004: Eventos «aviso enviado» y «nota» del incidente
 
-Nuevos casos `Notified` (`notified`) y `NoteAdded` (`note_added`) en `MonitoringIncidentEventType`. `NoteAdded` cuenta como hecho por un administrador (`isDoneByAdministrator()`), así que una nota de un usuario borrado dice «Usuario borrado». `MonitoringIncidentEvent::description()` arma el título de `notified` según el tipo de aviso guardado en `message` (`opened`, `escalated`, `acknowledged`, `resolved`, los valores de `MonitoringIncidentNotice`). La columna `type` ya es texto de 32 caracteres: no hay migración.
+Nuevos casos `Notified` (`notified`) y `NoteAdded` (`note_added`) en `MonitoringIncidentEventType`. `NoteAdded` cuenta como hecho por un administrador (`isDoneByAdministrator()`), así que una nota de un usuario borrado dice «Usuario borrado». `MonitoringIncidentEvent::description()` arma el título de `notified` según el tipo de aviso guardado en `message` (`opened`, `escalated`, `acknowledged`, `resolved`, los valores de `MonitoringIncidentNotice`). La columna `type` ya es texto de 32 caracteres: no hay migración. Hecho el 2026-12-23: las pruebas van en `Tests/Models/MonitoringIncidentEventTest.php` (los estados de la fábrica pasaron a TASK-007, que es quien los usa) y, para que PHPStan pase, `MonitoringIncidentTimeline` ya da a los dos tipos su icono (sobre, lápiz) y su tono (gris, info); el resto de la cronología sigue en TASK-007.
 
 **Type:** feature · **Priority:** P0 · **Effort:** S · **Agent:** laravel-senior-engineer · **Review:** none
 
@@ -140,13 +140,13 @@ Nuevos casos `Notified` (`notified`) y `NoteAdded` (`note_added`) en `Monitoring
 
 **Acceptance Criteria:**
 
-- [ ] La fábrica tiene los estados `notified(MonitoringIncidentNotice)` y `note(string)`, y `description()` da el texto de cada tipo de aviso y de la nota con su autor.
-- [ ] Borde: una nota cuyo autor se borró dice «Usuario borrado»; un `notified` con un tipo de aviso desconocido muestra el texto genérico «Se envió un aviso».
+- [ ] `description()` da el texto de cada tipo de aviso y de la nota con su autor.
+- [ ] Borde: una nota cuyo autor se borró dice «Nota de una cuenta eliminada»; un `notified` con un tipo de aviso desconocido o vacío muestra el texto genérico «Se envió un aviso».
 - [ ] Los eventos que ya existen dan los mismos textos que antes (las pruebas actuales siguen verdes).
 
-**writeScope:** `app/Modules/Admin/Enums/MonitoringIncidentEventType.php`, `app/Modules/Admin/Models/MonitoringIncidentEvent.php`, `app/Modules/Admin/Database/Factories/MonitoringIncidentEventFactory.php`
+**writeScope:** `app/Modules/Admin/Enums/MonitoringIncidentEventType.php`, `app/Modules/Admin/Models/MonitoringIncidentEvent.php`, `app/Modules/Admin/Tests/Models/MonitoringIncidentEventTest.php`
 
-**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents`
+**validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Models/MonitoringIncidentEventTest.php app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php app/Modules/Admin/Tests/Filament/Resources/MonitoringIncidents`
 
 ### TASK-005: Auditoría de las notas
 
@@ -195,11 +195,12 @@ Nuevo caso `MonitoringIncidentNoteAdded` (`admin.monitoring_incident_note_added`
 
 **Acceptance Criteria:**
 
+- [ ] La fábrica tiene los estados `notified(MonitoringIncidentNotice)` y `note(User, string)`, que usan las pruebas de la cronología.
 - [ ] La línea de tiempo muestra cada aviso enviado en su lugar por hora, con el tipo de aviso en el título.
 - [ ] Una nota muestra su texto como detalle, escapado, y el nombre de quien la escribió.
 - [ ] Borde: sin avisos (apagados o silenciados) no aparece ninguna entrada de aviso; un incidente viejo no repite el aviso de resolución si ya tiene su evento.
 
-**writeScope:** `app/Modules/Admin/Services/MonitoringIncidentTimeline.php`, `app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php`
+**writeScope:** `app/Modules/Admin/Services/MonitoringIncidentTimeline.php`, `app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php`, `app/Modules/Admin/Database/Factories/MonitoringIncidentEventFactory.php`
 
 **validateCommand:** `php artisan test --compact app/Modules/Admin/Tests/Services/MonitoringIncidentTimelineTest.php`
 
