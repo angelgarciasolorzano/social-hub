@@ -26,7 +26,7 @@
     "@tanstack/react-devtools": "^0.10.17",
     "@tanstack/react-hotkeys-devtools": "^1.0.2",
     "@tanstack/react-table-devtools": "^9.3.3",
-    "@trivago/prettier-plugin-sort-imports": "^6.1.2",
+    "@trivago/prettier-plugin-sort-imports": "^7.0.0",
     "@types/node": "^26.6.12",
     "@xeonlink/prettier-plugin-organize-attributes": "^1.1.0",
     "babel-plugin-react-compiler": "^1.0.0",
