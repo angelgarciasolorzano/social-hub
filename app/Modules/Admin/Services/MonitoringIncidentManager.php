@@ -10,16 +10,18 @@ use App\Modules\Admin\Enums\AdminPermission;
 use App\Modules\Admin\Enums\MonitoringIncidentEventType;
 use App\Modules\Admin\Enums\MonitoringIncidentStatus;
 use App\Modules\Admin\Models\MonitoringIncident;
+use App\Modules\Admin\Models\MonitoringIncidentEvent;
 use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
- * What an administrator does with a monitoring incident: take it to review it, or resolve it. Only an administrator
- * who may run the monitoring checks can do either. Each change adds an entry to the incident's timeline and is
- * audited, never with the message of the check or task. An incident someone else already took or resolved, or that
- * recovered meanwhile, stays as it is.
+ * What an administrator does with a monitoring incident: take it to review it, resolve it, or add a note to its
+ * timeline. Only an administrator who may run the monitoring checks can do any of them. Each one adds an entry to the
+ * incident's timeline and is audited, never with the message of the check or task nor the text of a note. An incident
+ * someone else already took or resolved, or that recovered meanwhile, stays as it is.
  */
 final readonly class MonitoringIncidentManager
 {
@@ -71,6 +73,39 @@ final readonly class MonitoringIncidentManager
     }
 
     /**
+     * Add a note to the incident's timeline with the administrator as its author, in any status, resolved included; the
+     * incident itself does not change. The text is kept without its surrounding spaces and the audit never has it.
+     *
+     * @throws AuthorizationException when the administrator may not run checks
+     * @throws InvalidArgumentException when the note is empty or longer than `MonitoringIncidentEvent::NOTE_MAX_LENGTH`
+     */
+    public function addNote(User $user, MonitoringIncident $monitoringIncident, string $text): MonitoringIncidentEvent
+    {
+        throw_unless($user->can(AdminPermission::AdminMonitoringRunChecks->value), AuthorizationException::class);
+
+        $note = trim($text);
+
+        throw_if($note === '', InvalidArgumentException::class, 'The note is empty.');
+        throw_if(
+            mb_strlen($note) > MonitoringIncidentEvent::NOTE_MAX_LENGTH,
+            InvalidArgumentException::class,
+            'The note is longer than '.MonitoringIncidentEvent::NOTE_MAX_LENGTH.' characters.',
+        );
+
+        return DB::transaction(function () use ($user, $monitoringIncident, $note): MonitoringIncidentEvent {
+            $monitoringIncidentEvent = $monitoringIncident->events()->create([
+                'type' => MonitoringIncidentEventType::NoteAdded,
+                'user_id' => $user->id,
+                'message' => $note,
+            ]);
+
+            $this->audit(ActivityLogAdminEvent::MonitoringIncidentNoteAdded, $user, $monitoringIncident);
+
+            return $monitoringIncidentEvent;
+        });
+    }
+
+    /**
      * Apply the change when the stored incident is still in one of the given statuses.
      *
      * @param  list<MonitoringIncidentStatus>  $fromStatuses
@@ -98,15 +133,23 @@ final readonly class MonitoringIncidentManager
             $lockedIncident->update($attributes);
             $lockedIncident->events()->create(['type' => $monitoringIncidentEventType, 'user_id' => $user->id]);
 
-            $this->activityLogger->record($activityLogAdminEvent, causer: $user, properties: [
-                'incident_id' => $lockedIncident->id,
-                'target_type' => $lockedIncident->target_type->value,
-                'target' => $lockedIncident->target_key,
-                'kind' => $lockedIncident->kind->value,
-                'severity' => $lockedIncident->severity->value,
-            ]);
+            $this->audit($activityLogAdminEvent, $user, $lockedIncident);
 
             return true;
         });
+    }
+
+    /**
+     * Record what the administrator did to the incident: which incident and its target, problem and severity only.
+     */
+    private function audit(ActivityLogAdminEvent $activityLogAdminEvent, User $user, MonitoringIncident $monitoringIncident): void
+    {
+        $this->activityLogger->record($activityLogAdminEvent, causer: $user, properties: [
+            'incident_id' => $monitoringIncident->id,
+            'target_type' => $monitoringIncident->target_type->value,
+            'target' => $monitoringIncident->target_key,
+            'kind' => $monitoringIncident->kind->value,
+            'severity' => $monitoringIncident->severity->value,
+        ]);
     }
 }

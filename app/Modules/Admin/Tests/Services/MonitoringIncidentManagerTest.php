@@ -130,3 +130,71 @@ it('refuses a monitoring reader and changes nothing', function (string $action):
         ->and(MonitoringIncidentEvent::query()->count())->toBe(0)
         ->and(Activity::query()->count())->toBe(0);
 })->with(['acknowledge', 'resolve']);
+
+it('adds a note with its author to the timeline and audits it without its text', function (): void {
+    $user = incidentAdministrator();
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    $monitoringIncidentEvent = resolve(MonitoringIncidentManager::class)->addNote($user, $monitoringIncident, "  Restarted Redis.\nWatching it.  ");
+
+    $activity = Activity::query()->sole();
+
+    expect(MonitoringIncidentEvent::query()->sole()->is($monitoringIncidentEvent))->toBeTrue()
+        ->and($monitoringIncidentEvent->type)->toBe(MonitoringIncidentEventType::NoteAdded)
+        ->and($monitoringIncidentEvent->user_id)->toBe($user->id)
+        ->and($monitoringIncidentEvent->message)->toBe("Restarted Redis.\nWatching it.")
+        ->and($activity->event)->toBe(ActivityLogAdminEvent::MonitoringIncidentNoteAdded->value)
+        ->and($activity->causer_id)->toBe($user->id)
+        ->and($activity->properties?->all())->toEqual([
+            'incident_id' => $monitoringIncident->id,
+            'target_type' => 'health_check',
+            'target' => 'Redis',
+            'kind' => 'failure',
+            'severity' => 'critical',
+        ])
+        ->and((string) json_encode($activity->properties))->not->toContain('Restarted')
+        ->and($monitoringIncident->refresh()->status)->toBe(MonitoringIncidentStatus::Open);
+});
+
+it('adds a note to a resolved incident without changing it', function (): void {
+    $monitoringIncident = MonitoringFactories::incident()->resolvedByHand()->createOne();
+    $resolvedAt = $monitoringIncident->resolved_at?->toDateTimeString();
+
+    resolve(MonitoringIncidentManager::class)->addNote(incidentAdministrator(), $monitoringIncident, 'Root cause: a full disk.');
+
+    $monitoringIncident->refresh();
+
+    expect(MonitoringIncidentEvent::query()->sole()->message)->toBe('Root cause: a full disk.')
+        ->and($monitoringIncident->status)->toBe(MonitoringIncidentStatus::Resolved)
+        ->and($monitoringIncident->resolved_at?->toDateTimeString())->toBe($resolvedAt);
+});
+
+it('keeps a note of exactly the longest length', function (): void {
+    $note = str_repeat('á', MonitoringIncidentEvent::NOTE_MAX_LENGTH);
+
+    resolve(MonitoringIncidentManager::class)->addNote(incidentAdministrator(), MonitoringFactories::incident()->createOne(), $note);
+
+    expect(MonitoringIncidentEvent::query()->sole()->message)->toBe($note);
+});
+
+it('rejects an empty or too long note and keeps nothing', function (string $text): void {
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    expect(fn (): MonitoringIncidentEvent => resolve(MonitoringIncidentManager::class)->addNote(incidentAdministrator(), $monitoringIncident, $text))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(MonitoringIncidentEvent::query()->count())->toBe(0)
+        ->and(Activity::query()->count())->toBe(0);
+})->with([
+    'empty' => [''],
+    'only spaces' => ["  \n\t "],
+    'too long' => [str_repeat('a', MonitoringIncidentEvent::NOTE_MAX_LENGTH + 1)],
+]);
+
+it('refuses a note from a monitoring reader and keeps nothing', function (): void {
+    $monitoringIncident = MonitoringFactories::incident()->createOne();
+
+    expect(fn (): MonitoringIncidentEvent => resolve(MonitoringIncidentManager::class)->addNote(incidentAdministrator(AdminRole::AdminMonitoringReader), $monitoringIncident, 'A note.'))
+        ->toThrow(AuthorizationException::class)
+        ->and(MonitoringIncidentEvent::query()->count())->toBe(0)
+        ->and(Activity::query()->count())->toBe(0);
+});

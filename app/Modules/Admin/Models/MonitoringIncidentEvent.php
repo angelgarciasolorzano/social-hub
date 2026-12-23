@@ -54,6 +54,11 @@ class MonitoringIncidentEvent extends Model
     public const null UPDATED_AT = null;
 
     /**
+     * The longest note an administrator can add to an incident.
+     */
+    public const int NOTE_MAX_LENGTH = 1000;
+
+    /**
      * What happened in the current language, with who did it or that the account no longer exists. A sent notice
      * says which one, or only that a notice was sent when the stored notice is unknown.
      */
