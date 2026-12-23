@@ -8,7 +8,7 @@
   },
   "planningMode": "EXPANSION",
   "reviewDefault": "claude",
-  "revision": "v6",
+  "revision": "v8",
   "executionStyle": "Un solo PR en la rama soc-110-chore-update-backend-and-frontend-dependencies, dentro de gitbutler/workspace (sin cambiar de rama; el usuario hace los commits). Una tarea a la vez; al terminar se resume y se pausa. La suite completa y `composer doctor` corren únicamente en la última tarea.",
   "overview": "Se actualizan las dependencias directas de Composer y npm por grupos pequeños, para saber qué paquete causa cada fallo. Además, Pint excluye la carpeta de correos completa, `tests/Pest.php` usa comodines y una prueba nueva avisa si un módulo queda fuera de `phpunit.xml`.",
   "scopeChallenge": [
@@ -476,7 +476,7 @@
     {
       "id": "TASK-015",
       "title": "npm: herramientas y cierre de las menores",
-      "description": "Actualizar typescript-eslint, plugins menores de ESLint, prettier (3.10), globals, `@types/node`, concurrently, playwright (1.66), las devtools menores de TanStack, shadcn (4.24.1, ya revisada en `agent-skills.md`) y los binarios opcionales de Tailwind y Lightning CSS para Linux; después, `npm update` para las indirectas. Procedimiento común de npm: ver Contracts. Playwright nuevo exige `npx playwright install chromium`.",
+      "description": "Actualizar typescript-eslint, plugins menores de ESLint, prettier (3.10), globals, `@types/node`, concurrently, playwright (1.65.2: la 1.66 se cierra al arrancar con el plugin de Pest 5.3.0; excepción hasta que publiquen pestphp/pest-plugin-browser#350), las devtools menores de TanStack, shadcn (4.24.1, ya revisada en `agent-skills.md`) y los binarios opcionales de Tailwind y Lightning CSS para Linux; después, `npm update` para las indirectas. Procedimiento común de npm: ver Contracts. Playwright nuevo exige `npx playwright install chromium`.",
       "type": "chore",
       "priority": "P1",
       "effort": "M",
@@ -495,7 +495,7 @@
         "package-lock.json"
       ],
       "acceptanceCriteria": [
-        "En `npm outdated` solo quedan los saltos mayores.",
+        "En `npm outdated` solo quedan los saltos mayores y Playwright 1.66.",
         "Pasan formato, lint, tipos y `build`, y las pruebas de navegador arrancan con el Chromium nuevo.",
         "Borde: si Prettier 3.10 cambia el formato de archivos existentes, esos cambios van en una tarea nueva, sin mezclar otros."
       ],
@@ -720,7 +720,8 @@
         "TASK-021",
         "TASK-022",
         "TASK-028",
-        "TASK-037"
+        "TASK-037",
+        "TASK-038"
       ],
       "filesToCreate": [],
       "filesToModify": [],
@@ -855,7 +856,7 @@
     {
       "id": "TASK-028",
       "title": "Investigar los bloqueos de las pruebas de navegador",
-      "description": "Añadida el 2026-12-23. En ejecuciones completas del grupo `browser`, alguna prueba de páginas React agota los 5 segundos, cada vez una distinta; con un límite de 20 segundos pasan todas, pero algunas tardan entre 12 y 40. Se vio por primera vez en TASK-007, antes de actualizar Pest. Quitar la fuente externa de `app.blade.php` no lo eliminó. Pista (TASK-014): el servidor de pruebas registra una petición sin sesión a una ruta del panel mientras se ejecutan pruebas de otras páginas; puede venir de una página que dejó abierta una prueba anterior y ocupar el servidor. Los archivos pasan siempre cuando se ejecutan solos. Repetir la medición con Playwright 1.66 y buscar la causa antes de tocar el límite de tiempo.",
+      "description": "Añadida el 2026-12-23. En ejecuciones completas del grupo `browser`, alguna prueba de páginas React agota los 5 segundos, cada vez una distinta; con un límite de 20 segundos pasan todas, pero algunas tardan entre 12 y 40. Se vio por primera vez en TASK-007, antes de actualizar Pest. Quitar la fuente externa de `app.blade.php` no lo eliminó. Pista (TASK-014): el servidor de pruebas registra una petición sin sesión a una ruta del panel mientras se ejecutan pruebas de otras páginas; puede venir de una página que dejó abierta una prueba anterior y ocupar el servidor. Los archivos pasan siempre cuando se ejecutan solos. Repetir la medición con Playwright 1.65.2 y buscar la causa antes de tocar el límite de tiempo.",
       "type": "bug",
       "priority": "P1",
       "effort": "M",
@@ -1203,6 +1204,39 @@
       ],
       "validateCommand": "composer pint-ci && php artisan test --compact --exclude-group=browser --filter=Invitation app/Modules/Admin/Tests",
       "review": "claude"
+    },
+    {
+      "id": "TASK-038",
+      "title": "Usar el paquete `cn` de shadcn",
+      "description": "Añadida el 2026-12-23 a petición del usuario (shadcn, septiembre de 2026: https://ui.shadcn.com/docs/changelog/2026-09-cn). Instalar `cn` (^0.5.2), quitar `clsx` y `tailwind-merge` de `package.json` y dejar `utils.ts` como `export { cn } from \"cn\"`. El cambio se hace a mano, sin `shadcn@latest migrate cn`. Los componentes siguen importando desde `@/shared/lib`: no se tocan. Actualizar `frontend.md`. Archivos: `package.json`, `package-lock.json`, `utils.ts` y `frontend.md`.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "dependsOn": [
+        "TASK-015"
+      ],
+      "filesToCreate": [],
+      "filesToModify": [
+        "package.json",
+        "package-lock.json",
+        "resources/js/shared/lib/utils.ts",
+        "docs/architecture/frontend.md"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "package.json",
+        "package-lock.json",
+        "resources/js/shared/lib/utils.ts",
+        "docs/architecture/frontend.md"
+      ],
+      "acceptanceCriteria": [
+        "Ningún archivo de `resources/js` importa `clsx` ni `tailwind-merge`, y los componentes que usan `cn` no cambian.",
+        "Pasan formato, lint, tipos, `build` y las pruebas de navegador de inicio de sesión y anuncios.",
+        "Borde: sobre las clases del proyecto, `cn` da el mismo resultado que `tailwind-merge` 3.7.0; las diferencias con la 3.7.3 (`truncate`, `sr-only`) quedan anotadas en el resumen del PR."
+      ],
+      "validateCommand": "npm run format:check && npm run lint:check && npm run types && npm run build && vendor/bin/pest --compact --group=browser app/Modules/Auth/Modules/Login/Tests/Browser app/Modules/Announcement/Tests/Browser",
+      "review": "claude"
     }
   ],
   "dependencies": {
@@ -1282,7 +1316,8 @@
       "TASK-021",
       "TASK-022",
       "TASK-028",
-      "TASK-037"
+      "TASK-037",
+      "TASK-038"
     ],
     "TASK-024": [
       "TASK-006"
@@ -1326,10 +1361,13 @@
     ],
     "TASK-037": [
       "TASK-012"
+    ],
+    "TASK-038": [
+      "TASK-015"
     ]
   },
   "executionSummary": {
-    "taskCount": 37,
+    "taskCount": 38,
     "layers": [
       [
         "TASK-001",
@@ -1353,7 +1391,8 @@
       ],
       [
         "TASK-008",
-        "TASK-016"
+        "TASK-016",
+        "TASK-038"
       ],
       [
         "TASK-009",

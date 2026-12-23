@@ -1,6 +1,6 @@
 # Plan: SOC-110: Actualizar dependencias, excluir los correos de Pint y simplificar las rutas de pruebas
 
-Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v6
+Issue: [SOC-110](https://linear.app/social-hub-ang/issue/SOC-110) · Modo: **EXPANSION** · Revisión por defecto: **claude** · Revisión del plan: v8
 
 ## Overview
 
@@ -444,7 +444,7 @@ npm run format:check && npm run lint:check && npm run types && npm run build && 
 
 ### TASK-015: npm: herramientas y cierre de las menores
 
-Actualizar typescript-eslint, plugins menores de ESLint, prettier (3.10), globals, `@types/node`, concurrently, playwright (1.66), las devtools menores de TanStack, shadcn (4.24.1, ya revisada en `agent-skills.md`) y los binarios opcionales de Tailwind y Lightning CSS para Linux; después, `npm update` para las indirectas. Procedimiento común de npm: ver Contracts. Playwright nuevo exige `npx playwright install chromium`.
+Actualizar typescript-eslint, plugins menores de ESLint, prettier (3.10), globals, `@types/node`, concurrently, playwright (1.65.2: la 1.66 se cierra al arrancar con el plugin de Pest 5.3.0; excepción hasta que publiquen pestphp/pest-plugin-browser#350), las devtools menores de TanStack, shadcn (4.24.1, ya revisada en `agent-skills.md`) y los binarios opcionales de Tailwind y Lightning CSS para Linux; después, `npm update` para las indirectas. Procedimiento común de npm: ver Contracts. Playwright nuevo exige `npx playwright install chromium`.
 
 **Type:** chore  
 **Effort:** M  
@@ -460,7 +460,7 @@ Actualizar typescript-eslint, plugins menores de ESLint, prettier (3.10), global
 
 **Acceptance Criteria:**
 
-- [ ] En `npm outdated` solo quedan los saltos mayores.
+- [ ] En `npm outdated` solo quedan los saltos mayores y Playwright 1.66.
 - [ ] Pasan formato, lint, tipos y `build`, y las pruebas de navegador arrancan con el Chromium nuevo.
 - [ ] Borde: si Prettier 3.10 cambia el formato de archivos existentes, esos cambios van en una tarea nueva, sin mezclar otros.
 
@@ -672,7 +672,7 @@ Instalar desde cero en una copia temporal con `composer install` y `npm ci`, y p
 **Effort:** M  
 **Agent:** laravel-senior-engineer  
 **Priority:** P1  
-**Depends on:** TASK-001, TASK-003, TASK-021, TASK-022, TASK-028, TASK-037  
+**Depends on:** TASK-001, TASK-003, TASK-021, TASK-022, TASK-028, TASK-037, TASK-038  
 **Review:** claude
 
 **writeScope:**
@@ -804,7 +804,7 @@ vendor/bin/phpstan analyse --memory-limit=2G --no-progress app/Modules/User/Modu
 
 ### TASK-028: Investigar los bloqueos de las pruebas de navegador
 
-Añadida el 2026-12-23. En ejecuciones completas del grupo `browser`, alguna prueba de páginas React agota los 5 segundos, cada vez una distinta; con un límite de 20 segundos pasan todas, pero algunas tardan entre 12 y 40. Se vio por primera vez en TASK-007, antes de actualizar Pest. Quitar la fuente externa de `app.blade.php` no lo eliminó. Pista (TASK-014): el servidor de pruebas registra una petición sin sesión a una ruta del panel mientras se ejecutan pruebas de otras páginas; puede venir de una página que dejó abierta una prueba anterior y ocupar el servidor. Los archivos pasan siempre cuando se ejecutan solos. Repetir la medición con Playwright 1.66 y buscar la causa antes de tocar el límite de tiempo.
+Añadida el 2026-12-23. En ejecuciones completas del grupo `browser`, alguna prueba de páginas React agota los 5 segundos, cada vez una distinta; con un límite de 20 segundos pasan todas, pero algunas tardan entre 12 y 40. Se vio por primera vez en TASK-007, antes de actualizar Pest. Quitar la fuente externa de `app.blade.php` no lo eliminó. Pista (TASK-014): el servidor de pruebas registra una petición sin sesión a una ruta del panel mientras se ejecutan pruebas de otras páginas; puede venir de una página que dejó abierta una prueba anterior y ocupar el servidor. Los archivos pasan siempre cuando se ejecutan solos. Repetir la medición con Playwright 1.65.2 y buscar la causa antes de tocar el límite de tiempo.
 
 **Type:** bug  
 **Effort:** M  
@@ -1109,6 +1109,36 @@ Añadida el 2026-12-23. Pint 1.33 ya reconoce la hoja de estilos de Tailwind v4 
 composer pint-ci && php artisan test --compact --exclude-group=browser --filter=Invitation app/Modules/Admin/Tests
 ```
 
+### TASK-038: Usar el paquete `cn` de shadcn
+
+Añadida el 2026-12-23 a petición del usuario (shadcn, septiembre de 2026: https://ui.shadcn.com/docs/changelog/2026-09-cn). Instalar `cn` (^0.5.2), quitar `clsx` y `tailwind-merge` de `package.json` y dejar `utils.ts` como `export { cn } from "cn"`. El cambio se hace a mano, sin `shadcn@latest migrate cn`. Los componentes siguen importando desde `@/shared/lib`: no se tocan. Actualizar `frontend.md`. Archivos: `package.json`, `package-lock.json`, `utils.ts` y `frontend.md`.
+
+**Type:** refactor  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P2  
+**Depends on:** TASK-015  
+**Review:** claude
+
+**writeScope:**
+
+- `package.json` (modificar)
+- `package-lock.json` (modificar)
+- `resources/js/shared/lib/utils.ts` (modificar)
+- `docs/architecture/frontend.md` (modificar)
+
+**Acceptance Criteria:**
+
+- [ ] Ningún archivo de `resources/js` importa `clsx` ni `tailwind-merge`, y los componentes que usan `cn` no cambian.
+- [ ] Pasan formato, lint, tipos, `build` y las pruebas de navegador de inicio de sesión y anuncios.
+- [ ] Borde: sobre las clases del proyecto, `cn` da el mismo resultado que `tailwind-merge` 3.7.0; las diferencias con la 3.7.3 (`truncate`, `sr-only`) quedan anotadas en el resumen del PR.
+
+**validateCommand:**
+
+```bash
+npm run format:check && npm run lint:check && npm run types && npm run build && vendor/bin/pest --compact --group=browser app/Modules/Auth/Modules/Login/Tests/Browser app/Modules/Announcement/Tests/Browser
+```
+
 ## Failure Modes
 
 - PHPStan 2.4 o Rector 2.9 marcan mucho código: TASK-011 se detiene y las correcciones van en tareas nuevas.
@@ -1133,11 +1163,11 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
 
 ## Execution Summary
 
-- Tareas: 37
+- Tareas: 38
 - Capa 1: TASK-001, TASK-002, TASK-003, TASK-006, TASK-013
 - Capa 2: TASK-004, TASK-005, TASK-014, TASK-024, TASK-025, TASK-026, TASK-027
 - Capa 3: TASK-007, TASK-015
-- Capa 4: TASK-008, TASK-016
+- Capa 4: TASK-008, TASK-016, TASK-038
 - Capa 5: TASK-009, TASK-017
 - Capa 6: TASK-010, TASK-018
 - Capa 7: TASK-011, TASK-019, TASK-028
@@ -1227,7 +1257,8 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
     "TASK-021",
     "TASK-022",
     "TASK-028",
-    "TASK-037"
+    "TASK-037",
+    "TASK-038"
   ],
   "TASK-024": [
     "TASK-006"
@@ -1271,6 +1302,9 @@ Las TASK-001 a TASK-005 se pueden entregar sin actualizar nada. TASK-012 cierra 
   ],
   "TASK-037": [
     "TASK-012"
+  ],
+  "TASK-038": [
+    "TASK-015"
   ]
 }
 ```
