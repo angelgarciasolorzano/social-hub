@@ -62,7 +62,7 @@ class LoginRequest extends FormRequest
             $this->ensureIsNotRateLimited($throttleKey);
 
             if (! $this->passwordMatches($user)) {
-                RateLimiter::hit($throttleKey);
+                RateLimiter::increment($throttleKey);
 
                 event(new Failed('web', $user, $this->only('email')));
 
