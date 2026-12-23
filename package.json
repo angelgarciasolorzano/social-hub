@@ -103,6 +103,11 @@
     "@tailwindcss/oxide-linux-x64-gnu": "^4.3.5",
     "lightningcss-linux-x64-gnu": "^1.33.0"
   },
+  "overrides": {
+    "@tanstack/devtools-utils@^0.8.0": {
+      "solid-js": "^1.9.13 || ^2.0.0"
+    }
+  },
   "intent": {
     "skills": [
       "@tanstack/*"
