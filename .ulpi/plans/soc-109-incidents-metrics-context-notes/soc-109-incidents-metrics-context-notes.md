@@ -702,9 +702,17 @@ Suite completa, pruebas de navegador, puertas de frontend y, al final, `composer
 
 **Acceptance Criteria:**
 
-- [ ] `composer test` y `composer test:browser` pasan.
-- [ ] Pint, Rector, PHPStan, `npm run format:check`, `lint:check`, `types`, `build` y `build:ssr` pasan.
-- [ ] Borde: `composer doctor` corre al final sin fallos; nada corre después.
+- [x] `composer test` y `composer test:browser` pasan.
+- [x] Pint, Rector, PHPStan, `npm run format:check`, `lint:check`, `types`, `build` y `build:ssr` pasan.
+- [x] Borde: `composer doctor` corre al final sin fallos; nada corre después.
+
+**Resultados (2026-12-23):**
+
+- `composer test`: 4331 pruebas pasan (48 184 aserciones). La primera corrida dio 3 fallos: Pint partió en líneas el nombre de `<x-admin::monitoring.person>`; ahora el nombre se arma escapado en una pieza y la prueba de la nota lee el texto visible.
+- `composer test:browser`: 55 de 58 pasaron en la corrida completa; las 3 de `AnnouncementBrowserTest` (módulo que SOC-109 no toca) agotaron su espera de 5 s con la máquina cargada y pasan las 9 al correr ese archivo solo. Las 12 de `IncidentsLayoutTest` pasan.
+- Pint pasa, Rector sin cambios, PHPStan termina en 0.
+- `format:check`, `lint:check`, `types`, `build` y `build:ssr` pasan.
+- `composer doctor`: 23 pasan, 0 fallos, 0 advertencias, 3 avisos informativos.
 
 **writeScope:** `.ulpi/plans/soc-109-incidents-metrics-context-notes/soc-109-incidents-metrics-context-notes.md`
 

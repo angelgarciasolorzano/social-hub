@@ -95,8 +95,15 @@
                 data-incident-header-people
             >
                 @foreach ($header['people'] as $personRow)
-                    <li class="min-w-0 text-sm font-medium text-gray-950 sm:max-w-sm dark:text-white" data-incident-header-person="{{ $personRow['role'] }}">
-                        <x-admin::monitoring.person :person="$personRow['person']" :label="$personRow['label']" size="md" />
+                    <li
+                        class="min-w-0 text-sm font-medium text-gray-950 sm:max-w-sm dark:text-white"
+                        data-incident-header-person="{{ $personRow['role'] }}"
+                    >
+                        <x-admin::monitoring.person
+                            :person="$personRow['person']"
+                            :label="$personRow['label']"
+                            size="md"
+                        />
                     </li>
                 @endforeach
             </ul>

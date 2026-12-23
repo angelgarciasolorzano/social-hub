@@ -133,7 +133,7 @@ it('adds a note from the detail of an incident, in any status, and shows it in t
     $testable = Livewire::test(ViewMonitoringIncident::class, ['record' => $monitoringIncident->id]);
     $testable->__call('callAction', ['addIncidentNote', ['note' => '  Restarted <b>Redis</b>.  ']]);
     $testable->__call('assertHasNoActionErrors', []);
-    $testable->assertSee("Note by {$user->name}")->assertSee('Restarted &lt;b&gt;Redis&lt;/b&gt;.', escape: false);
+    $testable->assertSeeText("Note by {$user->name}")->assertSee('Restarted &lt;b&gt;Redis&lt;/b&gt;.', escape: false);
 
     Notification::assertNotified('The note was added to the timeline.');
 

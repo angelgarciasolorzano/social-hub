@@ -216,9 +216,12 @@
             @if ($counts['notice'] === 0)
                 <p
                     class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400"
-                    @if ($noNoticesReason === 'none') x-show="filter === 'notice'" x-cloak @else x-show="
-                        filter === 'all' || filter === 'notice'
-                    " @endif
+                    @if ($noNoticesReason === 'none')
+                        x-show="filter === 'notice'"
+                        x-cloak
+                    @else
+                        x-show="filter === 'all' || filter === 'notice'"
+                    @endif
                     data-incident-no-notices="{{ $noNoticesReason }}"
                 >
                     <x-filament::icon icon="heroicon-m-bell-slash" class="size-4 shrink-0" aria-hidden="true" />
@@ -272,7 +275,10 @@
                     <dl class="flex flex-col divide-y divide-gray-200 text-sm dark:divide-white/10">
                         @if ($group === 'activity')
                             @foreach ($summary['people'] as $personRow)
-                                <div class="py-2 first:pt-0 last:pb-0" data-incident-summary-person="{{ $personRow['role'] }}">
+                                <div
+                                    class="py-2 first:pt-0 last:pb-0"
+                                    data-incident-summary-person="{{ $personRow['role'] }}"
+                                >
                                     <dt class="sr-only">{{ $personRow['label'] }}</dt>
                                     <dd class="font-medium text-gray-950 dark:text-white">
                                         <x-admin::monitoring.person
