@@ -8,7 +8,7 @@
   },
   "planningMode": "EXPANSION",
   "reviewDefault": "claude",
-  "revision": "v5",
+  "revision": "v6",
   "executionStyle": "Un solo PR en la rama soc-110-chore-update-backend-and-frontend-dependencies, dentro de gitbutler/workspace (sin cambiar de rama; el usuario hace los commits). Una tarea a la vez; al terminar se resume y se pausa. La suite completa y `composer doctor` corren únicamente en la última tarea.",
   "overview": "Se actualizan las dependencias directas de Composer y npm por grupos pequeños, para saber qué paquete causa cada fallo. Además, Pint excluye la carpeta de correos completa, `tests/Pest.php` usa comodines y una prueba nueva avisa si un módulo queda fuera de `phpunit.xml`.",
   "scopeChallenge": [
@@ -855,7 +855,7 @@
     {
       "id": "TASK-028",
       "title": "Investigar los bloqueos de las pruebas de navegador",
-      "description": "Añadida el 2026-12-23. En ejecuciones completas del grupo `browser`, alguna prueba de páginas React agota los 5 segundos, cada vez una distinta; con un límite de 20 segundos pasan todas, pero algunas tardan entre 12 y 40. Se vio por primera vez en TASK-007, antes de actualizar Pest. Quitar la fuente externa de `app.blade.php` no lo eliminó. Repetir la medición con Playwright 1.66 y buscar la causa antes de tocar el límite de tiempo.",
+      "description": "Añadida el 2026-12-23. En ejecuciones completas del grupo `browser`, alguna prueba de páginas React agota los 5 segundos, cada vez una distinta; con un límite de 20 segundos pasan todas, pero algunas tardan entre 12 y 40. Se vio por primera vez en TASK-007, antes de actualizar Pest. Quitar la fuente externa de `app.blade.php` no lo eliminó. Pista (TASK-014): el servidor de pruebas registra una petición sin sesión a una ruta del panel mientras se ejecutan pruebas de otras páginas; puede venir de una página que dejó abierta una prueba anterior y ocupar el servidor. Los archivos pasan siempre cuando se ejecutan solos. Repetir la medición con Playwright 1.66 y buscar la causa antes de tocar el límite de tiempo.",
       "type": "bug",
       "priority": "P1",
       "effort": "M",

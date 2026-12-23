@@ -131,7 +131,8 @@ function TrustedDeviceSummary({ onOpenSummary }: TrustedDeviceSummaryProps): JSX
               <LabelList
                 position="insideStart"
                 dataKey="label"
-                className="fill-white capitalize mix-blend-luminosity"
+                className="capitalize mix-blend-luminosity"
+                fill="white"
                 fontSize={12}
               />
             </RadialBar>
