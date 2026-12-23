@@ -73,7 +73,8 @@ it('shows the header, the timeline in order and a link to the check', function (
 
     openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
         ->assertOk()
-        ->assertSeeText(['Incident: Redis', 'Resolved', 'Ana López resolved it · lasted 1 hour 30 minutes', 'Critical', 'Health check · Failure', 'Could not connect to Redis.'])
+        ->assertSeeText(['Incident: Redis', 'Resolved', 'Ana López resolved it · lasted 1 hour 30 minutes', 'Taken 1 hour after it started', 'Could not connect to Redis.'])
+        ->assertSeeTextInOrder(['Severity', 'Critical', 'Affected', 'Redis', 'Problem', 'Failure', 'Started', 'Duration', 'Notices'])
         ->assertSeeText('The check is still failing: if it gets worse, this incident opens again.')
         ->assertSeeTextInOrder(['Timeline', 'The problem started', 'The incident opened', 'Ana López started reviewing it', 'Ana López resolved it'])
         ->assertSeeHtml(ViewHealthCheck::getUrl(['check' => 'Redis']));
@@ -112,7 +113,7 @@ it('says who reviews an incident under review and since when', function (): void
         ->assertSeeText('Ana López is reviewing it · started 30 minutes ago');
 });
 
-it('says when someone resolved an incident and when its problem went away later', function (): void {
+it('says how a resolved incident ended and how long it lasted, without saying it is still failing once it recovered', function (): void {
     $monitoringIncident = MonitoringFactories::incident()->resolvedByHand()->createOne([
         'opened_at' => now()->subHours(2),
         'resolved_at' => now()->subHour(),
@@ -120,7 +121,8 @@ it('says when someone resolved an incident and when its problem went away later'
     ]);
 
     openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
-        ->assertSeeTextInOrder(['Started', 'Dec 16, 2026 10:00', 'Duration', 'Resolved', 'Dec 16, 2026 11:00', 'Recovered', 'Dec 16, 2026 12:00'])
+        ->assertSeeText('resolved it · lasted 1 hour')
+        ->assertSeeTextInOrder(['Started', 'Dec 16, 2026 10:00', 'Duration', '1 hour'])
         ->assertDontSeeHtml('data-incident-still-failing');
 });
 
@@ -186,7 +188,7 @@ it('offers no link to a target that no longer exists', function (): void {
 
     openIncidentPage($this, $monitoringIncident->id, AdminRole::AdminMonitoringReader)
         ->assertOk()
-        ->assertSeeText('Incident: old:task')
+        ->assertSeeText(['Incident: old:task', 'old:task (no longer exists)'])
         ->assertDontSeeText('Open the scheduled task');
 });
 

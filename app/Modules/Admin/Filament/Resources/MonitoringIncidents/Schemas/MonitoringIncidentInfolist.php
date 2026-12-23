@@ -44,6 +44,7 @@ class MonitoringIncidentInfolist
                         ['hours' => MonitoringIncidentTargetContext::HOURS_BEFORE],
                     ))
                     ->icon(Heroicon::OutlinedSignal)
+                    ->iconColor('primary')
                     ->schema([
                         View::make('admin::filament.incidents.incident-target-context'),
                     ]),

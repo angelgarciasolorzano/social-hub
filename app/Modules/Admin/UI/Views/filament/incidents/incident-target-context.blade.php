@@ -33,19 +33,19 @@
             {{ __('admin/incidents.detail.context.target_removed.'.$monitoringIncident->target_type->value, ['target' => $monitoringIncident->targetLabel()]) }}
         </p>
     @else
-        <div class="flex flex-col gap-2" data-incident-runs>
-            <x-admin::monitoring.run-strip :runs="$runs" />
-
-            @if (in_array(true, array_column($runs, 'duringIncident'), true))
-                <p class="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                    <span class="ring-danger-500 dark:ring-danger-400 size-3 rounded-sm ring-2" aria-hidden="true"></span>
-                    {{ __('admin/incidents.detail.context.during') }}
-                </p>
-            @endif
+        <div data-incident-runs>
+            <x-admin::monitoring.run-strip :runs="$runs" spacious>
+                @if (in_array(true, array_column($runs, 'duringIncident'), true))
+                    <x-slot:legend>
+                        <span class="ring-danger-500 dark:ring-danger-400 size-4 shrink-0 rounded-sm ring-2 ring-inset" aria-hidden="true"></span>
+                        {{ __('admin/incidents.detail.context.during') }}
+                    </x-slot:legend>
+                @endif
+            </x-admin::monitoring.run-strip>
         </div>
     @endif
 
-    <div class="grid gap-6 border-t border-gray-200 pt-5 md:grid-cols-2 dark:border-white/10">
+    <div class="grid gap-x-10 gap-y-6 border-t border-gray-200 pt-6 md:grid-cols-2 dark:border-white/10">
         <section class="flex flex-col gap-3" data-previous-incidents>
             <div class="flex flex-wrap items-center gap-2">
                 <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
@@ -66,7 +66,7 @@
             @else
                 <ul class="flex flex-col divide-y divide-gray-100 text-sm dark:divide-white/5">
                     @foreach ($context['previous'] as $previousIncident)
-                        <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 first:pt-0">
+                        <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0">
                             <x-filament::badge :color="MonitoringIncidentsTable::severityColor($previousIncident->severity)" size="sm">
                                 {{ $previousIncident->severity->label() }}
                             </x-filament::badge>
