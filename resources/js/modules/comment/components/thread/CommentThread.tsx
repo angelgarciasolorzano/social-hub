@@ -5,21 +5,18 @@ import { InfiniteScroll } from "@inertiajs/react";
 
 import { useTranslation } from "@/shared/hooks";
 
-import { useCommentSort } from "../hooks/useCommentSort";
-import { usePostComments } from "../hooks/usePostComments";
-import type { Comment } from "../types/comment";
+import { NEXT_PAGE_BUFFER, SORTING_SKELETON_COUNT } from "../../constants/commentThread";
+import { useCommentSort } from "../../hooks/thread/useCommentSort";
+import { usePostComments } from "../../hooks/thread/usePostComments";
+import type { Comment } from "../../types/comment";
+import CommentComposer from "../forms/CommentComposer";
+import CommentSkeletonList from "../skeleton/CommentSkeletonList";
+import CommentSortSelect from "../ui/CommentSortSelect";
+import CommentEmptyState from "./CommentEmptyState";
+import CommentListEnd from "./CommentListEnd";
 import CommentReplies from "./CommentReplies";
-import CommentSortSelect from "./CommentSortSelect";
-import CommentComposer from "./forms/CommentComposer";
-import LinkedComment, { MissingLinkedComment } from "./LinkedComment";
-import CommentSkeletonList from "./skeleton/CommentSkeletonList";
-import CommentLoadError from "./ui/CommentLoadError";
-
-const NEXT_PAGE_BUFFER = 300;
-
-const NEXT_PAGE_SKELETON_COUNT = 2;
-
-const SORTING_SKELETON_COUNT = 4;
+import LinkedComment from "./LinkedComment";
+import MissingLinkedComment from "./MissingLinkedComment";
 
 const NEXT_PAGE_REQUEST_OPTIONS = {
   onHttpException: () => false,
@@ -102,15 +99,7 @@ function CommentThread({ postId }: CommentThreadProps): JSX.Element {
         />
       )}
 
-      {isEmpty && (
-        <div className="px-5 py-10 text-center">
-          <p className="font-medium">{t("comment/thread.list.empty_title")}</p>
-
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("comment/thread.list.empty_description")}
-          </p>
-        </div>
-      )}
+      {isEmpty && <CommentEmptyState />}
 
       {!isEmpty && !isSorting && (
         <InfiniteScroll
@@ -148,45 +137,6 @@ function CommentThread({ postId }: CommentThreadProps): JSX.Element {
         </InfiniteScroll>
       )}
     </section>
-  );
-}
-
-interface CommentListEndProps {
-  hasFailed: boolean;
-  hasMoreComments: boolean;
-  isLoading: boolean;
-  onRetry: () => void;
-}
-
-function CommentListEnd(props: CommentListEndProps): JSX.Element | null {
-  const { hasFailed, hasMoreComments, isLoading, onRetry } = props;
-
-  const { t } = useTranslation();
-
-  if (isLoading) {
-    return (
-      <CommentSkeletonList
-        className="border-t px-4 py-3.5 sm:px-5"
-        commentSkeletonCount={NEXT_PAGE_SKELETON_COUNT}
-        label={t("comment/thread.list.loading_more")}
-      />
-    );
-  }
-
-  if (hasFailed) {
-    return (
-      <div className="border-t px-4 py-3.5 sm:px-5">
-        <CommentLoadError message={t("comment/thread.list.load_more_failed")} onRetry={onRetry} />
-      </div>
-    );
-  }
-
-  if (hasMoreComments) return null;
-
-  return (
-    <p className="border-t px-5 py-4 text-center text-sm text-muted-foreground">
-      {t("comment/thread.list.end")}
-    </p>
   );
 }
 

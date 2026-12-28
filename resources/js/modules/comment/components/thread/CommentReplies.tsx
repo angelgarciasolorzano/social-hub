@@ -2,18 +2,17 @@ import type { JSX } from "react";
 
 import { useTranslation } from "@/shared/hooks";
 
-import { useCommentReplyThread } from "../hooks/thread/useCommentReplyThread";
-import { useLinkedCommentFocus } from "../hooks/thread/useLinkedCommentFocus";
-import type { Comment, DeletedComment } from "../types/comment";
-import CommentCard from "./card/CommentCard";
-import CommentSkeletonList from "./skeleton/CommentSkeletonList";
-import CommentRepliesActions from "./thread/CommentRepliesActions";
-import CommentReplyComposer from "./thread/CommentReplyComposer";
-import CommentLoadError from "./ui/CommentLoadError";
-import CommentRow from "./ui/CommentRow";
-import CommentThreadLine from "./ui/CommentThreadLine";
-
-const MAX_REPLY_SKELETONS = 3;
+import { MAX_REPLY_SKELETONS } from "../../constants/commentThread";
+import { useCommentReplyThread } from "../../hooks/thread/useCommentReplyThread";
+import { useLinkedCommentFocus } from "../../hooks/thread/useLinkedCommentFocus";
+import type { Comment, DeletedComment } from "../../types/comment";
+import CommentCard from "../card/CommentCard";
+import CommentSkeletonList from "../skeleton/CommentSkeletonList";
+import CommentLoadError from "../ui/CommentLoadError";
+import CommentRow from "../ui/CommentRow";
+import CommentThreadLine from "../ui/CommentThreadLine";
+import CommentRepliesActions from "./CommentRepliesActions";
+import CommentReplyComposer from "./CommentReplyComposer";
 
 interface CommentRepliesProps {
   comment: Comment;

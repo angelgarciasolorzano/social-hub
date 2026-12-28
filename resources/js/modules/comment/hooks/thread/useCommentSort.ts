@@ -8,7 +8,7 @@ import { show as showPost } from "@/shared/wayfinder/routes/posts";
 
 import { useTranslation } from "@/shared/hooks";
 
-import type { CommentSort } from "../types/comment";
+import type { CommentSort } from "../../types/comment";
 
 const DEFAULT_COMMENT_SORT: CommentSort = "newest";
 

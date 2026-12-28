@@ -1,1 +1,1 @@
-export { default as CommentThread } from "./components/CommentThread";
+export { default as CommentThread } from "./components/thread/CommentThread";

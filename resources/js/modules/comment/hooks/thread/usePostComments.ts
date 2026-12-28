@@ -6,7 +6,7 @@ import type {
   DeletedComment,
   LinkedCommentThread,
   PostCommentsPageProps,
-} from "../types/comment";
+} from "../../types/comment";
 import {
   addComment as addCommentToList,
   asDeleted,
@@ -15,8 +15,8 @@ import {
   type CommentChange,
   withContent,
   withRepliesDelta,
-} from "../utils/commentList";
-import { readLinkedCommentParam, withoutLinkedCommentParam } from "../utils/linkedCommentUrl";
+} from "../../utils/commentList";
+import { readLinkedCommentParam, withoutLinkedCommentParam } from "../../utils/linkedCommentUrl";
 
 interface UsePostCommentsReturn {
   addComment: (comment: Comment) => void;

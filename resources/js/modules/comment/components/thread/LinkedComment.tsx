@@ -1,11 +1,11 @@
 import type { JSX } from "react";
 import { useState } from "react";
 
-import { LuInfo, LuLink } from "react-icons/lu";
+import { LuLink } from "react-icons/lu";
 
 import { useTranslation } from "@/shared/hooks";
 
-import type { DeletedComment, LinkedCommentThread } from "../types/comment";
+import type { DeletedComment, LinkedCommentThread } from "../../types/comment";
 import CommentReplies from "./CommentReplies";
 
 interface LinkedCommentProps {
@@ -54,21 +54,6 @@ function LinkedComment(props: LinkedCommentProps): JSX.Element {
         </li>
       </ul>
     </div>
-  );
-}
-
-export function MissingLinkedComment(): JSX.Element {
-  const { t } = useTranslation();
-
-  return (
-    <p
-      className="flex items-center gap-2 border-b bg-muted/50 px-4 py-3 text-sm text-muted-foreground sm:px-5"
-      role="status"
-    >
-      <LuInfo aria-hidden="true" className="shrink-0" />
-
-      {t("comment/thread.linked.missing")}
-    </p>
   );
 }
 
