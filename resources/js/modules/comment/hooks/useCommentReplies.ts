@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 
 import { router } from "@inertiajs/react";
 
+import { useHistoryState } from "@/shared/hooks";
+
 import type { Comment, DeletedComment, PaginatedComments } from "../types/comment";
 import {
   addComment,
@@ -36,6 +38,7 @@ const NO_REPLIES: Comment[] = [];
  * Load the replies of a comment of the post page on request, oldest first, and keep them in the component.
  * `loadReplies` reads the first page once; after a failure, calling it or `loadMoreReplies` again retries the same page.
  * A published reply is shown at the end at once, even if there are older ones still to load.
+ * The loaded replies are saved in the history entry, so the thread is the same after going to another page and back.
  * The comment is fixed for the lifetime of the component: remount it (key) to change it.
  *
  * @param initialReplies Replies the page already has, shown before the first load, which does not repeat them.
@@ -44,11 +47,12 @@ export function useCommentReplies(
   commentId: number,
   initialReplies: Comment[] = NO_REPLIES,
 ): UseCommentRepliesReturn {
-  const [loadedReplies, setLoadedReplies] = useState<LoadedReplies>({
-    hasLoaded: false,
-    nextCursor: null,
-    replies: initialReplies,
-  });
+  const { setValue: setLoadedReplies, value: loadedReplies } = useHistoryState<LoadedReplies>(
+    `comment-replies-${String(commentId)}`,
+    { hasLoaded: false, nextCursor: null, replies: initialReplies },
+    (currentReplies) => currentReplies.hasLoaded,
+  );
+
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [hasFailed, setHasFailed] = useState<boolean>(false);
 

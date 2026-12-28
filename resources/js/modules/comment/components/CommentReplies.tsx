@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button } from "@/shared/components/shadcn/ui/button";
 import { Spinner } from "@/shared/components/shadcn/ui/spinner";
 
-import { useTranslation } from "@/shared/hooks";
+import { useHistoryState, useTranslation } from "@/shared/hooks";
 
 import { cn } from "@/shared/lib/utils";
 
@@ -56,7 +56,17 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
     updateReplyContent,
   } = useCommentReplies(comment.id, linkedReply === null ? [] : [linkedReply]);
 
-  const [isOpen, setIsOpen] = useState<boolean>(linkedId !== undefined);
+  const isLinkedThread = linkedId !== undefined;
+
+  const {
+    isRestored,
+    setValue: setIsOpen,
+    value: isOpen,
+  } = useHistoryState<boolean>(
+    `comment-thread-open-${String(comment.id)}`,
+    isLinkedThread,
+    (isCurrentlyOpen) => isCurrentlyOpen || isLinkedThread,
+  );
   const [replyTargetId, setReplyTargetId] = useState<null | number>(null);
 
   const linkedRowRef = useRef<HTMLDivElement | null>(null);
@@ -66,17 +76,18 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
   const hasReplies = repliesCount > 0;
   const isFirstLoad = isLoading && !hasLoaded;
 
-  const loadLinkedThread = useEffectEvent(() => {
-    if (linkedId !== undefined && hasReplies) loadReplies();
+  const loadOpenThread = useEffectEvent(() => {
+    if (isOpen && hasReplies) loadReplies();
   });
 
   useEffect(() => {
-    loadLinkedThread();
+    loadOpenThread();
   }, []);
 
   const showLinkedRow = useEffectEvent(() => {
     const linkedRow = linkedRowRef.current;
 
+    if (isRestored) return;
     if (linkedRow === null || (hasLoaded && document.activeElement !== linkedRow)) return;
 
     linkedRow.focus({ preventScroll: true });

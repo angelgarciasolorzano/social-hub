@@ -9,7 +9,7 @@ import { CommentDialog } from "@/modules/comment";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/shadcn/ui/avatar";
 import { Separator } from "@/shared/components/shadcn/ui/separator";
 
-import { useDateTime } from "@/shared/hooks";
+import { useDateTime, useHistoryState } from "@/shared/hooks";
 
 import { validImage } from "@/shared/lib";
 
@@ -20,12 +20,15 @@ import type { Post } from "../types/post";
 import PostLikeButton from "./PostLikeButton";
 
 interface PostCardProps {
+  isFullView?: boolean;
   post: Post;
 }
 
-function PostCard({ post }: PostCardProps): JSX.Element {
+function PostCard({ isFullView = false, post }: PostCardProps): JSX.Element {
   const { formatFullDate, fromNow } = useDateTime();
-  const [commentsCount, setCommentsCount] = useState<number>(post.commentsCount);
+  const [listedCommentsCount, setListedCommentsCount] = useState<number>(post.commentsCount);
+
+  const commentsCount = isFullView ? post.commentsCount : listedCommentsCount;
 
   return (
     <article className="grid gap-2 rounded-xl border p-3 shadow-sm dark:border-[#343434] dark:bg-[#1D1D1D]/30">
@@ -60,14 +63,12 @@ function PostCard({ post }: PostCardProps): JSX.Element {
       <section className="mb-2">
         <p className="text-[15px] text-gray-700 dark:text-gray-200">{post.content}</p>
 
-        {post.image && (
-          <img
-            className="my-2 max-h-100 w-full rounded-md object-cover"
-            onError={(e) => (e.currentTarget.src = postPlaceholder)}
-            alt="Imagen de la publicación"
-            src={post.image}
-          />
-        )}
+        {post.image &&
+          (isFullView ? (
+            <FullViewImage postId={post.id} src={post.image} />
+          ) : (
+            <PostImage src={post.image} />
+          ))}
       </section>
 
       <div className="flex items-center justify-end text-sm text-muted-foreground">
@@ -82,14 +83,54 @@ function PostCard({ post }: PostCardProps): JSX.Element {
       <footer className="flex items-center justify-between">
         <PostLikeButton likesInfo={post.likesInfo} postId={post.id} />
 
-        <CommentDialog
-          onCommentsCountChange={(delta) => {
-            setCommentsCount((currentCount) => Math.max(0, currentCount + delta));
-          }}
-          postDetail={post}
-        />
+        {!isFullView && (
+          <CommentDialog
+            onCommentsCountChange={(delta) => {
+              setListedCommentsCount((currentCount) => Math.max(0, currentCount + delta));
+            }}
+            postDetail={post}
+          />
+        )}
       </footer>
     </article>
+  );
+}
+
+interface FullViewImageProps {
+  postId: number;
+  src: string;
+}
+
+function FullViewImage({ postId, src }: FullViewImageProps): JSX.Element {
+  const { setValue: setHeight, value: height } = useHistoryState<null | number>(
+    `post-image-${String(postId)}`,
+    null,
+  );
+
+  return <PostImage minHeight={height ?? undefined} onHeightKnown={setHeight} src={src} />;
+}
+
+interface PostImageProps {
+  minHeight?: number;
+  onHeightKnown?: (height: number) => void;
+  src: string;
+}
+
+function PostImage({ minHeight, onHeightKnown, src }: PostImageProps): JSX.Element {
+  const [isLoaded, setIsLoaded] = useState<boolean>(false);
+
+  return (
+    <img
+      className="my-2 max-h-100 w-full rounded-md object-cover"
+      onError={(e) => (e.currentTarget.src = postPlaceholder)}
+      onLoad={(e) => {
+        setIsLoaded(true);
+        onHeightKnown?.(e.currentTarget.offsetHeight);
+      }}
+      alt="Imagen de la publicación"
+      src={src}
+      style={isLoaded ? undefined : { minHeight }}
+    />
   );
 }
 
