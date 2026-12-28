@@ -7,10 +7,13 @@ import type { PostFormData } from "../types/post";
 
 interface UsePostImageReturn {
   fileInputRef: RefObject<HTMLInputElement | null>;
+  handleDragLeave: () => void;
+  handleDragOver: (event: DragEvent<HTMLDivElement>) => void;
   handleImageChange: (event: ChangeEvent<HTMLInputElement>) => void;
   handleImageDrop: (event: DragEvent<HTMLDivElement>) => void;
   hasChangedImage: boolean;
   imageFile: File | undefined;
+  isDraggingOver: boolean;
   openFilePicker: () => void;
   removeImage: () => void;
 }
@@ -21,6 +24,7 @@ interface UsePostImageReturn {
  */
 export function usePostImage(form: InertiaFormProps<PostFormData>): UsePostImageReturn {
   const [hasChangedImage, setHasChangedImage] = useState<boolean>(false);
+  const [isDraggingOver, setIsDraggingOver] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -39,8 +43,14 @@ export function usePostImage(form: InertiaFormProps<PostFormData>): UsePostImage
     if (file) updateImage(file);
   };
 
+  const handleDragOver = (event: DragEvent<HTMLDivElement>): void => {
+    event.preventDefault();
+    setIsDraggingOver(true);
+  };
+
   const handleImageDrop = (event: DragEvent<HTMLDivElement>): void => {
     event.preventDefault();
+    setIsDraggingOver(false);
 
     const file = event.dataTransfer.files[0];
 
@@ -49,10 +59,15 @@ export function usePostImage(form: InertiaFormProps<PostFormData>): UsePostImage
 
   return {
     fileInputRef,
+    handleDragLeave: () => {
+      setIsDraggingOver(false);
+    },
+    handleDragOver,
     handleImageChange,
     handleImageDrop,
     hasChangedImage,
     imageFile: form.data.image_file,
+    isDraggingOver,
     openFilePicker: () => fileInputRef.current?.click(),
     removeImage: () => {
       updateImage(undefined);

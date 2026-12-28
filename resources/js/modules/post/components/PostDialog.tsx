@@ -1,7 +1,5 @@
 import type { Dispatch, JSX, SetStateAction } from "react";
 
-import { useForm } from "@inertiajs/react";
-
 import { MdOutlinePostAdd } from "react-icons/md";
 
 import { Button } from "@/shared/components/shadcn/ui/button";
@@ -19,7 +17,7 @@ import { Spinner } from "@/shared/components/shadcn/ui/spinner";
 
 import { useDialogFocusRestoration, useTranslation } from "@/shared/hooks";
 
-import type { PostFormData } from "../types/post";
+import { usePostForm } from "../hooks/usePostForm";
 import PostForm from "./forms/PostForm";
 
 interface PostDialogProps {
@@ -32,8 +30,10 @@ function PostDialog({ open, setOpen }: PostDialogProps): JSX.Element {
 
   const { onCloseAutoFocus, onOpenAutoFocus } = useDialogFocusRestoration();
 
-  const form = useForm<PostFormData>({
-    content: "",
+  const { form, handleSubmit } = usePostForm({
+    onPublished: () => {
+      setOpen(false);
+    },
   });
 
   return (
@@ -69,7 +69,7 @@ function PostDialog({ open, setOpen }: PostDialogProps): JSX.Element {
         </DialogHeader>
 
         <div className="-mx-4 max-h-[70vh] overflow-y-auto px-4">
-          <PostForm form={form} setOpen={setOpen} />
+          <PostForm form={form} onSubmit={handleSubmit} />
         </div>
 
         <DialogFooter>

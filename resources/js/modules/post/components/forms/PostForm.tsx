@@ -1,8 +1,6 @@
-import type { Dispatch, JSX, SetStateAction, SubmitEvent } from "react";
+import type { JSX, SubmitEvent } from "react";
 
 import type { InertiaFormProps } from "@inertiajs/react";
-
-import { store as storePost } from "@/shared/wayfinder/actions/App/Modules/Post/Controllers/PostController";
 
 import { LabelForm } from "@/shared/components/form";
 import InputError from "@/shared/components/form/InputError";
@@ -14,33 +12,20 @@ import { usePostImage } from "../../hooks/usePostImage";
 import type { PostFormData } from "../../types/post";
 import PostImageCard from "./PostImageCard";
 
-interface PostFormtProps {
+interface PostFormProps {
   form: InertiaFormProps<PostFormData>;
-  setOpen: Dispatch<SetStateAction<boolean>>;
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
 }
 
-function PostForm({ form, setOpen }: PostFormtProps): JSX.Element {
-  const { submit, errors, setData } = form;
+function PostForm({ form, onSubmit }: PostFormProps): JSX.Element {
+  const { data, errors, setData } = form;
 
   const { t } = useTranslation();
 
   const postImage = usePostImage(form);
 
-  const handleSubmit = (e: SubmitEvent<HTMLFormElement>): void => {
-    e.preventDefault();
-
-    submit(storePost(), {
-      onSuccess: () => {
-        setOpen(false);
-        form.reset();
-      },
-      preserveScroll: true,
-      reset: ["posts"],
-    });
-  };
-
   return (
-    <form id="post-form" className="flex flex-col gap-5" onSubmit={handleSubmit}>
+    <form id="post-form" className="flex flex-col gap-5" onSubmit={onSubmit}>
       <>
         <div className="flex flex-col gap-2">
           <LabelForm error={errors.content} htmlFor="post-content">
@@ -51,13 +36,13 @@ function PostForm({ form, setOpen }: PostFormtProps): JSX.Element {
             id="post-content"
             name="content"
             className="min-h-32 resize-none"
-            onChange={(e) => {
-              setData("content", e.target.value);
+            onChange={(event) => {
+              setData("content", event.target.value);
             }}
             minLength={10}
             placeholder={t("post/form.fields.content_placeholder")}
             required
-            value={form.data.content}
+            value={data.content}
           />
 
           <InputError message={errors.content} />

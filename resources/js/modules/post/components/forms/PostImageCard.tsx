@@ -11,15 +11,18 @@ import { useTranslation } from "@/shared/hooks";
 
 import { cn } from "@/shared/lib";
 
-const ACCEPTED_IMAGE_TYPES = "image/png,image/jpeg,image/webp";
+import { ACCEPTED_IMAGE_TYPES } from "../../constants/postImage";
 
 interface PostImageCardProps {
   errorId: string;
   fileInputRef: RefObject<HTMLInputElement | null>;
+  handleDragLeave: () => void;
+  handleDragOver: (event: DragEvent<HTMLDivElement>) => void;
   handleImageChange: (event: ChangeEvent<HTMLInputElement>) => void;
   handleImageDrop: (event: DragEvent<HTMLDivElement>) => void;
   hasChangedImage: boolean;
   imageFile: File | undefined;
+  isDraggingOver: boolean;
   openFilePicker: () => void;
   removeImage: () => void;
 }
@@ -28,15 +31,16 @@ function PostImageCard(props: PostImageCardProps): JSX.Element {
   const {
     errorId,
     fileInputRef,
+    handleDragLeave,
+    handleDragOver,
     handleImageChange,
     handleImageDrop,
     hasChangedImage,
     imageFile,
+    isDraggingOver,
     openFilePicker,
     removeImage,
   } = props;
-
-  const [isDraggingOver, setIsDraggingOver] = useState<boolean>(false);
 
   return (
     <div
@@ -44,17 +48,9 @@ function PostImageCard(props: PostImageCardProps): JSX.Element {
         "flex min-h-64 flex-col rounded-md border border-dashed dark:border-[#343434]",
         isDraggingOver && "border-ring bg-accent/50 dark:border-ring",
       )}
-      onDragLeave={() => {
-        setIsDraggingOver(false);
-      }}
-      onDragOver={(event) => {
-        event.preventDefault();
-        setIsDraggingOver(true);
-      }}
-      onDrop={(event) => {
-        setIsDraggingOver(false);
-        handleImageDrop(event);
-      }}
+      onDragLeave={handleDragLeave}
+      onDragOver={handleDragOver}
+      onDrop={handleImageDrop}
     >
       {imageFile ? (
         <ImagePreview
