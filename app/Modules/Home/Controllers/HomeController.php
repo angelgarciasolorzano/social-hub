@@ -27,7 +27,7 @@ class HomeController extends Controller
         $frontendTranslations->use('home/feed', 'notification/center');
 
         $cursorPaginator = Post::with(['user.media', 'media'])
-            ->visibleInFeedOf($viewer)
+            ->visibleTo($viewer)
             ->withEngagementFor($viewer)
             ->orderByDesc('id')
             ->cursorPaginate(10);
