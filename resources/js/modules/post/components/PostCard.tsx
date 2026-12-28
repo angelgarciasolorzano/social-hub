@@ -14,6 +14,7 @@ import { useDateTime, useTranslation } from "@/shared/hooks";
 
 import { cn } from "@/shared/lib/utils";
 
+import { rememberOpenedPost } from "../hooks/useOpenedPost";
 import type { Post } from "../types/post";
 import PostCardMenu from "./PostCardMenu";
 import PostLikeButton from "./PostLikeButton";
@@ -85,6 +86,9 @@ function PostSummaryCard({ post }: PostViewProps): JSX.Element {
             <Link
               aria-label={`${commentsCountText}. ${t("post/card.comments.open", { name: authorName })}`}
               href={showPost(post.id)}
+              onBefore={() => {
+                rememberOpenedPost(post.id);
+              }}
             >
               <LuMessageCircle aria-hidden="true" className="size-5" />
 

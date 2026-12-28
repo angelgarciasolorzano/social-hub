@@ -14,7 +14,7 @@ import VirtualInfiniteList from "@/shared/components/VirtualInfiniteList";
 
 import { useTranslation } from "@/shared/hooks";
 
-import { PostCard, type PostCollection } from "../post";
+import { PostCard, type PostCollection, useRefreshOpenedPost } from "../post";
 import HomeLayout from "./layouts/HomeLayout";
 
 const ESTIMATED_POST_HEIGHT = 240;
@@ -31,6 +31,8 @@ function Home(props: HomeProps): JSX.Element {
   const { props: pageProps } = usePage<Record<string, unknown>>();
 
   const { announcementsByDisplay, closeAnnouncement } = useAnnouncementDismiss(pageProps);
+
+  useRefreshOpenedPost();
 
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
 

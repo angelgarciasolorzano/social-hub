@@ -20,7 +20,7 @@ import { profileCoverPlaceholder, profilePicturePlaceholder } from "@/shared/ass
 
 import FriendshipButton from "../friendship/components/ui/FriendshipButton";
 import { HomeLayout } from "../home";
-import { PostCard, type PostCollection, PostDialog } from "../post";
+import { PostCard, type PostCollection, PostDialog, useRefreshOpenedPost } from "../post";
 import ProfileCover from "./components/ProfileCover";
 import ProfilePicture from "./components/ProfilePicture";
 import type { ProfileFriendship } from "./types/profileFriendship";
@@ -35,6 +35,8 @@ function Profile({ posts, profileFriendship, user }: ProfileProps): JSX.Element 
   const { open, setOpen } = useDialog();
   const { auth } = usePage<SharedData>().props;
   const { tChoice } = useTranslation();
+
+  useRefreshOpenedPost();
 
   const friendsCountText = tChoice(
     "friendship/button.profile.friends_count",

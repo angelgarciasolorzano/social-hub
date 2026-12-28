@@ -7,6 +7,8 @@ import { show as showPost } from "@/shared/wayfinder/routes/posts";
 
 import { useTranslation } from "@/shared/hooks";
 
+import { rememberOpenedPost } from "../hooks/useOpenedPost";
+
 interface PostTextProps {
   authorName: string;
   content: string;
@@ -51,6 +53,9 @@ function PostText({ authorName, content, postId }: PostTextProps): JSX.Element {
           aria-label={`${t("post/card.content.show_more")}: ${t("post/card.content.show_more_label", { name: authorName })}`}
           className="mt-1 inline-block rounded-sm font-medium text-blue-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-400"
           href={showPost(postId)}
+          onBefore={() => {
+            rememberOpenedPost(postId);
+          }}
         >
           {t("post/card.content.show_more")}
         </Link>
