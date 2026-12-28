@@ -1,5 +1,5 @@
 import type { JSX, RefObject, SubmitEvent } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useForm } from "@inertiajs/react";
 
@@ -34,23 +34,51 @@ interface CommentDeleteDialogProps {
 }
 
 function CommentDeleteDialog(props: CommentDeleteDialogProps): JSX.Element {
-  const { open, returnFocusRef, ...bodyProps } = props;
+  const { onDeleted, open, returnFocusRef, ...bodyProps } = props;
+
+  const nearbyElements = useRef<HTMLElement[]>([]);
+
+  const handleDeleted = (deletedComment: DeletedComment) => {
+    nearbyElements.current = findNearbyElements(returnFocusRef?.current ?? null);
+
+    onDeleted(deletedComment);
+  };
 
   return (
     <Dialog onOpenChange={bodyProps.onOpenChange} open={open}>
       <DialogContent
         className="flex flex-col"
         onCloseAutoFocus={(event) => {
-          if (!returnFocusRef?.current) return;
+          const focusTarget =
+            returnFocusRef?.current ??
+            nearbyElements.current.find((nearbyElement) => nearbyElement.isConnected);
+
+          if (!focusTarget) return;
 
           event.preventDefault();
-          returnFocusRef.current.focus();
+          focusTarget.focus({ preventScroll: true });
         }}
       >
-        <CommentDeleteDialogBody {...bodyProps} />
+        <CommentDeleteDialogBody {...bodyProps} onDeleted={handleDeleted} />
       </DialogContent>
     </Dialog>
   );
+}
+
+/**
+ * The places that can take the focus when the deleted comment takes its button with it, the closest first:
+ * its own row, the next one, the previous one, the row of its thread and the whole list.
+ */
+function findNearbyElements(menuButton: HTMLButtonElement | null): HTMLElement[] {
+  const commentRow = menuButton?.closest<HTMLElement>("li") ?? null;
+
+  return [
+    commentRow,
+    commentRow?.nextElementSibling,
+    commentRow?.previousElementSibling,
+    commentRow?.parentElement?.closest("li"),
+    commentRow?.closest("section"),
+  ].filter((nearbyElement) => nearbyElement instanceof HTMLElement);
 }
 
 type CommentDeleteDialogBodyProps = Omit<CommentDeleteDialogProps, "open" | "returnFocusRef">;

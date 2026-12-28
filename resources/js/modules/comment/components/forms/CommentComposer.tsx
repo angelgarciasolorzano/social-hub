@@ -203,12 +203,13 @@ function CommentComposer(props: CommentComposerProps): JSX.Element {
 
   return (
     <form className="flex items-start gap-3" onSubmit={handleSubmit}>
-      {kind !== "edit" && (
-        <UserProfilePicture className={kind === "comment" ? "size-9" : "size-7"} user={auth.user} />
-      )}
+      {kind !== "edit" && <UserProfilePicture className="size-9" user={auth.user} />}
 
       <div
-        className={cn("flex min-w-0 flex-1 gap-2", kind === "comment" ? "items-start" : "flex-col")}
+        className={cn(
+          "flex min-w-0 flex-1 flex-col gap-2",
+          kind === "comment" && "sm:flex-row sm:items-start",
+        )}
       >
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <Textarea

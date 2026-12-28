@@ -1,0 +1,225 @@
+import type { JSX } from "react";
+import { useRef, useState } from "react";
+
+import { Button } from "@/shared/components/shadcn/ui/button";
+import { Spinner } from "@/shared/components/shadcn/ui/spinner";
+
+import { useTranslation } from "@/shared/hooks";
+
+import { useCommentReplies } from "../hooks/useCommentReplies";
+import type { Comment, DeletedComment } from "../types/comment";
+import CommentCard, { CommentThreadLine } from "./CommentCard";
+import { CommentLoadError, CommentSkeletonList } from "./CommentLoadStates";
+import CommentComposer from "./forms/CommentComposer";
+
+const MAX_REPLY_SKELETONS = 3;
+
+interface CommentRepliesProps {
+  comment: Comment;
+  onDeleted: (deletedComment: DeletedComment) => void;
+  onRepliesCountChange: (delta: number) => void;
+  onUpdated: (content: string) => void;
+  postId: number;
+}
+
+function CommentReplies(props: CommentRepliesProps): JSX.Element {
+  const { comment, onDeleted, onRepliesCountChange, onUpdated, postId } = props;
+
+  const { t, tChoice } = useTranslation();
+
+  const {
+    addReply,
+    hasFailed,
+    hasLoaded,
+    hasMoreReplies,
+    isLoading,
+    loadMoreReplies,
+    loadReplies,
+    removeReply,
+    replies,
+    updateReplyContent,
+  } = useCommentReplies(comment.id);
+
+  const [isOpen, setIsOpen] = useState<boolean>(false);
+  const [replyTargetId, setReplyTargetId] = useState<null | number>(null);
+
+  const replyButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const { repliesCount } = comment.repliesInfo;
+  const hasReplies = repliesCount > 0;
+  const isFirstLoad = isLoading && !hasLoaded;
+
+  const openReplies = () => {
+    setIsOpen(true);
+
+    if (hasReplies) loadReplies();
+  };
+
+  const toggleReplies = () => {
+    if (!isOpen) {
+      openReplies();
+
+      return;
+    }
+
+    setIsOpen(false);
+
+    // A field under a hidden reply would come back by surprise the next time the thread opens.
+    if (replyTargetId !== comment.id) setReplyTargetId(null);
+  };
+
+  const openComposer = (targetId: number, replyButton: HTMLButtonElement) => {
+    replyButtonRef.current = replyButton;
+    setReplyTargetId(targetId);
+  };
+
+  const closeComposer = () => {
+    setReplyTargetId(null);
+    replyButtonRef.current?.focus();
+  };
+
+  const handleReplyPublished = (reply: Comment) => {
+    addReply(reply);
+    onRepliesCountChange(1);
+    openReplies();
+    closeComposer();
+  };
+
+  const handleReplyDeleted = (deletedReply: DeletedComment) => {
+    removeReply(deletedReply);
+    onRepliesCountChange(-1);
+  };
+
+  const renderComposer = (target: Comment): JSX.Element | null => {
+    if (replyTargetId !== target.id) return null;
+
+    return (
+      <div className="relative pb-3">
+        {hasReplies && (
+          <span className="absolute inset-y-0 top-10.5 left-0 flex w-9 flex-col items-center">
+            <CommentThreadLine />
+          </span>
+        )}
+
+        <CommentComposer
+          key={target.id}
+          authorName={target.user?.name ?? t("comment/thread.card.deleted_author")}
+          commentId={target.id}
+          kind="reply"
+          onCancel={closeComposer}
+          onPublished={handleReplyPublished}
+        />
+      </div>
+    );
+  };
+
+  return (
+    <>
+      <CommentCard
+        comment={comment}
+        hasThreadLine={hasReplies || replyTargetId === comment.id}
+        onDeleted={onDeleted}
+        onReply={(replyButton) => {
+          openComposer(comment.id, replyButton);
+        }}
+        onUpdated={onUpdated}
+        postId={postId}
+      />
+
+      {renderComposer(comment)}
+
+      {isOpen && (
+        <>
+          {replies.length > 0 && (
+            <ul>
+              {replies.map((reply) => (
+                <li className="outline-none" key={reply.id} tabIndex={-1}>
+                  <CommentCard
+                    comment={reply}
+                    hasThreadLine
+                    onDeleted={handleReplyDeleted}
+                    onReply={(replyButton) => {
+                      openComposer(reply.id, replyButton);
+                    }}
+                    onUpdated={(content) => {
+                      updateReplyContent(reply.id, content);
+                    }}
+                    postId={postId}
+                  />
+
+                  {renderComposer(reply)}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {isFirstLoad && (
+            <CommentSkeletonList
+              className="pb-3"
+              commentSkeletonCount={Math.min(repliesCount, MAX_REPLY_SKELETONS)}
+              isReply
+              label={t("comment/thread.replies.loading")}
+            />
+          )}
+
+          {hasFailed && (
+            <div className="flex gap-3">
+              <span className="flex w-9 shrink-0 flex-col items-center">
+                <CommentThreadLine />
+              </span>
+
+              <CommentLoadError
+                className="mb-2 min-w-0 flex-1"
+                message={
+                  hasLoaded
+                    ? t("comment/thread.replies.load_more_failed")
+                    : t("comment/thread.replies.load_failed")
+                }
+                onRetry={hasLoaded ? loadMoreReplies : loadReplies}
+              />
+            </div>
+          )}
+        </>
+      )}
+
+      {hasReplies && (
+        <div className="flex gap-3">
+          <span className="flex h-5 w-9 shrink-0 flex-col items-center">
+            <CommentThreadLine />
+          </span>
+
+          <div className="flex flex-wrap gap-x-4">
+            {isOpen && hasLoaded && hasMoreReplies && !hasFailed && (
+              <Button
+                aria-disabled={isLoading}
+                className="cursor-pointer px-0"
+                onClick={loadMoreReplies}
+                type="button"
+                variant="link"
+              >
+                {isLoading && <Spinner />}
+                {isLoading
+                  ? t("comment/thread.replies.loading_more")
+                  : t("comment/thread.replies.show_more")}
+              </Button>
+            )}
+
+            <Button
+              aria-expanded={isOpen}
+              className="cursor-pointer px-0"
+              onClick={toggleReplies}
+              type="button"
+              variant="link"
+            >
+              {isOpen
+                ? t("comment/thread.replies.hide")
+                : tChoice("comment/thread.replies.show", repliesCount, { count: repliesCount })}
+            </Button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export default CommentReplies;

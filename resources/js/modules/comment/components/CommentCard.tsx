@@ -1,4 +1,4 @@
-import type { JSX, ReactNode } from "react";
+import type { JSX } from "react";
 import { useRef, useState } from "react";
 
 import { LuReply } from "react-icons/lu";
@@ -8,15 +8,16 @@ import { UserProfileLink, UserProfilePicture } from "@/shared/components/UserPro
 
 import { useDateTime, useTranslation } from "@/shared/hooks";
 
+import { cn } from "@/shared/lib/utils";
+
 import type { Comment, DeletedComment } from "../types/comment";
 import CommentCardMenu from "./CommentCardMenu";
 import CommentLikeButton from "./CommentLikeButton";
 import CommentComposer from "./forms/CommentComposer";
 
 interface CommentCardProps {
-  children?: ReactNode;
   comment: Comment;
-  isReply?: boolean;
+  hasThreadLine?: boolean;
   onDeleted: (deletedComment: DeletedComment) => void;
   onReply: (replyButton: HTMLButtonElement) => void;
   onUpdated: (content: string) => void;
@@ -24,10 +25,10 @@ interface CommentCardProps {
 }
 
 function CommentCard(props: CommentCardProps): JSX.Element {
-  const { children, comment } = props;
+  const { comment, hasThreadLine = false } = props;
 
   if (comment.isDeleted || comment.content === null) {
-    return <DeletedCommentCard>{children}</DeletedCommentCard>;
+    return <DeletedCommentCard hasThreadLine={hasThreadLine} />;
   }
 
   return <LiveCommentCard {...props} content={comment.content} />;
@@ -38,16 +39,7 @@ interface LiveCommentCardProps extends CommentCardProps {
 }
 
 function LiveCommentCard(props: LiveCommentCardProps): JSX.Element {
-  const {
-    children,
-    comment,
-    content,
-    isReply = false,
-    onDeleted,
-    onReply,
-    onUpdated,
-    postId,
-  } = props;
+  const { comment, content, hasThreadLine = false, onDeleted, onReply, onUpdated, postId } = props;
 
   const { t } = useTranslation();
   const { formatLongDate, fromNow } = useDateTime();
@@ -66,9 +58,13 @@ function LiveCommentCard(props: LiveCommentCardProps): JSX.Element {
 
   return (
     <article className="flex gap-3">
-      <UserProfilePicture className={isReply ? "size-7" : "size-9"} user={comment.user} />
+      <div className="flex flex-col items-center">
+        <UserProfilePicture className="size-9" user={comment.user} />
 
-      <div className="min-w-0 flex-1">
+        {hasThreadLine && <CommentThreadLine className="mt-1.5" />}
+      </div>
+
+      <div className={cn("min-w-0 flex-1", hasThreadLine && "pb-2")}>
         <header className="flex min-h-8 items-center gap-2">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 text-[15px]">
             <UserProfileLink deletedUserLabel={deletedAuthor} user={comment.user} />
@@ -160,28 +156,54 @@ function LiveCommentCard(props: LiveCommentCardProps): JSX.Element {
             </footer>
           </>
         )}
-
-        {children}
       </div>
     </article>
   );
 }
 
 interface DeletedCommentCardProps {
-  children?: ReactNode;
+  hasThreadLine: boolean;
 }
 
-function DeletedCommentCard({ children }: DeletedCommentCardProps): JSX.Element {
+function DeletedCommentCard({ hasThreadLine }: DeletedCommentCardProps): JSX.Element {
   const { t } = useTranslation();
 
   return (
-    <article className="space-y-1">
-      <p className="rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground italic">
+    <article className="flex gap-3">
+      <div className="flex flex-col items-center">
+        <span
+          aria-hidden="true"
+          className="size-9 shrink-0 rounded-full border border-dashed border-muted-foreground"
+        />
+
+        {hasThreadLine && <CommentThreadLine className="mt-1.5" />}
+      </div>
+
+      <p
+        className={cn(
+          "flex min-h-9 items-center text-[15px] text-muted-foreground",
+          hasThreadLine && "mb-4",
+        )}
+      >
         {t("comment/thread.card.deleted")}
       </p>
-
-      {children}
     </article>
+  );
+}
+
+interface CommentThreadLineProps {
+  className?: string;
+}
+
+/**
+ * The line that joins the picture above it with the next one of the same thread. It fills the height left by its column.
+ */
+export function CommentThreadLine({ className }: CommentThreadLineProps): JSX.Element {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("w-0.5 flex-1 rounded-full bg-muted-foreground/30", className)}
+    />
   );
 }
 

@@ -6,6 +6,8 @@ import { Alert, AlertDescription } from "@/shared/components/shadcn/ui/alert";
 import { Button } from "@/shared/components/shadcn/ui/button";
 import { Skeleton } from "@/shared/components/shadcn/ui/skeleton";
 
+import { useTranslation } from "@/shared/hooks";
+
 import { cn } from "@/shared/lib/utils";
 
 interface CommentSkeletonListProps {
@@ -58,11 +60,13 @@ export function CommentLoadError({
   message,
   onRetry,
 }: CommentLoadErrorProps): JSX.Element {
-  return (
-    <Alert className={cn("w-auto", className)} variant="destructive">
-      <CircleAlert />
+  const { t } = useTranslation();
 
-      <AlertDescription>{message}</AlertDescription>
+  return (
+    <Alert className={cn("w-auto", className)}>
+      <CircleAlert aria-hidden="true" className="text-destructive! dark:text-red-400!" />
+
+      <AlertDescription className="text-foreground">{message}</AlertDescription>
 
       <Button
         className="col-start-2 mt-2 cursor-pointer justify-self-start"
@@ -71,7 +75,7 @@ export function CommentLoadError({
         type="button"
         variant="outline"
       >
-        Reintentar
+        {t("comment/thread.list.retry")}
       </Button>
     </Alert>
   );
