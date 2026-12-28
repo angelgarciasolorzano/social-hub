@@ -1,8 +1,6 @@
 import type { SharedData } from "@/shared/types";
 import type { LikesInfo } from "@/shared/types/likes";
 
-import type { CommentTypeValues } from "../enums/commentType";
-
 interface CommentReplies {
   hasReplies: boolean;
   repliesCount: number;
@@ -13,7 +11,7 @@ interface CommentRepliedTo {
   name: string;
 }
 
-export interface CommentAuthor {
+interface CommentAuthor {
   id: number;
   name: string;
   profilePicture: string;
@@ -30,12 +28,6 @@ export interface Comment {
   repliedTo?: CommentRepliedTo | null;
   repliesInfo: CommentReplies;
   user: CommentAuthor | null;
-}
-
-export interface CommentFormData {
-  commentable_id: number;
-  commentable_type: CommentTypeValues;
-  content: string;
 }
 
 export interface PaginatedComments {
@@ -65,14 +57,4 @@ export interface PostCommentsPageProps extends SharedData {
   commentSort: CommentSort;
   linkedComment: LinkedCommentThread | null;
   replies?: PaginatedComments;
-}
-
-export type CommentsLoadFailure = "more" | "refresh";
-
-export interface CommentContextPreview {
-  authorName: string;
-  authorProfilePicture: string | null | undefined;
-  content: string;
-  createdAt: string;
-  kind: CommentTypeValues;
 }
