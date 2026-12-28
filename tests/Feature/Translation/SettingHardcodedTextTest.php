@@ -5,20 +5,23 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\File;
 
 /**
- * The React settings folders already translated, relative to the project root. Appearance
+ * The React folders already translated, relative to the project root. Appearance
  * (`modules/preference`) is not translated yet, so it is left out.
  */
-const SETTING_TRANSLATED_PATHS = [
+const TRANSLATED_PATHS = [
     'resources/js/modules/setting/shared',
     'resources/js/modules/setting/modules/accountSettings',
     'resources/js/modules/setting/modules/twoFactor',
     'resources/js/modules/setting/modules/trustedDevice',
+    'resources/js/modules/post',
+    'resources/js/modules/comment',
+    'resources/js/modules/profile',
 ];
 
 /**
  * Literals that may stay in the code, by file relative to the project root. Each one needs a reason.
  */
-const SETTING_ALLOWED_LITERALS = [
+const ALLOWED_LITERALS = [
     // Browser names are proper nouns; the filter values travel in the URL.
     'resources/js/modules/setting/modules/trustedDevice/data/trustedDeviceFilters.ts' => ['Chrome', 'Firefox', 'Safari', 'Edge'],
     // The placeholder shows the format of a recovery code, not a text.
@@ -54,7 +57,7 @@ function hardcodedTextsInReact(string $source): array
         foreach ($matches[1] as [$text, $offset]) {
             $text = trim($text);
 
-            if ($text === '' || preg_match('/[A-Za-zÁÉÍÓÚáéíóúñÑ]{2,}/u', $text) !== 1 || str_starts_with($text, 'setting/')) {
+            if ($text === '' || preg_match('/[A-Za-zÁÉÍÓÚáéíóúñÑ]{2,}/u', $text) !== 1 || preg_match('/^(?:setting|post|comment|profile)\/[a-z-]+\./', $text) === 1) {
                 continue;
             }
 
@@ -66,15 +69,15 @@ function hardcodedTextsInReact(string $source): array
 }
 
 /**
- * Every `.ts` and `.tsx` file under the translated settings folders, relative to the project root.
+ * Every `.ts` and `.tsx` file under the translated folders, relative to the project root.
  *
  * @return list<string>
  */
-function settingTranslatedFiles(): array
+function translatedFiles(): array
 {
     $files = [];
 
-    foreach (SETTING_TRANSLATED_PATHS as $path) {
+    foreach (TRANSLATED_PATHS as $path) {
         foreach (File::allFiles(base_path($path)) as $file) {
             if (in_array($file->getExtension(), ['ts', 'tsx'], true)) {
                 $files[] = $path.'/'.$file->getRelativePathname();
@@ -87,15 +90,20 @@ function settingTranslatedFiles(): array
     return $files;
 }
 
-it('finds the files of the translated settings pages', function (): void {
-    expect(count(settingTranslatedFiles()))->toBeGreaterThan(80);
+it('finds the files of the translated pages', function (): void {
+    expect(count(translatedFiles()))->toBeGreaterThan(110)
+        ->and(translatedFiles())->toContain(
+            'resources/js/modules/post/components/PostCard.tsx',
+            'resources/js/modules/comment/components/CommentCard.tsx',
+            'resources/js/modules/profile/Profile.tsx',
+        );
 });
 
-it('writes no visible text by hand in the translated settings pages', function (): void {
+it('writes no visible text by hand in the translated pages', function (): void {
     $hardcodedTexts = [];
 
-    foreach (settingTranslatedFiles() as $file) {
-        $allowedLiterals = SETTING_ALLOWED_LITERALS[$file] ?? [];
+    foreach (translatedFiles() as $file) {
+        $allowedLiterals = ALLOWED_LITERALS[$file] ?? [];
 
         foreach (hardcodedTextsInReact((string) file_get_contents(base_path($file))) as ['line' => $line, 'text' => $text]) {
             if (! in_array($text, $allowedLiterals, true)) {
@@ -104,7 +112,7 @@ it('writes no visible text by hand in the translated settings pages', function (
         }
     }
 
-    expect($hardcodedTexts)->toBe([], 'Write these texts through t() and a key of lang/{en,es}/setting/');
+    expect($hardcodedTexts)->toBe([], 'Write these texts through t() and a key of lang/{en,es}/');
 });
 
 it('flags JSX text, text attributes, text properties and Spanish literals', function (string $source): void {
@@ -122,6 +130,7 @@ it('ignores keys, code and comments', function (string $source): void {
         ->toBeEmpty();
 })->with([
     'translated text' => ['<p>{t("setting/common.actions.cancel")}</p>'],
+    'key of another folder in data' => ['const texts = { label: "comment/thread.composer.edit_label" };'],
     'key in data' => ['const option = { label: "setting/trusted-devices.status.active" };'],
     'generic types' => ['const [open, setOpen] = useState<boolean>(false);'],
     'arrow function returning a promise' => ['fetchRecoveryCodes: () => Promise<void>;'],

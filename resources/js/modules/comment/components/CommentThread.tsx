@@ -97,7 +97,6 @@ function CommentThread({ postId }: CommentThreadProps): JSX.Element {
         <CommentSkeletonList
           className="px-4 py-3.5 sm:px-5"
           commentSkeletonCount={SORTING_SKELETON_COUNT}
-          isReply
           label={t("comment/thread.list.loading")}
         />
       )}
@@ -168,7 +167,6 @@ function CommentListEnd(props: CommentListEndProps): JSX.Element | null {
       <CommentSkeletonList
         className="border-t px-4 py-3.5 sm:px-5"
         commentSkeletonCount={NEXT_PAGE_SKELETON_COUNT}
-        isReply
         label={t("comment/thread.list.loading_more")}
       />
     );

@@ -214,7 +214,6 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
             <CommentSkeletonList
               className="pb-3"
               commentSkeletonCount={Math.min(repliesCount, MAX_REPLY_SKELETONS)}
-              isReply
               label={t("comment/thread.replies.loading")}
             />
           )}

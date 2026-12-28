@@ -13,14 +13,12 @@ import { cn } from "@/shared/lib/utils";
 interface CommentSkeletonListProps {
   className?: string;
   commentSkeletonCount: number;
-  isReply?: boolean;
   label: string;
 }
 
 export function CommentSkeletonList({
   className,
   commentSkeletonCount,
-  isReply = false,
   label,
 }: CommentSkeletonListProps): JSX.Element {
   return (
@@ -28,10 +26,7 @@ export function CommentSkeletonList({
       <span className="sr-only">{label}</span>
 
       {Array.from({ length: commentSkeletonCount }, (_, skeletonPosition) => (
-        <div
-          className={cn("flex flex-col gap-3 p-2", !isReply && "rounded-md border")}
-          key={skeletonPosition}
-        >
+        <div className="flex flex-col gap-3 p-2" key={skeletonPosition}>
           <div className="flex items-center gap-2">
             <Skeleton className="size-8 rounded-full" />
 
