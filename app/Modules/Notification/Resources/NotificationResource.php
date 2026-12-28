@@ -20,7 +20,7 @@ class NotificationResource extends JsonResource
      *     type: string,
      *     summary: string,
      *     actors: list<array{id: int, name: string}>,
-     *     target: array{postId: int|null, commentId: int|null},
+     *     target: array{postId: int|null, commentId: int|null, replyId?: int},
      *     readAt: string|null,
      *     createdAt: string|null
      * }
@@ -77,9 +77,9 @@ class NotificationResource extends JsonResource
     }
 
     /**
-     * Keep only post and comment ids in the destination snapshot.
+     * Keep only post, comment and reply ids in the destination snapshot. Only a reply notification carries `replyId`.
      *
-     * @return array{postId: int|null, commentId: int|null}
+     * @return array{postId: int|null, commentId: int|null, replyId?: int}
      */
     private function targetSnapshot(mixed $target): array
     {
@@ -92,10 +92,12 @@ class NotificationResource extends JsonResource
 
         $postId = $target['postId'] ?? null;
         $commentId = $target['commentId'] ?? null;
+        $replyId = $target['replyId'] ?? null;
 
         return [
             'postId' => \is_int($postId) ? $postId : null,
             'commentId' => \is_int($commentId) ? $commentId : null,
+            ...(\is_int($replyId) ? ['replyId' => $replyId] : []),
         ];
     }
 }

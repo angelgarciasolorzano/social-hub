@@ -15,12 +15,28 @@ class RepliedToCommentNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
+    /**
+     * The reply that caused the notification. It keeps its default outside the constructor so a job queued
+     * before this property existed is still delivered, with null.
+     */
+    private ?int $replyId = null;
+
     public function __construct(
         private int $actorId,
         private string $actorName,
         private int $postId,
         private int $commentId,
     ) {}
+
+    /**
+     * Point the notification at the reply that caused it, besides its thread comment.
+     */
+    public function forReply(int $replyId): self
+    {
+        $this->replyId = $replyId;
+
+        return $this;
+    }
 
     /**
      * @return list<string>
@@ -44,7 +60,7 @@ class RepliedToCommentNotification extends Notification implements ShouldQueue
      * @return array{
      *     summary: string,
      *     actors: list<array{id: int, name: string}>,
-     *     target: array{postId: int, commentId: int}
+     *     target: array{postId: int, commentId: int, replyId: int|null}
      * }
      */
     public function toArray(User $user): array
@@ -62,6 +78,7 @@ class RepliedToCommentNotification extends Notification implements ShouldQueue
             'target' => [
                 'postId' => $this->postId,
                 'commentId' => $this->commentId,
+                'replyId' => $this->replyId,
             ],
         ];
     }
