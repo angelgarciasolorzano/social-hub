@@ -1,14 +1,14 @@
 import type { JSX, ReactNode, RefObject } from "react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "@/shared/components/shadcn/ui/button";
 import { Spinner } from "@/shared/components/shadcn/ui/spinner";
 
-import { useHistoryState, useTranslation } from "@/shared/hooks";
+import { useTranslation } from "@/shared/hooks";
 
 import { cn } from "@/shared/lib/utils";
 
-import { useCommentReplies } from "../hooks/useCommentReplies";
+import { useCommentReplyThread } from "../hooks/thread/useCommentReplyThread";
+import { useLinkedCommentFocus } from "../hooks/thread/useLinkedCommentFocus";
 import type { Comment, DeletedComment } from "../types/comment";
 import CommentCard, { CommentThreadLine } from "./CommentCard";
 import { CommentLoadError, CommentSkeletonList } from "./CommentLoadStates";
@@ -44,103 +44,36 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
   const { t, tChoice } = useTranslation();
 
   const {
-    addReply,
+    closeComposer,
+    handleReplyDeleted,
+    handleReplyPublished,
+    handleReplyUpdated,
     hasFailed,
     hasLoaded,
     hasMoreReplies,
     isLoading,
-    loadMoreReplies,
-    loadReplies,
-    removeReply,
-    replies,
-    updateReplyContent,
-  } = useCommentReplies(comment.id, linkedReply === null ? [] : [linkedReply]);
-
-  const isLinkedThread = linkedId !== undefined;
-
-  const {
+    isOpen,
     isRestored,
-    setValue: setIsOpen,
-    value: isOpen,
-  } = useHistoryState<boolean>(
-    `comment-thread-open-${String(comment.id)}`,
-    isLinkedThread,
-    (isCurrentlyOpen) => isCurrentlyOpen || isLinkedThread,
-  );
-  const [replyTargetId, setReplyTargetId] = useState<null | number>(null);
+    loadMoreReplies,
+    openComposer,
+    replies,
+    replyTargetId,
+    retryLoad,
+    toggleReplies,
+  } = useCommentReplyThread({
+    comment,
+    isLinkedThread: linkedId !== undefined,
+    linkedReply,
+    onRepliesCountChange,
+    onReplyDeleted,
+    onReplyUpdated,
+  });
 
-  const linkedRowRef = useRef<HTMLDivElement | null>(null);
-  const replyButtonRef = useRef<HTMLButtonElement | null>(null);
+  const linkedRowRef = useLinkedCommentFocus({ hasLoaded, isRestored });
 
   const { repliesCount } = comment.repliesInfo;
   const hasReplies = repliesCount > 0;
   const isFirstLoad = isLoading && !hasLoaded;
-
-  const loadOpenThread = useEffectEvent(() => {
-    if (isOpen && hasReplies) loadReplies();
-  });
-
-  useEffect(() => {
-    loadOpenThread();
-  }, []);
-
-  const showLinkedRow = useEffectEvent(() => {
-    const linkedRow = linkedRowRef.current;
-
-    if (isRestored) return;
-    if (linkedRow === null || (hasLoaded && document.activeElement !== linkedRow)) return;
-
-    linkedRow.focus({ preventScroll: true });
-    linkedRow.scrollIntoView({ block: "center" });
-  });
-
-  useEffect(() => {
-    showLinkedRow();
-  }, [hasLoaded]);
-
-  const openReplies = () => {
-    setIsOpen(true);
-
-    if (hasReplies) loadReplies();
-  };
-
-  const toggleReplies = () => {
-    if (!isOpen) {
-      openReplies();
-
-      return;
-    }
-
-    setIsOpen(false);
-
-    if (replyTargetId !== comment.id) setReplyTargetId(null);
-  };
-
-  const openComposer = (targetId: number, replyButton: HTMLButtonElement) => {
-    replyButtonRef.current = replyButton;
-    setReplyTargetId(targetId);
-  };
-
-  const closeComposer = () => {
-    setReplyTargetId(null);
-    replyButtonRef.current?.focus();
-  };
-
-  const handleReplyPublished = (reply: Comment) => {
-    addReply(reply);
-    onRepliesCountChange(1);
-    openReplies();
-    closeComposer();
-  };
-
-  const handleReplyDeleted = (deletedReply: DeletedComment) => {
-    const isThreadGone = comment.isDeleted && repliesCount <= 1;
-
-    if (!isThreadGone) removeReply(deletedReply);
-
-    onReplyDeleted?.(deletedReply);
-    onRepliesCountChange(-1);
-  };
 
   const renderComposer = (target: Comment): JSX.Element | null => {
     if (replyTargetId !== target.id) return null;
@@ -197,8 +130,7 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
                         openComposer(reply.id, replyButton);
                       }}
                       onUpdated={(content) => {
-                        updateReplyContent(reply.id, content);
-                        onReplyUpdated?.(reply.id, content);
+                        handleReplyUpdated(reply.id, content);
                       }}
                       postId={postId}
                     />
@@ -231,7 +163,7 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
                     ? t("comment/thread.replies.load_more_failed")
                     : t("comment/thread.replies.load_failed")
                 }
-                onRetry={hasLoaded ? loadMoreReplies : loadReplies}
+                onRetry={retryLoad}
               />
             </div>
           )}

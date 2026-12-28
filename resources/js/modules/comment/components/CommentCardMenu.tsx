@@ -1,11 +1,6 @@
 import type { JSX, RefObject } from "react";
-import { useRef } from "react";
 
 import { LuEllipsis, LuLink, LuPencil, LuTrash2 } from "react-icons/lu";
-
-import { toast } from "sonner";
-
-import { show as showPost } from "@/shared/wayfinder/routes/posts";
 
 import { Button } from "@/shared/components/shadcn/ui/button";
 import {
@@ -15,8 +10,9 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/components/shadcn/ui/dropdown-menu";
 
-import { useClipboard, useDialog, useTranslation } from "@/shared/hooks";
+import { useTranslation } from "@/shared/hooks";
 
+import { useCommentCardMenu } from "../hooks/card/useCommentCardMenu";
 import type { Comment, DeletedComment } from "../types/comment";
 import CommentDeleteDialog from "./dialog/CommentDeleteDialog";
 
@@ -33,38 +29,15 @@ function CommentCardMenu(props: CommentCardMenuProps): JSX.Element {
   const { authorName, comment, menuButtonRef, onDeleted, onEdit, postId } = props;
 
   const { t } = useTranslation();
-  const [, copyToClipboard] = useClipboard();
-  const { open: isDeleteDialogOpen, setOpen: setIsDeleteDialogOpen } = useDialog();
 
-  const actionAfterClose = useRef<"delete" | "edit" | null>(null);
-
-  const copyLink = async () => {
-    const { url } = showPost(postId, { query: { comment: comment.id } });
-    const isCopied = await copyToClipboard(new URL(url, window.location.origin).href);
-
-    if (isCopied) {
-      toast.success(t("comment/thread.menu.link_copied"));
-    } else {
-      toast.error(t("comment/thread.menu.copy_failed"));
-    }
-  };
-
-  // The menu keeps the focus until it closes, so the field and the dialog open after that.
-  const handleCloseAutoFocus = (event: Event) => {
-    const action = actionAfterClose.current;
-
-    actionAfterClose.current = null;
-
-    if (action === null) return;
-
-    event.preventDefault();
-
-    if (action === "edit") {
-      onEdit();
-    } else {
-      setIsDeleteDialogOpen(true);
-    }
-  };
+  const {
+    copyCommentLink,
+    handleCloseAutoFocus,
+    isDeleteDialogOpen,
+    selectDelete,
+    selectEdit,
+    setIsDeleteDialogOpen,
+  } = useCommentCardMenu({ commentId: comment.id, onEdit, postId });
 
   return (
     <>
@@ -83,33 +56,21 @@ function CommentCardMenu(props: CommentCardMenuProps): JSX.Element {
         </DropdownMenuTrigger>
 
         <DropdownMenuContent align="end" onCloseAutoFocus={handleCloseAutoFocus}>
-          <DropdownMenuItem
-            className="cursor-pointer"
-            onSelect={() => {
-              void copyLink();
-            }}
-          >
+          <DropdownMenuItem className="cursor-pointer" onSelect={copyCommentLink}>
             <LuLink aria-hidden="true" />
             {t("comment/thread.menu.copy_link")}
           </DropdownMenuItem>
 
           {comment.isMine && (
             <>
-              <DropdownMenuItem
-                className="cursor-pointer"
-                onSelect={() => {
-                  actionAfterClose.current = "edit";
-                }}
-              >
+              <DropdownMenuItem className="cursor-pointer" onSelect={selectEdit}>
                 <LuPencil aria-hidden="true" />
                 {t("comment/thread.menu.edit")}
               </DropdownMenuItem>
 
               <DropdownMenuItem
                 className="cursor-pointer"
-                onSelect={() => {
-                  actionAfterClose.current = "delete";
-                }}
+                onSelect={selectDelete}
                 variant="destructive"
               >
                 <LuTrash2 aria-hidden="true" />

@@ -16,8 +16,7 @@ import {
   withContent,
   withRepliesDelta,
 } from "../utils/commentList";
-
-const LINKED_COMMENT_PARAM = "comment";
+import { readLinkedCommentParam, withoutLinkedCommentParam } from "../utils/linkedCommentUrl";
 
 interface UsePostCommentsReturn {
   addComment: (comment: Comment) => void;
@@ -106,18 +105,4 @@ function replaceComments(replace: (currentComments: Comment[]) => Comment[]): vo
   router.replaceProp("comments.data", (currentComments: unknown) =>
     replace(currentComments as Comment[]),
   );
-}
-
-function readLinkedCommentParam(pageUrl: string): null | string {
-  return new URL(pageUrl, window.location.origin).searchParams.get(LINKED_COMMENT_PARAM);
-}
-
-function withoutLinkedCommentParam(pageUrl: string): string {
-  const { hash, pathname, searchParams } = new URL(pageUrl, window.location.origin);
-
-  searchParams.delete(LINKED_COMMENT_PARAM);
-
-  const query = searchParams.toString();
-
-  return `${pathname}${query === "" ? "" : `?${query}`}${hash}`;
 }

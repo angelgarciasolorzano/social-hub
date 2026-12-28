@@ -1,11 +1,6 @@
-import type { JSX, RefObject, SubmitEvent } from "react";
-import { useRef, useState } from "react";
-
-import { useForm } from "@inertiajs/react";
+import type { JSX, RefObject } from "react";
 
 import { LuTrash2 } from "react-icons/lu";
-
-import { destroy as destroyComment } from "@/shared/wayfinder/actions/App/Modules/Comment/Controllers/CommentController";
 
 import { InputError } from "@/shared/components/form";
 import { Button } from "@/shared/components/shadcn/ui/button";
@@ -23,6 +18,8 @@ import { Spinner } from "@/shared/components/shadcn/ui/spinner";
 
 import { useTranslation } from "@/shared/hooks";
 
+import { useCommentDelete } from "../../hooks/dialog/useCommentDelete";
+import { useDeletedCommentFocus } from "../../hooks/dialog/useDeletedCommentFocus";
 import type { DeletedComment } from "../../types/comment";
 
 interface CommentDeleteDialogProps {
@@ -34,103 +31,35 @@ interface CommentDeleteDialogProps {
 }
 
 function CommentDeleteDialog(props: CommentDeleteDialogProps): JSX.Element {
-  const { onDeleted, open, returnFocusRef, ...bodyProps } = props;
+  const { commentId, onDeleted, onOpenChange, open, returnFocusRef } = props;
 
-  const nearbyElements = useRef<HTMLElement[]>([]);
+  const { handleCloseAutoFocus, rememberNearbyElements } = useDeletedCommentFocus(returnFocusRef);
 
   const handleDeleted = (deletedComment: DeletedComment) => {
-    nearbyElements.current = findNearbyElements(returnFocusRef?.current ?? null);
-
+    onOpenChange(false);
+    rememberNearbyElements();
     onDeleted(deletedComment);
   };
 
   return (
-    <Dialog onOpenChange={bodyProps.onOpenChange} open={open}>
-      <DialogContent
-        className="flex flex-col"
-        onCloseAutoFocus={(event) => {
-          const focusTarget =
-            returnFocusRef?.current ??
-            nearbyElements.current.find((nearbyElement) => nearbyElement.isConnected);
-
-          if (!focusTarget) return;
-
-          event.preventDefault();
-          focusTarget.focus({ preventScroll: true });
-        }}
-      >
-        <CommentDeleteDialogBody {...bodyProps} onDeleted={handleDeleted} />
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      <DialogContent className="flex flex-col" onCloseAutoFocus={handleCloseAutoFocus}>
+        <CommentDeleteDialogBody commentId={commentId} onDeleted={handleDeleted} />
       </DialogContent>
     </Dialog>
   );
 }
 
-/**
- * The places that can take the focus when the deleted comment takes its button with it, the closest first:
- * its own row, the next one, the previous one, the row of its thread and the whole list.
- */
-function findNearbyElements(menuButton: HTMLButtonElement | null): HTMLElement[] {
-  const commentRow = menuButton?.closest<HTMLElement>("li") ?? null;
+type CommentDeleteDialogBodyProps = Pick<CommentDeleteDialogProps, "commentId" | "onDeleted">;
 
-  return [
-    commentRow,
-    commentRow?.nextElementSibling,
-    commentRow?.previousElementSibling,
-    commentRow?.parentElement?.closest("li"),
-    commentRow?.closest("section"),
-  ].filter((nearbyElement) => nearbyElement instanceof HTMLElement);
-}
+function CommentDeleteDialogBody(props: CommentDeleteDialogBodyProps): JSX.Element {
+  const { commentId, onDeleted } = props;
 
-type CommentDeleteDialogBodyProps = Omit<CommentDeleteDialogProps, "open" | "returnFocusRef">;
-
-/**
- * Mounted only while the dialog is open, so a failed attempt never leaves its error for the next opening.
- */
-function CommentDeleteDialogBody({
-  commentId,
-  onDeleted,
-  onOpenChange,
-}: CommentDeleteDialogBodyProps): JSX.Element {
   const { t } = useTranslation();
-  const { processing, submit } = useForm({});
 
-  const [serverError, setServerError] = useState<null | string>(null);
+  const { errorMessage, handleSubmit, processing } = useCommentDelete({ commentId, onDeleted });
 
   const formId = `comment-delete-form-${String(commentId)}`;
-
-  const handleSubmit = (event: SubmitEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-
-    if (processing) return;
-
-    setServerError(null);
-
-    submit(destroyComment(commentId), {
-      onHttpException: (response) => {
-        setServerError(
-          response.status === 429
-            ? t("comment/thread.errors.delete_throttled")
-            : t("comment/thread.errors.delete_failed"),
-        );
-
-        return false;
-      },
-      onNetworkError: () => {
-        setServerError(t("comment/thread.errors.network"));
-
-        return false;
-      },
-      onSuccess: (page) => {
-        const deletedComment = page.flash["deletedComment"] as DeletedComment | undefined;
-
-        onOpenChange(false);
-        onDeleted(deletedComment ?? { id: commentId, permanently: true });
-      },
-      only: ["post"],
-      preserveScroll: true,
-      preserveState: true,
-    });
-  };
 
   return (
     <>
@@ -148,7 +77,7 @@ function CommentDeleteDialogBody({
       </DialogHeader>
 
       <form id={formId} onSubmit={handleSubmit}>
-        <InputError message={serverError ?? undefined} role="alert" />
+        <InputError message={errorMessage} role="alert" />
       </form>
 
       <DialogFooter>
