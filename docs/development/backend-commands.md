@@ -14,7 +14,7 @@ These keep the project consistent. **AI agents must run them in order** before f
 composer pint-dirty
 ```
 
-Formats **only the modified PHP files** (uncommitted), Blade views (`.blade.php`) included, with Laravel Pint following the project's rules. CI checks the views too (`Pint/laravel_blade`), so a changed view must go through Pint like any class. Mail views are the exception: they are listed in `notPath` in `pint.json`, because reformatting their markup breaks how mail clients show them; a new mail view is added there in the same change.
+Formats **only the modified PHP files** (uncommitted), Blade views (`.blade.php`) included, with Laravel Pint following the project's rules. CI checks the views too (`Pint/laravel_blade`), so a changed view must go through Pint like any class. Mail views are the exception: `notPath` in `pint.json` excludes the `UI/Views/email/` folder of every module and submodule, because reformatting their markup breaks how mail clients show them. A new mail view in that folder is excluded without touching `pint.json`.
 
 - ⚡ Faster than `pint-fix` because it skips unchanged files
 - ✅ Fixes style automatically
@@ -31,7 +31,7 @@ composer phpstan
 Static analysis at `level: max` with 100% type coverage.
 
 - 🔍 Finds type errors, wrong arguments and inconsistent returns
-- 📊 100% coverage required on return, param, property, constant and declare
+- 📊 100% coverage required on return, param, property and constant; Rector adds a missing `declare(strict_types=1)`
 - ❌ **Fails** with a non-zero exit code when it finds issues
 
 **When:** after changing PHP, before committing. If it fails, fix it before committing.
@@ -45,7 +45,7 @@ composer rector-clear-cache
 Deletes Rector's cache (`storage/rector`, ignored by git).
 
 - 🧹 Forces the next run to analyze every file
-- ⚠️ Rector stores "no changes" per file and does not invalidate it when the types of **other** files change (e.g. the helpers in `tests/Pest.php` or a model). Rules such as `RenameVariableToMatchMethodCallReturnTypeRector` depend on those types: in SOC-41 `composer rector-dry` was clean locally while CI (`backend-rector`, without that cache) flagged 5 test files.
+- ⚠️ Rector stores "no changes" per file and does not invalidate it when the types of **other** files change (e.g. the helpers in `tests/Pest.php` or a model). Rules that depend on those types can miss a change: in SOC-41 `composer rector-dry` was clean locally while CI (`backend-rector`, without that cache) flagged 5 test files.
 
 **When:** always **before** `composer rector-dry`, at the start of the Rector gate. Then run Rector over the whole project (no paths): a partial path can miss what CI flags.
 

@@ -33,7 +33,7 @@ use Tests\TestCase;
 /**
  * A monitored task registered a week ago, daily at 03:00 unless the attributes say otherwise.
  *
- * @param  array<string, mixed>  $attributes
+ * @param  array<model-property<MonitoredScheduledTask>, mixed>  $attributes
  */
 function viewScheduledTaskPageTask(array $attributes = []): MonitoredScheduledTask
 {

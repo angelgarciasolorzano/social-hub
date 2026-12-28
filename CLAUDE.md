@@ -38,7 +38,9 @@ Cross-cutting documents: [languages (panel and application)](docs/architecture/i
 - **[`docs/architecture/backend.md`](docs/architecture/backend.md)** and **[`frontend.md`](docs/architecture/frontend.md)** — how to build a backend or frontend module. **[`docs/development/`](docs/development/)** — every command and gate in detail. **[`README.md`](README.md)** — first-time setup. **[`docs/development/environment.md`](docs/development/environment.md)** — environment variables and services (S3, backups, Reverb).
 - **[`docs/development/agent-skills.md`](docs/development/agent-skills.md)** — follow it before you install or update an agent skill, and before **each use** of a skill or command that runs a package with `@latest` (`shadcn`, `modern-web-guidance`, `react-doctor` or any other): check that the published version is not compromised. Check `shadcn` before you load its skill, because loading it already runs the package.
 - `.github/copilot-instructions.md`: **prefix shell commands with `rtk`** (e.g. `rtk git status`).
-- **Project sections of the Boost guidelines live in [`.ai/guidelines/`](.ai/guidelines/).** The `<laravel-boost-guidelines>
+- **Project sections of the Boost guidelines live in [`.ai/guidelines/`](.ai/guidelines/).** The Boost block at the end of this file and of `AGENTS.md` is generated from them with `php artisan boost:update`: change the source there, never the block.
+
+<laravel-boost-guidelines>
 === .ai/rector/core rules ===
 
 # Rector
@@ -88,7 +90,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 ### Admin: Filament and Spatie Permission
 
-- The current installed packages are `filament/filament` v5.12.3, `filament/spatie-laravel-media-library-plugin` v5.12.3 (approved in SOC-61 for the announcement image fields), `bezhansalleh/filament-language-switch` v5.0.0 (approved in SOC-65 for the panel's language switch), `spatie/laravel-translatable` v6.15.0 (approved in SOC-89 for the announcement translations; its Filament plugin is not installed) `spatie/laravel-permission` v8.3.0, and, approved in SOC-94 for system monitoring, `spatie/laravel-health` v1.42.0 (the health checks behind the panel's own Health page; its Filament plugin was removed in SOC-106), `spatie/laravel-schedule-monitor` v4.3.4 (the Scheduled tasks page), `laravel/horizon` v5.52.0 (the Redis queue, outside the panel) `laravel/nightwatch` v1.30.7 (installed, off until `NIGHTWATCH_ENABLED`) and, approved in SOC-95 for the health check notices to Slack, `laravel/slack-notification-channel` v3.12.0, and, approved in SOC-101 for the monitoring reports in PDF, `spatie/laravel-pdf` v2.14.0 with `chrome-php/chrome` v1.17.1 (its Chrome driver); all are direct Composer dependencies. The charts of those reports use `chart.js` (npm, approved in SOC-101), only in `resources/js/reports/`.
+- The current installed packages are `filament/filament` v5.12.7, `filament/spatie-laravel-media-library-plugin` v5.12.7 (approved in SOC-61 for the announcement image fields), `bezhansalleh/filament-language-switch` v5.1.0 (approved in SOC-65 for the panel's language switch), `spatie/laravel-translatable` v6.15.2 (approved in SOC-89 for the announcement translations; its Filament plugin is not installed), `spatie/laravel-permission` v8.6.6, and, approved in SOC-94 for system monitoring, `spatie/laravel-health` v1.43.0 (the health checks behind the panel's own Health page; its Filament plugin was removed in SOC-106), `spatie/laravel-schedule-monitor` v4.3.5 (the Scheduled tasks page), `laravel/horizon` v5.52.0 (the Redis queue, outside the panel), `laravel/nightwatch` v1.30.7 (installed, off until `NIGHTWATCH_ENABLED`) and, approved in SOC-95 for the health check notices to Slack, `laravel/slack-notification-channel` v3.12.0, and, approved in SOC-101 for the monitoring reports in PDF, `spatie/laravel-pdf` v2.14.0 with `chrome-php/chrome` v1.17.1 (its Chrome driver); all are direct Composer dependencies. The charts of those reports use `chart.js` (npm, approved in SOC-101), only in `resources/js/reports/`.
 - Admin panel code belongs under `app/Modules/Admin/`. `AdminPanelProvider` is registered in `bootstrap/providers.php` and discovers Filament classes from `app/Modules/Admin/Filament/`; Filament owns the panel routes, so do not add duplicate module routes for them. Follow Filament's per-resource hierarchy (`Filament/Resources/<PluralModel>/` with `Pages/`, `Schemas/`, `Tables/`); a custom page that is not a resource mirrors it in `Filament/Pages/<Section>/` (extra pages in `Pages/` with Filament's names, such as `ViewScheduledTask`), keep shared behavior in `Concerns/` traits, and keep `Console/Commands/` and `Filament/Widgets/` for classes that are registered or discovered (`.ai/rules/backend.md`).
 - The `admin` session guard authenticates panel requests through the `users` provider; Spatie's `guard_name` `admin` scopes roles and permissions. They are distinct concepts, and `web` remains the default guard. Panel entry requires a verified, non-suspended account, `admin.access` and app-based MFA; `admin.access` alone grants no section.
 - `AdminRole` (system roles) and `AdminPermission` are the canonical catalog; administrators can also create custom roles (SOC-70). Use `App\Modules\Admin\Models\Role`, never Spatie's class. Authorization lives in model policies (resources do not override `can*()`, and a read-only policy must deny every write ability). `AdminAuthorizationService` is the only writer of roles and permissions outside seeders.
@@ -143,8 +145,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 ## Project Rules
 
-- This project contains committed, area-grouped rules in `.ai/rules` when that directory exists (settled decisions, non-obvious traps, standing constraints). Framework and package guidelines that only apply to specific paths (testing, frontend, components) also live there, under `.ai/rules/boost` — this is not just recorded decisions, it is load-bearing guidance you have not seen inline. Before you enter plan mode or create/edit any file, you MUST first: open @.ai/rules/index.md (it maps file globs to rule files), read every rule file whose globs cover the path(s) in scope, and run `grep -rin 'keyword' .ai/rules` to catch what a path match alone misses. Do not write code until you have read and are following every matching rule. If `.ai/rules` does not exist, continue without it.
-- Record a rule with `record-rule` only when the user explicitly asks for one. Instructions for the work at hand are not rules, no matter how emphatic: "remove this typo", "use X here" are work to do, not rules to record. Never record a rule on your own initiative, as a byproduct of a change, or to summarize what you just did. When the user does ask, pass a `glob` (e.g. `app/Http/Controllers/**`), a short `title`, and a few-line `note`. Use `record-rule` rather than your native memory or notes tool, because native memory is personal and session-scoped, while only `.ai/rules` is shared with the team and persists in the repo.
+- This project contains committed, area-grouped rules in `.ai/rules` when that directory exists, including path-scoped framework guidelines under `.ai/rules/boost`. Before you enter plan mode or create/edit any file, you MUST first: open @.ai/rules/index.md (it maps file globs to rule files), read every rule file whose globs cover the path(s) in scope, and run `grep -rin 'keyword' .ai/rules` to catch what a path match alone misses. Do not write code until you have read and are following every matching rule. If `.ai/rules` does not exist, continue without it.
 
 ## Artisan
 
@@ -154,7 +155,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 ## Tinker
 
-- Execute PHP in app context for debugging and testing code. Do not create models without user approval, prefer tests with factories instead. Prefer existing Artisan commands over custom tinker code.
+- Execute PHP in app context for debugging and testing code. Do not create models without user approval, prefer tests instead. Prefer existing Artisan commands over custom tinker code.
 - Always use single quotes to prevent shell expansion: `php artisan tinker --execute 'Your::code();'`
   - Double quotes for PHP strings inside: `php artisan tinker --execute 'User::where("active", true)->count();'`
 
@@ -174,7 +175,6 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 # Deployment
 
 - Laravel can be deployed using [Laravel Cloud](https://cloud.laravel.com/), which is the fastest way to deploy and scale production Laravel applications.
-- Activate the `deploying-to-cloud` skill whenever deploying to Laravel Cloud, configuring Cloud environments or resources, using the Cloud CLI, or troubleshooting Cloud deployments.
 
 === tests rules ===
 
@@ -236,7 +236,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 ## Testing
 
 - Place new module-specific tests under `app/Modules/{Domain}/Tests/` or the owning feature submodule's `Tests/` directory (for example `app/Modules/User/Tests/` and `app/Modules/User/Modules/TwoFactor/Tests/`). Reserve root `tests/` for cross-module and infrastructure tests.
-- Register new module test directories in `phpunit.xml` and configure their Pest base case/shared traits in `tests/Pest.php` as needed.
+- Register each new module test directory as a suite in `phpunit.xml`; `TestSuiteRegistrationTest` fails if one is missing. Do not add it to `tests/Pest.php`: its wildcards already give every module and feature submodule the base case and shared traits.
 - For browser test placement, this project's module-owned `Tests/Browser/` paths and the locations configured in `tests/Pest.php` take precedence over the generic `tests/Browser` example in Laravel Boost's `testing-best-practices` skill. Put browser tests in the owning module's `Tests/Browser/` subdirectory so Pest assigns them to the `browser` group and applies the shared Vite setup; run them with `composer test:browser`.
 - When creating models for tests, use the factories for the models. Check if the factory has custom states that can be used before manually setting up the model.
 - Faker: Use methods such as `$this->faker->word()` or `fake()->randomDigit()`. Follow existing conventions whether to use `$this->faker` or `fake()`.
@@ -245,6 +245,23 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 ## Vite Error
 
 - If you receive an "Illuminate\Foundation\ViteException: Unable to locate file in Vite manifest" error, you can run `npm run build` or ask the user to run `npm run dev` or `composer run dev`.
+
+=== laravel/v13 rules ===
+
+# Laravel 13
+
+- Use `search-docs` for version-specific Laravel documentation and code examples before changes that depend on Laravel APIs or behavior.
+- This project uses the streamlined Laravel 11+ structure: register middleware, exceptions, and routing in `bootstrap/app.php` and service providers in `bootstrap/providers.php`. There is no `app/Http/Kernel.php` or `app/Console/Kernel.php`, and commands in `app/Console/Commands/` auto-register.
+
+## Database
+
+- When modifying a column, the migration must include all of the attributes that were previously defined on the column. Otherwise, they will be dropped and lost.
+
+- Laravel allows limiting eagerly loaded records natively, without external packages: `$query->latest()->limit(10);`.
+
+### Models
+
+- Casts can and likely should be set in a `casts()` method on a model rather than the `$casts` property. Follow existing conventions from other models.
 
 === wayfinder/core rules ===
 
@@ -272,7 +289,7 @@ Review the generated diff under `resources/js/shared/wayfinder/`, including the 
 # Pest
 
 - This project uses Pest. Create tests with `php artisan make:test --pest {name}`.
-- Module-specific tests belong in the owning module's `Tests/` directory; after using `make:test`, move the generated file from root `tests/` and register its module directory in `phpunit.xml`/`tests/Pest.php` when needed.
+- Module-specific tests belong in the owning module's `Tests/` directory; after using `make:test`, move the generated file from root `tests/` and register its module directory in `phpunit.xml` when it is new.
 - Do not include the test suite directory in `{name}`. Use `SomeFeatureTest`, not `Feature/SomeFeatureTest`.
 - Read the `testing-best-practices` skill for guidance on coverage, naming, structure, dependency isolation, and review.
 - Do not delete tests or test files without approval. They are part of the application.

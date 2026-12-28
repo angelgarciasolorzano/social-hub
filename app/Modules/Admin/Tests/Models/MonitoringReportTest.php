@@ -90,7 +90,6 @@ it('keeps a report whose file could not be deleted and prunes the others', funct
 });
 
 it('indexes the reports by who asked for them and their status, and by date', function (): void {
-    /** @var list<array{columns: list<string>}> $indexes */
     $indexes = Schema::getIndexes('monitoring_reports');
 
     expect(array_column($indexes, 'columns'))

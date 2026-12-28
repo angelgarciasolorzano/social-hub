@@ -30,7 +30,6 @@ function insertMonitoringIncident(?string $activeKey): int
  */
 function monitoringIndexColumns(string $tableName): array
 {
-    /** @var list<array{columns: list<string>}> $indexes */
     $indexes = Schema::getIndexes($tableName);
 
     return array_map(static fn (array $index): array => $index['columns'], $indexes);

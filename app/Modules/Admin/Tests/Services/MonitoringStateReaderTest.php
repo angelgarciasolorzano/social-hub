@@ -38,7 +38,7 @@ function storeMinutelyHealthRuns(string $checkName, array $statuses, int $lastRu
 /**
  * Register a daily task at 03:30 with the given times of its last runs.
  *
- * @param  array<string, string>  $lastRuns
+ * @param  array<model-property<MonitoredScheduledTask>, string>  $lastRuns
  */
 function storeDailyTask(array $lastRuns): MonitoredScheduledTask
 {

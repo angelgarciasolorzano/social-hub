@@ -26,9 +26,7 @@ class AdminInvitationFactory extends Factory
     /**
      * Define the model's default state.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<AdminInvitation>, mixed>
+     * @return array<model-property<AdminInvitation>, mixed>
      */
     public function definition(): array
     {

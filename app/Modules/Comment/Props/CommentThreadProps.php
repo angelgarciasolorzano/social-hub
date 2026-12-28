@@ -122,7 +122,7 @@ final readonly class CommentThreadProps implements ProvidesInertiaProperties
             );
         }
 
-        RateLimiter::hit($throttleKey, self::THROTTLE_DECAY_SECONDS);
+        RateLimiter::increment($throttleKey, self::THROTTLE_DECAY_SECONDS);
 
         return $user;
     }

@@ -24,7 +24,6 @@ function runHealthHistoryIndexMigration(string $command): void
  */
 function healthHistoryIndexColumns(): array
 {
-    /** @var list<array{columns: list<string>}> $indexes */
     $indexes = Schema::getIndexes((new HealthCheckResultHistoryItem)->getTable());
 
     return array_map(static fn (array $index): array => $index['columns'], $indexes);

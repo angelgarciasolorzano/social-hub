@@ -8,7 +8,7 @@ Una red social construida **solo como proyecto de práctica**: el objetivo es ap
 
 - PHP 8.5 con las extensiones habituales de Laravel.
 - [Composer](https://getcomposer.org) 2.
-- Node.js 22 (la versión del CI) y npm.
+- Node.js 24 (la versión del CI) y npm 11.
 - **MySQL** corriendo en local. La aplicación y los tests utilizan MySQL, y `composer run setup` crea ambas bases de datos.
 - **Redis** corriendo en local y la extensión `redis` de PHP (`phpredis`). La aplicación guarda en Redis las sesiones, la caché y la cola; los tests no lo necesitan.
 

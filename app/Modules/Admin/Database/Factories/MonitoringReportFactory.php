@@ -30,9 +30,7 @@ class MonitoringReportFactory extends Factory
     /**
      * Define the model's default state: a PDF report of the system that is still being generated.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<MonitoringReport>, mixed>
+     * @return array<model-property<MonitoringReport>, mixed>
      */
     public function definition(): array
     {

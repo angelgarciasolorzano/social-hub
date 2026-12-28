@@ -8,7 +8,6 @@ use App\Modules\Auth\Models\TrustedDevice;
 use App\Modules\User\Models\User;
 use App\Support\Seeding\WeightedRandom;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
@@ -74,9 +73,7 @@ class TrustedDeviceFactory extends Factory
      * system follows the device type, the browser follows the system, and the
      * user agent, version and name match them) that is trusted for 30 days.
      *
-     * @return array<string, CarbonInterface|string|bool>
-     *
-     * @phpstan-return array<model-property<TrustedDevice>, mixed>
+     * @return array<model-property<TrustedDevice>, mixed>
      */
     public function definition(): array
     {

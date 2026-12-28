@@ -15,7 +15,6 @@ use App\Support\Seeding\SkewedRandom;
 use App\Support\Seeding\WeightedRandom;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
 use LogicException;
@@ -176,7 +175,6 @@ final class TrustedDeviceSeeder extends Seeder
 
     private function recordEvent(User $user, TrustedDevice $trustedDevice, TrustedDeviceAction $trustedDeviceAction, CarbonInterface $happenedAt): void
     {
-        /** @var Factory<TrustedDeviceEvent> $trustedDeviceEventFactory */
         $trustedDeviceEventFactory = TrustedDeviceEvent::factory();
 
         $trustedDeviceEventFactory->createOne([

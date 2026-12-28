@@ -16,7 +16,7 @@ beforeEach(function (): void {
 /**
  * Register a monitored task, by default a daily task at 03:30 registered a week ago.
  *
- * @param  array<string, mixed>  $attributes
+ * @param  array<model-property<MonitoredScheduledTask>, mixed>  $attributes
  */
 function monitoredTask(array $attributes = []): MonitoredScheduledTask
 {

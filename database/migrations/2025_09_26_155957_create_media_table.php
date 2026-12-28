@@ -28,7 +28,7 @@ return new class extends Migration
             $blueprint->json('responsive_images');
             $blueprint->unsignedInteger('order_column')->nullable()->index();
 
-            $blueprint->nullableTimestamps();
+            $blueprint->timestamps();
         });
     }
 };

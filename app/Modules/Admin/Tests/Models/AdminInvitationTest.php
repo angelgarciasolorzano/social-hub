@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Modules\Admin\Models\AdminInvitation;
 use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
  * Create a persisted invitation and optionally associate an existing target user.
@@ -14,7 +13,6 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 function createAdminInvitation(?User $targetUser = null, array $attributes = []): AdminInvitation
 {
-    /** @var Factory<AdminInvitation> $factory */
     $factory = AdminInvitation::factory();
 
     if ($targetUser instanceof User) {

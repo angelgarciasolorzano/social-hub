@@ -26,9 +26,7 @@ class AnnouncementClickFactory extends Factory
     /**
      * Define a click made now on the button of an announcement that has one.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<AnnouncementClick>, mixed>
+     * @return array<model-property<AnnouncementClick>, mixed>
      */
     public function definition(): array
     {

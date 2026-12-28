@@ -28,9 +28,7 @@ class MonitoringTargetFactory extends Factory
     /**
      * Define the model's default state: the Redis check with a changed severity and its notices on.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<MonitoringTarget>, mixed>
+     * @return array<model-property<MonitoringTarget>, mixed>
      */
     public function definition(): array
     {

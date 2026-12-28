@@ -8,7 +8,6 @@ use App\Modules\User\Enums\AccountStatus;
 use App\Modules\User\Enums\PreferredLocale;
 use App\Modules\User\Enums\UserImageType;
 use App\Modules\User\Models\User;
-use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
@@ -39,9 +38,7 @@ class UserFactory extends Factory
     /**
      * Define the model's default state.
      *
-     * @return array<string, CarbonInterface|string|null>
-     *
-     * @phpstan-return array<model-property<User>, mixed>
+     * @return array<model-property<User>, mixed>
      */
     public function definition(): array
     {

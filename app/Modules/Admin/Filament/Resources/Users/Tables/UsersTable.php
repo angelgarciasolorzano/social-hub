@@ -121,9 +121,9 @@ class UsersTable
                     ->trueLabel(TranslatedText::of('admin/users.table.filters.has_posts'))
                     ->falseLabel(TranslatedText::of('admin/users.table.filters.no_posts'))
                     ->queries(
-                        true: fn (Builder $builder): Builder => $builder->whereHas('posts'),
-                        false: fn (Builder $builder): Builder => $builder->whereDoesntHave('posts'),
-                        blank: fn (Builder $builder): Builder => $builder,
+                        true: fn (Builder $query): Builder => $query->whereHas('posts'),
+                        false: fn (Builder $query): Builder => $query->whereDoesntHave('posts'),
+                        blank: fn (Builder $query): Builder => $query,
                     ),
             ])
             ->recordActions([

@@ -14,11 +14,11 @@ use App\Modules\Comment\Requests\CommentStoreRequest;
 use App\Modules\Comment\Requests\CommentUpdateRequest;
 use App\Modules\Post\Models\Post;
 use App\Modules\User\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 
 class CommentController extends Controller
 {

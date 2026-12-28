@@ -1,4 +1,4 @@
-import { useHotkey, useHotkeySequences } from "@tanstack/react-hotkeys";
+import { useHotkey, useHotkeys } from "@tanstack/react-hotkeys";
 
 import { trustedDeviceGlobalShortcuts } from "@/modules/setting/modules/trustedDevice/data/trustedDeviceOverview";
 
@@ -53,29 +53,29 @@ export function useTrustedDeviceShortcuts({
     shortcutOptions,
   );
 
-  useHotkeySequences(
+  useHotkeys(
     [
       {
-        sequence: [...trustedDeviceGlobalShortcuts.addDevice.sequence],
+        hotkey: [...trustedDeviceGlobalShortcuts.addDevice.sequence],
         callback: createTrustedDeviceShortcutHandler(onOpenAddDevice),
       },
       {
-        sequence: [...trustedDeviceGlobalShortcuts.activity.sequence],
+        hotkey: [...trustedDeviceGlobalShortcuts.activity.sequence],
         callback: createTrustedDeviceShortcutHandler(() => {
           onOpenActivity();
         }),
       },
       {
-        sequence: [...trustedDeviceGlobalShortcuts.recommendations.sequence],
+        hotkey: [...trustedDeviceGlobalShortcuts.recommendations.sequence],
         callback: createTrustedDeviceShortcutHandler(onOpenRecommendations),
       },
       {
-        sequence: [...trustedDeviceGlobalShortcuts.summary.sequence],
+        hotkey: [...trustedDeviceGlobalShortcuts.summary.sequence],
         callback: createTrustedDeviceShortcutHandler(onOpenSummary),
         options: { enabled: areShortcutsEnabled && canOpenSummary },
       },
       {
-        sequence: [...trustedDeviceGlobalShortcuts.revokeAll.sequence],
+        hotkey: [...trustedDeviceGlobalShortcuts.revokeAll.sequence],
         callback: createTrustedDeviceShortcutHandler(() => {
           onRevokeAllDevices();
         }),

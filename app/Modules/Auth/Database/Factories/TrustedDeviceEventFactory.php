@@ -17,9 +17,7 @@ class TrustedDeviceEventFactory extends Factory
     /**
      * Define the model's default state.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<TrustedDeviceEvent>, mixed>
+     * @return array<model-property<TrustedDeviceEvent>, mixed>
      */
     public function definition(): array
     {

@@ -15,6 +15,7 @@ use App\Modules\User\Modules\TwoFactor\Requests\TwoFactorRegenerateRecoveryCodes
 use App\Modules\User\Modules\TwoFactor\Requests\TwoFactorRequest;
 use App\Support\Translation\FrontendTranslations;
 use App\Support\Translation\TranslatedText;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
@@ -24,7 +25,6 @@ use Inertia\Support\Header;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Features;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 
 class TwoFactorController extends Controller implements HasMiddleware
 {

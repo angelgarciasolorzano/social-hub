@@ -26,14 +26,6 @@ class FriendshipSearchRequest extends FormRequest
     public const int TERM_MAX_LENGTH = 50;
 
     /**
-     * Any signed-in user may search; the route's middleware already requires it.
-     */
-    public function authorize(): bool
-    {
-        return true;
-    }
-
-    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, FluentRuleContract>

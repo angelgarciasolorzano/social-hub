@@ -30,9 +30,7 @@ class ActivityLogFactory extends Factory
     /**
      * Define the model's default state: an anonymous event without subject or properties.
      *
-     * @return array<string, string|array<string, scalar>|null>
-     *
-     * @phpstan-return array<model-property<ActivityLog>, mixed>
+     * @return array<model-property<ActivityLog>, mixed>
      */
     public function definition(): array
     {

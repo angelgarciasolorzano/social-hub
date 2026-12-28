@@ -13,14 +13,13 @@ use App\Modules\User\Events\AccountUpdated;
 use App\Modules\User\Models\User;
 use App\Modules\User\Requests\UserImageUpdateRequest;
 use App\Modules\User\Requests\UserUpdateRequest;
-use Illuminate\Http\RedirectResponse as HttpRedirectResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Spatie\MediaLibrary\MediaCollections\Exceptions\FileDoesNotExist;
 use Spatie\MediaLibrary\MediaCollections\Exceptions\FileIsTooBig;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 
 class UserController extends Controller
 {
@@ -55,7 +54,7 @@ class UserController extends Controller
         ])->back();
     }
 
-    public function destroy(Request $request): HttpRedirectResponse
+    public function destroy(Request $request): RedirectResponse
     {
         $request->validate([
             'password' => ['required', 'current_password'],

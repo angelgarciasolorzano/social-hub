@@ -18,10 +18,10 @@ use App\Modules\Auth\Modules\TrustedDevice\Requests\TrustedDeviceUpdateRequest;
 use App\Modules\Auth\Modules\TrustedDevice\Services\TrustedDeviceService;
 use App\Modules\User\Models\User;
 use DeviceDetector\DeviceDetector;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Inertia\Inertia;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 
 class TrustedDeviceController extends Controller
 {

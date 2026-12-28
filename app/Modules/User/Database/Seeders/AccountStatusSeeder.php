@@ -15,7 +15,6 @@ use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Seeder;
 
 /**
@@ -162,7 +161,6 @@ class AccountStatusSeeder extends Seeder
      */
     private function revokeDevice(User $user, TrustedDevice $trustedDevice, CarbonImmutable $revokedAt): void
     {
-        /** @var Factory<TrustedDeviceEvent> $trustedDeviceEventFactory */
         $trustedDeviceEventFactory = TrustedDeviceEvent::factory();
 
         $trustedDeviceEventFactory->createOne([

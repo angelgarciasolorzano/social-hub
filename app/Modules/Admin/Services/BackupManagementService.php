@@ -136,7 +136,7 @@ final readonly class BackupManagementService
         }
 
         if (! Hash::check($currentPassword, $user->password)) {
-            RateLimiter::hit($throttleKey, self::DOWNLOAD_PASSWORD_DECAY_SECONDS);
+            RateLimiter::increment($throttleKey, self::DOWNLOAD_PASSWORD_DECAY_SECONDS);
 
             throw ValidationException::withMessages([
                 'current_password' => TranslatedText::of('admin/backups.errors.password_incorrect'),

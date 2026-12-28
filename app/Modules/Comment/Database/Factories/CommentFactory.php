@@ -26,9 +26,7 @@ class CommentFactory extends Factory
     /**
      * Define the model's default state.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<Comment>, mixed>
+     * @return array<model-property<Comment>, mixed>
      */
     public function definition(): array
     {

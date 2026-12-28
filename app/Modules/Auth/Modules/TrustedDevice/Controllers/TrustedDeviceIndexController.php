@@ -67,10 +67,11 @@ final class TrustedDeviceIndexController extends Controller
         }
 
         if ($trustedDeviceFiltersData->status !== null) {
+            $statuses = $trustedDeviceFiltersData->status;
             $now = CarbonImmutable::now();
 
-            $query->where(function (Builder $builder) use ($trustedDeviceFiltersData, $now): void {
-                foreach ($trustedDeviceFiltersData->status as $status) {
+            $query->where(function (Builder $builder) use ($statuses, $now): void {
+                foreach ($statuses as $status) {
                     if ($status === 'revoked') {
                         $builder->orWhere(fn (Builder $builder): Builder => $builder->onlyTrashed());
                     } elseif ($status === 'active') {
@@ -109,10 +110,11 @@ final class TrustedDeviceIndexController extends Controller
         }
 
         if ($trustedDeviceFiltersData->lastAccess !== null) {
+            $lastAccessPeriods = $trustedDeviceFiltersData->lastAccess;
             $now = CarbonImmutable::now();
 
-            $query->where(function (Builder $builder) use ($trustedDeviceFiltersData, $now): void {
-                foreach ($trustedDeviceFiltersData->lastAccess as $value) {
+            $query->where(function (Builder $builder) use ($lastAccessPeriods, $now): void {
+                foreach ($lastAccessPeriods as $value) {
                     [$since] = match ($value) {
                         '24h' => [$now->subDay()],
                         '7d' => [$now->subDays(7)],
@@ -182,10 +184,11 @@ final class TrustedDeviceIndexController extends Controller
                     return;
                 }
 
+                $sinceDays = $trustedDeviceActivityFiltersData->sinceDays;
                 $now = CarbonImmutable::now();
 
-                $builder->where(function (Builder $builder) use ($trustedDeviceActivityFiltersData, $now): void {
-                    foreach ($trustedDeviceActivityFiltersData->sinceDays as $sinceDay) {
+                $builder->where(function (Builder $builder) use ($sinceDays, $now): void {
+                    foreach ($sinceDays as $sinceDay) {
                         $builder->orWhere('created_at', '>=', $now->subDays((int) $sinceDay));
                     }
                 });

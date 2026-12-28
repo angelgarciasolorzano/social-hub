@@ -29,9 +29,7 @@ class MonitoringIncidentEventFactory extends Factory
     /**
      * Define the model's default state: the opening of a critical incident.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<MonitoringIncidentEvent>, mixed>
+     * @return array<model-property<MonitoringIncidentEvent>, mixed>
      */
     public function definition(): array
     {

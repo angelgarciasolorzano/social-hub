@@ -12,10 +12,10 @@ use App\Modules\User\Modules\AccountSettings\Requests\AccountSettingsUpdateReque
 use App\Modules\User\Modules\AccountSettings\Resources\AccountSettingsResource;
 use App\Support\Translation\FrontendTranslations;
 use App\Support\Translation\TranslatedText;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 
 class AccountSettingsController extends Controller
 {

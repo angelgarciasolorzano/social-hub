@@ -25,9 +25,7 @@ class FriendRequestDeclineFactory extends Factory
     /**
      * Define the model's default state: a request between two new users, declined just now.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<FriendRequestDecline>, mixed>
+     * @return array<model-property<FriendRequestDecline>, mixed>
      */
     public function definition(): array
     {

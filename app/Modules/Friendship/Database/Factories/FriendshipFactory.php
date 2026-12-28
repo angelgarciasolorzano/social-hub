@@ -26,9 +26,7 @@ class FriendshipFactory extends Factory
     /**
      * Define the model's default state: a pending request between two new users.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<Friendship>, mixed>
+     * @return array<model-property<Friendship>, mixed>
      */
     public function definition(): array
     {

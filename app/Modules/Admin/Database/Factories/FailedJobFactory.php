@@ -28,9 +28,7 @@ class FailedJobFactory extends Factory
      * Define the model's default state: a database backup that failed an hour ago on the default queue, with the
      * payload and the error Laravel stores.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<FailedJob>, mixed>
+     * @return array<model-property<FailedJob>, mixed>
      */
     public function definition(): array
     {

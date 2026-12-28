@@ -1,8 +1,7 @@
 import type { JSX } from "react";
-import { useSyncExternalStore } from "react";
 
 import type { RegisterableHotkey } from "@tanstack/react-hotkeys";
-import { detectPlatform, formatForDisplay } from "@tanstack/react-hotkeys";
+import { useFormatForDisplay } from "@tanstack/react-hotkeys";
 import { KeyboardIcon } from "lucide-react";
 
 import { Button } from "@/shared/components/shadcn/ui/button";
@@ -40,8 +39,6 @@ const FRIENDS_SHORTCUTS: FriendsShortcut[] = [
   { hotkeys: [{ key: "?", shift: true }], titleKey: "friendship/friends.shortcuts.show_help" },
 ];
 
-type Platform = ReturnType<typeof detectPlatform>;
-
 interface FriendsKeyboardShortcutsDialogProps {
   onOpenChange: (open: boolean) => void;
   open: boolean;
@@ -51,20 +48,6 @@ function FriendsKeyboardShortcutsDialog(props: FriendsKeyboardShortcutsDialogPro
   const { onOpenChange, open } = props;
 
   const { t } = useTranslation();
-
-  const subscribeToPlatformChanges = (): (() => void) => {
-    return () => undefined;
-  };
-
-  const getServerPlatformSnapshot = (): Platform => {
-    return "linux";
-  };
-
-  const platform = useSyncExternalStore(
-    subscribeToPlatformChanges,
-    detectPlatform,
-    getServerPlatformSnapshot,
-  );
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
@@ -80,11 +63,7 @@ function FriendsKeyboardShortcutsDialog(props: FriendsKeyboardShortcutsDialogPro
 
         <ul className="grid grid-cols-2 gap-2.5">
           {FRIENDS_SHORTCUTS.map((friendsShortcut) => (
-            <FriendsShortcutTile
-              friendsShortcut={friendsShortcut}
-              key={friendsShortcut.titleKey}
-              platform={platform}
-            />
+            <FriendsShortcutTile friendsShortcut={friendsShortcut} key={friendsShortcut.titleKey} />
           ))}
         </ul>
 
@@ -100,17 +79,18 @@ function FriendsKeyboardShortcutsDialog(props: FriendsKeyboardShortcutsDialogPro
 
 interface FriendsShortcutTileProps {
   friendsShortcut: FriendsShortcut;
-  platform: Platform;
 }
 
 function FriendsShortcutTile(props: FriendsShortcutTileProps): JSX.Element {
-  const { friendsShortcut, platform } = props;
+  const { friendsShortcut } = props;
 
   const { t } = useTranslation();
 
+  const formatForDisplay = useFormatForDisplay();
+
   const { descriptionKey, hotkeys, isWide = false, titleKey } = friendsShortcut;
 
-  const keyLabels = hotkeys.map((hotkey) => formatForDisplay(hotkey, { platform }));
+  const keyLabels = hotkeys.map((hotkey) => formatForDisplay(hotkey));
 
   return (
     <li

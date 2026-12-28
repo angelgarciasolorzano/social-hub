@@ -55,7 +55,7 @@ trait ConfirmsCurrentPassword
         }
 
         if (! Hash::check($currentPassword, $user->password)) {
-            RateLimiter::hit($throttleKey, self::CURRENT_PASSWORD_DECAY_SECONDS);
+            RateLimiter::increment($throttleKey, self::CURRENT_PASSWORD_DECAY_SECONDS);
 
             throw ValidationException::withMessages([
                 $errorKey => TranslatedText::of('admin/roles.actions.password_incorrect'),

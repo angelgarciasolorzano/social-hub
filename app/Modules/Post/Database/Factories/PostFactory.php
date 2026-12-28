@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Post\Database\Factories;
 
 use App\Modules\Post\Models\Post;
-use App\Modules\User\Database\Factories\UserFactory;
 use App\Modules\User\Models\User;
 use App\Support\Seeding\WeightedRandom;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -27,9 +26,7 @@ class PostFactory extends Factory
     /**
      * Define the model's default state.
      *
-     * @return array<string, string|UserFactory>
-     *
-     * @phpstan-return array<model-property<Post>, mixed>
+     * @return array<model-property<Post>, mixed>
      */
     public function definition(): array
     {

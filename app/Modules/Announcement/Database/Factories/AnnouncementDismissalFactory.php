@@ -26,9 +26,7 @@ class AnnouncementDismissalFactory extends Factory
     /**
      * Define a dismissal made now.
      *
-     * @return array<string, mixed>
-     *
-     * @phpstan-return array<model-property<AnnouncementDismissal>, mixed>
+     * @return array<model-property<AnnouncementDismissal>, mixed>
      */
     public function definition(): array
     {

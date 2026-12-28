@@ -388,7 +388,8 @@ function StateDistributionBreakdown({
 
             <RadialBar background dataKey="cantidad">
               <LabelList
-                className="fill-white text-xs font-medium capitalize mix-blend-luminosity"
+                className="text-xs font-medium capitalize mix-blend-luminosity"
+                fill="white"
                 dataKey="label"
                 position="insideStart"
               />
