@@ -1,23 +1,23 @@
 import type { JSX } from "react";
 import { useState } from "react";
 
-import { FaRegComment } from "react-icons/fa";
-import { RiTimeZoneLine } from "react-icons/ri";
+import { Link } from "@inertiajs/react";
 
-import { CommentDialog } from "@/modules/comment";
+import { LuImageOff, LuMessageCircle } from "react-icons/lu";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/shadcn/ui/avatar";
-import { Separator } from "@/shared/components/shadcn/ui/separator";
+import { show as showPost } from "@/shared/wayfinder/routes/posts";
 
-import { useDateTime, useHistoryState } from "@/shared/hooks";
+import { Button } from "@/shared/components/shadcn/ui/button";
+import { UserProfileLink, UserProfilePicture } from "@/shared/components/UserProfileLink";
 
-import { validImage } from "@/shared/lib";
+import { useDateTime, useTranslation } from "@/shared/hooks";
 
-import { profilePicturePlaceholder } from "@/shared/assets";
+import { cn } from "@/shared/lib/utils";
 
-import postPlaceholder from "../assets/post-placeholder.png";
 import type { Post } from "../types/post";
+import PostCardMenu from "./PostCardMenu";
 import PostLikeButton from "./PostLikeButton";
+import PostText from "./PostText";
 
 interface PostCardProps {
   isFullView?: boolean;
@@ -25,111 +25,163 @@ interface PostCardProps {
 }
 
 function PostCard({ isFullView = false, post }: PostCardProps): JSX.Element {
-  const { formatFullDate, fromNow } = useDateTime();
-  const [listedCommentsCount, setListedCommentsCount] = useState<number>(post.commentsCount);
+  return isFullView ? <FullPostCard post={post} /> : <PostSummaryCard post={post} />;
+}
 
-  const commentsCount = isFullView ? post.commentsCount : listedCommentsCount;
+type PostViewProps = Pick<PostCardProps, "post">;
+
+function PostSummaryCard({ post }: PostViewProps): JSX.Element {
+  const { t, tChoice } = useTranslation();
+  const { formatLongDate, fromNow } = useDateTime();
+
+  const deletedAuthor = t("post/card.author.deleted");
+  const authorName = post.user?.name ?? deletedAuthor;
+  const commentsCountText = tChoice("post/card.comments.count", post.commentsCount, {
+    count: post.commentsCount,
+  });
 
   return (
-    <article className="grid gap-2 rounded-xl border p-3 shadow-sm dark:border-[#343434] dark:bg-[#1D1D1D]/30">
-      <header className="flex items-center gap-3 px-3">
-        <Avatar>
-          <AvatarImage
-            alt="Foto de perfil"
-            src={validImage(post.user?.profilePicture, profilePicturePlaceholder)}
-          />
+    <article
+      aria-label={t("post/card.page.title", { name: authorName })}
+      className="flex gap-3 rounded-xl border bg-card px-4 pt-4 pb-1.5 text-card-foreground sm:px-5"
+    >
+      <UserProfilePicture className="size-11" user={post.user} />
 
-          <AvatarFallback>Foto de perfil</AvatarFallback>
-        </Avatar>
+      <div className="min-w-0 flex-1">
+        <header className="@container flex min-h-8 items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5">
+            <UserProfileLink deletedUserLabel={deletedAuthor} user={post.user} />
 
-        <div className="flex flex-col gap-0.5">
-          <div className="flex items-baseline gap-1">
-            <h4 className="text-lg font-bold dark:text-white">
-              {post.user?.name ?? "Usuario eliminado"}
-            </h4>
-
-            <span className="text-sm font-medium text-muted-foreground">
-              agregó una publicación
+            <span aria-hidden="true" className="hidden text-sm text-muted-foreground @md:inline">
+              ·
             </span>
+
+            <time
+              className="text-sm text-muted-foreground"
+              dateTime={post.createdAt}
+              title={formatLongDate(post.createdAt)}
+            >
+              {fromNow(post.createdAt)}
+            </time>
           </div>
 
-          <time className="flex items-center gap-1 text-xs text-muted-foreground">
-            <RiTimeZoneLine className="h-4 w-4 text-gray-600 dark:text-gray-500" />
-            {fromNow(post.createdAt)} - {formatFullDate(post.createdAt)}
+          <PostCardMenu authorName={authorName} postId={post.id} />
+        </header>
+
+        <PostText authorName={authorName} content={post.content} postId={post.id} />
+
+        {post.image && (
+          <PostImage authorName={authorName} className="mt-2.5 sm:h-85" isLazy src={post.image} />
+        )}
+
+        <footer className="mt-1 -ml-2.5 flex flex-wrap items-center gap-x-3">
+          <PostLikeButton isCompact likesInfo={post.likesInfo} postId={post.id} />
+
+          <Button
+            asChild
+            className="h-11 gap-2 px-2.5 text-[15px] text-muted-foreground tabular-nums"
+            variant="ghost"
+          >
+            <Link
+              aria-label={`${commentsCountText}. ${t("post/card.comments.open", { name: authorName })}`}
+              href={showPost(post.id)}
+            >
+              <LuMessageCircle aria-hidden="true" className="size-5" />
+
+              {post.commentsCount > 0 && post.commentsCount}
+            </Link>
+          </Button>
+        </footer>
+      </div>
+    </article>
+  );
+}
+
+function FullPostCard({ post }: PostViewProps): JSX.Element {
+  const { t, tChoice } = useTranslation();
+  const { formatLongDate } = useDateTime();
+
+  const deletedAuthor = t("post/card.author.deleted");
+  const authorName = post.user?.name ?? deletedAuthor;
+
+  return (
+    <article
+      aria-label={t("post/card.page.title", { name: authorName })}
+      className="rounded-xl border bg-card px-4 pt-4 pb-1.5 text-card-foreground sm:px-5"
+    >
+      <header className="flex items-center gap-3">
+        <UserProfilePicture className="size-11" user={post.user} />
+
+        <div className="min-w-0 flex-1">
+          <UserProfileLink deletedUserLabel={deletedAuthor} user={post.user} />
+
+          <time className="block text-sm text-muted-foreground" dateTime={post.createdAt}>
+            {formatLongDate(post.createdAt)}
           </time>
         </div>
+
+        <PostCardMenu authorName={authorName} postId={post.id} />
       </header>
 
-      <section className="mb-2">
-        <p className="text-[15px] text-gray-700 dark:text-gray-200">{post.content}</p>
+      <p className="mt-3.5 text-[17px] leading-normal wrap-anywhere whitespace-pre-line">
+        {post.content}
+      </p>
 
-        {post.image &&
-          (isFullView ? (
-            <FullViewImage postId={post.id} src={post.image} />
-          ) : (
-            <PostImage src={post.image} />
-          ))}
-      </section>
+      {post.image && (
+        <PostImage authorName={authorName} className="mt-3.5 sm:h-90" src={post.image} />
+      )}
 
-      <div className="flex items-center justify-end text-sm text-muted-foreground">
-        <span className="flex items-center gap-1">
-          <FaRegComment className="h-4 w-4" />
-          {commentsCount} {commentsCount === 1 ? "comentario" : "comentarios"}
-        </span>
-      </div>
-
-      <Separator className="my-1" />
-
-      <footer className="flex items-center justify-between">
+      <footer className="mt-1 -ml-3 flex flex-wrap items-center gap-x-2">
         <PostLikeButton likesInfo={post.likesInfo} postId={post.id} />
 
-        {!isFullView && (
-          <CommentDialog
-            onCommentsCountChange={(delta) => {
-              setListedCommentsCount((currentCount) => Math.max(0, currentCount + delta));
-            }}
-            postDetail={post}
-          />
-        )}
+        <span className="flex h-11 items-center gap-2 px-3 text-[15px] font-medium text-muted-foreground tabular-nums">
+          <LuMessageCircle aria-hidden="true" className="size-5" />
+
+          {tChoice("post/card.comments.count", post.commentsCount, { count: post.commentsCount })}
+        </span>
       </footer>
     </article>
   );
 }
 
-interface FullViewImageProps {
-  postId: number;
-  src: string;
-}
-
-function FullViewImage({ postId, src }: FullViewImageProps): JSX.Element {
-  const { setValue: setHeight, value: height } = useHistoryState<null | number>(
-    `post-image-${String(postId)}`,
-    null,
-  );
-
-  return <PostImage minHeight={height ?? undefined} onHeightKnown={setHeight} src={src} />;
-}
-
 interface PostImageProps {
-  minHeight?: number;
-  onHeightKnown?: (height: number) => void;
+  authorName: string;
+  className: string;
+  isLazy?: boolean;
   src: string;
 }
 
-function PostImage({ minHeight, onHeightKnown, src }: PostImageProps): JSX.Element {
-  const [isLoaded, setIsLoaded] = useState<boolean>(false);
+function PostImage({ authorName, className, isLazy = false, src }: PostImageProps): JSX.Element {
+  const { t } = useTranslation();
+
+  const [hasFailed, setHasFailed] = useState<boolean>(false);
+
+  const imageClassName = cn("h-60 w-full rounded-xl bg-muted", className);
+
+  if (hasFailed) {
+    return (
+      <div
+        className={cn(
+          "flex flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground",
+          imageClassName,
+        )}
+      >
+        <LuImageOff aria-hidden="true" className="size-6" />
+
+        {t("post/card.content.image_error")}
+      </div>
+    );
+  }
 
   return (
     <img
-      className="my-2 max-h-100 w-full rounded-md object-cover"
-      onError={(e) => (e.currentTarget.src = postPlaceholder)}
-      onLoad={(e) => {
-        setIsLoaded(true);
-        onHeightKnown?.(e.currentTarget.offsetHeight);
+      alt={t("post/card.content.image_alt", { name: authorName })}
+      className={cn("object-cover", imageClassName)}
+      loading={isLazy ? "lazy" : "eager"}
+      onError={() => {
+        setHasFailed(true);
       }}
-      alt="Imagen de la publicación"
       src={src}
-      style={isLoaded ? undefined : { minHeight }}
     />
   );
 }

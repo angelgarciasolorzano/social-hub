@@ -13,12 +13,13 @@ import { cn } from "@/shared/lib/utils";
 import type { LikesInfo } from "@/shared/types/likes";
 
 interface PostLikeButtonProps {
+  isCompact?: boolean;
   likesInfo: LikesInfo;
   postId: number;
 }
 
 function PostLikeButton(props: PostLikeButtonProps): JSX.Element {
-  const { likesInfo: serverLikesInfo, postId } = props;
+  const { isCompact = false, likesInfo: serverLikesInfo, postId } = props;
 
   const { t, tChoice } = useTranslation();
 
@@ -27,13 +28,20 @@ function PostLikeButton(props: PostLikeButtonProps): JSX.Element {
     serverLikesInfo,
   );
 
+  const likesText =
+    likesInfo.count > 0
+      ? tChoice("post/card.likes.count", likesInfo.count, { count: likesInfo.count })
+      : t("post/card.likes.like");
+
   return (
     <div className="flex flex-wrap items-center gap-x-2">
       <Button
         aria-busy={isPending}
+        aria-label={isCompact ? likesText : undefined}
         aria-pressed={likesInfo.likedByMe}
         className={cn(
           "h-11 cursor-pointer gap-2 px-3 text-[15px] text-muted-foreground tabular-nums hover:text-rose-700 dark:hover:text-rose-400",
+          isCompact && "px-2.5",
           likesInfo.likedByMe && "text-rose-700 dark:text-rose-400",
         )}
         onClick={toggleLike}
@@ -42,9 +50,7 @@ function PostLikeButton(props: PostLikeButtonProps): JSX.Element {
       >
         <Heart aria-hidden="true" className={cn("size-5", likesInfo.likedByMe && "fill-current")} />
 
-        {likesInfo.count > 0
-          ? tChoice("post/card.likes.count", likesInfo.count, { count: likesInfo.count })
-          : t("post/card.likes.like")}
+        {isCompact ? likesInfo.count > 0 && likesInfo.count : likesText}
       </Button>
 
       {error !== null && (

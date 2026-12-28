@@ -3,40 +3,11 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "re
 
 import { InfiniteScroll, router, usePage } from "@inertiajs/react";
 
-import {
-  measureElement,
-  useVirtualizer,
-  type VirtualItem,
-  type Virtualizer,
-} from "@tanstack/react-virtual";
+import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 
 interface SavedListPosition {
   measurements: VirtualItem[];
   scrollOffset: number;
-}
-
-/**
- * Keep the known height of an item while its images load. Without them the item is shorter, and the list
- * would move the scroll position to make up for a height that comes back a moment later.
- * An item that is already taller than its known height is always measured: an image takes its space as soon as
- * its size is known, before it finishes loading, and nothing asks to measure the item again after that.
- */
-function measureItem(
-  element: Element,
-  entry: ResizeObserverEntry | undefined,
-  virtualizer: Virtualizer<HTMLDivElement, Element>,
-): number {
-  const itemKey = virtualizer.options.getItemKey(virtualizer.indexFromElement(element));
-  const knownSize = virtualizer.itemSizeCache.get(itemKey);
-  const measuredSize = measureElement(element, entry, virtualizer);
-
-  const isWaitingForImageSizes = [...element.querySelectorAll("img")].some(
-    (image) => !image.complete && image.naturalHeight === 0,
-  );
-
-  return knownSize !== undefined && isWaitingForImageSizes
-    ? Math.max(knownSize, measuredSize)
-    : measuredSize;
 }
 
 interface VirtualInfiniteListProps<Item> {
@@ -92,7 +63,6 @@ function VirtualInfiniteList<Item>(props: VirtualInfiniteListProps<Item>): JSX.E
     estimateSize: () => estimateSize,
     initialMeasurementsCache: savedPosition?.measurements ?? [],
     initialOffset: savedPosition?.scrollOffset ?? 0,
-    measureElement: measureItem,
     overscan: 5,
     scrollMargin,
     useFlushSync: false,
