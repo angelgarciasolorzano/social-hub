@@ -69,7 +69,7 @@ it('lists the comments of a post ten at a time in descending id order with their
     createCommentsOn($post, 12);
     $otherPostCommentIds = array_map(static fn (Comment $comment): int => $comment->id, createCommentsOn($otherPost, 3));
 
-    $firstPage = resolveCommentThread('comments', [CommentThreadProps::COMMENTS_PARAMETER => $post->id], createUser());
+    $firstPage = resolveCommentThread('comments', [CommentThreadProps::COMMENTS_PARAMETER => $post->id], createViewerOf($post));
     $ids = array_column($firstPage->items(), 'id');
     $descendingIds = $ids;
     rsort($descendingIds);
@@ -84,8 +84,8 @@ it('lists the comments of a post ten at a time in descending id order with their
 
 it('lists the replies of a comment oldest first and pages them in ascending id order', function (): void {
     $parentComment = createComment();
+    $user = createViewerOf($parentComment);
     $replyIds = array_map(static fn (Comment $comment): int => $comment->id, createCommentsOn($parentComment, 12));
-    $user = createUser();
 
     $firstPage = resolveCommentThread('replies', [CommentThreadProps::REPLIES_PARAMETER => $parentComment->id], $user);
     $secondPage = resolveCommentThread('replies', [
@@ -100,9 +100,9 @@ it('lists the replies of a comment oldest first and pages them in ascending id o
 
 it('serves the next page from the comments cursor and ends without a further cursor', function (): void {
     $post = createPost();
+    $user = createViewerOf($post);
 
     createCommentsOn($post, 12);
-    $user = createUser();
 
     $firstPage = resolveCommentThread('comments', [CommentThreadProps::COMMENTS_PARAMETER => $post->id], $user);
 
@@ -132,7 +132,7 @@ it('lists the replies of a comment with the replies cursor and never mixes in ot
 
     createCommentOn($otherComment);
 
-    $replies = resolveCommentThread('replies', [CommentThreadProps::REPLIES_PARAMETER => $comment->id], createUser());
+    $replies = resolveCommentThread('replies', [CommentThreadProps::REPLIES_PARAMETER => $comment->id], createViewerOf($comment));
 
     expect($replies->items())->toHaveCount(10)
         ->and($replies->getCursorName())->toBe(CommentThreadProps::REPLIES_CURSOR)
@@ -145,7 +145,7 @@ it('serializes each comment with the resource shape and nothing else', function 
     [$comment] = createCommentsOn($post, 1);
     createCommentOn($comment);
 
-    $firstPage = resolveCommentThread('comments', [CommentThreadProps::COMMENTS_PARAMETER => $post->id], createUser());
+    $firstPage = resolveCommentThread('comments', [CommentThreadProps::COMMENTS_PARAMETER => $post->id], createViewerOf($post));
     $serializedComment = $firstPage->items()[0];
 
     expect(array_keys($serializedComment))->toBe(['id', 'content', 'createdAt', 'editedAt', 'isDeleted', 'isMine', 'user', 'repliedTo', 'repliesInfo', 'likesInfo'])
@@ -157,7 +157,7 @@ it('serializes each comment with the resource shape and nothing else', function 
 
 it('reports the likes of each comment and whether the viewer liked it', function (): void {
     $post = createPost();
-    $user = createUser();
+    $user = createViewerOf($post);
     $comment = createCommentOn($post);
     $likedByOthers = createCommentOn($post);
     $unliked = createCommentOn($post);
@@ -176,7 +176,7 @@ it('reports the likes of each comment and whether the viewer liked it', function
 
 it('reports the likes of each reply and whether the viewer liked it', function (): void {
     $comment = createComment();
-    $user = createUser();
+    $user = createViewerOf($comment);
     $likedReply = createCommentOn($comment);
     $plainReply = createCommentOn($comment);
 
@@ -203,7 +203,7 @@ it('lists a deleted comment as a tombstone in its position without its text or a
     createCommentOn($deletedComment);
     $lastComment = createCommentOn($post);
 
-    $page = resolveCommentThread('comments', [CommentThreadProps::COMMENTS_PARAMETER => $post->id], createUser());
+    $page = resolveCommentThread('comments', [CommentThreadProps::COMMENTS_PARAMETER => $post->id], createViewerOf($post));
     $serializedComments = array_column($page->items(), null, 'id');
 
     expect(array_column($page->items(), 'id'))->toBe([$lastComment->id, $deletedComment->id, $firstComment->id])
@@ -215,14 +215,14 @@ it('lists the replies of a deleted comment instead of answering 404', function (
     $deletedComment = createComment(null, ['deleted_at' => now()]);
     $comment = createCommentOn($deletedComment);
 
-    $page = resolveCommentThread('replies', [CommentThreadProps::REPLIES_PARAMETER => $deletedComment->id], createUser());
+    $page = resolveCommentThread('replies', [CommentThreadProps::REPLIES_PARAMETER => $deletedComment->id], createViewerOf($deletedComment));
 
     expect(array_column($page->items(), 'id'))->toBe([$comment->id]);
 });
 
 it('marks only the comments written by the viewer as mine', function (): void {
     $post = createPost();
-    $user = createUser();
+    $user = createViewerOf($post);
     $ownComment = createCommentOn($post, $user);
     $otherComment = createCommentOn($post);
 
@@ -238,7 +238,7 @@ it('serializes the mentioned user of each reply with only its id and name', func
     $mentioningReply = createCommentOn($comment, attributes: ['replied_to_user_id' => $mentionedUser->id]);
     $plainReply = createCommentOn($comment);
 
-    $replies = resolveCommentThread('replies', [CommentThreadProps::REPLIES_PARAMETER => $comment->id], createUser());
+    $replies = resolveCommentThread('replies', [CommentThreadProps::REPLIES_PARAMETER => $comment->id], createViewerOf($comment));
     $serializedReplies = array_column($replies->items(), null, 'id');
 
     expect($serializedReplies[$mentioningReply->id]['repliedTo'])->toBe(['id' => $mentionedUser->id, 'name' => $mentionedUser->name])
@@ -252,7 +252,7 @@ it('lists a reply with a null mention when the mentioned user was deleted', func
 
     User::query()->whereKey($mentionedUser->id)->delete();
 
-    $replies = resolveCommentThread('replies', [CommentThreadProps::REPLIES_PARAMETER => $comment->id], createUser());
+    $replies = resolveCommentThread('replies', [CommentThreadProps::REPLIES_PARAMETER => $comment->id], createViewerOf($comment));
 
     expect($replies->items())->toHaveCount(1)
         ->and($replies->items()[0]['id'])->toBe($reply->id)
@@ -263,7 +263,7 @@ it('serializes each page as a plain cursor paginator envelope with its own curso
     $post = createPost();
     createCommentsOn($post, 11);
 
-    $paginator = resolveCommentThread('comments', [CommentThreadProps::COMMENTS_PARAMETER => $post->id], createUser());
+    $paginator = resolveCommentThread('comments', [CommentThreadProps::COMMENTS_PARAMETER => $post->id], createViewerOf($post));
 
     expect(array_keys($paginator->toArray()))->toBe([
         'data', 'path', 'per_page', 'next_cursor', 'next_page_url', 'prev_cursor', 'prev_page_url',
@@ -302,11 +302,10 @@ it('refuses to resolve the props for a guest', function (): void {
 
 it('shares the read budget between comments and replies but keeps it per user', function (): void {
     $post = createPost();
+    $bystander = createViewerOf($post);
+    $user = createViewerOf($post);
 
     [$comment] = createCommentsOn($post, 1);
-
-    $user = createUser();
-    $bystander = createUser();
 
     foreach (range(1, 30) as $attempt) {
         resolveCommentThread('comments', [CommentThreadProps::COMMENTS_PARAMETER => $post->id], $user);
@@ -318,3 +317,15 @@ it('shares the read budget between comments and replies but keeps it per user', 
         ->and(resolveCommentThread('comments', [CommentThreadProps::COMMENTS_PARAMETER => $post->id], $bystander)->items())
         ->toHaveCount(1);
 });
+
+it('fails with a model not found error for the thread of a post the viewer cannot see', function (string $relation): void {
+    $viewer = createUser();
+    $post = createPost(authorRelatedTo($viewer, $relation));
+    $comment = createCommentOn($post);
+    createCommentOn($comment);
+
+    expect(fn (): CursorPaginator => resolveCommentThread('comments', [CommentThreadProps::COMMENTS_PARAMETER => $post->id], $viewer))
+        ->toThrow(ModelNotFoundException::class)
+        ->and(fn (): CursorPaginator => resolveCommentThread('replies', [CommentThreadProps::REPLIES_PARAMETER => $comment->id], $viewer))
+        ->toThrow(ModelNotFoundException::class);
+})->with(['stranger', 'sent request', 'received request', 'removed friend', 'suspended friend']);

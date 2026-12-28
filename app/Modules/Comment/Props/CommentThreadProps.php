@@ -9,6 +9,7 @@ use App\Modules\Comment\Resources\CommentResource;
 use App\Modules\Post\Models\Post;
 use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Cursor;
@@ -64,6 +65,8 @@ final readonly class CommentThreadProps implements ProvidesInertiaProperties
      *
      * @param  class-string<Post|Comment>  $commentableClass
      * @return CursorPaginator<int, array<array-key, mixed>>
+     *
+     * @throws ModelNotFoundException<Comment|Post> when the user may not see the post, with the same answer as an id that does not exist
      */
     private function thread(string $commentableClass, string $parameter, string $cursorName): CursorPaginator
     {
@@ -72,6 +75,11 @@ final readonly class CommentThreadProps implements ProvidesInertiaProperties
         $commentable = $commentableClass === Comment::class
             ? Comment::withTrashed()->findOrFail($this->commentableId($parameter))
             : Post::query()->findOrFail($this->commentableId($parameter));
+
+        throw_unless(
+            $commentable->isVisibleTo($user),
+            new ModelNotFoundException()->setModel($commentable::class, [$commentable->id]),
+        );
 
         $encodedCursor = $this->request->query($cursorName);
 

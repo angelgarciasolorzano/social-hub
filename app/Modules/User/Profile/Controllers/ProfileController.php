@@ -8,68 +8,75 @@ use App\Http\Controllers\Controller;
 use App\Modules\Comment\Props\CommentThreadProps;
 use App\Modules\Friendship\Props\ProfileFriendshipProps;
 use App\Modules\Post\Models\Post;
+use App\Modules\Post\Props\RefreshedPostProps;
 use App\Modules\Post\Resources\PostResource;
 use App\Modules\User\Models\User;
 use App\Modules\User\Resources\UserResource;
 use App\Support\Translation\FrontendTranslations;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ProfileController extends Controller
 {
+    public function __construct(
+        private readonly CommentThreadProps $commentThreadProps,
+        private readonly RefreshedPostProps $refreshedPostProps,
+        private readonly FrontendTranslations $frontendTranslations,
+    ) {}
+
+    /**
+     * Show the authenticated user their own profile.
+     */
+    public function index(Request $request): Response
+    {
+        $viewer = $this->viewer($request);
+
+        return $this->profilePage($request, $viewer, $viewer);
+    }
+
+    /**
+     * Show the profile of a user, whose posts are only for them and their friends.
+     */
+    public function show(Request $request, User $user): Response
+    {
+        return $this->profilePage($request, $user, $this->viewer($request));
+    }
+
+    /**
+     * Render the profile. Whoever cannot see the posts gets an empty list and `canSeePosts` in false, never the posts.
+     */
+    private function profilePage(Request $request, User $profileUser, User $viewer): Response
+    {
+        $this->frontendTranslations->use('notification/center', 'post/card', 'comment/thread', 'profile/page');
+
+        return Inertia::render('profile/Profile', [
+            'user' => new UserResource($profileUser)->resolve($request),
+            'canSeePosts' => fn (): bool => Post::canSeePostsOf($viewer, $profileUser),
+            'posts' => Inertia::scroll(fn (): AnonymousResourceCollection => PostResource::collection(
+                Post::with(['user.media', 'media'])
+                    ->visibleTo($viewer)
+                    ->withEngagementFor($viewer)
+                    ->where('user_id', $profileUser->id)
+                    ->orderByDesc('id')
+                    ->cursorPaginate(10),
+            )),
+            $this->refreshedPostProps,
+            $this->commentThreadProps,
+            ProfileFriendshipProps::for($profileUser, $viewer),
+        ]);
+    }
+
     /**
      * Get the authenticated user, who is the one that sees the engagement of the listed posts.
      */
-    private function viewer(): User
+    private function viewer(Request $request): User
     {
-        $viewer = Auth::user();
+        $viewer = $request->user();
 
         abort_unless($viewer instanceof User, 401);
 
         return $viewer;
-    }
-
-    public function index(
-        CommentThreadProps $commentThreadProps,
-        FrontendTranslations $frontendTranslations,
-    ): Response {
-        $frontendTranslations->use('notification/center');
-
-        $cursorPaginator = Post::query()
-            ->with(['user.media', 'media'])
-            ->withEngagementFor($this->viewer())
-            ->where('user_id', Auth::id())
-            ->orderByDesc('id')
-            ->cursorPaginate(10);
-
-        return Inertia::render('profile/Profile', [
-            'user' => new UserResource(Auth::user())->resolve(request()),
-            'posts' => Inertia::scroll(fn () => PostResource::collection($cursorPaginator)),
-            $commentThreadProps,
-            ProfileFriendshipProps::for($this->viewer(), $this->viewer()),
-        ]);
-    }
-
-    public function show(
-        User $user,
-        CommentThreadProps $commentThreadProps,
-        FrontendTranslations $frontendTranslations,
-    ): Response {
-        $frontendTranslations->use('notification/center');
-
-        $cursorPaginator = Post::query()
-            ->with(['user.media', 'media'])
-            ->withEngagementFor($this->viewer())
-            ->where('user_id', $user->id)
-            ->orderByDesc('id')
-            ->cursorPaginate(10);
-
-        return Inertia::render('profile/Profile', [
-            'user' => new UserResource($user)->resolve(request()),
-            'posts' => Inertia::scroll(fn () => PostResource::collection($cursorPaginator)),
-            $commentThreadProps,
-            ProfileFriendshipProps::for($user, $this->viewer()),
-        ]);
     }
 }

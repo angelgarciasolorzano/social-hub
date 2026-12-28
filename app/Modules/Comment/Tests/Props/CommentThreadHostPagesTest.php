@@ -84,9 +84,9 @@ it('delivers the replies of a comment on a partial reload', function (string $ro
 })->with('comment host pages');
 
 it('lists the replies of a comment with their author', function (string $routeName, string $component): void {
-    $user = createUser();
     $author = createUser();
     $comment = createComment();
+    $user = createViewerOf($comment);
     $reply = createCommentOn($comment, $author);
 
     $this->actingAs($user)
@@ -126,6 +126,22 @@ it('answers 404 to a partial reload of a thread that does not exist', function (
         inertiaPartialHeaders($this, $component, 'comments'),
     )
         ->assertNotFound();
+})->with('comment host pages');
+
+it('answers 404 to a partial reload of the comments or replies of a hidden post', function (string $routeName, string $component): void {
+    $comment = createComment();
+
+    $this->actingAs(createUser());
+
+    $this->get(
+        commentHostUrl($routeName, [CommentThreadProps::COMMENTS_PARAMETER => $comment->commentable_id]),
+        inertiaPartialHeaders($this, $component, 'comments'),
+    )->assertNotFound();
+
+    $this->get(
+        commentHostUrl($routeName, [CommentThreadProps::REPLIES_PARAMETER => $comment->id]),
+        inertiaPartialHeaders($this, $component, 'replies'),
+    )->assertNotFound();
 })->with('comment host pages');
 
 it('answers 404 to a partial reload with a thread id that is not a positive integer', function (string $routeName, string $component): void {
