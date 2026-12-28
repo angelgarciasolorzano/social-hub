@@ -1,0 +1,2550 @@
+{
+  "planName": "soc-111-post-page-comments-redesign",
+  "title": "SOC-111: Comentarios en la página de la publicación y tarjetas nuevas",
+  "issue": {
+    "key": "SOC-111",
+    "url": "https://linear.app/social-hub-ang/issue/SOC-111/improvement-move-post-comments-from-a-dialog-to-the-post-page-and"
+  },
+  "mockups": "https://claude.ai/artifact/Mb6ZEuPNrNu7SMDiXzeHgo",
+  "planningMode": "EXPANSION",
+  "reviewDefault": "claude",
+  "executionStyle": "Un solo PR dentro de `gitbutler/workspace`, sin cambiar de rama; el usuario hace los commits. Una tarea a la vez: al terminar se resume y se pausa. Cada tarea PHP pasa Rector (clear-cache, dry, apply), Pint, PHPStan y solo sus pruebas, en secuencia. La suite completa y `composer doctor` corren solo en la última tarea.",
+  "overview": "Los comentarios dejan el diálogo y pasan a la página de la publicación, con carga al bajar, respuestas bajo demanda y tarjetas nuevas (vista A y tarjeta A). Solo el autor y sus amigos ven, comentan o dan me gusta a una publicación, y el perfil de quien no es tu amigo muestra el aviso de contenido oculto. Los textos quedan en español e inglés.",
+  "scopeChallenge": [
+    "**Modo** EXPANSION y revisión `claude`, elegidos por el usuario el 2026-12-28.",
+    "**Enlace de notificación:** el comentario se fija arriba con su hilo abierto (usuario). Las notificaciones nuevas guardan el id de la respuesta; las antiguas abren el hilo principal (usuario).",
+    "**Mejoras elegidas por el usuario:** ordenar los comentarios por fecha, traducir la creación de publicaciones, enlaces al perfil del autor y copiar enlace.",
+    "**Mejoras encontradas en el código** (el usuario pidió añadir las que hubiera): se respetan los saltos de línea; el aviso \"Ver publicación\" se muestra y lleva a la publicación; límite de peticiones al publicar; botón de crear e imagen accesibles con el teclado; tipos de imagen iguales a los del servidor; varios hilos abiertos a la vez; Ctrl o Cmd + Enter para publicar; imágenes que se cargan al acercarse.",
+    "**Decisiones del plan:** la regla se llama `Post::visibleTo()`; quien pierde el acceso conserva el derecho de editar y eliminar sus propios comentarios; un amigo suspendido muestra un texto neutro para no revelar la suspensión; la primera página de comentarios llega con la vista, sin una segunda petición.",
+    "**Ejecución directa:** no. Toca cinco módulos del servidor y cinco de la interfaz."
+  ],
+  "prerequisites": [
+    "SOC-86 está integrada: el scope del inicio y `VirtualInfiniteList`.",
+    "Base `social-hub-testing` y Chromium de Playwright para las pruebas de navegador.",
+    "Sin dependencias ni migraciones nuevas."
+  ],
+  "nonGoals": [
+    "Elegir quién ve cada publicación: SOC-112.",
+    "Comentarios en tiempo real en la vista.",
+    "Ordenar por relevancia: solo por fecha.",
+    "Editar o eliminar publicaciones.",
+    "Cambios en la moderación del panel ni en `PostPolicy`.",
+    "Traducir la página de inicio de sesión u otros módulos que siguen en español."
+  ],
+  "contracts": [
+    {
+      "name": "Acceso",
+      "detail": "`Post::visibleTo(User)` (scope), `Post::canSeePostsOf(User $viewer, User $author): bool`, `Post::isVisibleTo(User): bool`, `Comment::rootPost(): ?Post` y `Comment::isVisibleTo(User): bool`. Sin acceso, siempre 404."
+    },
+    {
+      "name": "GET /posts/{post}",
+      "detail": "Props `post`, `comments` (scroll, `comments_cursor`), `replies` (opcional, `replies_comment` y `replies_cursor`), `commentSort` y `linkedComment: {comment, reply|null}|null`. Parámetros `sort=newest|oldest` y `comment=<id>`."
+    },
+    {
+      "name": "Flash al publicar",
+      "detail": "`{type, message, comment}`, con `comment` serializado por `CommentResource`. Lo emite `CommentController::store()` y lo lee `CommentComposer`."
+    },
+    {
+      "name": "Inicio y perfil",
+      "detail": "`refreshedPost` (opcional, `refreshed_post=<id>`) con un `PostResource` o null. El perfil añade `canSeePosts: bool`."
+    },
+    {
+      "name": "Notificación de respuesta",
+      "detail": "`target: {postId, commentId, replyId?}`. `commentId` sigue siendo el comentario principal. Se guarda en la tabla `notifications` existente y sale por la cola y Reverb como hoy."
+    },
+    {
+      "name": "Límites",
+      "detail": "Lectura: 60 por minuto y persona, como hoy. Comentar 6, editar 10, eliminar 10 y me gusta 30, sin cambios. Publicar: 10 por minuto, nuevo."
+    },
+    {
+      "name": "Registro de piezas nuevas",
+      "detail": "Los props los conectan los controladores (TASK-017, TASK-026 y TASK-027), `post/form` lo comparte `HandleInertiaRequests` y `CommentThread` se exporta en `modules/comment/index.ts`. No hay proveedores, rutas ni suites nuevas."
+    }
+  ],
+  "existingCodeLeverage": [
+    "`Post::withEngagementFor()`, `PostResource`, `CommentResource` y `CommentPolicy`.",
+    "`VirtualInfiniteList`, `useLikeToggle`, `useClipboard`, `useDateTime`, `useTranslation`, `CharacterCounter`, `CommentDeleteDialog` y `CommentLoadStates`.",
+    "`FriendshipButton`, `ProfileFriendshipProps` y `reloadFriendshipDependentProps`.",
+    "`createFriendship`, `inertiaPartialHeaders` y `translationFilesIn` en `tests/Pest.php`."
+  ],
+  "failureModes": [
+    "**La posición no se recupera** con la lista virtual: TASK-001 lo prueba antes que nada. Si guardar las medidas no basta, se para y se consulta.",
+    "**Publicar pierde las páginas cargadas:** la petición pide solo `post` y el comentario llega en el flash; una respuesta completa reemplazaría la lista.",
+    "**`InfiniteScroll` no avisa de errores:** se detecta la carga que no avanzó; un 429 no debe repetirse sin fin.",
+    "**Una regla en varios sitios:** todos los accesos usan los métodos de `Post`; las pruebas de visibilidad cubren cada ruta.",
+    "**Trabajos en cola al desplegar:** `replyId` tiene valor por defecto.",
+    "**Contadores viejos al volver:** la página sale del historial, por eso se pide la publicación abierta."
+  ],
+  "shipCut": "Si hay que parar antes, el corte seguro es después de TASK-029, con toda la parte del servidor aplicada: las escrituras, la vista y el perfil quedan protegidos y el diálogo sigue funcionando. Las tareas P2 y P3 se pueden aplazar sin romper el resto. El diálogo solo se borra cuando la vista y la tarjeta nuevas ya funcionan. Una reserva: el inicio y el perfil dejan de poder entregar comentarios ajenos en TASK-050; si se corta antes, `CommentThreadProps` necesita la misma comprobación.",
+  "testCoverageMap": [
+    {
+      "area": "Acceso",
+      "tests": "PostFeedScopeTest, LikeVisibilityTest, CommentVisibilityTest, PostShowTest, ProfilePostVisibilityTest"
+    },
+    {
+      "area": "Carga y orden",
+      "tests": "PostCommentsPropsTest, LinkedCommentPropsTest, CommentQueryCountTest, CommentThrottleTest"
+    },
+    {
+      "area": "Notificaciones",
+      "tests": "CommentNotificationsTest, NotificationResourceTest, LinkedCommentBrowserTest"
+    },
+    {
+      "area": "Volver y contadores",
+      "tests": "FeedScrollRestorationBrowserTest, RefreshedPostPropsTest, PostThreadBrowserTest"
+    },
+    {
+      "area": "Perfil",
+      "tests": "ProfilePostVisibilityTest, ProfileHiddenContentBrowserTest"
+    },
+    {
+      "area": "Traducción",
+      "tests": "Post, Comment y ProfileTranslationKeysTest; FrontendTranslationKeysTest; SettingHardcodedTextTest"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "phase": "1. Base: scroll, regla de acceso y textos",
+      "title": "Recuperar la posición del inicio al volver atrás",
+      "description": "Es el punto con más riesgo, por eso va primero. El contenedor de `HomeLayout` se marca con `scroll-region` para que Inertia guarde y restaure su posición. `VirtualInfiniteList` conserva las alturas medidas (`takeSnapshot()` e `initialMeasurementsCache`, disponibles en la versión instalada) con `router.remember`, porque con alturas estimadas la lista es más baja y la posición guardada se recorta. La prueba sale del inicio por un enlace del menú y vuelve con el botón del navegador.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "L",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "app/Modules/Post/Tests/Browser/FeedScrollRestorationBrowserTest.php"
+      ],
+      "filesToModify": [
+        "resources/js/modules/home/layouts/HomeLayout.tsx",
+        "resources/js/shared/components/VirtualInfiniteList.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Post/Tests/Browser/FeedScrollRestorationBrowserTest.php",
+        "resources/js/modules/home/layouts/HomeLayout.tsx",
+        "resources/js/shared/components/VirtualInfiniteList.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Al volver al inicio después de cargar una segunda página se ve la misma publicación que antes de salir, con las páginas ya cargadas.",
+        "Una página nueva que se abre desde el menú empieza arriba.",
+        "Borde: si las medidas guardadas no coinciden con la lista (cambió el número de publicaciones), se descartan y la lista se mide de nuevo sin errores en la consola."
+      ],
+      "validateCommand": "npm run types && npx eslint resources/js/modules/home/layouts/HomeLayout.tsx resources/js/shared/components/VirtualInfiniteList.tsx && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/FeedScrollRestorationBrowserTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-002",
+      "phase": "1. Base: scroll, regla de acceso y textos",
+      "title": "Regla única de acceso a las publicaciones",
+      "description": "Renombrar el scope `Post::visibleInFeedOf()` a `visibleTo()`, porque deja de ser solo del inicio, y añadir `Post::canSeePostsOf(User $viewer, User $author): bool` e `isVisibleTo(User $viewer): bool`. Los tres usan el mismo método privado que devuelve los autores visibles: la propia persona y sus amigos aceptados con la cuenta activa. `PostPolicy` no cambia: sigue siendo solo del panel. Después, `composer ide-helper` y Pint.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Post/Models/Post.php",
+        "app/Modules/Home/Controllers/HomeController.php",
+        "app/Modules/Post/Tests/Models/PostFeedScopeTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Post/Models/Post.php",
+        "app/Modules/Home/Controllers/HomeController.php",
+        "app/Modules/Post/Tests/Models/PostFeedScopeTest.php"
+      ],
+      "acceptanceCriteria": [
+        "El autor y un amigo aceptado ven la publicación; un desconocido, una solicitud pendiente en cualquier sentido y un antiguo amigo no.",
+        "`HomeController` da el mismo resultado y el mismo número de consultas que antes.",
+        "Borde: la publicación de un amigo suspendido no es visible con ninguno de los tres métodos."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Post/Tests/Models/PostFeedScopeTest.php app/Modules/Post/Tests/Queries/HomeFeedTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-003",
+      "phase": "1. Base: scroll, regla de acceso y textos",
+      "title": "Llegar de un comentario a su publicación",
+      "description": "Añadir `Comment::rootPost(): ?Post`, que sube desde una respuesta por su comentario principal aunque esté eliminado, y `Comment::isVisibleTo(User $viewer): bool`, que delega en `Post::isVisibleTo()`.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Comment/Models/Comment.php",
+        "app/Modules/Comment/Tests/Models/CommentModelTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Comment/Models/Comment.php",
+        "app/Modules/Comment/Tests/Models/CommentModelTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Un comentario y una respuesta devuelven la misma publicación.",
+        "Una respuesta de un comentario eliminado con respuestas también la encuentra.",
+        "Borde: si la publicación o el comentario principal ya no existen, `rootPost()` devuelve null e `isVisibleTo()` false."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Models/CommentModelTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-002"
+      ]
+    },
+    {
+      "id": "TASK-004",
+      "phase": "1. Base: scroll, regla de acceso y textos",
+      "title": "Preparar las pruebas de me gusta para la regla de acceso",
+      "description": "Las pruebas dan me gusta a publicaciones de desconocidos, que con la regla darán 404. Se crea la amistad (`createFriendship`) o se usa una publicación propia. El cambio vale antes y después de la regla, así que la prueba nunca queda en rojo.",
+      "type": "test",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Like/Tests/Crud/LikePostToggleTest.php",
+        "app/Modules/Like/Tests/Crud/LikeCommentToggleTest.php",
+        "app/Modules/Like/Tests/Security/LikeThrottleTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Like/Tests/Crud/LikePostToggleTest.php",
+        "app/Modules/Like/Tests/Crud/LikeCommentToggleTest.php",
+        "app/Modules/Like/Tests/Security/LikeThrottleTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Las pruebas pasan sin cambiar código de la aplicación.",
+        "Cada caso conserva lo que comprobaba.",
+        "Borde: los casos de invitado y de id inexistente siguen sin amistad."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Like/Tests/Crud/LikePostToggleTest.php app/Modules/Like/Tests/Crud/LikeCommentToggleTest.php app/Modules/Like/Tests/Security/LikeThrottleTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-005",
+      "phase": "1. Base: scroll, regla de acceso y textos",
+      "title": "Preparar las pruebas de publicar comentarios",
+      "description": "Igual que la tarea anterior. Además, las comprobaciones de texto fijo en español pasan a comprobar el campo con error (`content`) o el tipo del aviso, para que la traducción no las rompa. El cambio vale antes y después de la regla, así que la prueba nunca queda en rojo.",
+      "type": "test",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Comment/Tests/Crud/CommentStoreTest.php",
+        "app/Modules/Comment/Tests/Security/CommentSecurityAuditTest.php",
+        "app/Modules/Comment/Tests/Security/CommentValidationHardeningTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Comment/Tests/Crud/CommentStoreTest.php",
+        "app/Modules/Comment/Tests/Security/CommentSecurityAuditTest.php",
+        "app/Modules/Comment/Tests/Security/CommentValidationHardeningTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Las pruebas pasan sin cambiar código de la aplicación.",
+        "Ninguna de las tres compara un texto escrito a mano en español.",
+        "Borde: el caso de más de 6 comentarios por minuto sigue dando 429."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Crud/CommentStoreTest.php app/Modules/Comment/Tests/Security/CommentSecurityAuditTest.php app/Modules/Comment/Tests/Security/CommentValidationHardeningTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-006",
+      "phase": "1. Base: scroll, regla de acceso y textos",
+      "title": "Preparar las pruebas del registro de actividad y del perfil",
+      "description": "Las pruebas del registro de actividad comentan y dan me gusta como desconocidos, y `PostListingTest` lista el perfil de un desconocido. En los tres archivos se crea la amistad. El cambio vale antes y después de la regla, así que la prueba nunca queda en rojo.",
+      "type": "test",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/ActivityLog/Tests/Listeners/ContentActivitySubscriberTest.php",
+        "app/Modules/ActivityLog/Tests/Listeners/LikeActivitySubscriberTest.php",
+        "app/Modules/Post/Tests/Queries/PostListingTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/ActivityLog/Tests/Listeners/ContentActivitySubscriberTest.php",
+        "app/Modules/ActivityLog/Tests/Listeners/LikeActivitySubscriberTest.php",
+        "app/Modules/Post/Tests/Queries/PostListingTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Las pruebas pasan sin cambiar código de la aplicación.",
+        "El registro sigue comprobando el mismo autor y la misma publicación.",
+        "Borde: el intento de me gusta de un invitado sigue sin registrarse."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/ActivityLog/Tests/Listeners/ContentActivitySubscriberTest.php app/Modules/ActivityLog/Tests/Listeners/LikeActivitySubscriberTest.php app/Modules/Post/Tests/Queries/PostListingTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-007",
+      "phase": "1. Base: scroll, regla de acceso y textos",
+      "title": "Textos de la tarjeta de publicación",
+      "description": "Catálogo `post/card` en los dos idiomas: autor eliminado, me gusta, comentarios, \"Ver más\", volver, menú, copiar enlace, errores y textos accesibles. La prueba de paridad recorre toda la carpeta `lang/*/post/`.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "lang/en/post/card.php",
+        "lang/es/post/card.php",
+        "app/Modules/Post/Tests/Translations/PostTranslationKeysTest.php"
+      ],
+      "filesToModify": [],
+      "filesToDelete": [],
+      "writeScope": [
+        "lang/en/post/card.php",
+        "lang/es/post/card.php",
+        "app/Modules/Post/Tests/Translations/PostTranslationKeysTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Las dos lenguas tienen las mismas claves y los mismos marcadores.",
+        "Los contadores usan formas de singular y plural.",
+        "Borde: un texto vacío o una clave que falte en un idioma hace fallar la prueba."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Post/Tests/Translations/PostTranslationKeysTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-008",
+      "phase": "1. Base: scroll, regla de acceso y textos",
+      "title": "Textos de los comentarios",
+      "description": "Catálogo `comment/thread`: lista, orden, respuestas, campo para escribir, editar, eliminar, estados, errores, avisos del servidor (`messages`) y validación (`validation`). Los textos en español que ya existen se conservan.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "lang/en/comment/thread.php",
+        "lang/es/comment/thread.php",
+        "app/Modules/Comment/Tests/Translations/CommentTranslationKeysTest.php"
+      ],
+      "filesToModify": [],
+      "filesToDelete": [],
+      "writeScope": [
+        "lang/en/comment/thread.php",
+        "lang/es/comment/thread.php",
+        "app/Modules/Comment/Tests/Translations/CommentTranslationKeysTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Las dos lenguas tienen las mismas claves y los mismos marcadores.",
+        "Incluye los textos de sin comentarios, cargando, error, editado y eliminado.",
+        "Borde: un texto vacío o una clave que falte en un idioma hace fallar la prueba."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Translations/CommentTranslationKeysTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-009",
+      "phase": "1. Base: scroll, regla de acceso y textos",
+      "title": "Textos para crear una publicación",
+      "description": "Catálogo `post/form` con el diálogo, el formulario, la imagen, la validación y los avisos del servidor. El botón para crear está en la cabecera de todas las páginas con `HomeLayout`, así que el grupo se añade a los que `HandleInertiaRequests` comparte siempre.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "lang/en/post/form.php",
+        "lang/es/post/form.php"
+      ],
+      "filesToModify": [
+        "app/Http/Middleware/HandleInertiaRequests.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "lang/en/post/form.php",
+        "lang/es/post/form.php",
+        "app/Http/Middleware/HandleInertiaRequests.php"
+      ],
+      "acceptanceCriteria": [
+        "Cualquier página con `HomeLayout` recibe `post/form` en el idioma de la persona.",
+        "La prueba de paridad de `lang/*/post/` cubre el catálogo nuevo.",
+        "Borde: cambiar de idioma cambia el grupo en la petición siguiente."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Post/Tests/Translations/PostTranslationKeysTest.php tests/Feature/Translation/FrontendTranslationsTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-007"
+      ]
+    },
+    {
+      "id": "TASK-010",
+      "phase": "1. Base: scroll, regla de acceso y textos",
+      "title": "Textos del aviso de perfil oculto",
+      "description": "Catálogo `profile/page` con el título, las tres descripciones aprobadas (sin relación, solicitud enviada y solicitud recibida), los botones del perfil propio y un cuarto texto neutro, \"Sus publicaciones no están disponibles.\", para un amigo cuya cuenta está suspendida.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "lang/en/profile/page.php",
+        "lang/es/profile/page.php",
+        "app/Modules/User/Tests/Translations/ProfileTranslationKeysTest.php"
+      ],
+      "filesToModify": [],
+      "filesToDelete": [],
+      "writeScope": [
+        "lang/en/profile/page.php",
+        "lang/es/profile/page.php",
+        "app/Modules/User/Tests/Translations/ProfileTranslationKeysTest.php"
+      ],
+      "acceptanceCriteria": [
+        "El título y las tres descripciones en español son exactamente los de SOC-111.",
+        "Las dos lenguas tienen las mismas claves.",
+        "Borde: el texto neutro no menciona ni da a entender una suspensión en ningún idioma."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/User/Tests/Translations/ProfileTranslationKeysTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-011",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Exigir acceso para dar me gusta",
+      "description": "`LikeController` responde 404 antes de escribir nada si quien pide no ve la publicación o el comentario. El límite de peticiones y la respuesta JSON no cambian.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "app/Modules/Like/Tests/Security/LikeVisibilityTest.php"
+      ],
+      "filesToModify": [
+        "app/Modules/Like/Controllers/LikeController.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Like/Tests/Security/LikeVisibilityTest.php",
+        "app/Modules/Like/Controllers/LikeController.php"
+      ],
+      "acceptanceCriteria": [
+        "Un amigo puede dar y quitar me gusta en publicaciones, comentarios y respuestas.",
+        "Un desconocido, una solicitud pendiente y un antiguo amigo reciben 404 y no se crea ningún me gusta ni evento.",
+        "Borde: la respuesta sin acceso es igual a la de un id que no existe."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Like/Tests app/Modules/ActivityLog/Tests/Listeners/LikeActivitySubscriberTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-003",
+        "TASK-004",
+        "TASK-006"
+      ]
+    },
+    {
+      "id": "TASK-012",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Exigir acceso para comentar y responder",
+      "description": "`CommentController::store()` responde 404 si quien comenta no ve la publicación. Editar y eliminar no cambian: cada persona conserva el control de lo que escribió, aunque ya no sea amiga del autor.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "app/Modules/Comment/Tests/Security/CommentVisibilityTest.php"
+      ],
+      "filesToModify": [
+        "app/Modules/Comment/Controllers/CommentController.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Comment/Tests/Security/CommentVisibilityTest.php",
+        "app/Modules/Comment/Controllers/CommentController.php"
+      ],
+      "acceptanceCriteria": [
+        "Un amigo puede comentar y responder.",
+        "Quien no tiene acceso recibe 404 al comentar y al responder, y no se crea comentario, evento ni notificación.",
+        "Borde: un antiguo amigo todavía puede eliminar su propio comentario."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Security/CommentVisibilityTest.php app/Modules/Comment/Tests/Crud app/Modules/Comment/Tests/Security app/Modules/ActivityLog/Tests/Listeners/ContentActivitySubscriberTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-003",
+        "TASK-005",
+        "TASK-006"
+      ]
+    },
+    {
+      "id": "TASK-013",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Cargar la foto de los autores de comentarios",
+      "description": "`CommentThreadProps` precarga `user.media` en la misma lectura. La prueba de las páginas comprueba el id y el nombre del autor por separado, para que la foto se pueda añadir después.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Comment/Props/CommentThreadProps.php",
+        "app/Modules/Comment/Tests/Props/CommentThreadHostPagesTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Comment/Props/CommentThreadProps.php",
+        "app/Modules/Comment/Tests/Props/CommentThreadHostPagesTest.php"
+      ],
+      "acceptanceCriteria": [
+        "El número de consultas no depende de cuántos comentarios o autores hay.",
+        "Los datos que recibe la interfaz no cambian todavía.",
+        "Borde: un comentario eliminado sigue sin mostrar autor."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Props/CommentThreadHostPagesTest.php app/Modules/Comment/Tests/Security/CommentQueryCountTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-014",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Enviar la foto del autor del comentario",
+      "description": "`CommentResource` añade `user.profilePicture`, igual que `PostResource`. Es el error por el que hoy siempre sale la silueta gris.",
+      "type": "fix",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Comment/Resources/CommentResource.php",
+        "app/Modules/Comment/Tests/Resources/CommentResourceTest.php",
+        "app/Modules/Comment/Tests/Props/CommentThreadPropsTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Comment/Resources/CommentResource.php",
+        "app/Modules/Comment/Tests/Resources/CommentResourceTest.php",
+        "app/Modules/Comment/Tests/Props/CommentThreadPropsTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Un autor con foto la recibe en comentarios y respuestas.",
+        "Nunca se envía el correo.",
+        "Borde: sin foto el valor es una cadena vacía, y un comentario eliminado sigue con `user` en null."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Resources/CommentResourceTest.php app/Modules/Comment/Tests/Props/CommentThreadPropsTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-013"
+      ]
+    },
+    {
+      "id": "TASK-015",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Comentarios de la vista con Inertia::scroll y orden",
+      "description": "Clase nueva `PostCommentsProps`, creada junto a la antigua para no romper el diálogo mientras existe. Expone `comments` (`Inertia::scroll` con cursor `comments_cursor`, 10 por página), `replies` (opcional, con `replies_comment` y `replies_cursor`, de la más antigua a la más nueva) y `commentSort`. El orden sale de `?sort=` con el enum `CommentSort` (`newest` por defecto y `oldest`). Se conserva el límite de 60 lecturas por minuto y persona. La clase antigua se borra en la limpieza, así que aquí se trasladan sus casos de prueba.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "L",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "app/Modules/Comment/Props/PostCommentsProps.php",
+        "app/Modules/Comment/Enums/CommentSort.php",
+        "app/Modules/Comment/Tests/Props/PostCommentsPropsTest.php"
+      ],
+      "filesToModify": [],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Comment/Props/PostCommentsProps.php",
+        "app/Modules/Comment/Enums/CommentSort.php",
+        "app/Modules/Comment/Tests/Props/PostCommentsPropsTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Las páginas no repiten ni saltan comentarios en ninguno de los dos órdenes, y las consultas son constantes.",
+        "`replies` solo se lee si se pide y solo acepta comentarios de esta publicación; otro id da 404.",
+        "Borde: un `sort` desconocido usa `newest`, y la lectura 61 del minuto da 429."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Props/PostCommentsPropsTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-003",
+        "TASK-014"
+      ]
+    },
+    {
+      "id": "TASK-016",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Comentario enlazado, fijado arriba",
+      "description": "`PostCommentsProps` añade `linkedComment` a partir de `?comment=<id>`: el comentario principal y, si el id es de una respuesta, también esa respuesta. El principal se excluye de `comments` para no repetirlo.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "app/Modules/Comment/Tests/Props/LinkedCommentPropsTest.php"
+      ],
+      "filesToModify": [
+        "app/Modules/Comment/Props/PostCommentsProps.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Comment/Tests/Props/LinkedCommentPropsTest.php",
+        "app/Modules/Comment/Props/PostCommentsProps.php"
+      ],
+      "acceptanceCriteria": [
+        "Un comentario fuera de la primera página llega en `linkedComment` y no aparece en ninguna página de la lista.",
+        "El id de una respuesta devuelve su comentario principal y la respuesta, aunque el principal esté eliminado.",
+        "Borde: un id eliminado, inexistente, no numérico o de otra publicación da `linkedComment` null y la vista se abre con normalidad."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Props/LinkedCommentPropsTest.php app/Modules/Comment/Tests/Props/PostCommentsPropsTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-015"
+      ]
+    },
+    {
+      "id": "TASK-017",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "La página de la publicación exige acceso y trae los comentarios",
+      "description": "`PostController::show()` responde 404 si quien mira no ve la publicación, usa `PostCommentsProps` y registra `post/card` y `comment/thread`. `post` pasa a ser una closure, para poder pedir solo sus contadores.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Post/Controllers/PostController.php",
+        "app/Modules/Post/Tests/Crud/PostShowTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Post/Controllers/PostController.php",
+        "app/Modules/Post/Tests/Crud/PostShowTest.php"
+      ],
+      "acceptanceCriteria": [
+        "El autor y un amigo reciben la publicación y la primera página de comentarios en la misma respuesta.",
+        "Una recarga parcial de `post` no lee los comentarios.",
+        "Borde: sin acceso la respuesta es 404, igual que con un id que no existe, y un invitado va al inicio de sesión."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Post/Tests/Crud/PostShowTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-007",
+        "TASK-008",
+        "TASK-016"
+      ]
+    },
+    {
+      "id": "TASK-018",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Pasar las pruebas de lectura a la página de la publicación",
+      "description": "`CommentQueryCountTest` y `CommentThrottleTest` leen los comentarios desde el inicio, que dejará de exponerlos. Pasan a `posts.show` con las mismas comprobaciones.",
+      "type": "test",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Comment/Tests/Security/CommentQueryCountTest.php",
+        "app/Modules/Comment/Tests/Security/CommentThrottleTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Comment/Tests/Security/CommentQueryCountTest.php",
+        "app/Modules/Comment/Tests/Security/CommentThrottleTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Se conservan todos los casos de consultas constantes y de límite.",
+        "Ninguna de las dos usa ya el inicio ni `CommentThreadProps`.",
+        "Borde: el límite de lectura y el de publicar siguen separados."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Security/CommentQueryCountTest.php app/Modules/Comment/Tests/Security/CommentThrottleTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-012",
+        "TASK-017"
+      ]
+    },
+    {
+      "id": "TASK-019",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Validación traducida al publicar un comentario",
+      "description": "`CommentStoreRequest` lee sus mensajes de `comment/thread.validation` con `TranslatedText::of()`.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Comment/Requests/CommentStoreRequest.php",
+        "app/Modules/Comment/Tests/Requests/CommentStoreRequestTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Comment/Requests/CommentStoreRequest.php",
+        "app/Modules/Comment/Tests/Requests/CommentStoreRequestTest.php"
+      ],
+      "acceptanceCriteria": [
+        "El mensaje sale en el idioma de la persona.",
+        "La prueba compara con la clave, no con un texto copiado.",
+        "Borde: un contenido de solo espacios o caracteres de control sigue siendo rechazado."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Requests/CommentStoreRequestTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-005",
+        "TASK-008"
+      ]
+    },
+    {
+      "id": "TASK-020",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Validación traducida al editar un comentario",
+      "description": "Lo mismo para `CommentUpdateRequest`.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Comment/Requests/CommentUpdateRequest.php",
+        "app/Modules/Comment/Tests/Requests/CommentUpdateRequestTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Comment/Requests/CommentUpdateRequest.php",
+        "app/Modules/Comment/Tests/Requests/CommentUpdateRequestTest.php"
+      ],
+      "acceptanceCriteria": [
+        "El mensaje sale en el idioma de la persona.",
+        "La prueba compara con la clave, no con un texto copiado.",
+        "Borde: 1001 caracteres se rechazan y 1000 se aceptan."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Requests/CommentUpdateRequestTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-008"
+      ]
+    },
+    {
+      "id": "TASK-021",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Devolver el comentario recién publicado",
+      "description": "Al publicar, `store()` envía en el flash el aviso traducido y `comment`, serializado con `CommentResource`. Así la interfaz lo añade a la lista sin volver a la primera página.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Comment/Controllers/CommentController.php",
+        "app/Modules/Comment/Tests/Crud/CommentStoreTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Comment/Controllers/CommentController.php",
+        "app/Modules/Comment/Tests/Crud/CommentStoreTest.php"
+      ],
+      "acceptanceCriteria": [
+        "El flash incluye el comentario con autor, foto y `isMine` en true.",
+        "Una respuesta a otra respuesta incluye a quién menciona.",
+        "Borde: si la validación falla no hay `comment` en el flash."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Crud/CommentStoreTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-012",
+        "TASK-014",
+        "TASK-019"
+      ]
+    },
+    {
+      "id": "TASK-022",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Avisos traducidos al editar y eliminar",
+      "description": "`update()` y `destroy()` leen sus avisos de `comment/thread.messages`. `destroy()` añade al flash si el comentario se borró del todo o quedó como eliminado con respuestas.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Comment/Controllers/CommentController.php",
+        "app/Modules/Comment/Tests/Crud/CommentUpdateTest.php",
+        "app/Modules/Comment/Tests/Crud/CommentDestroyTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Comment/Controllers/CommentController.php",
+        "app/Modules/Comment/Tests/Crud/CommentUpdateTest.php",
+        "app/Modules/Comment/Tests/Crud/CommentDestroyTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Los avisos salen en el idioma de la persona.",
+        "El flash distingue el borrado definitivo del comentario eliminado que conserva respuestas.",
+        "Borde: otra persona sigue recibiendo 403 y nada cambia."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Crud/CommentUpdateTest.php app/Modules/Comment/Tests/Crud/CommentDestroyTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-021"
+      ]
+    },
+    {
+      "id": "TASK-023",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Validación traducida al crear una publicación",
+      "description": "`PostRequest` lee sus mensajes de `post/form.validation`.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Post/Requests/PostRequest.php",
+        "app/Modules/Post/Tests/Requests/PostRequestTest.php",
+        "app/Modules/Post/Tests/Crud/PostStoreTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Post/Requests/PostRequest.php",
+        "app/Modules/Post/Tests/Requests/PostRequestTest.php",
+        "app/Modules/Post/Tests/Crud/PostStoreTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Los cuatro mensajes salen en el idioma de la persona.",
+        "Las reglas no cambian: mínimo 10 caracteres y 5 MB.",
+        "Borde: un tipo de archivo no permitido muestra el mensaje traducido."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Post/Tests/Requests/PostRequestTest.php app/Modules/Post/Tests/Crud/PostStoreTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-009"
+      ]
+    },
+    {
+      "id": "TASK-024",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Publicar lleva a la publicación nueva y tiene límite",
+      "description": "`store()` traduce sus avisos y su acción apunta a `posts.show`; hoy apunta al perfil. Se añade `throttle:10,1,posts.store`: es la única ruta de escritura de estos módulos sin límite, y `docs/architecture/backend.md` lo pide.",
+      "type": "fix",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Post/Controllers/PostController.php",
+        "app/Modules/Post/routes/routes.php",
+        "app/Modules/Post/Tests/Crud/PostStoreTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Post/Controllers/PostController.php",
+        "app/Modules/Post/routes/routes.php",
+        "app/Modules/Post/Tests/Crud/PostStoreTest.php"
+      ],
+      "acceptanceCriteria": [
+        "La acción del aviso apunta a la publicación creada.",
+        "Los avisos, también el de fallo al subir la imagen, salen en el idioma de la persona.",
+        "Borde: la publicación 11 en un minuto da 429 y no se guarda."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Post/Tests/Crud/PostStoreTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-017",
+        "TASK-023"
+      ]
+    },
+    {
+      "id": "TASK-025",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Pedir los datos al día de una publicación abierta",
+      "description": "Clase `RefreshedPostProps` con el prop opcional `refreshedPost`, que se pide con `?refreshed_post=<id>`. Devuelve la publicación con sus contadores, o null si ya no existe o ya no se puede ver. Al volver al inicio, la página sale del historial con contadores viejos; con esto se actualiza una sola tarjeta sin perder la posición.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "app/Modules/Post/Props/RefreshedPostProps.php",
+        "app/Modules/Post/Tests/Props/RefreshedPostPropsTest.php"
+      ],
+      "filesToModify": [],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Post/Props/RefreshedPostProps.php",
+        "app/Modules/Post/Tests/Props/RefreshedPostPropsTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Solo se lee si se pide y usa un número fijo de consultas.",
+        "Devuelve los contadores y el me gusta actuales.",
+        "Borde: un id inexistente, no numérico o sin acceso devuelve null, no un error."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Post/Tests/Props/RefreshedPostPropsTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-002"
+      ]
+    },
+    {
+      "id": "TASK-026",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "El inicio comparte los textos y la publicación al día",
+      "description": "`HomeController` registra `post/card` y `comment/thread` y añade `RefreshedPostProps`. Conserva `CommentThreadProps` hasta la limpieza.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Home/Controllers/HomeController.php",
+        "app/Modules/Home/Tests/Queries/HomePageTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Home/Controllers/HomeController.php",
+        "app/Modules/Home/Tests/Queries/HomePageTest.php"
+      ],
+      "acceptanceCriteria": [
+        "El inicio recibe los dos grupos en el idioma de la persona.",
+        "Una recarga parcial de `refreshedPost` no vuelve a leer la lista.",
+        "Borde: una visita normal no incluye `refreshedPost`."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Home/Tests/Queries/HomePageTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-007",
+        "TASK-008",
+        "TASK-025"
+      ]
+    },
+    {
+      "id": "TASK-027",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "El perfil solo envía publicaciones a quien puede verlas",
+      "description": "`ProfileController::show()` aplica `Post::visibleTo()` y envía `canSeePosts`, calculado con `Post::canSeePostsOf()`. Las dos acciones registran `post/card`, `comment/thread` y `profile/page`, y añaden `RefreshedPostProps`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "app/Modules/User/Tests/Crud/ProfilePostVisibilityTest.php"
+      ],
+      "filesToModify": [
+        "app/Modules/User/Profile/Controllers/ProfileController.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/User/Tests/Crud/ProfilePostVisibilityTest.php",
+        "app/Modules/User/Profile/Controllers/ProfileController.php"
+      ],
+      "acceptanceCriteria": [
+        "El propio perfil y el de un amigo reciben sus publicaciones y `canSeePosts` en true.",
+        "Sin amistad, `posts` llega vacío y `canSeePosts` en false; nombre, fotos y contadores de amigos siguen llegando.",
+        "Borde: el perfil de un amigo suspendido llega sin publicaciones y con `canSeePosts` en false."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/User/Tests/Crud/ProfilePostVisibilityTest.php app/Modules/Post/Tests/Queries/PostListingTest.php app/Modules/Friendship/Tests/Props/ProfileFriendshipPropsTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-006",
+        "TASK-007",
+        "TASK-008",
+        "TASK-010",
+        "TASK-025"
+      ]
+    },
+    {
+      "id": "TASK-028",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Guardar la respuesta en su notificación",
+      "description": "`RepliedToCommentNotification` guarda también `target.replyId`. La propiedad es opcional y tiene null como valor por defecto fuera del constructor, para que un trabajo que ya esté en la cola al desplegar se procese bien.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Notification/Notifications/RepliedToCommentNotification.php",
+        "app/Modules/Notification/Listeners/CommentNotificationSubscriber.php",
+        "app/Modules/Notification/Tests/Notifications/CommentNotificationsTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Notification/Notifications/RepliedToCommentNotification.php",
+        "app/Modules/Notification/Listeners/CommentNotificationSubscriber.php",
+        "app/Modules/Notification/Tests/Notifications/CommentNotificationsTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Una respuesta nueva guarda el comentario principal y el id de la respuesta.",
+        "El aviso en tiempo real lleva el mismo destino.",
+        "Borde: un trabajo serializado sin `replyId` se envía con null y sin error."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Notification/Tests/Notifications/CommentNotificationsTest.php app/Modules/Notification/Tests/Listeners/CommentNotificationSubscriberTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-029",
+      "phase": "2. Servidor: acceso, comentarios y notificaciones",
+      "title": "Exponer la respuesta en el centro de notificaciones",
+      "description": "`NotificationResource` incluye `replyId` en el destino solo cuando es un entero, así las demás notificaciones conservan su forma.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Notification/Resources/NotificationResource.php",
+        "app/Modules/Notification/Tests/Resources/NotificationResourceTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Notification/Resources/NotificationResource.php",
+        "app/Modules/Notification/Tests/Resources/NotificationResourceTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Una respuesta nueva llega con `replyId`.",
+        "Las de amistad, me gusta y comentario no cambian.",
+        "Borde: un valor que no sea entero se descarta."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Notification/Tests/Resources/NotificationResourceTest.php app/Modules/Notification/Tests/Notifications app/Modules/Notification/Tests/Controllers",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-028"
+      ]
+    },
+    {
+      "id": "TASK-030",
+      "phase": "3. Interfaz: comentarios",
+      "title": "Foto y nombre que llevan al perfil",
+      "description": "Componente compartido `UserProfileLink` con la foto y el nombre, para publicaciones y comentarios. Usa la ruta `profile.show` de Wayfinder.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/shared/components/UserProfileLink.tsx"
+      ],
+      "filesToModify": [],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/shared/components/UserProfileLink.tsx"
+      ],
+      "acceptanceCriteria": [
+        "La foto y el nombre llevan al perfil con el ratón y con el teclado.",
+        "Un lector de pantalla anuncia un solo enlace con el nombre, no dos iguales.",
+        "Borde: un autor eliminado sale como texto, sin enlace."
+      ],
+      "validateCommand": "npx prettier --check resources/js/shared/components/UserProfileLink.tsx && npx eslint resources/js/shared/components/UserProfileLink.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-007"
+      ]
+    },
+    {
+      "id": "TASK-031",
+      "phase": "3. Interfaz: comentarios",
+      "title": "Me gusta traducido y siempre al día",
+      "description": "`useLikeToggle` devuelve un código de error (`throttled` o `failed`) que cada botón traduce, y se sincroniza cuando llegan valores nuevos del servidor; hoy solo lee los iniciales. Los dos botones pasan al diseño compacto aprobado.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/shared/hooks/useLikeToggle.ts",
+        "resources/js/modules/post/components/PostLikeButton.tsx",
+        "resources/js/modules/comment/components/CommentLikeButton.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/shared/hooks/useLikeToggle.ts",
+        "resources/js/modules/post/components/PostLikeButton.tsx",
+        "resources/js/modules/comment/components/CommentLikeButton.tsx"
+      ],
+      "acceptanceCriteria": [
+        "El número y el corazón cambian al instante y se corrigen con la respuesta del servidor.",
+        "Si llegan contadores nuevos mientras no hay petición en curso, el botón los muestra.",
+        "Borde: un 429 y un fallo de red dejan el estado anterior y muestran su mensaje traducido."
+      ],
+      "validateCommand": "npx prettier --check resources/js/shared/hooks/useLikeToggle.ts resources/js/modules/post/components/PostLikeButton.tsx resources/js/modules/comment/components/CommentLikeButton.tsx && npx eslint resources/js/shared/hooks/useLikeToggle.ts resources/js/modules/post/components/PostLikeButton.tsx resources/js/modules/comment/components/CommentLikeButton.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-017",
+        "TASK-026",
+        "TASK-027"
+      ]
+    },
+    {
+      "id": "TASK-032",
+      "phase": "3. Interfaz: comentarios",
+      "title": "Actualizar la lista de comentarios sin recargarla",
+      "description": "Funciones puras en `utils/commentList.ts` para añadir, editar, eliminar y sumar respuestas, y el hook `usePostComments`, que las aplica con `router.replaceProp`. El tipo `Comment` gana la foto del autor, el orden y el comentario enlazado.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/utils/commentList.ts",
+        "resources/js/modules/comment/hooks/usePostComments.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/types/comment.ts"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/utils/commentList.ts",
+        "resources/js/modules/comment/hooks/usePostComments.ts",
+        "resources/js/modules/comment/types/comment.ts"
+      ],
+      "acceptanceCriteria": [
+        "Añadir respeta el orden: arriba en `newest`; en `oldest`, al final si ya se cargó todo.",
+        "Editar y eliminar conservan las páginas cargadas y la posición.",
+        "Borde: un comentario que llega dos veces no se repite, y uno eliminado con respuestas queda como eliminado."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/utils/commentList.ts resources/js/modules/comment/hooks/usePostComments.ts resources/js/modules/comment/types/comment.ts && npx eslint resources/js/modules/comment/utils/commentList.ts resources/js/modules/comment/hooks/usePostComments.ts resources/js/modules/comment/types/comment.ts && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-016",
+        "TASK-022"
+      ]
+    },
+    {
+      "id": "TASK-033",
+      "phase": "3. Interfaz: comentarios",
+      "title": "Cargar las respuestas bajo demanda",
+      "description": "Hook `useCommentReplies(commentId)`: pide `replies` con una recarga parcial, guarda las páginas en el componente y permite cargar más, reintentar y añadir la respuesta recién publicada. Sustituye a `useCommentPaginated`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/hooks/useCommentReplies.ts"
+      ],
+      "filesToModify": [],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/hooks/useCommentReplies.ts"
+      ],
+      "acceptanceCriteria": [
+        "Las respuestas van de la más antigua a la más nueva, 10 por carga.",
+        "Abrir dos hilos seguidos no mezcla sus respuestas ni cancela la primera carga.",
+        "Borde: si falla la carga queda lo ya cargado y se puede reintentar."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/hooks/useCommentReplies.ts && npx eslint resources/js/modules/comment/hooks/useCommentReplies.ts && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-032"
+      ]
+    },
+    {
+      "id": "TASK-034",
+      "phase": "3. Interfaz: comentarios",
+      "title": "Un solo campo para comentar, responder y editar",
+      "description": "`CommentComposer` en el mismo lugar, sin diálogo. Crece con el texto, muestra el contador, publica con Ctrl o Cmd + Enter y cancela con Escape. `CharacterCounter` acepta el texto traducido. Pide solo `post`, así los contadores se actualizan sin recargar la lista.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/forms/CommentComposer.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/shared/components/form/CharacterCounter.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/forms/CommentComposer.tsx",
+        "resources/js/shared/components/form/CharacterCounter.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Sirve para comentar, responder y editar, y el foco vuelve al botón que lo abrió al cancelar.",
+        "No se puede enviar vacío, por encima de 1000 caracteres ni dos veces seguidas.",
+        "Borde: con un 429, un error de validación o un fallo de red el texto escrito no se pierde."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/forms/CommentComposer.tsx resources/js/shared/components/form/CharacterCounter.tsx && npx eslint resources/js/modules/comment/components/forms/CommentComposer.tsx resources/js/shared/components/form/CharacterCounter.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-031",
+        "TASK-032"
+      ]
+    },
+    {
+      "id": "TASK-035",
+      "phase": "3. Interfaz: comentarios",
+      "title": "Tarjeta de comentario",
+      "description": "`CommentCard` con el diseño A: foto real, nombre con enlace, fecha, \"editado\", mención con enlace al perfil, texto con sus saltos de línea y acciones compactas. `CommentCardMenu` reúne copiar enlace, editar y eliminar; editar cambia el texto por el campo en el mismo lugar. El diálogo de eliminar se conserva y se traduce.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/CommentCard.tsx",
+        "resources/js/modules/comment/components/CommentCardMenu.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/dialog/CommentDeleteDialog.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/CommentCard.tsx",
+        "resources/js/modules/comment/components/CommentCardMenu.tsx",
+        "resources/js/modules/comment/components/dialog/CommentDeleteDialog.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Copiar enlace está en todos los comentarios; editar y eliminar, solo en los propios.",
+        "El enlace copiado abre la vista con ese comentario fijado.",
+        "Borde: un comentario eliminado con respuestas muestra solo su aviso, sin autor ni acciones, y copiar sin permiso del navegador muestra un error."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/CommentCard.tsx resources/js/modules/comment/components/CommentCardMenu.tsx resources/js/modules/comment/components/dialog/CommentDeleteDialog.tsx && npx eslint resources/js/modules/comment/components/CommentCard.tsx resources/js/modules/comment/components/CommentCardMenu.tsx resources/js/modules/comment/components/dialog/CommentDeleteDialog.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-030",
+        "TASK-034"
+      ]
+    },
+    {
+      "id": "TASK-036",
+      "phase": "3. Interfaz: comentarios",
+      "title": "Respuestas unidas por una línea",
+      "description": "`CommentReplies` dibuja las respuestas bajo su comentario con la línea del diseño, \"Ver más respuestas\" y el campo para responder. Se traducen los estados de carga y error de `CommentLoadStates`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/CommentReplies.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentCard.tsx",
+        "resources/js/modules/comment/components/CommentLoadStates.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/CommentReplies.tsx",
+        "resources/js/modules/comment/components/CommentCard.tsx",
+        "resources/js/modules/comment/components/CommentLoadStates.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Varios hilos pueden estar abiertos a la vez; hoy abrir uno cierra el otro.",
+        "Al responder, la respuesta nueva se ve sin recargar y el contador sube.",
+        "Borde: el error de carga ofrece reintentar y no oculta las respuestas ya cargadas."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/CommentReplies.tsx resources/js/modules/comment/components/CommentCard.tsx resources/js/modules/comment/components/CommentLoadStates.tsx && npx eslint resources/js/modules/comment/components/CommentReplies.tsx resources/js/modules/comment/components/CommentCard.tsx resources/js/modules/comment/components/CommentLoadStates.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-033",
+        "TASK-035"
+      ]
+    },
+    {
+      "id": "TASK-037",
+      "phase": "3. Interfaz: comentarios",
+      "title": "Lista de comentarios con carga al bajar",
+      "description": "`CommentThread` une el campo, la lista con `<InfiniteScroll onlyNext preserveUrl>` y sus estados, y se exporta desde el índice del módulo. `InfiniteScroll` no ofrece un aviso de error, así que el fallo se detecta al terminar una carga que no avanzó y se ofrece reintentar con `fetchNext`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "L",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/index.ts"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/CommentThread.tsx",
+        "resources/js/modules/comment/index.ts"
+      ],
+      "acceptanceCriteria": [
+        "Al bajar se cargan más comentarios sin repetir ninguno, y la dirección no cambia.",
+        "Se ven los estados sin comentarios, cargando, fin de la lista y error.",
+        "Borde: un 429 al bajar no abre el diálogo de error de Inertia ni repite la petición sin fin."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/CommentThread.tsx resources/js/modules/comment/index.ts && npx eslint resources/js/modules/comment/components/CommentThread.tsx resources/js/modules/comment/index.ts && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-036"
+      ]
+    },
+    {
+      "id": "TASK-038",
+      "phase": "3. Interfaz: comentarios",
+      "title": "Elegir el orden de los comentarios",
+      "description": "Selector \"Más recientes / Más antiguos\" sobre la lista. Cambia `?sort=` con `replace`, pide solo `comments` y `commentSort` y reinicia la lista, así el botón de volver no pasa por cada cambio.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/CommentSortSelect.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/CommentSortSelect.tsx",
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "acceptanceCriteria": [
+        "El orden se mantiene al recargar la página y al compartir la dirección.",
+        "Mientras carga, la lista muestra su estado y el selector no admite otro cambio.",
+        "Borde: con uno o ningún comentario el selector no aparece."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/CommentSortSelect.tsx resources/js/modules/comment/components/CommentThread.tsx && npx eslint resources/js/modules/comment/components/CommentSortSelect.tsx resources/js/modules/comment/components/CommentThread.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-037"
+      ]
+    },
+    {
+      "id": "TASK-039",
+      "phase": "3. Interfaz: comentarios",
+      "title": "Mostrar el comentario enlazado",
+      "description": "`LinkedComment` muestra arriba el comentario de `linkedComment`, resaltado y con su hilo abierto. Si el enlace es de una respuesta, se resalta la respuesta. Recibe el foco y el resaltado respeta la preferencia de menos movimiento.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/LinkedComment.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/LinkedComment.tsx",
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Un comentario antiguo se ve sin bajar y no se repite en la lista.",
+        "Editar o eliminar el comentario fijado se refleja en el mismo lugar.",
+        "Borde: si ya no existe, un aviso breve lo dice y la lista se muestra completa."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/LinkedComment.tsx resources/js/modules/comment/components/CommentThread.tsx && npx eslint resources/js/modules/comment/components/LinkedComment.tsx resources/js/modules/comment/components/CommentThread.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-038"
+      ]
+    },
+    {
+      "id": "TASK-040",
+      "phase": "4. Interfaz: publicación, inicio y perfil",
+      "title": "Vista de la publicación",
+      "description": "`post/Show` muestra la publicación y `CommentThread` en una sola columna, con título de página. En esta tarea la tarjeta es todavía la antigua, para que los comentarios nunca dejen de ser accesibles.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/post/Show.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/Show.tsx"
+      ],
+      "acceptanceCriteria": [
+        "La publicación y los comentarios se ven con una sola barra de desplazamiento.",
+        "El contador de la publicación cambia al comentar, responder y eliminar.",
+        "Borde: una publicación sin comentarios muestra el campo y el estado vacío."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/Show.tsx && npx eslint resources/js/modules/post/Show.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-038",
+        "TASK-039"
+      ]
+    },
+    {
+      "id": "TASK-041",
+      "phase": "4. Interfaz: publicación, inicio y perfil",
+      "title": "Tarjeta de publicación compacta",
+      "description": "`PostCard` pasa al diseño A con dos modos: resumen en el inicio y el perfil, y completo en la vista. `PostText` conserva los saltos de línea y recorta los textos largos con \"Ver más\". `PostCardMenu` copia el enlace. El botón de comentarios lleva a la vista, y las imágenes se cargan al acercarse.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "L",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/components/PostText.tsx",
+        "resources/js/modules/post/components/PostCardMenu.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/components/PostCard.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/components/PostText.tsx",
+        "resources/js/modules/post/components/PostCardMenu.tsx",
+        "resources/js/modules/post/components/PostCard.tsx"
+      ],
+      "acceptanceCriteria": [
+        "No quedan \"agregó una publicación\", contadores repetidos ni el diálogo.",
+        "\"Ver más\" aparece solo si el texto se recorta y lleva a la vista; en la vista se ve entero.",
+        "Borde: sin imagen, con la imagen rota y con el autor eliminado la tarjeta se ve bien."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/components/PostText.tsx resources/js/modules/post/components/PostCardMenu.tsx resources/js/modules/post/components/PostCard.tsx && npx eslint resources/js/modules/post/components/PostText.tsx resources/js/modules/post/components/PostCardMenu.tsx resources/js/modules/post/components/PostCard.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-030",
+        "TASK-031",
+        "TASK-040"
+      ]
+    },
+    {
+      "id": "TASK-042",
+      "phase": "4. Interfaz: publicación, inicio y perfil",
+      "title": "Botón para volver",
+      "description": "Hook `useOpenedPost`: guarda en `sessionStorage` la publicación que se abrió desde una tarjeta. Si coincide con la vista, \"Volver\" usa el historial y recupera la posición; si se llegó por un enlace, lleva al inicio.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/hooks/useOpenedPost.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/Show.tsx",
+        "resources/js/modules/post/components/PostCard.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/hooks/useOpenedPost.ts",
+        "resources/js/modules/post/Show.tsx",
+        "resources/js/modules/post/components/PostCard.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Desde el inicio y desde un perfil se vuelve a la página y posición de origen.",
+        "Cambiar el orden o comentar no añade pasos al volver.",
+        "Borde: al abrir la vista desde una notificación o en una pestaña nueva, \"Volver\" lleva al inicio."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/hooks/useOpenedPost.ts resources/js/modules/post/Show.tsx resources/js/modules/post/components/PostCard.tsx && npx eslint resources/js/modules/post/hooks/useOpenedPost.ts resources/js/modules/post/Show.tsx resources/js/modules/post/components/PostCard.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-001",
+        "TASK-041"
+      ]
+    },
+    {
+      "id": "TASK-043",
+      "phase": "4. Interfaz: publicación, inicio y perfil",
+      "title": "Contadores al día al volver",
+      "description": "Hook `useRefreshOpenedPost`: al volver al inicio o al perfil pide `refreshedPost` y reemplaza solo esa publicación con `router.replaceProp`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/hooks/useRefreshOpenedPost.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/home/Home.tsx",
+        "resources/js/modules/profile/Profile.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/hooks/useRefreshOpenedPost.ts",
+        "resources/js/modules/home/Home.tsx",
+        "resources/js/modules/profile/Profile.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Los me gusta y comentarios hechos en la vista se ven al volver, sin saltos en la lista.",
+        "Si no se abrió ninguna publicación no hay petición extra.",
+        "Borde: si la publicación ya no existe o ya no se puede ver, desaparece de la lista; si la petición falla, la lista queda como estaba."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/hooks/useRefreshOpenedPost.ts resources/js/modules/home/Home.tsx resources/js/modules/profile/Profile.tsx && npx eslint resources/js/modules/post/hooks/useRefreshOpenedPost.ts resources/js/modules/home/Home.tsx resources/js/modules/profile/Profile.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-026",
+        "TASK-027",
+        "TASK-042"
+      ]
+    },
+    {
+      "id": "TASK-044",
+      "phase": "4. Interfaz: publicación, inicio y perfil",
+      "title": "Aviso de contenido oculto en el perfil",
+      "description": "`ProfileHiddenContent` con el aviso centrado aprobado: candado, título y la descripción según la amistad. El botón de amistad sigue bajo el nombre. Se traducen los textos de `Profile.tsx`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/profile/components/ProfileHiddenContent.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/profile/Profile.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/profile/components/ProfileHiddenContent.tsx",
+        "resources/js/modules/profile/Profile.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Sale en lugar de las publicaciones cuando `canSeePosts` es false, con la descripción que corresponde.",
+        "En el perfil propio y en el de un amigo no aparece.",
+        "Borde: con un amigo suspendido muestra el texto neutro."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/profile/components/ProfileHiddenContent.tsx resources/js/modules/profile/Profile.tsx && npx eslint resources/js/modules/profile/components/ProfileHiddenContent.tsx resources/js/modules/profile/Profile.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-043"
+      ]
+    },
+    {
+      "id": "TASK-045",
+      "phase": "4. Interfaz: publicación, inicio y perfil",
+      "title": "El perfil cambia al momento con la amistad",
+      "description": "Al aceptar o eliminar desde el botón, y cuando llega el aviso en tiempo real, se recargan también `canSeePosts` y `posts`, reiniciando la lista. Hoy `Profile.tsx` y `reloadFriendshipDependentProps` solo recargan los datos de amistad.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/profile/Profile.tsx",
+        "resources/js/modules/friendship/utils/reloadFriendshipDependentProps.ts"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/profile/Profile.tsx",
+        "resources/js/modules/friendship/utils/reloadFriendshipDependentProps.ts"
+      ],
+      "acceptanceCriteria": [
+        "Al aceptar una solicitud aparecen las publicaciones, y al eliminar al amigo vuelve el aviso, sin recargar a mano.",
+        "Si la otra persona acepta mientras miras su perfil, aparecen sus publicaciones.",
+        "Borde: enviar o cancelar una solicitud cambia la descripción y no pide de más."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/profile/Profile.tsx resources/js/modules/friendship/utils/reloadFriendshipDependentProps.ts && npx eslint resources/js/modules/profile/Profile.tsx resources/js/modules/friendship/utils/reloadFriendshipDependentProps.ts && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-044"
+      ]
+    },
+    {
+      "id": "TASK-046",
+      "phase": "4. Interfaz: publicación, inicio y perfil",
+      "title": "Las notificaciones llevan al comentario exacto",
+      "description": "`getNotificationLink` usa `?comment=<replyId o commentId>`. El tipo del destino gana `replyId` opcional, y la comparación del almacén de notificaciones también lo tiene en cuenta.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/notification/utils/notificationUrl.ts",
+        "resources/js/modules/notification/types/notification.ts",
+        "resources/js/modules/notification/stores/notificationStore.ts"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/notification/utils/notificationUrl.ts",
+        "resources/js/modules/notification/types/notification.ts",
+        "resources/js/modules/notification/stores/notificationStore.ts"
+      ],
+      "acceptanceCriteria": [
+        "Un comentario, una respuesta y un me gusta en un comentario abren la vista con lo suyo fijado.",
+        "Las notificaciones de amistad y de me gusta en una publicación no cambian de destino.",
+        "Borde: una notificación antigua, sin `replyId`, abre el hilo del comentario principal."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/notification/utils/notificationUrl.ts resources/js/modules/notification/types/notification.ts resources/js/modules/notification/stores/notificationStore.ts && npx eslint resources/js/modules/notification/utils/notificationUrl.ts resources/js/modules/notification/types/notification.ts resources/js/modules/notification/stores/notificationStore.ts && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-029",
+        "TASK-040"
+      ]
+    },
+    {
+      "id": "TASK-047",
+      "phase": "4. Interfaz: publicación, inicio y perfil",
+      "title": "Crear una publicación: textos y botón accesible",
+      "description": "`PostDialog`, `PostForm` y `HomePostHeader` leen `post/form`. El icono para crear pasa a ser un botón de verdad; hoy es un dibujo que el teclado no alcanza.",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/post/components/PostDialog.tsx",
+        "resources/js/modules/post/components/forms/PostForm.tsx",
+        "resources/js/modules/home/components/header/HomePostHeader.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/components/PostDialog.tsx",
+        "resources/js/modules/post/components/forms/PostForm.tsx",
+        "resources/js/modules/home/components/header/HomePostHeader.tsx"
+      ],
+      "acceptanceCriteria": [
+        "El diálogo y el formulario salen en el idioma de la persona.",
+        "El botón se alcanza con el teclado y un lector de pantalla lo anuncia.",
+        "Borde: con un error de validación el diálogo sigue abierto con el texto escrito."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/components/PostDialog.tsx resources/js/modules/post/components/forms/PostForm.tsx resources/js/modules/home/components/header/HomePostHeader.tsx && npx eslint resources/js/modules/post/components/PostDialog.tsx resources/js/modules/post/components/forms/PostForm.tsx resources/js/modules/home/components/header/HomePostHeader.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-009"
+      ]
+    },
+    {
+      "id": "TASK-048",
+      "phase": "4. Interfaz: publicación, inicio y perfil",
+      "title": "Crear una publicación: elegir la imagen",
+      "description": "`PostImageCard` lee `post/form`, se puede usar con Enter y Espacio, y solo ofrece los tipos que acepta el servidor (png, jpg y webp).",
+      "type": "feature",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/post/components/forms/PostImageCard.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/components/forms/PostImageCard.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Se puede elegir, cambiar y quitar la imagen solo con el teclado.",
+        "Los textos salen en el idioma de la persona.",
+        "Borde: un archivo arrastrado de otro tipo muestra el error traducido del servidor."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/components/forms/PostImageCard.tsx && npx eslint resources/js/modules/post/components/forms/PostImageCard.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-047"
+      ]
+    },
+    {
+      "id": "TASK-049",
+      "phase": "4. Interfaz: publicación, inicio y perfil",
+      "title": "Mostrar el botón \"Ver publicación\" del aviso",
+      "description": "El servidor ya envía una acción con el aviso de publicación creada, pero `FlashToaster` no la muestra. Se añade como botón, solo para direcciones de la propia aplicación.",
+      "type": "fix",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/shared/components/FlashToaster.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/shared/components/FlashToaster.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Al publicar, el aviso muestra \"Ver publicación\" y abre la publicación nueva.",
+        "Los avisos sin acción se ven igual que antes.",
+        "Borde: una acción incompleta o hacia otro sitio se ignora y el mensaje se muestra."
+      ],
+      "validateCommand": "npx prettier --check resources/js/shared/components/FlashToaster.tsx && npx eslint resources/js/shared/components/FlashToaster.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-024"
+      ]
+    },
+    {
+      "id": "TASK-050",
+      "phase": "5. Limpieza",
+      "title": "El inicio y el perfil dejan de exponer comentarios",
+      "description": "Se quita `CommentThreadProps` de los dos controladores. `CommentThreadHostPagesTest` comprobaba que esas páginas sí los entregaban, así que se elimina: sus casos ya viven en las pruebas de la página de la publicación. Aprobar este plan aprueba esa eliminación.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Home/Controllers/HomeController.php",
+        "app/Modules/User/Profile/Controllers/ProfileController.php"
+      ],
+      "filesToDelete": [
+        "app/Modules/Comment/Tests/Props/CommentThreadHostPagesTest.php"
+      ],
+      "writeScope": [
+        "app/Modules/Home/Controllers/HomeController.php",
+        "app/Modules/User/Profile/Controllers/ProfileController.php",
+        "app/Modules/Comment/Tests/Props/CommentThreadHostPagesTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Pedir `comments` o `replies` al inicio o al perfil no devuelve nada.",
+        "Las pruebas del inicio y del perfil siguen pasando.",
+        "Borde: un `comments_post` de una publicación ajena en el inicio no revela ningún comentario."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact app/Modules/Home/Tests/Queries/HomePageTest.php app/Modules/Post/Tests/Queries app/Modules/User/Tests/Crud/ProfilePostVisibilityTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-018",
+        "TASK-041"
+      ]
+    },
+    {
+      "id": "TASK-051",
+      "phase": "5. Limpieza",
+      "title": "Eliminar CommentThreadProps",
+      "description": "Se borra la clase antigua con su prueba. Antes se comprueba, caso por caso, que `PostCommentsPropsTest` y `LinkedCommentPropsTest` cubren lo mismo. Aprobar este plan aprueba esa eliminación.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [],
+      "filesToDelete": [
+        "app/Modules/Comment/Props/CommentThreadProps.php",
+        "app/Modules/Comment/Tests/Props/CommentThreadPropsTest.php"
+      ],
+      "writeScope": [
+        "app/Modules/Comment/Props/CommentThreadProps.php",
+        "app/Modules/Comment/Tests/Props/CommentThreadPropsTest.php"
+      ],
+      "acceptanceCriteria": [
+        "No queda ninguna referencia a `CommentThreadProps` en `app`, `tests` ni `resources`.",
+        "La lista de casos antiguos y su equivalente queda en el resumen de la tarea.",
+        "Borde: si falta un caso, se traslada antes de borrar."
+      ],
+      "validateCommand": "! grep -rn CommentThreadProps app tests resources/js && composer phpstan && php artisan test --compact app/Modules/Comment/Tests/Props",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-050"
+      ]
+    },
+    {
+      "id": "TASK-052",
+      "phase": "5. Limpieza",
+      "title": "Eliminar el diálogo de comentarios",
+      "description": "Se borran `CommentDialog` y `CommentList`, y el índice deja de exportar el diálogo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/comment/index.ts"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/components/dialog/CommentDialog.tsx",
+        "resources/js/modules/comment/components/CommentList.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/index.ts",
+        "resources/js/modules/comment/components/dialog/CommentDialog.tsx",
+        "resources/js/modules/comment/components/CommentList.tsx"
+      ],
+      "acceptanceCriteria": [
+        "No queda ninguna importación de los dos archivos.",
+        "`npm run types` y ESLint pasan.",
+        "Borde: el índice sigue exportando `CommentThread`."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/index.ts && npx eslint resources/js/modules/comment/index.ts && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-041"
+      ]
+    },
+    {
+      "id": "TASK-053",
+      "phase": "5. Limpieza",
+      "title": "Eliminar la tarjeta de comentario antigua",
+      "description": "Se borran `CommentItem`, `CommentRepliesList` y `CommentActionsMenu`, que ya solo se usaban entre sí.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [],
+      "filesToDelete": [
+        "resources/js/modules/comment/components/CommentItem.tsx",
+        "resources/js/modules/comment/components/CommentRepliesList.tsx",
+        "resources/js/modules/comment/components/CommentActionsMenu.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/components/CommentItem.tsx",
+        "resources/js/modules/comment/components/CommentRepliesList.tsx",
+        "resources/js/modules/comment/components/CommentActionsMenu.tsx"
+      ],
+      "acceptanceCriteria": [
+        "No queda ninguna importación de los tres archivos.",
+        "`npm run types` pasa.",
+        "Borde: el diálogo de eliminar se conserva, porque lo usa la tarjeta nueva."
+      ],
+      "validateCommand": "npm run types && npx eslint resources/js/modules/comment/",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-052"
+      ]
+    },
+    {
+      "id": "TASK-054",
+      "phase": "5. Limpieza",
+      "title": "Eliminar los formularios en diálogo",
+      "description": "Se borran `CommentInputDialog`, `CommentEditDialog` y `CommentForm`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [],
+      "filesToDelete": [
+        "resources/js/modules/comment/components/dialog/CommentInputDialog.tsx",
+        "resources/js/modules/comment/components/dialog/CommentEditDialog.tsx",
+        "resources/js/modules/comment/components/forms/CommentForm.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/components/dialog/CommentInputDialog.tsx",
+        "resources/js/modules/comment/components/dialog/CommentEditDialog.tsx",
+        "resources/js/modules/comment/components/forms/CommentForm.tsx"
+      ],
+      "acceptanceCriteria": [
+        "No queda ninguna importación de los tres archivos.",
+        "`npm run types` pasa.",
+        "Borde: comentar, responder y editar siguen funcionando con el campo nuevo."
+      ],
+      "validateCommand": "npm run types && npx eslint resources/js/modules/comment/",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-053"
+      ]
+    },
+    {
+      "id": "TASK-055",
+      "phase": "5. Limpieza",
+      "title": "Eliminar los hooks del diálogo",
+      "description": "Se borran `useCommentPaginated` y `useCommentScrollAreaViewport`, y los tipos que solo usaban ellos y el diálogo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/comment/types/comment.ts"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/hooks/useCommentPaginated.ts",
+        "resources/js/modules/comment/hooks/useCommentScrollAreaViewport.ts"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/types/comment.ts",
+        "resources/js/modules/comment/hooks/useCommentPaginated.ts",
+        "resources/js/modules/comment/hooks/useCommentScrollAreaViewport.ts"
+      ],
+      "acceptanceCriteria": [
+        "No queda ninguna importación de los dos hooks.",
+        "Los tipos sin uso desaparecen de `types/comment.ts`.",
+        "Borde: los tipos de la lista nueva no cambian."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/types/comment.ts && npx eslint resources/js/modules/comment/types/comment.ts && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-054"
+      ]
+    },
+    {
+      "id": "TASK-056",
+      "phase": "5. Limpieza",
+      "title": "Eliminar PostDetail",
+      "description": "`PostDetail` solo se usaba en el diálogo; la vista usa `PostCard`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/post/index.ts"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/post/components/PostDetail.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/post/index.ts",
+        "resources/js/modules/post/components/PostDetail.tsx"
+      ],
+      "acceptanceCriteria": [
+        "No queda ninguna importación de `PostDetail`.",
+        "`npm run types` pasa.",
+        "Borde: el índice sigue exportando `PostCard`, `PostDialog` y los tipos."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/index.ts && npx eslint resources/js/modules/post/index.ts && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-052"
+      ]
+    },
+    {
+      "id": "TASK-057",
+      "phase": "6. Pruebas finales y documentación",
+      "title": "Vigilar los textos y las claves",
+      "description": "Las pruebas de claves y de textos escritos a mano cubren también `post`, `comment` y `profile`, además de los ajustes.",
+      "type": "test",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "tests/Feature/Translation/FrontendTranslationKeysTest.php",
+        "tests/Feature/Translation/SettingHardcodedTextTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "tests/Feature/Translation/FrontendTranslationKeysTest.php",
+        "tests/Feature/Translation/SettingHardcodedTextTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Una clave mal escrita en esos módulos hace fallar la prueba.",
+        "Un texto escrito a mano en ellos hace fallar la prueba.",
+        "Borde: los literales que deben quedarse están en la lista permitida con su motivo."
+      ],
+      "validateCommand": "vendor/bin/pint --dirty --format agent && composer phpstan && php artisan test --compact tests/Feature/Translation/FrontendTranslationKeysTest.php tests/Feature/Translation/SettingHardcodedTextTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-045",
+        "TASK-048",
+        "TASK-049",
+        "TASK-055",
+        "TASK-056"
+      ]
+    },
+    {
+      "id": "TASK-058",
+      "phase": "6. Pruebas finales y documentación",
+      "title": "Prueba de navegador: comentar y volver",
+      "description": "Recorrido inicio → publicación → comentar → responder → editar → eliminar → volver, y la carga de más comentarios al bajar.",
+      "type": "test",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php"
+      ],
+      "filesToModify": [],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Al volver se conserva la posición y se ven los contadores nuevos.",
+        "Comentar con una segunda página cargada no la pierde.",
+        "Borde: no hay errores de JavaScript y funciona a 390 px de ancho."
+      ],
+      "validateCommand": "npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-043",
+        "TASK-055"
+      ]
+    },
+    {
+      "id": "TASK-059",
+      "phase": "6. Pruebas finales y documentación",
+      "title": "Prueba de navegador: notificación al comentario exacto",
+      "description": "Desde el centro de notificaciones se abre una respuesta que está fuera de la primera página.",
+      "type": "test",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "app/Modules/Comment/Tests/Browser/LinkedCommentBrowserTest.php"
+      ],
+      "filesToModify": [],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Comment/Tests/Browser/LinkedCommentBrowserTest.php"
+      ],
+      "acceptanceCriteria": [
+        "La respuesta se ve resaltada, dentro de su hilo, sin bajar.",
+        "El comentario principal aparece una sola vez.",
+        "Borde: con el comentario ya eliminado, la vista se abre con el aviso y sin errores."
+      ],
+      "validateCommand": "npm run build && vendor/bin/pest --compact app/Modules/Comment/Tests/Browser/LinkedCommentBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-046",
+        "TASK-055"
+      ]
+    },
+    {
+      "id": "TASK-060",
+      "phase": "6. Pruebas finales y documentación",
+      "title": "Prueba de navegador: perfil oculto",
+      "description": "Un perfil sin amistad muestra el aviso; al aceptar su solicitud aparecen las publicaciones, y al eliminar al amigo vuelve el aviso.",
+      "type": "test",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "app/Modules/User/Tests/Browser/ProfileHiddenContentBrowserTest.php"
+      ],
+      "filesToModify": [],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/User/Tests/Browser/ProfileHiddenContentBrowserTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Las tres situaciones cambian sin recargar la página.",
+        "Cada relación muestra su descripción.",
+        "Borde: el contenido de las publicaciones ocultas no está en la página."
+      ],
+      "validateCommand": "npm run build && vendor/bin/pest --compact app/Modules/User/Tests/Browser/ProfileHiddenContentBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-045",
+        "TASK-050"
+      ]
+    },
+    {
+      "id": "TASK-061",
+      "phase": "6. Pruebas finales y documentación",
+      "title": "Documentar el módulo de contenido",
+      "description": "Actualizar `content.md` (vista, acceso, props, componentes y lo eliminado), `notification.md` (`replyId` y enlaces) y el mapa de `CLAUDE.md`, que nombra `visibleInFeedOf()`.",
+      "type": "docs",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "general-purpose",
+      "filesToCreate": [],
+      "filesToModify": [
+        "docs/architecture/modules/content.md",
+        "docs/architecture/modules/notification.md",
+        "CLAUDE.md"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "docs/architecture/modules/content.md",
+        "docs/architecture/modules/notification.md",
+        "CLAUDE.md"
+      ],
+      "acceptanceCriteria": [
+        "Los tres describen el código final.",
+        "No nombran clases ni componentes eliminados como si existieran.",
+        "Borde: el bloque generado de Boost en `CLAUDE.md` no se toca."
+      ],
+      "validateCommand": "git diff --check -- docs CLAUDE.md && ! grep -n 'visibleInFeedOf' CLAUDE.md",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-046",
+        "TASK-051",
+        "TASK-055",
+        "TASK-056"
+      ]
+    },
+    {
+      "id": "TASK-062",
+      "phase": "6. Pruebas finales y documentación",
+      "title": "Documentar los patrones de backend, frontend e idiomas",
+      "description": "`backend.md` y `frontend.md` usan el diálogo y `CommentThreadProps` como ejemplos, e `i18n.md` dice que publicaciones y comentarios no se traducen.",
+      "type": "docs",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "general-purpose",
+      "filesToCreate": [],
+      "filesToModify": [
+        "docs/architecture/backend.md",
+        "docs/architecture/frontend.md",
+        "docs/architecture/i18n.md"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "docs/architecture/backend.md",
+        "docs/architecture/frontend.md",
+        "docs/architecture/i18n.md"
+      ],
+      "acceptanceCriteria": [
+        "Los ejemplos apuntan a código que existe.",
+        "`i18n.md` incluye los grupos nuevos y quita esos módulos de lo pendiente.",
+        "Borde: ningún documento enlaza a un archivo eliminado."
+      ],
+      "validateCommand": "git diff --check -- docs && ! grep -rnE 'CommentDialog|CommentThreadProps' docs/architecture/backend.md docs/architecture/frontend.md",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-051",
+        "TASK-055",
+        "TASK-057"
+      ]
+    },
+    {
+      "id": "TASK-063",
+      "phase": "6. Pruebas finales y documentación",
+      "title": "Documentar el perfil y la amistad",
+      "description": "`user.md` recoge `canSeePosts` y el aviso; `friendship.md`, qué recarga el perfil al cambiar la amistad.",
+      "type": "docs",
+      "priority": "P3",
+      "effort": "S",
+      "agent": "general-purpose",
+      "filesToCreate": [],
+      "filesToModify": [
+        "docs/architecture/modules/user.md",
+        "docs/architecture/modules/friendship.md"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "docs/architecture/modules/user.md",
+        "docs/architecture/modules/friendship.md"
+      ],
+      "acceptanceCriteria": [
+        "Los dos describen el código final.",
+        "Se explica por qué un amigo suspendido tiene un texto neutro.",
+        "Borde: no se repite la regla de acceso, se enlaza a `content.md`."
+      ],
+      "validateCommand": "git diff --check -- docs",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-045"
+      ]
+    },
+    {
+      "id": "TASK-064",
+      "phase": "6. Pruebas finales y documentación",
+      "title": "Comprobación final",
+      "description": "Todas las puertas, la suite completa, las pruebas de navegador y, al final, `composer doctor`. Se comparan la vista, las tarjetas y el perfil con los mockups en claro, oscuro y móvil. Los resultados se anotan en este plan.",
+      "type": "test",
+      "priority": "P3",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-page-comments-redesign.md",
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-page-comments-redesign.json"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-page-comments-redesign.md",
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-page-comments-redesign.json"
+      ],
+      "acceptanceCriteria": [
+        "Pint, Rector (caché, dry y apply), PHPStan, Prettier, ESLint, tipos y las dos compilaciones pasan.",
+        "`composer test` y `composer test:browser` pasan.",
+        "Borde: `composer doctor` es lo último que se ejecuta y termina sin fallos."
+      ],
+      "validateCommand": "composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build:ssr && composer test && composer test:browser && composer doctor",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-011",
+        "TASK-020",
+        "TASK-058",
+        "TASK-059",
+        "TASK-060",
+        "TASK-061",
+        "TASK-062",
+        "TASK-063"
+      ]
+    }
+  ],
+  "dependencies": {
+    "TASK-001": [],
+    "TASK-002": [],
+    "TASK-003": [
+      "TASK-002"
+    ],
+    "TASK-004": [],
+    "TASK-005": [],
+    "TASK-006": [],
+    "TASK-007": [],
+    "TASK-008": [],
+    "TASK-009": [
+      "TASK-007"
+    ],
+    "TASK-010": [],
+    "TASK-011": [
+      "TASK-003",
+      "TASK-004",
+      "TASK-006"
+    ],
+    "TASK-012": [
+      "TASK-003",
+      "TASK-005",
+      "TASK-006"
+    ],
+    "TASK-013": [],
+    "TASK-014": [
+      "TASK-013"
+    ],
+    "TASK-015": [
+      "TASK-003",
+      "TASK-014"
+    ],
+    "TASK-016": [
+      "TASK-015"
+    ],
+    "TASK-017": [
+      "TASK-007",
+      "TASK-008",
+      "TASK-016"
+    ],
+    "TASK-018": [
+      "TASK-012",
+      "TASK-017"
+    ],
+    "TASK-019": [
+      "TASK-005",
+      "TASK-008"
+    ],
+    "TASK-020": [
+      "TASK-008"
+    ],
+    "TASK-021": [
+      "TASK-012",
+      "TASK-014",
+      "TASK-019"
+    ],
+    "TASK-022": [
+      "TASK-021"
+    ],
+    "TASK-023": [
+      "TASK-009"
+    ],
+    "TASK-024": [
+      "TASK-017",
+      "TASK-023"
+    ],
+    "TASK-025": [
+      "TASK-002"
+    ],
+    "TASK-026": [
+      "TASK-007",
+      "TASK-008",
+      "TASK-025"
+    ],
+    "TASK-027": [
+      "TASK-006",
+      "TASK-007",
+      "TASK-008",
+      "TASK-010",
+      "TASK-025"
+    ],
+    "TASK-028": [],
+    "TASK-029": [
+      "TASK-028"
+    ],
+    "TASK-030": [
+      "TASK-007"
+    ],
+    "TASK-031": [
+      "TASK-017",
+      "TASK-026",
+      "TASK-027"
+    ],
+    "TASK-032": [
+      "TASK-016",
+      "TASK-022"
+    ],
+    "TASK-033": [
+      "TASK-032"
+    ],
+    "TASK-034": [
+      "TASK-031",
+      "TASK-032"
+    ],
+    "TASK-035": [
+      "TASK-030",
+      "TASK-034"
+    ],
+    "TASK-036": [
+      "TASK-033",
+      "TASK-035"
+    ],
+    "TASK-037": [
+      "TASK-036"
+    ],
+    "TASK-038": [
+      "TASK-037"
+    ],
+    "TASK-039": [
+      "TASK-038"
+    ],
+    "TASK-040": [
+      "TASK-038",
+      "TASK-039"
+    ],
+    "TASK-041": [
+      "TASK-030",
+      "TASK-031",
+      "TASK-040"
+    ],
+    "TASK-042": [
+      "TASK-001",
+      "TASK-041"
+    ],
+    "TASK-043": [
+      "TASK-026",
+      "TASK-027",
+      "TASK-042"
+    ],
+    "TASK-044": [
+      "TASK-043"
+    ],
+    "TASK-045": [
+      "TASK-044"
+    ],
+    "TASK-046": [
+      "TASK-029",
+      "TASK-040"
+    ],
+    "TASK-047": [
+      "TASK-009"
+    ],
+    "TASK-048": [
+      "TASK-047"
+    ],
+    "TASK-049": [
+      "TASK-024"
+    ],
+    "TASK-050": [
+      "TASK-018",
+      "TASK-041"
+    ],
+    "TASK-051": [
+      "TASK-050"
+    ],
+    "TASK-052": [
+      "TASK-041"
+    ],
+    "TASK-053": [
+      "TASK-052"
+    ],
+    "TASK-054": [
+      "TASK-053"
+    ],
+    "TASK-055": [
+      "TASK-054"
+    ],
+    "TASK-056": [
+      "TASK-052"
+    ],
+    "TASK-057": [
+      "TASK-045",
+      "TASK-048",
+      "TASK-049",
+      "TASK-055",
+      "TASK-056"
+    ],
+    "TASK-058": [
+      "TASK-043",
+      "TASK-055"
+    ],
+    "TASK-059": [
+      "TASK-046",
+      "TASK-055"
+    ],
+    "TASK-060": [
+      "TASK-045",
+      "TASK-050"
+    ],
+    "TASK-061": [
+      "TASK-046",
+      "TASK-051",
+      "TASK-055",
+      "TASK-056"
+    ],
+    "TASK-062": [
+      "TASK-051",
+      "TASK-055",
+      "TASK-057"
+    ],
+    "TASK-063": [
+      "TASK-045"
+    ],
+    "TASK-064": [
+      "TASK-011",
+      "TASK-020",
+      "TASK-058",
+      "TASK-059",
+      "TASK-060",
+      "TASK-061",
+      "TASK-062",
+      "TASK-063"
+    ]
+  },
+  "executionSummary": {
+    "taskCount": 64,
+    "executionOrder": [
+      "TASK-001",
+      "TASK-002",
+      "TASK-003",
+      "TASK-004",
+      "TASK-005",
+      "TASK-006",
+      "TASK-007",
+      "TASK-008",
+      "TASK-009",
+      "TASK-010",
+      "TASK-011",
+      "TASK-012",
+      "TASK-013",
+      "TASK-014",
+      "TASK-015",
+      "TASK-016",
+      "TASK-017",
+      "TASK-018",
+      "TASK-019",
+      "TASK-020",
+      "TASK-021",
+      "TASK-022",
+      "TASK-023",
+      "TASK-024",
+      "TASK-025",
+      "TASK-026",
+      "TASK-027",
+      "TASK-028",
+      "TASK-029",
+      "TASK-030",
+      "TASK-031",
+      "TASK-032",
+      "TASK-033",
+      "TASK-034",
+      "TASK-035",
+      "TASK-036",
+      "TASK-037",
+      "TASK-038",
+      "TASK-039",
+      "TASK-040",
+      "TASK-041",
+      "TASK-042",
+      "TASK-043",
+      "TASK-044",
+      "TASK-045",
+      "TASK-046",
+      "TASK-047",
+      "TASK-048",
+      "TASK-049",
+      "TASK-050",
+      "TASK-051",
+      "TASK-052",
+      "TASK-053",
+      "TASK-054",
+      "TASK-055",
+      "TASK-056",
+      "TASK-057",
+      "TASK-058",
+      "TASK-059",
+      "TASK-060",
+      "TASK-061",
+      "TASK-062",
+      "TASK-063",
+      "TASK-064"
+    ],
+    "criticalPath": [
+      "TASK-002",
+      "TASK-003",
+      "TASK-015",
+      "TASK-016",
+      "TASK-017",
+      "TASK-031",
+      "TASK-034",
+      "TASK-035",
+      "TASK-036",
+      "TASK-037",
+      "TASK-038",
+      "TASK-039",
+      "TASK-040",
+      "TASK-041",
+      "TASK-042",
+      "TASK-043",
+      "TASK-044",
+      "TASK-045",
+      "TASK-057",
+      "TASK-062",
+      "TASK-064"
+    ],
+    "parallelLayers": [
+      [
+        "TASK-001",
+        "TASK-002",
+        "TASK-004",
+        "TASK-005",
+        "TASK-006",
+        "TASK-007",
+        "TASK-008",
+        "TASK-010",
+        "TASK-013",
+        "TASK-028"
+      ],
+      [
+        "TASK-003",
+        "TASK-009",
+        "TASK-014",
+        "TASK-019",
+        "TASK-020",
+        "TASK-025",
+        "TASK-029",
+        "TASK-030"
+      ],
+      [
+        "TASK-011",
+        "TASK-012",
+        "TASK-015",
+        "TASK-023",
+        "TASK-026",
+        "TASK-027",
+        "TASK-047"
+      ],
+      [
+        "TASK-016",
+        "TASK-021",
+        "TASK-048"
+      ],
+      [
+        "TASK-017",
+        "TASK-022"
+      ],
+      [
+        "TASK-018",
+        "TASK-024",
+        "TASK-031",
+        "TASK-032"
+      ],
+      [
+        "TASK-033",
+        "TASK-034",
+        "TASK-049"
+      ],
+      [
+        "TASK-035"
+      ],
+      [
+        "TASK-036"
+      ],
+      [
+        "TASK-037"
+      ],
+      [
+        "TASK-038"
+      ],
+      [
+        "TASK-039"
+      ],
+      [
+        "TASK-040"
+      ],
+      [
+        "TASK-041",
+        "TASK-046"
+      ],
+      [
+        "TASK-042",
+        "TASK-050",
+        "TASK-052"
+      ],
+      [
+        "TASK-043",
+        "TASK-051",
+        "TASK-053",
+        "TASK-056"
+      ],
+      [
+        "TASK-044",
+        "TASK-054"
+      ],
+      [
+        "TASK-045",
+        "TASK-055"
+      ],
+      [
+        "TASK-057",
+        "TASK-058",
+        "TASK-059",
+        "TASK-060",
+        "TASK-061",
+        "TASK-063"
+      ],
+      [
+        "TASK-062"
+      ],
+      [
+        "TASK-064"
+      ]
+    ]
+  }
+}
