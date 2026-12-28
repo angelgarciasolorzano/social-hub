@@ -28,8 +28,8 @@ return [
         'friends_since' => 'Friends since :date',
         'mutual_friends' => '{1} :count mutual friend|[2,*] :count mutual friends',
         'consequences' => [
-            'feed_title' => 'Their posts leave your home feed',
-            'feed' => 'And yours stop showing up in :name\'s home feed.',
+            'feed_title' => 'You will no longer see their posts',
+            'feed' => 'And :name will no longer see yours.',
             'no_notification_title' => 'They will not be told',
             'no_notification' => ':name will not get any notification.',
             'request_again_title' => 'You can be friends again',

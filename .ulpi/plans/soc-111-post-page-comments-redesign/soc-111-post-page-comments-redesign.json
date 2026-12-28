@@ -2546,5 +2546,24 @@
         "TASK-064"
       ]
     ]
+  },
+  "results": {
+    "date": "2026-12-28",
+    "gates": [
+      "Rector (caché, dry y apply), Pint, PHPStan, Prettier y tipos: sin fallos ni cambios.",
+      "ESLint: 0 errores y 18 avisos.",
+      "`npm run build:ssr` (las dos compilaciones): correcto.",
+      "`composer test`: 4509 pruebas pasan.",
+      "`composer test:browser`: 74 de 74 pruebas pasan.",
+      "`composer doctor`: termina sin fallos. La primera vez falló por 9 avisos de seguridad en dependencias; con la aprobación del usuario se actualizaron `egulias/email-validator` 4.0.7, `fruitcake/laravel-debugbar` 4.4.6, `kirschbaum-development/eloquent-power-joins` 4.4.1, `league/commonmark` 2.12.0, `nesbot/carbon` 3.17.0, `nette/php-generator` 4.2.6 y `nette/utils` 4.1.7, y se repitieron Rector, Pint, PHPStan y las dos suites."
+    ],
+    "mockupComparison": [
+      "Comprobado en el navegador: la publicación y sus comentarios en escritorio claro, escritorio oscuro, móvil claro y, solo los comentarios, móvil oscuro; el inicio en claro, en escritorio y móvil; el perfil sin amistad en escritorio oscuro y móvil claro. En móvil, la página de la publicación y el perfil no tienen desplazamiento horizontal.",
+      "Coincide: volver y título, orden de la tarjeta, comentarios con línea de hilo, respuestas bajo demanda y aviso de contenido oculto.",
+      "Diferencia: las tarjetas van en recuadros separados con borde; el mockup usa una columna continua con líneas divisorias.",
+      "Diferencia: el inicio no tiene el campo «¿Qué quieres compartir?»; se publica con el botón «+» de la cabecera.",
+      "Diferencia: en móvil el botón «Comentar» va debajo del campo, y la cabecera de la aplicación sigue visible sobre «Publicación».",
+      "Añadido sobre el mockup: título «Comentarios» con el selector de orden, y menú para copiar el enlace."
+    ]
   }
 }
