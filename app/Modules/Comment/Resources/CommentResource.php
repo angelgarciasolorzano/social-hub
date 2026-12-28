@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Comment\Resources;
 
 use App\Modules\Comment\Models\Comment;
+use App\Modules\User\Enums\UserImageType;
 use App\Modules\User\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -70,13 +71,17 @@ class CommentResource extends JsonResource
     }
 
     /**
-     * Get the id and name of the author.
+     * Get the public data of the author of the comment, never the email.
      *
-     * @return array{id: int, name: string}
+     * @return array{id: int, name: string, profilePicture: string}
      */
     private function author(): array
     {
-        return ['id' => $this->user->id, 'name' => $this->user->name];
+        return [
+            'id' => $this->user->id,
+            'name' => $this->user->name,
+            'profilePicture' => $this->user->getFirstMediaUrl(UserImageType::PROFILE_PICTURE->value()),
+        ];
     }
 
     /**

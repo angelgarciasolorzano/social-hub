@@ -5,10 +5,13 @@ declare(strict_types=1);
 use App\Modules\Comment\Database\Factories\CommentFactory;
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Comment\Resources\CommentResource;
+use App\Modules\User\Enums\UserImageType;
 use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Serialize the comment as the given user (or as a guest) would receive it.
@@ -35,13 +38,31 @@ it('serializes only the public comment fields', function (): void {
         ->and($payload['createdAt'])->toBe($comment->created_at?->toIso8601String());
 });
 
-it('exposes only the id and name of the author', function (): void {
+it('exposes only the public data of the author, with the default picture when they have none', function (): void {
     $user = createUser();
     $comment = createComment($user);
 
     $payload = new CommentResource($comment)->toArray(request());
 
-    expect($payload['user'])->toBe(['id' => $user->id, 'name' => $user->name]);
+    expect($payload['user'])->toBe([
+        'id' => $user->id,
+        'name' => $user->name,
+        'profilePicture' => User::DEFAULT_PROFILE_PICTURE_PATH,
+    ])
+        ->and(json_encode($payload))->not->toContain($user->email);
+});
+
+it('exposes the picture of the author in comments and replies', function (): void {
+    Storage::fake('public');
+
+    $user = createUser();
+    $user->addMedia(UploadedFile::fake()->image('author.jpg'))->toMediaCollection(UserImageType::PROFILE_PICTURE->value());
+    $comment = createComment($user);
+    $replyComment = createCommentOn($comment, $user);
+
+    expect(commentPayloadAs($comment->refresh()))->toHaveKey('user.profilePicture', $user->getFirstMediaUrl(UserImageType::PROFILE_PICTURE->value()))
+        ->and(commentPayloadAs($replyComment->refresh()))->toHaveKey('user.profilePicture', $user->getFirstMediaUrl(UserImageType::PROFILE_PICTURE->value()))
+        ->and($user->getFirstMediaUrl(UserImageType::PROFILE_PICTURE->value()))->toContain('author.jpg');
 });
 
 it('exposes only the id and name of the mentioned user', function (): void {
@@ -63,7 +84,7 @@ it('reports a null mention when the comment does not mention anyone', function (
 
 it('omits the mention without running queries when the relation is not loaded', function (): void {
     $mentionedUser = createUser();
-    $replyComment = createCommentOn(createComment(), attributes: ['replied_to_user_id' => $mentionedUser->id])->load('user')->loadCount(['comments', 'likes']);
+    $replyComment = createCommentOn(createComment(), attributes: ['replied_to_user_id' => $mentionedUser->id])->load('user.media')->loadCount(['comments', 'likes']);
 
     DB::enableQueryLog();
     $payload = new CommentResource($replyComment)->resolve(request());
@@ -114,7 +135,7 @@ it('reports that the user did not like the comment when only someone else did', 
 
 it('reports that a guest did not like the comment without running a query for it', function (): void {
     $comment = createComment();
-    $comment->load('user')->loadCount(['comments', 'likes']);
+    $comment->load('user.media')->loadCount(['comments', 'likes']);
 
     DB::enableQueryLog();
     $payload = commentPayloadAs($comment);
@@ -131,7 +152,7 @@ it('reuses the preloaded likes without running queries', function (): void {
     createLike($user, $comment);
 
     $preloadedComment = Comment::query()
-        ->with('user')
+        ->with('user.media')
         ->withCount(['comments', 'likes'])
         ->withExists(['likes as liked_by_me' => fn (Builder $builder): Builder => $builder->whereBelongsTo($user)])
         ->findOrFail($comment->id);
@@ -212,7 +233,7 @@ it('serializes the author flag without running queries', function (): void {
     $user = createUser();
     $comment = createComment($user);
     $loadedComment = Comment::query()
-        ->with('user')
+        ->with('user.media')
         ->withCount(['comments', 'likes'])
         ->withExists(['likes as liked_by_me' => fn (Builder $builder): Builder => $builder->whereBelongsTo($user)])
         ->findOrFail($comment->id);

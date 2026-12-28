@@ -77,7 +77,7 @@ final readonly class CommentThreadProps implements ProvidesInertiaProperties
 
         $comments = $commentable->comments()
             ->withTrashed()
-            ->with(['user', 'repliedToUser:id,name'])
+            ->with(['user.media', 'repliedToUser:id,name'])
             ->withCount(['comments', 'likes'])
             ->withExists(['likes as liked_by_me' => fn (Builder $builder): Builder => $builder->whereBelongsTo($user)])
             ->orderBy('id', $commentable instanceof Comment ? 'asc' : 'desc');

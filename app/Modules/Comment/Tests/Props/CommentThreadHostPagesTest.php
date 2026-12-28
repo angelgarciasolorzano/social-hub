@@ -96,7 +96,8 @@ it('lists the replies of a comment with their author', function (string $routeNa
             ->reloadOnly('replies', fn (Assert $assert): Assert => $assert
                 ->has('replies.data', 1)
                 ->where('replies.data.0.id', $reply->id)
-                ->where('replies.data.0.user', ['id' => $author->id, 'name' => $author->name])
+                ->where('replies.data.0.user.id', $author->id)
+                ->where('replies.data.0.user.name', $author->name)
                 ->where('replies.next_cursor', null)
             )
         );
