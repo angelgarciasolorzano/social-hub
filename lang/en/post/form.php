@@ -28,7 +28,6 @@ return [
         'requirements' => 'JPG, PNG or WebP. The file must not be larger than 5 MB',
         'preview_alt' => 'Preview of the selected image',
         'loading' => 'Loading image...',
-        'change_question' => 'Do you want to change the image or remove it?',
         'change' => 'Change',
         'remove' => 'Remove',
     ],

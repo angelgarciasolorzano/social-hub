@@ -8,7 +8,7 @@ import { LabelForm } from "@/shared/components/form";
 import InputError from "@/shared/components/form/InputError";
 import { Textarea } from "@/shared/components/shadcn/ui/textarea";
 
-import { useAppearance, useTranslation } from "@/shared/hooks";
+import { useTranslation } from "@/shared/hooks";
 
 import { usePostImage } from "../../hooks/usePostImage";
 import type { PostFormData } from "../../types/post";
@@ -22,24 +22,9 @@ interface PostFormtProps {
 function PostForm({ form, setOpen }: PostFormtProps): JSX.Element {
   const { submit, errors, setData } = form;
 
-  const { appearance } = useAppearance();
-
   const { t } = useTranslation();
 
-  const {
-    fileInputRef,
-    imageUrl,
-    isHoverImage,
-    isLoadingImage,
-    handleImageError,
-    handleImageLoad,
-    handleImageBoxClick,
-    handleUpdateImage,
-    handleRemoveImage,
-    handleImageChange,
-    setIsHoverImage,
-    handleImageDrop,
-  } = usePostImage({ setData });
+  const postImage = usePostImage(form);
 
   const handleSubmit = (e: SubmitEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -83,23 +68,9 @@ function PostForm({ form, setOpen }: PostFormtProps): JSX.Element {
             {t("post/form.fields.image")}
           </LabelForm>
 
-          <PostImageCard
-            appearance={appearance}
-            fileInputRef={fileInputRef}
-            handleImageBoxClick={handleImageBoxClick}
-            handleImageChange={handleImageChange}
-            handleImageDrop={handleImageDrop}
-            handleImageError={handleImageError}
-            handleImageLoad={handleImageLoad}
-            handleRemoveImage={handleRemoveImage}
-            handleUpdateImage={handleUpdateImage}
-            imageUrl={imageUrl}
-            isHoverImage={isHoverImage}
-            isLoadingImage={isLoadingImage}
-            setIsHoverImage={setIsHoverImage}
-          />
+          <PostImageCard errorId="post-image-error" {...postImage} />
 
-          <InputError message={errors.image_file} />
+          <InputError id="post-image-error" message={errors.image_file} />
         </div>
       </>
     </form>

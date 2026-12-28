@@ -1,12 +1,5 @@
-import type {
-  ChangeEvent,
-  Dispatch,
-  DragEvent,
-  DragEventHandler,
-  JSX,
-  MouseEvent,
-  RefObject,
-} from "react";
+import type { ChangeEvent, DragEvent, JSX, RefObject } from "react";
+import { useCallback, useState } from "react";
 
 import { IoCloudUploadOutline } from "react-icons/io5";
 
@@ -14,95 +7,71 @@ import { Loader2Icon } from "lucide-react";
 
 import { Button } from "@/shared/components/shadcn/ui/button";
 
-import type { Appearance } from "@/shared/hooks";
+import { useTranslation } from "@/shared/hooks";
 
 import { cn } from "@/shared/lib";
 
+const ACCEPTED_IMAGE_TYPES = "image/png,image/jpeg,image/webp";
+
 interface PostImageCardProps {
-  appearance: Appearance;
-  imageUrl?: string;
-  isHoverImage: boolean;
-  handleImageBoxClick: () => void;
-  handleUpdateImage: (event: MouseEvent<HTMLButtonElement>) => void;
-  handleRemoveImage: (event: MouseEvent<HTMLButtonElement>) => void;
+  errorId: string;
   fileInputRef: RefObject<HTMLInputElement | null>;
   handleImageChange: (event: ChangeEvent<HTMLInputElement>) => void;
   handleImageDrop: (event: DragEvent<HTMLDivElement>) => void;
-  setIsHoverImage: Dispatch<React.SetStateAction<boolean>>;
-  isLoadingImage: boolean;
-  handleImageLoad: () => void;
-  handleImageError: () => void;
+  hasChangedImage: boolean;
+  imageFile: File | undefined;
+  openFilePicker: () => void;
+  removeImage: () => void;
 }
 
 function PostImageCard(props: PostImageCardProps): JSX.Element {
   const {
-    handleRemoveImage,
+    errorId,
     fileInputRef,
     handleImageChange,
-    handleUpdateImage,
-    handleImageBoxClick,
     handleImageDrop,
-    setIsHoverImage,
-    isHoverImage,
-    imageUrl,
-    appearance,
-    handleImageLoad,
-    handleImageError,
-    isLoadingImage,
+    hasChangedImage,
+    imageFile,
+    openFilePicker,
+    removeImage,
   } = props;
 
-  const handleDragOver: DragEventHandler<HTMLDivElement> = (event) => {
-    event.preventDefault();
-    setIsHoverImage(true);
-  };
-
-  const handleDragLeave: DragEventHandler<HTMLDivElement> = (event) => {
-    event.preventDefault();
-    setIsHoverImage(false);
-  };
-
-  const handleCardClick = (): void => {
-    if (imageUrl) return;
-
-    handleImageBoxClick();
-  };
+  const [isDraggingOver, setIsDraggingOver] = useState<boolean>(false);
 
   return (
     <div
-      aria-label="Agregar imagen a la publicación"
       className={cn(
-        "flex min-h-64 flex-col items-center justify-center rounded-md border border-dashed p-4",
-        !imageUrl && isHoverImage && "cursor-pointer hover:bg-gray-50 dark:hover:bg-[#1D1D1D]/30",
-        "dark:border-[#343434]",
+        "flex min-h-64 flex-col rounded-md border border-dashed dark:border-[#343434]",
+        isDraggingOver && "border-ring bg-accent/50 dark:border-ring",
       )}
-      onClick={handleCardClick}
-      onDragLeave={handleDragLeave}
-      onDragOver={handleDragOver}
-      onDrop={handleImageDrop}
-      onMouseEnter={() => {
-        setIsHoverImage(true);
+      onDragLeave={() => {
+        setIsDraggingOver(false);
       }}
-      onMouseLeave={() => {
-        setIsHoverImage(false);
+      onDragOver={(event) => {
+        event.preventDefault();
+        setIsDraggingOver(true);
       }}
-      role="button"
+      onDrop={(event) => {
+        setIsDraggingOver(false);
+        handleImageDrop(event);
+      }}
     >
-      <div className="items-center">
-        {imageUrl ? (
-          <ImagePreview
-            appearance={appearance}
-            handleImageError={handleImageError}
-            handleImageLoad={handleImageLoad}
-            handleRemoveImage={handleRemoveImage}
-            handleUpdateImage={handleUpdateImage}
-            imageUrl={imageUrl}
-            isHoverImage={isHoverImage}
-            isLoadingImage={isLoadingImage}
-          />
-        ) : (
-          <ImageEmptyState />
-        )}
-      </div>
+      {imageFile ? (
+        <ImagePreview
+          errorId={errorId}
+          imageFile={imageFile}
+          key={`${imageFile.name}-${imageFile.size}-${imageFile.lastModified}`}
+          openFilePicker={openFilePicker}
+          removeImage={removeImage}
+          shouldFocus={hasChangedImage}
+        />
+      ) : (
+        <ImageEmptyState
+          errorId={errorId}
+          openFilePicker={openFilePicker}
+          shouldFocus={hasChangedImage}
+        />
+      )}
 
       <input
         id="post-image"
@@ -110,7 +79,7 @@ function PostImageCard(props: PostImageCardProps): JSX.Element {
         type="file"
         className="hidden"
         onChange={handleImageChange}
-        accept="image/*"
+        accept={ACCEPTED_IMAGE_TYPES}
         ref={fileInputRef}
         tabIndex={-1}
       />
@@ -118,125 +87,124 @@ function PostImageCard(props: PostImageCardProps): JSX.Element {
   );
 }
 
-type ImageEmptyStateProps = Omit<
-  PostImageCardProps,
-  | "fileInputRef"
-  | "handleImageChange"
-  | "handleImageDrop"
-  | "setIsHoverImage"
-  | "handleImageBoxClick"
->;
+interface ImagePreviewProps {
+  errorId: string;
+  imageFile: File;
+  openFilePicker: () => void;
+  removeImage: () => void;
+  shouldFocus: boolean;
+}
 
-function ImagePreview(props: ImageEmptyStateProps): JSX.Element {
-  const {
-    appearance,
-    isLoadingImage,
-    handleImageError,
-    handleImageLoad,
-    isHoverImage,
-    imageUrl,
-    handleRemoveImage,
-    handleUpdateImage,
-  } = props;
+type ImageStatus = "failed" | "loaded" | "loading";
+
+function ImagePreview(props: ImagePreviewProps): JSX.Element {
+  const { errorId, imageFile, openFilePicker, removeImage, shouldFocus } = props;
+
+  const { t } = useTranslation();
+
+  const [imageStatus, setImageStatus] = useState<ImageStatus>("loading");
+
+  const showImageFile = useCallback<(image: HTMLImageElement) => () => void>(
+    (image) => {
+      const imageUrl = URL.createObjectURL(imageFile);
+
+      image.src = imageUrl;
+
+      return () => {
+        URL.revokeObjectURL(imageUrl);
+      };
+    },
+    [imageFile],
+  );
 
   return (
-    <div className="relative h-full w-full">
-      <img
-        className={cn(
-          "h-full w-full rounded-md object-cover transition-opacity",
-          isLoadingImage ? "dark:opacity-20" : "opacity-100",
-        )}
-        onError={handleImageError}
-        onLoad={handleImageLoad}
-        alt="Vista previa de la imagen seleccionada"
-        src={imageUrl}
-      />
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 p-4">
+      {imageStatus === "failed" ? (
+        <p className="text-sm font-medium wrap-anywhere">{imageFile.name}</p>
+      ) : (
+        <div className="relative min-h-24 w-full">
+          <img
+            alt={t("post/form.image.preview_alt")}
+            className="mx-auto max-h-60 rounded-md object-contain"
+            onError={() => {
+              setImageStatus("failed");
+            }}
+            onLoad={() => {
+              setImageStatus("loaded");
+            }}
+            ref={showImageFile}
+          />
 
-      {isLoadingImage && <ImageLoadingOverlay />}
-
-      {!isLoadingImage && isHoverImage && (
-        <ImageHoverOverlay
-          appearance={appearance}
-          handleRemoveImage={handleRemoveImage}
-          handleUpdateImage={handleUpdateImage}
-        />
+          {imageStatus === "loading" && <ImageLoadingOverlay />}
+        </div>
       )}
+
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <Button
+          aria-describedby={errorId}
+          autoFocus={shouldFocus}
+          onClick={openFilePicker}
+          type="button"
+          variant="outline"
+        >
+          {t("post/form.image.change")}
+        </Button>
+
+        <Button onClick={removeImage} type="button" variant="destructive">
+          {t("post/form.image.remove")}
+        </Button>
+      </div>
     </div>
   );
 }
 
 function ImageLoadingOverlay(): JSX.Element {
+  const { t } = useTranslation();
+
   return (
     <div
-      className={cn(
-        "absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-md",
-        "bg-black/80 backdrop-blur-[1px] dark:bg-black/50",
-      )}
+      className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-md bg-background/80 text-sm font-medium"
+      role="status"
     >
-      <Loader2Icon className="h-6 w-6 animate-spin text-muted-foreground dark:text-white" />
+      <Loader2Icon aria-hidden="true" className="size-6 animate-spin" />
 
-      <span className="text-sm font-medium text-muted-foreground dark:text-white">
-        Cargando imagen...
-      </span>
+      {t("post/form.image.loading")}
     </div>
   );
 }
 
-type ImageHoverOverlayProps = Pick<
-  PostImageCardProps,
-  "appearance" | "handleRemoveImage" | "handleUpdateImage"
->;
-
-function ImageHoverOverlay(props: ImageHoverOverlayProps): JSX.Element {
-  const { appearance, handleRemoveImage, handleUpdateImage } = props;
-
-  return (
-    <div
-      className={cn(
-        "absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-md transition-opacity",
-        "bg-black/80 dark:bg-black/90",
-      )}
-    >
-      <span className="text-sm font-medium text-white">
-        ¿Desea actualizar la imagen o eliminarla?
-      </span>
-
-      <div className="flex items-center gap-4">
-        <Button
-          className="cursor-pointer"
-          onClick={handleUpdateImage}
-          variant={appearance === "light" ? "outline" : "default"}
-        >
-          Actualizar
-        </Button>
-
-        <Button
-          className={cn("cursor-pointer", "dark:bg-red-700 dark:text-white dark:hover:bg-red-800")}
-          onClick={handleRemoveImage}
-          variant={appearance === "light" ? "destructive" : null}
-        >
-          Eliminar
-        </Button>
-      </div>
-    </div>
-  );
+interface ImageEmptyStateProps {
+  errorId: string;
+  openFilePicker: () => void;
+  shouldFocus: boolean;
 }
 
-function ImageEmptyState(): JSX.Element {
+function ImageEmptyState(props: ImageEmptyStateProps): JSX.Element {
+  const { errorId, openFilePicker, shouldFocus } = props;
+
+  const { t } = useTranslation();
+
   return (
-    <div className="flex flex-col items-center gap-2">
-      <div className="rounded-full bg-accent p-2">
-        <IoCloudUploadOutline className="h-6 w-6 text-muted-foreground" />
-      </div>
-
-      <p className="text-sm font-medium dark:text-white">
-        Seleccione un archivo o arrástrelo y suéltelo aquí.
-      </p>
-
-      <span className="text-xs dark:text-white/70">
-        JPG, PNG, WebP. El archivo no debe superar los 5 MB
+    <button
+      aria-describedby={`post-image-requirements ${errorId}`}
+      aria-label={t("post/form.image.add")}
+      autoFocus={shouldFocus}
+      className="flex flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-md p-4 text-center outline-none hover:bg-gray-50 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:hover:bg-[#1D1D1D]/30"
+      onClick={openFilePicker}
+      type="button"
+    >
+      <span className="rounded-full bg-accent p-2">
+        <IoCloudUploadOutline aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
       </span>
-    </div>
+
+      <span className="text-sm font-medium dark:text-white">
+        {t("post/form.image.instructions")}
+      </span>
+
+      <span className="text-xs dark:text-white/70" id="post-image-requirements">
+        {t("post/form.image.requirements")}
+      </span>
+    </button>
   );
 }
 
