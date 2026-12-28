@@ -93,8 +93,8 @@ function translatedFiles(): array
 it('finds the files of the translated pages', function (): void {
     expect(count(translatedFiles()))->toBeGreaterThan(110)
         ->and(translatedFiles())->toContain(
-            'resources/js/modules/post/components/PostCard.tsx',
-            'resources/js/modules/comment/components/CommentCard.tsx',
+            'resources/js/modules/post/Show.tsx',
+            'resources/js/modules/comment/components/forms/CommentComposer.tsx',
             'resources/js/modules/profile/Profile.tsx',
         );
 });

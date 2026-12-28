@@ -5,7 +5,6 @@ import { useForm } from "@inertiajs/react";
 import { ShieldBan, ShieldQuestionMark } from "lucide-react";
 
 import TwoFactorCodeField from "@/modules/setting/shared/components/TwoFactorCodeField";
-import { useDialogFocusRestoration } from "@/modules/setting/shared/hooks/useDialogFocusRestoration";
 
 import { destroy } from "@/shared/wayfinder/routes/setting/security/two-factor-authentication";
 
@@ -23,7 +22,7 @@ import {
 } from "@/shared/components/shadcn/ui/dialog";
 import { Spinner } from "@/shared/components/shadcn/ui/spinner";
 
-import { useTranslation } from "@/shared/hooks";
+import { useDialogFocusRestoration, useTranslation } from "@/shared/hooks";
 
 import { alertVariants } from "@/shared/lib/styling";
 

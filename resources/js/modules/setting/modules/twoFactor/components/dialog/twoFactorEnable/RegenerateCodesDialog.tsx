@@ -4,8 +4,6 @@ import { useForm } from "@inertiajs/react";
 
 import { AlertTriangleIcon, RefreshCcwDot } from "lucide-react";
 
-import { useDialogFocusRestoration } from "@/modules/setting/shared/hooks/useDialogFocusRestoration";
-
 import { storeRecoveryCodes } from "@/shared/wayfinder/routes/setting/security/two-factor-authentication";
 
 import { InputError, LabelForm, PasswordInput } from "@/shared/components/form";
@@ -22,7 +20,7 @@ import {
 } from "@/shared/components/shadcn/ui/dialog";
 import { Spinner } from "@/shared/components/shadcn/ui/spinner";
 
-import { useTranslation } from "@/shared/hooks";
+import { useDialogFocusRestoration, useTranslation } from "@/shared/hooks";
 
 import { cn } from "@/shared/lib";
 import { alertVariants } from "@/shared/lib/styling";

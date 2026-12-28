@@ -15,7 +15,8 @@ Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la 
 - **Carpetas (usuario):** por tipo de pieza, como `friendship` y `announcement`. Los hooks se agrupan solo en comentarios.
 - **`data/` y `constants/`:** `data/` guarda listas y textos (claves de traducción); `constants/`, valores sueltos. Las dos carpetas ya existen en el proyecto.
 - **Qué no se extrae:** un estado visual de una línea, como la imagen que falló o el menú abierto, se queda en su componente. Un hook por cada `useState` no aclara nada.
-- **Mover un archivo** es crear el nuevo y borrar el antiguo después. Si lo importan más archivos de los que caben en la tarea, el antiguo queda como reexportación una o varias tareas.
+- **Mover un archivo** es crear el nuevo, cambiar los imports y borrar el antiguo en la misma tarea. Ningún archivo queda solo para reexportar otro (regla del usuario, en `.ai/rules/frontend.md`).
+- **Límite de archivos:** un archivo que se mueve cuenta como uno, así que borrar el antiguo no suma al máximo de 3.
 
 ## Prerequisites
 
@@ -109,7 +110,7 @@ npx prettier --check resources/js/shared/hooks/useCopyLink.ts resources/js/share
 
 ### TASK-002: Llevar `useDialogFocusRestoration` a los hooks compartidos
 
-`PostDialog` lo importa desde `setting/shared`, aunque no es de los ajustes. Se crea en `shared/hooks/` y el archivo antiguo queda como una reexportación hasta que nadie lo use.
+`PostDialog` lo importa desde `setting/shared`, aunque no es de los ajustes. Se crea en `shared/hooks/` y `PostDialog` pasa a usarlo. Los diálogos de ajustes cambian en las tres tareas siguientes, y la última borra el archivo antiguo.
 
 **Type:** refactor  
 **Effort:** S  
@@ -121,18 +122,18 @@ npx prettier --check resources/js/shared/hooks/useCopyLink.ts resources/js/share
 **Acceptance Criteria:**
 
 - [ ] El hook compartido es igual al actual y se exporta en `shared/hooks/index.ts`.
-- [ ] Borde: los 10 archivos que usan la ruta antigua siguen compilando sin tocarlos.
+- [ ] Borde: al cerrar `PostDialog` el foco vuelve al botón que lo abrió.
 
 **writeScope:**
 
 - crear: `resources/js/shared/hooks/useDialogFocusRestoration.ts`
 - modificar: `resources/js/shared/hooks/index.ts`
-- modificar: `resources/js/modules/setting/shared/hooks/useDialogFocusRestoration.ts`
+- modificar: `resources/js/modules/post/components/PostDialog.tsx`
 
 **validateCommand:**
 
 ```bash
-npx prettier --check resources/js/shared/hooks/useDialogFocusRestoration.ts resources/js/shared/hooks/index.ts resources/js/modules/setting/shared/hooks/useDialogFocusRestoration.ts && npx eslint resources/js/shared/hooks/useDialogFocusRestoration.ts resources/js/shared/hooks/index.ts resources/js/modules/setting/shared/hooks/useDialogFocusRestoration.ts && npm run types
+npx prettier --check resources/js/shared/hooks/useDialogFocusRestoration.ts resources/js/shared/hooks/index.ts resources/js/modules/post/components/PostDialog.tsx && npx eslint resources/js/shared/hooks/useDialogFocusRestoration.ts resources/js/shared/hooks/index.ts resources/js/modules/post/components/PostDialog.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostDialogBrowserTest.php
 ```
 
 ### TASK-003: Usar el hook compartido en los diálogos de 2FA activado
@@ -200,18 +201,20 @@ Solo cambia el import de `useDialogFocusRestoration`, que pasa a `@/shared/hooks
 **Agent:** react-vite-tailwind-engineer  
 **Priority:** P2  
 **Review:** claude  
-**Depends on:** TASK-002  
+**Depends on:** TASK-003, TASK-004  
 
 **Acceptance Criteria:**
 
 - [ ] Los tres archivos importan el hook desde `@/shared/hooks`.
 - [ ] Borde: el diff solo toca líneas de import.
+- [ ] El archivo antiguo de `setting/shared/hooks/` se borra y nada lo importa.
 
 **writeScope:**
 
 - modificar: `resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorDisabled/TwoFactorSetupDialog.tsx`
 - modificar: `resources/js/modules/setting/modules/trustedDevice/components/dialog/actions/TrustedDeviceRenameDialog.tsx`
 - modificar: `resources/js/modules/setting/modules/trustedDevice/components/dialog/actions/TrustedDeviceDetailsDialog.tsx`
+- eliminar: `resources/js/modules/setting/shared/hooks/useDialogFocusRestoration.ts`
 
 **validateCommand:**
 
@@ -554,51 +557,53 @@ Pasa de `comment/components/` a `comment/components/card/`, sin cambiar lo que h
 npx prettier --check resources/js/modules/comment/components/card/CommentCard.tsx resources/js/modules/comment/components/CommentReplies.tsx && npx eslint resources/js/modules/comment/components/card/CommentCard.tsx resources/js/modules/comment/components/CommentReplies.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php
 ```
 
-### TASK-018: Separar los estados de carga
+### TASK-018: `CommentSkeletonList` en `skeleton/`
 
-`CommentLoadStates.tsx` tiene dos componentes con dos fines. `CommentSkeletonList` va a `skeleton/` y `CommentLoadError` a `ui/`. El archivo antiguo queda como reexportación hasta la tarea siguiente.
+`CommentLoadStates.tsx` tiene dos componentes con dos fines. El primero pasa a su archivo y los dos componentes que lo usan cambian su import. La definición antigua desaparece en la tarea siguiente, con el resto del archivo: las dos se hacen juntas.
 
 **Type:** refactor  
 **Effort:** S  
 **Agent:** react-vite-tailwind-engineer  
 **Priority:** P2  
 **Review:** claude  
+**Depends on:** TASK-017  
 
 **Acceptance Criteria:**
 
-- [ ] Cada componente tiene su archivo y su export por defecto.
-- [ ] Borde: `CommentThread` y `CommentReplies` siguen compilando sin tocarlos.
+- [ ] `CommentThread` y `CommentReplies` importan `CommentSkeletonList` de `skeleton/`.
+- [ ] Borde: los esqueletos de la primera carga, de cargar más y de ordenar se ven igual.
 
 **writeScope:**
 
 - crear: `resources/js/modules/comment/components/skeleton/CommentSkeletonList.tsx`
-- crear: `resources/js/modules/comment/components/ui/CommentLoadError.tsx`
-- modificar: `resources/js/modules/comment/components/CommentLoadStates.tsx`
+- modificar: `resources/js/modules/comment/components/CommentThread.tsx`
+- modificar: `resources/js/modules/comment/components/CommentReplies.tsx`
 
 **validateCommand:**
 
 ```bash
-npx prettier --check resources/js/modules/comment/components/skeleton/CommentSkeletonList.tsx resources/js/modules/comment/components/ui/CommentLoadError.tsx resources/js/modules/comment/components/CommentLoadStates.tsx && npx eslint resources/js/modules/comment/components/skeleton/CommentSkeletonList.tsx resources/js/modules/comment/components/ui/CommentLoadError.tsx resources/js/modules/comment/components/CommentLoadStates.tsx && npm run types
+npx prettier --check resources/js/modules/comment/components/skeleton/CommentSkeletonList.tsx resources/js/modules/comment/components/CommentThread.tsx resources/js/modules/comment/components/CommentReplies.tsx && npx eslint resources/js/modules/comment/components/skeleton/CommentSkeletonList.tsx resources/js/modules/comment/components/CommentThread.tsx resources/js/modules/comment/components/CommentReplies.tsx && npm run types
 ```
 
-### TASK-019: Usar los estados de carga nuevos
+### TASK-019: `CommentLoadError` en `ui/`
 
-Los dos componentes que los usan importan los archivos nuevos y se borra `CommentLoadStates.tsx`.
+Lo que queda de `CommentLoadStates.tsx` es el error con su botón de reintentar: pasa a `ui/CommentLoadError.tsx` y se borra el archivo.
 
 **Type:** refactor  
 **Effort:** S  
 **Agent:** react-vite-tailwind-engineer  
 **Priority:** P2  
 **Review:** claude  
-**Depends on:** TASK-017, TASK-018  
+**Depends on:** TASK-018  
 
 **Acceptance Criteria:**
 
 - [ ] `CommentLoadStates` no aparece en `resources/js`.
-- [ ] Borde: los esqueletos y el error con su botón de reintentar se ven igual.
+- [ ] Borde: tras un error, reintentar vuelve a pedir la misma página.
 
 **writeScope:**
 
+- crear: `resources/js/modules/comment/components/ui/CommentLoadError.tsx`
 - modificar: `resources/js/modules/comment/components/CommentThread.tsx`
 - modificar: `resources/js/modules/comment/components/CommentReplies.tsx`
 - eliminar: `resources/js/modules/comment/components/CommentLoadStates.tsx`
@@ -606,7 +611,7 @@ Los dos componentes que los usan importan los archivos nuevos y se borra `Commen
 **validateCommand:**
 
 ```bash
-npx prettier --check resources/js/modules/comment/components/CommentThread.tsx resources/js/modules/comment/components/CommentReplies.tsx && npx eslint resources/js/modules/comment/components/CommentThread.tsx resources/js/modules/comment/components/CommentReplies.tsx && npm run types
+npx prettier --check resources/js/modules/comment/components/ui/CommentLoadError.tsx resources/js/modules/comment/components/CommentThread.tsx resources/js/modules/comment/components/CommentReplies.tsx && npx eslint resources/js/modules/comment/components/ui/CommentLoadError.tsx resources/js/modules/comment/components/CommentThread.tsx resources/js/modules/comment/components/CommentReplies.tsx && npm run types
 ```
 
 ### TASK-020: `CommentRow` en su archivo
@@ -694,7 +699,7 @@ npx prettier --check resources/js/modules/comment/hooks/thread/useCommentReplies
 
 ### TASK-023: Mover `CommentReplies`
 
-Pasa a `thread/`. Lo importan `LinkedComment` y `CommentThread`: aquí cambia el primero y el archivo antiguo queda como reexportación para el segundo.
+Pasa a `thread/`. Se cambian los imports de `LinkedComment` y `CommentThread` y se borra el archivo antiguo.
 
 **Type:** refactor  
 **Effort:** S  
@@ -706,18 +711,19 @@ Pasa a `thread/`. Lo importan `LinkedComment` y `CommentThread`: aquí cambia el
 **Acceptance Criteria:**
 
 - [ ] Solo cambian la carpeta y las rutas de los imports.
-- [ ] Borde: `CommentThread` sigue compilando sin tocarlo.
+- [ ] Borde: no queda ningún import de la ruta antigua.
 
 **writeScope:**
 
 - crear: `resources/js/modules/comment/components/thread/CommentReplies.tsx`
-- modificar: `resources/js/modules/comment/components/CommentReplies.tsx`
 - modificar: `resources/js/modules/comment/components/LinkedComment.tsx`
+- modificar: `resources/js/modules/comment/components/CommentThread.tsx`
+- eliminar: `resources/js/modules/comment/components/CommentReplies.tsx`
 
 **validateCommand:**
 
 ```bash
-npx prettier --check resources/js/modules/comment/components/thread/CommentReplies.tsx resources/js/modules/comment/components/CommentReplies.tsx resources/js/modules/comment/components/LinkedComment.tsx && npx eslint resources/js/modules/comment/components/thread/CommentReplies.tsx resources/js/modules/comment/components/CommentReplies.tsx resources/js/modules/comment/components/LinkedComment.tsx && npm run types
+npx prettier --check resources/js/modules/comment/components/thread/CommentReplies.tsx resources/js/modules/comment/components/LinkedComment.tsx resources/js/modules/comment/components/CommentThread.tsx && npx eslint resources/js/modules/comment/components/thread/CommentReplies.tsx resources/js/modules/comment/components/LinkedComment.tsx resources/js/modules/comment/components/CommentThread.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php && vendor/bin/pest --compact app/Modules/Comment/Tests/Browser/LinkedCommentBrowserTest.php
 ```
 
 ### TASK-024: `MissingLinkedComment` en su archivo
@@ -890,7 +896,7 @@ npx prettier --check resources/js/modules/comment/constants/commentThread.ts res
 
 ### TASK-030: `CommentListEnd` en su archivo
 
-El final de la lista sale de `CommentThread.tsx` a `thread/`. `CommentThread` importa ya `CommentReplies` de su sitio nuevo y se borra la reexportación.
+El final de la lista sale de `CommentThread.tsx` a `thread/`.
 
 **Type:** refactor  
 **Effort:** S  
@@ -901,14 +907,13 @@ El final de la lista sale de `CommentThread.tsx` a `thread/`. `CommentThread` im
 
 **Acceptance Criteria:**
 
-- [ ] No queda ningún import de `components/CommentReplies`.
+- [ ] `CommentThread.tsx` no define `CommentListEnd`.
 - [ ] Borde: cargando, con error, con más páginas y al terminar se ve lo mismo que hoy.
 
 **writeScope:**
 
 - crear: `resources/js/modules/comment/components/thread/CommentListEnd.tsx`
 - modificar: `resources/js/modules/comment/components/CommentThread.tsx`
-- eliminar: `resources/js/modules/comment/components/CommentReplies.tsx`
 
 **validateCommand:**
 
@@ -982,6 +987,7 @@ El formulario se crea en `PostDialog` y se envía en `PostForm`. `usePostForm` r
 **Agent:** react-vite-tailwind-engineer  
 **Priority:** P1  
 **Review:** claude  
+**Depends on:** TASK-002  
 
 **Acceptance Criteria:**
 
@@ -1111,14 +1117,14 @@ npx prettier --check resources/js/modules/home/components/header/HomePostHeader.
 
 ### TASK-038: Mover `PostDialog`
 
-Pasa de `post/components/` a `post/components/dialog/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo. Importa ya `useDialogFocusRestoration` de `@/shared/hooks`.
+Pasa de `post/components/` a `post/components/dialog/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo.
 
 **Type:** refactor  
 **Effort:** S  
 **Agent:** react-vite-tailwind-engineer  
 **Priority:** P1  
 **Review:** claude  
-**Depends on:** TASK-002, TASK-033, TASK-037  
+**Depends on:** TASK-033, TASK-037  
 
 **Acceptance Criteria:**
 
@@ -1278,88 +1284,37 @@ npx prettier --check resources/js/modules/post/components/card/PostSummaryCard.t
 
 ### TASK-044: Mover `PostCard`
 
-Pasa a `card/`. Lo importan `Show.tsx` y el índice: aquí cambia el primero y el archivo antiguo queda como reexportación para el segundo.
+Pasa a `card/`. Se cambian los imports de `Show.tsx` y del índice y se borra el archivo antiguo.
 
 **Type:** refactor  
 **Effort:** S  
 **Agent:** react-vite-tailwind-engineer  
 **Priority:** P1  
 **Review:** claude  
-**Depends on:** TASK-006, TASK-043  
-
-**Acceptance Criteria:**
-
-- [ ] Solo cambian la carpeta y las rutas de los imports.
-- [ ] Borde: el inicio y el perfil siguen compilando sin tocarlos.
-
-**writeScope:**
-
-- crear: `resources/js/modules/post/components/card/PostCard.tsx`
-- modificar: `resources/js/modules/post/components/PostCard.tsx`
-- modificar: `resources/js/modules/post/Show.tsx`
-
-**validateCommand:**
-
-```bash
-npx prettier --check resources/js/modules/post/components/card/PostCard.tsx resources/js/modules/post/components/PostCard.tsx resources/js/modules/post/Show.tsx && npx eslint resources/js/modules/post/components/card/PostCard.tsx resources/js/modules/post/components/PostCard.tsx resources/js/modules/post/Show.tsx && npm run types
-```
-
-### TASK-045: Cerrar la carpeta de publicaciones
-
-El índice exporta la ruta nueva y se borra la reexportación.
-
-**Type:** refactor  
-**Effort:** S  
-**Agent:** react-vite-tailwind-engineer  
-**Priority:** P1  
-**Review:** claude  
-**Depends on:** TASK-038, TASK-044  
+**Depends on:** TASK-006, TASK-038, TASK-043  
 
 **Acceptance Criteria:**
 
 - [ ] `@/modules/post` exporta lo mismo que hoy: `PostCard`, `PostDialog`, `useRefreshOpenedPost` y los tipos.
-- [ ] Borde: no quedan archivos sueltos en `post/components/`, y la posición del inicio se recupera al volver atrás.
+- [ ] No quedan archivos sueltos en `post/components/`.
+- [ ] Borde: la posición del inicio se recupera al volver atrás.
 
 **writeScope:**
 
+- crear: `resources/js/modules/post/components/card/PostCard.tsx`
 - modificar: `resources/js/modules/post/index.ts`
+- modificar: `resources/js/modules/post/Show.tsx`
 - eliminar: `resources/js/modules/post/components/PostCard.tsx`
 
 **validateCommand:**
 
 ```bash
-npx prettier --check resources/js/modules/post/index.ts && npx eslint resources/js/modules/post/index.ts && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/FeedScrollRestorationBrowserTest.php
+npx prettier --check resources/js/modules/post/components/card/PostCard.tsx resources/js/modules/post/index.ts resources/js/modules/post/Show.tsx && npx eslint resources/js/modules/post/components/card/PostCard.tsx resources/js/modules/post/index.ts resources/js/modules/post/Show.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/FeedScrollRestorationBrowserTest.php
 ```
 
 **Fase 6. Cierre**
 
-### TASK-046: Borrar la ruta antigua de `useDialogFocusRestoration`
-
-Ya no la usa nadie: se borra la reexportación de `setting/shared/hooks/`.
-
-**Type:** refactor  
-**Effort:** S  
-**Agent:** react-vite-tailwind-engineer  
-**Priority:** P2  
-**Review:** claude  
-**Depends on:** TASK-003, TASK-004, TASK-005, TASK-038  
-
-**Acceptance Criteria:**
-
-- [ ] `grep` no encuentra la ruta antigua en `resources/js`.
-- [ ] Borde: `npm run types` y la compilación pasan sin el archivo.
-
-**writeScope:**
-
-- eliminar: `resources/js/modules/setting/shared/hooks/useDialogFocusRestoration.ts`
-
-**validateCommand:**
-
-```bash
-! grep -rn 'setting/shared/hooks/useDialogFocusRestoration' resources/js && npm run types && npm run build
-```
-
-### TASK-047: Documentar la estructura nueva
+### TASK-045: Documentar la estructura nueva
 
 `content.md` recoge las carpetas, los hooks y los datos de los dos módulos. `frontend.md` actualiza el ejemplo del índice, añade `constants/` y las subcarpetas de `components/` (`card`, `dialog`, `forms`, `skeleton`, `thread`, `ui`) y nombra `useCopyLink`.
 
@@ -1368,7 +1323,7 @@ Ya no la usa nadie: se borra la reexportación de `setting/shared/hooks/`.
 **Agent:** general-purpose  
 **Priority:** P2  
 **Review:** claude  
-**Depends on:** TASK-032, TASK-045, TASK-046  
+**Depends on:** TASK-005, TASK-032, TASK-044  
 
 **Acceptance Criteria:**
 
@@ -1386,7 +1341,7 @@ Ya no la usa nadie: se borra la reexportación de `setting/shared/hooks/`.
 git diff --check -- docs && ! grep -rnE 'CommentLoadStates|components/PostCard"|components/PostDialog"' docs/architecture
 ```
 
-### TASK-048: Comprobación final
+### TASK-046: Comprobación final
 
 Todas las puertas, la suite completa, las pruebas de navegador y, al final, `composer doctor`. Se comparan en claro, oscuro y móvil la publicación, el inicio y el diálogo de crear con capturas hechas antes de TASK-001: no debe haber diferencias. Los resultados se anotan en este plan.
 
@@ -1395,7 +1350,7 @@ Todas las puertas, la suite completa, las pruebas de navegador y, al final, `com
 **Agent:** laravel-senior-engineer  
 **Priority:** P1  
 **Review:** claude  
-**Depends on:** TASK-009, TASK-036, TASK-047  
+**Depends on:** TASK-009, TASK-036, TASK-045  
 
 **Acceptance Criteria:**
 
@@ -1418,13 +1373,13 @@ composer rector-clear-cache && composer rector-dry && composer rector && vendor/
 
 - **Un hook cambia el orden de los efectos:** el foco del comentario enlazado depende de cuándo cargan las respuestas. TASK-011 ejecuta `LinkedCommentBrowserTest`.
 - **El borrador de la publicación se pierde:** el formulario debe vivir en `PostDialog`, que no se desmonta al cerrar, y no en `PostForm`.
-- **Un archivo de reexportación se queda:** los cuatro se borran en TASK-019, TASK-030, TASK-045, TASK-046.
+- **Queda una ruta antigua:** cada mudanza borra su archivo y los tipos fallan si algo lo importa todavía.
 - **Las pruebas de navegador usan la compilación:** hay que ejecutar `npm run build` antes, o prueban el código anterior.
 - **Ciclo de imports** entre `home` y `post` al usar la entrada pública: TASK-037 lo comprueba.
 
 ## Ship Cut
 
-Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación igual. Los cortes más limpios son TASK-012 (los comentarios con su lógica en hooks), TASK-032 (comentarios completo) y TASK-045 (publicaciones completo). Las tareas P2 son las menos urgentes, pero TASK-046 y TASK-019 deben hacerse para no dejar reexportaciones.
+Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación igual. Los cortes más limpios son TASK-012 (los comentarios con su lógica en hooks), TASK-032 (comentarios completo) y TASK-044 (publicaciones completo). Las tareas P2 son las menos urgentes; TASK-018 y TASK-019 van siempre juntas.
 
 ## Test Coverage Map
 
@@ -1439,29 +1394,30 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
 
 ## Execution Summary
 
-- Tareas: 48
-- Ruta crítica: TASK-011 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-019 → TASK-020 → TASK-021 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-047 → TASK-048
-- Capa 1: TASK-001, TASK-006, TASK-007, TASK-011, TASK-012, TASK-018, TASK-033, TASK-034, TASK-035, TASK-037
+- Tareas: 46
+- Ruta crítica: TASK-011 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-045 → TASK-046
+- Capa 1: TASK-001, TASK-006, TASK-007, TASK-011, TASK-012, TASK-034, TASK-035, TASK-037
 - Capa 2: TASK-002, TASK-008, TASK-010, TASK-013, TASK-022, TASK-036, TASK-039
-- Capa 3: TASK-003, TASK-004, TASK-005, TASK-009, TASK-014, TASK-038, TASK-040
-- Capa 4: TASK-015, TASK-041, TASK-046
+- Capa 3: TASK-003, TASK-004, TASK-009, TASK-014, TASK-033, TASK-040
+- Capa 4: TASK-005, TASK-015, TASK-038, TASK-041
 - Capa 5: TASK-016, TASK-042
 - Capa 6: TASK-017, TASK-043
-- Capa 7: TASK-019, TASK-044
-- Capa 8: TASK-020, TASK-045
-- Capa 9: TASK-021
-- Capa 10: TASK-023
-- Capa 11: TASK-024
-- Capa 12: TASK-025
-- Capa 13: TASK-026
-- Capa 14: TASK-027
-- Capa 15: TASK-028
-- Capa 16: TASK-029
-- Capa 17: TASK-030
-- Capa 18: TASK-031
-- Capa 19: TASK-032
-- Capa 20: TASK-047
-- Capa 21: TASK-048
+- Capa 7: TASK-018, TASK-044
+- Capa 8: TASK-019
+- Capa 9: TASK-020
+- Capa 10: TASK-021
+- Capa 11: TASK-023
+- Capa 12: TASK-024
+- Capa 13: TASK-025
+- Capa 14: TASK-026
+- Capa 15: TASK-027
+- Capa 16: TASK-028
+- Capa 17: TASK-029
+- Capa 18: TASK-030
+- Capa 19: TASK-031
+- Capa 20: TASK-032
+- Capa 21: TASK-045
+- Capa 22: TASK-046
 
 ## Task Dependencies
 
@@ -1478,7 +1434,8 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
     "TASK-002"
   ],
   "TASK-005": [
-    "TASK-002"
+    "TASK-003",
+    "TASK-004"
   ],
   "TASK-006": [],
   "TASK-007": [],
@@ -1510,9 +1467,10 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
     "TASK-006",
     "TASK-016"
   ],
-  "TASK-018": [],
+  "TASK-018": [
+    "TASK-017"
+  ],
   "TASK-019": [
-    "TASK-017",
     "TASK-018"
   ],
   "TASK-020": [
@@ -1556,7 +1514,9 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
   "TASK-032": [
     "TASK-031"
   ],
-  "TASK-033": [],
+  "TASK-033": [
+    "TASK-002"
+  ],
   "TASK-034": [],
   "TASK-035": [],
   "TASK-036": [
@@ -1564,7 +1524,6 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
   ],
   "TASK-037": [],
   "TASK-038": [
-    "TASK-002",
     "TASK-033",
     "TASK-037"
   ],
@@ -1586,27 +1545,18 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
   ],
   "TASK-044": [
     "TASK-006",
+    "TASK-038",
     "TASK-043"
   ],
   "TASK-045": [
-    "TASK-038",
+    "TASK-005",
+    "TASK-032",
     "TASK-044"
   ],
   "TASK-046": [
-    "TASK-003",
-    "TASK-004",
-    "TASK-005",
-    "TASK-038"
-  ],
-  "TASK-047": [
-    "TASK-032",
-    "TASK-045",
-    "TASK-046"
-  ],
-  "TASK-048": [
     "TASK-009",
     "TASK-036",
-    "TASK-047"
+    "TASK-045"
   ]
 }
 ```

@@ -38,3 +38,11 @@ In the translated React settings pages (`modules/setting/shared`, `accountSettin
 
 Correct: `{t("setting/common.actions.cancel")}`, `aria-label={t("setting/trusted-devices.table.open_actions", { device: name })}`, `tChoice("setting/trusted-device-dialogs.revoke_all.devices_count", total)`.
 Wrong: `Cancelar`, `` aria-label={`Abrir acciones de ${name}`} ``, `` `${count} dispositivos` ``, `dayjs(date).format("D [de] MMMM")`.
+
+## Never leave a file that only re-exports a moved one
+When a file moves, create it in its new place, update every import and delete the old file in the same change. Never keep the old path as a file that only re-exports the new one, not even for a while: it leaves two paths for the same thing, and new code can still import the old one. If a move has too many imports for one task of a plan, split the imports between tasks of the same step and delete the old file in the last one.
+
+The exceptions are the `index.ts` files, which are the public entry of a module or a shared folder, and `shared/lib/utils.ts`, the path that shadcn/ui components import (`components.json`).
+
+Correct: move the hook to `shared/hooks/`, import it from `@/shared/hooks` everywhere and delete `setting/shared/hooks/useDialogFocusRestoration.ts`.
+Wrong: `setting/shared/hooks/useDialogFocusRestoration.ts` with only `export { useDialogFocusRestoration } from "@/shared/hooks";`.

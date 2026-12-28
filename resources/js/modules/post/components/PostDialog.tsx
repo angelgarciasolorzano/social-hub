@@ -4,8 +4,6 @@ import { useForm } from "@inertiajs/react";
 
 import { MdOutlinePostAdd } from "react-icons/md";
 
-import { useDialogFocusRestoration } from "@/modules/setting/shared/hooks/useDialogFocusRestoration";
-
 import { Button } from "@/shared/components/shadcn/ui/button";
 import {
   Dialog,
@@ -19,7 +17,7 @@ import {
 import { Separator } from "@/shared/components/shadcn/ui/separator";
 import { Spinner } from "@/shared/components/shadcn/ui/spinner";
 
-import { useTranslation } from "@/shared/hooks";
+import { useDialogFocusRestoration, useTranslation } from "@/shared/hooks";
 
 import type { PostFormData } from "../types/post";
 import PostForm from "./forms/PostForm";

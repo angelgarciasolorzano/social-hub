@@ -15,7 +15,6 @@ import {
 import { LabelList, RadialBar, RadialBarChart } from "recharts";
 
 import type { TrustedDeviceStats } from "@/modules/setting/modules/trustedDevice/types/trustedDevice";
-import { useDialogFocusRestoration } from "@/modules/setting/shared/hooks/useDialogFocusRestoration";
 
 import { Button } from "@/shared/components/shadcn/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/shared/components/shadcn/ui/card";
@@ -36,7 +35,7 @@ import {
 } from "@/shared/components/shadcn/ui/dialog";
 import { Progress } from "@/shared/components/shadcn/ui/progress";
 
-import { useTranslation } from "@/shared/hooks";
+import { useDialogFocusRestoration, useTranslation } from "@/shared/hooks";
 
 import { cn } from "@/shared/lib";
 import {
