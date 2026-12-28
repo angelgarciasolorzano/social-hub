@@ -11,11 +11,11 @@ Reference for creating and maintaining frontend modules in this React + Inertia 
 | Kind                              | Pattern                                           | Example                                                     |
 | --------------------------------- | ------------------------------------------------- | ----------------------------------------------------------- |
 | Page / view                       | `PascalCase.tsx`                                  | `TwoFactorDisabled.tsx`, `Login.tsx`                        |
-| Feature component                 | `PascalCase.tsx`                                  | `PostCard`, `CommentDialog`, `TwoFactorSetupDialog`         |
+| Feature component                 | `PascalCase.tsx`                                  | `PostCard`, `CommentCard`, `TwoFactorSetupDialog`           |
 | Step sub-component                | `PascalCaseStep.tsx`                              | `ChooseMethodStep`, `VerifyOtpStep`, `TwoFactorSuccessStep` |
 | Hook                              | `useCamelCase.ts`                                 | `useTwoFactorAuth`, `useClipboard`, `useDialog`             |
 | Type / interface                  | `PascalCase`                                      | `Comment`, `TwoFactorSetupDialogProps`                      |
-| Enum (const + derived type)       | `PascalCase` (const) / `PascalCaseValues` (type)  | `CommentType` → `CommentTypeValues`                         |
+| Enum (const + derived type)       | `PascalCase` (const) / `PascalCaseValues` (type)  | `AnnouncementType` → `AnnouncementTypeValues`               |
 | Union type with const-as-keys     | `{concept}Key` (const) / `PascalCase` (type)      | `twoFactorActivationStepKey` → `TwoFactorActivationStep`    |
 | Utility                           | `camelCase.ts`                                    | `downloadRecoveryCodes`, `colorHoverMap`                    |
 | Static data / fixtures            | `camelCase.ts`                                    | `twoFactorDisabled`, `twoFactorEnable`                      |
@@ -87,10 +87,9 @@ Each module exposes its public components through `index.ts`:
 ```ts
 // resources/js/modules/post/index.ts
 export { default as PostCard } from "./components/PostCard";
-export { default as PostDetail } from "./components/PostDetail";
 export { default as PostDialog } from "./components/PostDialog";
-export { default as postPlaceholder } from "./assets/post-placeholder.png";
-export * from "./types/post";
+export { useRefreshOpenedPost } from "./hooks/useRefreshOpenedPost";
+export type * from "./types/post";
 ```
 
 Other modules consume it like this:
@@ -147,35 +146,36 @@ resources/js/modules/<parent>/<submodule>/
 **Whenever** you need a finite set of named values (states, types, categories), use the **const-as-keys** pattern. It is the single source of truth: the `const` declares the values and the `type` is derived from it.
 
 ```ts
-// resources/js/modules/comment/enums/commentType.ts
-export const CommentType = {
-  COMMENT: "comment",
-  POST: "post",
+// resources/js/modules/announcement/enums/announcementType.ts
+export const AnnouncementType = {
+  CRITICAL: "critical",
+  INFO: "info",
+  WARNING: "warning",
 } as const;
 
-export type CommentTypeValues = (typeof CommentType)[keyof typeof CommentType];
+export type AnnouncementTypeValues = (typeof AnnouncementType)[keyof typeof AnnouncementType];
 ```
 
 Use it in `switch`, `setState` and comparisons:
 
 ```tsx
 // switch with autocomplete and implicit exhaustiveness
-switch (kind) {
-  case CommentType.COMMENT: ...
-  case CommentType.POST: ...
+switch (type) {
+  case AnnouncementType.CRITICAL: ...
+  case AnnouncementType.INFO: ...
 }
 
 // safe setState (rejects strings outside the union)
-setKind(CommentType.POST);
+setType(AnnouncementType.CRITICAL);
 
 // typo-free comparison
-if (kind === CommentType.COMMENT) { ... }
+if (type === AnnouncementType.INFO) { ... }
 ```
 
 **Benefits:**
 
 - **Safe refactors**: renaming a value in the `const` propagates to every call site.
-- **IDE autocomplete**: `case CommentType.` suggests the values.
+- **IDE autocomplete**: `case AnnouncementType.` suggests the values.
 - **Implicit exhaustiveness**: if the function never returns `undefined` and you add a value to the `const`, TypeScript flags every `switch` that misses a `case`.
 
 A const that mirrors a backend enum (`CommentType`, `AccountStatus`, `AnnouncementType`, `AnnouncementDisplay`, `NotificationType`, `Locale`) must change together with it.
@@ -231,9 +231,9 @@ interface TwoFactorSetupDialogProps {
 For partial types (e.g. "a Comment with only content + id"), prefer utility types over redeclaring:
 
 ```ts
-export type CommentFormData = Pick<Comment, "content"> & {
-  commentable_id: number;
-  commentable_type: CommentTypeValues;
+// resources/js/modules/post/types/post.ts
+export type PostFormData = Pick<Post, "content"> & {
+  image_file?: File;
 };
 ```
 
@@ -572,6 +572,8 @@ For Button, Alert, Badge, etc., use shadcn's predefined variants:
 - **Do not edit** anything in `shared/wayfinder/`. The Vite plugin regenerates it.
 - For `POST/PUT/DELETE`, use the `.form()` helpers (CSRF included) or `useHttp()` (v3 standalone requests).
 - Where a 404 or 429 must not open Inertia's error modal, `onHttpException` / `onNetworkError` return `false` and the component shows its own message.
+- **Changing a list without loading it again.** When a write only touches one record of a list with several loaded pages, ask only for the other props (`only`) and change the list in the page props with `router.replaceProp` / `router.replace`, through pure functions in `utils/` (`usePostComments` and `commentList.ts` in `modules/comment/`). A full response, or `reset`, drops the loaded pages.
+- **State that survives going back.** Use `useHistoryState` (`shared/hooks/`) for state that must still be there when the person returns with the history: it saves once, when a visit starts. Inertia's `useRemember` saves on every change and loses the ones made while a partial reload is being applied. A long virtual list also needs its measurements (`VirtualInfiniteList`).
 - **Global components outside the page.** What `withApp` mounts in `app.tsx` (`FlashToaster`, `SystemAnnouncements`, `NotificationRealtimeListener`) sits outside the context `usePage()` needs. Read the initial props from `withApp`'s second argument (`{ page }`) and later ones from router events (`router.on("navigate", …)` or `router.on("flash", …)`), and clean up the subscription by returning the result of `router.on` from the `useEffect`.
 - **Texts and dates.** In translated pages, read every text with `useTranslation()` and format dates with `useDateTime()`; the rule is in `.ai/rules/frontend.md` and the design in [Languages](i18n.md#application-soc-67).
 
@@ -661,7 +663,7 @@ The frontend detail of each module lives with its backend in the module document
 | --- | --- | --- |
 | Trusted devices | `modules/setting/modules/trustedDevice/`, the activity dialog and the filter-hook pattern | [modules/auth.md](modules/auth.md#frontend) |
 | Account settings | `modules/setting/modules/accountSettings/` | [modules/user.md](modules/user.md#frontend) |
-| Comments and likes | `modules/comment/`, `useLikeToggle`, `CharacterCounter` | [modules/content.md](modules/content.md#frontend) |
+| Posts, comments and likes | `modules/post/`, `modules/comment/`, `useLikeToggle`, `CharacterCounter` | [modules/content.md](modules/content.md#frontend) |
 | Announcements | `modules/announcement/` (toasts, dialogs, dismissals) | [modules/announcement.md](modules/announcement.md#frontend) |
 | Notification center | `modules/notification/` (Echo, Zustand store, bell, history) | [modules/notification.md](modules/notification.md#frontend) |
 | Languages | `useTranslation()`, `useDateTime()`, catalogs from `lang/` | [i18n.md](i18n.md#application-soc-67) |
