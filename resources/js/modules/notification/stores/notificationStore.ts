@@ -23,7 +23,8 @@ function notificationContentIsEqual(
     currentNotification.summary === incomingNotification.summary &&
     JSON.stringify(currentNotification.actors) === JSON.stringify(incomingNotification.actors) &&
     currentNotification.target.postId === incomingNotification.target.postId &&
-    currentNotification.target.commentId === incomingNotification.target.commentId
+    currentNotification.target.commentId === incomingNotification.target.commentId &&
+    (currentNotification.target.replyId ?? null) === (incomingNotification.target.replyId ?? null)
   );
 }
 

@@ -23,6 +23,7 @@ export interface NotificationActor {
 export interface NotificationTarget {
   postId: number | null;
   commentId: number | null;
+  replyId?: number | null;
 }
 
 export interface Notification {

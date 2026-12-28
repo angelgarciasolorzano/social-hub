@@ -8,7 +8,7 @@ import { LabelForm } from "@/shared/components/form";
 import InputError from "@/shared/components/form/InputError";
 import { Textarea } from "@/shared/components/shadcn/ui/textarea";
 
-import { useAppearance } from "@/shared/hooks";
+import { useAppearance, useTranslation } from "@/shared/hooks";
 
 import { usePostImage } from "../../hooks/usePostImage";
 import type { PostFormData } from "../../types/post";
@@ -23,6 +23,8 @@ function PostForm({ form, setOpen }: PostFormtProps): JSX.Element {
   const { submit, errors, setData } = form;
 
   const { appearance } = useAppearance();
+
+  const { t } = useTranslation();
 
   const {
     fileInputRef,
@@ -57,7 +59,7 @@ function PostForm({ form, setOpen }: PostFormtProps): JSX.Element {
       <>
         <div className="flex flex-col gap-2">
           <LabelForm error={errors.content} htmlFor="post-content">
-            Contenido
+            {t("post/form.fields.content")}
           </LabelForm>
 
           <Textarea
@@ -68,7 +70,7 @@ function PostForm({ form, setOpen }: PostFormtProps): JSX.Element {
               setData("content", e.target.value);
             }}
             minLength={10}
-            placeholder="Escribe lo que quieres compartir"
+            placeholder={t("post/form.fields.content_placeholder")}
             required
             value={form.data.content}
           />
@@ -78,7 +80,7 @@ function PostForm({ form, setOpen }: PostFormtProps): JSX.Element {
 
         <div className="space-y-1">
           <LabelForm className="mb-2" error={errors.image_file} htmlFor="post-image">
-            Imagen (opcional)
+            {t("post/form.fields.image")}
           </LabelForm>
 
           <PostImageCard

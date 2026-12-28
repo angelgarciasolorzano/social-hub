@@ -4,6 +4,8 @@ import { useForm } from "@inertiajs/react";
 
 import { MdOutlinePostAdd } from "react-icons/md";
 
+import { useDialogFocusRestoration } from "@/modules/setting/shared/hooks/useDialogFocusRestoration";
+
 import { Button } from "@/shared/components/shadcn/ui/button";
 import {
   Dialog,
@@ -17,6 +19,8 @@ import {
 import { Separator } from "@/shared/components/shadcn/ui/separator";
 import { Spinner } from "@/shared/components/shadcn/ui/spinner";
 
+import { useTranslation } from "@/shared/hooks";
+
 import type { PostFormData } from "../types/post";
 import PostForm from "./forms/PostForm";
 
@@ -26,6 +30,10 @@ interface PostDialogProps {
 }
 
 function PostDialog({ open, setOpen }: PostDialogProps): JSX.Element {
+  const { t } = useTranslation();
+
+  const { onCloseAutoFocus, onOpenAutoFocus } = useDialogFocusRestoration();
+
   const form = useForm<PostFormData>({
     content: "",
   });
@@ -41,16 +49,23 @@ function PostDialog({ open, setOpen }: PostDialogProps): JSX.Element {
       }}
       open={open}
     >
-      <DialogContent className="max-w-[50%] min-w-[40%]">
+      <DialogContent
+        className="sm:max-w-2xl"
+        onCloseAutoFocus={onCloseAutoFocus}
+        onOpenAutoFocus={onOpenAutoFocus}
+      >
         <DialogHeader>
           <DialogTitle asChild>
             <div className="flex items-center gap-2">
-              <MdOutlinePostAdd className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-              Crear publicación
+              <MdOutlinePostAdd
+                aria-hidden="true"
+                className="h-5 w-5 text-gray-600 dark:text-gray-400"
+              />
+              {t("post/form.dialog.title")}
             </div>
           </DialogTitle>
 
-          <DialogDescription>Comparte tus ideas y pensamientos con el mundo.</DialogDescription>
+          <DialogDescription>{t("post/form.dialog.description")}</DialogDescription>
 
           <Separator />
         </DialogHeader>
@@ -67,7 +82,7 @@ function PostDialog({ open, setOpen }: PostDialogProps): JSX.Element {
               disabled={form.processing}
               variant="outline"
             >
-              Cancelar
+              {t("post/form.dialog.cancel")}
             </Button>
           </DialogClose>
 
@@ -80,10 +95,10 @@ function PostDialog({ open, setOpen }: PostDialogProps): JSX.Element {
             {form.processing ? (
               <>
                 <Spinner />
-                Publicando...
+                {t("post/form.dialog.publishing")}
               </>
             ) : (
-              "Publicar"
+              t("post/form.dialog.publish")
             )}
           </Button>
         </DialogFooter>
