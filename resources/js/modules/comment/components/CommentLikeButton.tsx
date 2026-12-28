@@ -6,7 +6,7 @@ import { toggleComment } from "@/shared/wayfinder/actions/App/Modules/Like/Contr
 
 import { Button } from "@/shared/components/shadcn/ui/button";
 
-import { useLikeToggle } from "@/shared/hooks";
+import { useLikeToggle, useTranslation } from "@/shared/hooks";
 
 import { cn } from "@/shared/lib/utils";
 
@@ -17,7 +17,11 @@ interface CommentLikeButtonProps {
   initialLikesInfo: LikesInfo;
 }
 
-function CommentLikeButton({ commentId, initialLikesInfo }: CommentLikeButtonProps): JSX.Element {
+function CommentLikeButton(props: CommentLikeButtonProps): JSX.Element {
+  const { commentId, initialLikesInfo } = props;
+
+  const { t, tChoice } = useTranslation();
+
   const { error, isPending, likesInfo, toggleLike } = useLikeToggle(
     toggleComment(commentId).url,
     initialLikesInfo,
@@ -26,25 +30,33 @@ function CommentLikeButton({ commentId, initialLikesInfo }: CommentLikeButtonPro
   return (
     <>
       <Button
+        aria-busy={isPending}
+        aria-label={
+          likesInfo.count > 0
+            ? tChoice("comment/thread.card.likes_count", likesInfo.count, {
+                count: likesInfo.count,
+              })
+            : t("comment/thread.card.like")
+        }
         aria-pressed={likesInfo.likedByMe}
         className={cn(
-          "cursor-pointer text-muted-foreground hover:text-destructive",
-          likesInfo.likedByMe && "text-destructive",
+          "h-9 cursor-pointer gap-1.5 px-2.5 text-sm text-muted-foreground tabular-nums hover:text-rose-700 dark:hover:text-rose-400",
+          likesInfo.likedByMe && "text-rose-700 dark:text-rose-400",
         )}
-        disabled={isPending}
         onClick={toggleLike}
-        size="xs"
         type="button"
         variant="ghost"
       >
-        <Heart aria-hidden="true" className={cn(likesInfo.likedByMe && "fill-current")} />
-        Me gusta
-        {likesInfo.count > 0 && <span>{likesInfo.count}</span>}
+        <Heart aria-hidden="true" className={cn("size-4", likesInfo.likedByMe && "fill-current")} />
+
+        {likesInfo.count > 0 && likesInfo.count}
       </Button>
 
-      {error && (
+      {error !== null && (
         <span className="ml-1 text-destructive" role="alert">
-          {error}
+          {error === "throttled"
+            ? t("comment/thread.card.like_throttled")
+            : t("comment/thread.card.like_failed")}
         </span>
       )}
     </>

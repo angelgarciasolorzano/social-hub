@@ -18,6 +18,8 @@ interface SavedListPosition {
 /**
  * Keep the known height of an item while its images load. Without them the item is shorter, and the list
  * would move the scroll position to make up for a height that comes back a moment later.
+ * An item that is already taller than its known height is always measured: an image takes its space as soon as
+ * its size is known, before it finishes loading, and nothing asks to measure the item again after that.
  */
 function measureItem(
   element: Element,
@@ -26,11 +28,15 @@ function measureItem(
 ): number {
   const itemKey = virtualizer.options.getItemKey(virtualizer.indexFromElement(element));
   const knownSize = virtualizer.itemSizeCache.get(itemKey);
-  const isLoadingImages = [...element.querySelectorAll("img")].some((image) => !image.complete);
+  const measuredSize = measureElement(element, entry, virtualizer);
 
-  return knownSize !== undefined && isLoadingImages
-    ? knownSize
-    : measureElement(element, entry, virtualizer);
+  const isWaitingForImageSizes = [...element.querySelectorAll("img")].some(
+    (image) => !image.complete && image.naturalHeight === 0,
+  );
+
+  return knownSize !== undefined && isWaitingForImageSizes
+    ? Math.max(knownSize, measuredSize)
+    : measuredSize;
 }
 
 interface VirtualInfiniteListProps<Item> {

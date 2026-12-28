@@ -2,40 +2,54 @@ import type { JSX } from "react";
 
 import { Heart } from "lucide-react";
 
+import { togglePost } from "@/shared/wayfinder/actions/App/Modules/Like/Controllers/LikeController";
+
 import { Button } from "@/shared/components/shadcn/ui/button";
+
+import { useLikeToggle, useTranslation } from "@/shared/hooks";
 
 import { cn } from "@/shared/lib/utils";
 
+import type { LikesInfo } from "@/shared/types/likes";
+
 interface PostLikeButtonProps {
-  error: string | null;
-  isPending: boolean;
-  likedByMe: boolean;
-  onToggle: () => void;
+  likesInfo: LikesInfo;
+  postId: number;
 }
 
-function PostLikeButton({
-  error,
-  isPending,
-  likedByMe,
-  onToggle,
-}: PostLikeButtonProps): JSX.Element {
+function PostLikeButton(props: PostLikeButtonProps): JSX.Element {
+  const { likesInfo: serverLikesInfo, postId } = props;
+
+  const { t, tChoice } = useTranslation();
+
+  const { error, isPending, likesInfo, toggleLike } = useLikeToggle(
+    togglePost(postId).url,
+    serverLikesInfo,
+  );
+
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-2">
       <Button
-        aria-pressed={likedByMe}
-        className={cn("cursor-pointer", likedByMe && "text-destructive")}
-        disabled={isPending}
-        onClick={onToggle}
+        aria-busy={isPending}
+        aria-pressed={likesInfo.likedByMe}
+        className={cn(
+          "h-11 cursor-pointer gap-2 px-3 text-[15px] text-muted-foreground tabular-nums hover:text-rose-700 dark:hover:text-rose-400",
+          likesInfo.likedByMe && "text-rose-700 dark:text-rose-400",
+        )}
+        onClick={toggleLike}
         type="button"
-        variant="outline"
+        variant="ghost"
       >
-        <Heart aria-hidden="true" className={cn(likedByMe && "fill-current")} />
-        Me gusta
+        <Heart aria-hidden="true" className={cn("size-5", likesInfo.likedByMe && "fill-current")} />
+
+        {likesInfo.count > 0
+          ? tChoice("post/card.likes.count", likesInfo.count, { count: likesInfo.count })
+          : t("post/card.likes.like")}
       </Button>
 
-      {error && (
+      {error !== null && (
         <span className="text-sm text-destructive" role="alert">
-          {error}
+          {error === "throttled" ? t("post/card.likes.throttled") : t("post/card.likes.failed")}
         </span>
       )}
     </div>

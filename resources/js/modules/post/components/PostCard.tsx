@@ -2,17 +2,14 @@ import type { JSX } from "react";
 import { useState } from "react";
 
 import { FaRegComment } from "react-icons/fa";
-import { FaRegHeart } from "react-icons/fa6";
 import { RiTimeZoneLine } from "react-icons/ri";
 
 import { CommentDialog } from "@/modules/comment";
 
-import { togglePost } from "@/shared/wayfinder/actions/App/Modules/Like/Controllers/LikeController";
-
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/components/shadcn/ui/avatar";
 import { Separator } from "@/shared/components/shadcn/ui/separator";
 
-import { useDateTime, useLikeToggle } from "@/shared/hooks";
+import { useDateTime } from "@/shared/hooks";
 
 import { validImage } from "@/shared/lib";
 
@@ -29,11 +26,6 @@ interface PostCardProps {
 function PostCard({ post }: PostCardProps): JSX.Element {
   const { formatFullDate, fromNow } = useDateTime();
   const [commentsCount, setCommentsCount] = useState<number>(post.commentsCount);
-
-  const { error, isPending, likesInfo, toggleLike } = useLikeToggle(
-    togglePost(post.id).url,
-    post.likesInfo,
-  );
 
   return (
     <article className="grid gap-2 rounded-xl border p-3 shadow-sm dark:border-[#343434] dark:bg-[#1D1D1D]/30">
@@ -78,12 +70,7 @@ function PostCard({ post }: PostCardProps): JSX.Element {
         )}
       </section>
 
-      <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <span className="flex items-center gap-1">
-          <FaRegHeart className="h-4 w-4" />
-          {likesInfo.count} {likesInfo.count === 1 ? "me gusta" : "me gustas"}
-        </span>
-
+      <div className="flex items-center justify-end text-sm text-muted-foreground">
         <span className="flex items-center gap-1">
           <FaRegComment className="h-4 w-4" />
           {commentsCount} {commentsCount === 1 ? "comentario" : "comentarios"}
@@ -93,12 +80,7 @@ function PostCard({ post }: PostCardProps): JSX.Element {
       <Separator className="my-1" />
 
       <footer className="flex items-center justify-between">
-        <PostLikeButton
-          error={error}
-          isPending={isPending}
-          likedByMe={likesInfo.likedByMe}
-          onToggle={toggleLike}
-        />
+        <PostLikeButton likesInfo={post.likesInfo} postId={post.id} />
 
         <CommentDialog
           onCommentsCountChange={(delta) => {

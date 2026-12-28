@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { useHttp } from "@inertiajs/react";
 
@@ -6,8 +6,10 @@ import type { LikesInfo, LikeToggleResponse } from "../types/likes";
 
 const TOO_MANY_REQUESTS_STATUS = 429;
 
+export type LikeToggleError = "failed" | "throttled";
+
 interface UseLikeToggleReturn {
-  error: string | null;
+  error: LikeToggleError | null;
   isPending: boolean;
   likesInfo: LikesInfo;
   toggleLike: () => void;
@@ -16,19 +18,32 @@ interface UseLikeToggleReturn {
 /**
  * Like or unlike a likeable (post or comment), updating the count and the state at once and reverting them if the request fails.
  * A repeated call while a request is pending is ignored.
- * The initial values are read once per mount; later toggles use the server response.
+ * New values from the server replace the current ones, except while a request is pending: its response is more recent.
  *
  * @param toggleUrl URL of the toggle endpoint, e.g. `toggleComment(id).url`.
+ * @param serverLikesInfo The likes the page received.
+ * @returns The current likes and an error code for the button to translate.
  */
-export function useLikeToggle(toggleUrl: string, initialLikesInfo: LikesInfo): UseLikeToggleReturn {
-  const [error, setError] = useState<string | null>(null);
+export function useLikeToggle(toggleUrl: string, serverLikesInfo: LikesInfo): UseLikeToggleReturn {
+  const [error, setError] = useState<LikeToggleError | null>(null);
 
   const {
     data: likesInfo,
     post,
     processing,
     setData,
-  } = useHttp<LikesInfo, LikeToggleResponse>(initialLikesInfo);
+  } = useHttp<LikesInfo, LikeToggleResponse>(serverLikesInfo);
+
+  const syncWithServer = useEffectEvent((count: number, likedByMe: boolean) => {
+    if (processing) return;
+    if (likesInfo.count === count && likesInfo.likedByMe === likedByMe) return;
+
+    setData({ count, likedByMe });
+  });
+
+  useEffect(() => {
+    syncWithServer(serverLikesInfo.count, serverLikesInfo.likedByMe);
+  }, [serverLikesInfo.count, serverLikesInfo.likedByMe]);
 
   const toggleLike = () => {
     if (processing) return;
@@ -37,23 +52,19 @@ export function useLikeToggle(toggleUrl: string, initialLikesInfo: LikesInfo): U
 
     post(toggleUrl, {
       optimistic: (currentLikesInfo) => ({
-        count: currentLikesInfo.count + (currentLikesInfo.likedByMe ? -1 : 1),
+        count: Math.max(0, currentLikesInfo.count + (currentLikesInfo.likedByMe ? -1 : 1)),
         likedByMe: !currentLikesInfo.likedByMe,
       }),
       onSuccess: (response) => {
         setData({ count: response.likesCount, likedByMe: response.liked });
       },
       onHttpException: (response) => {
-        setError(
-          response.status === TOO_MANY_REQUESTS_STATUS
-            ? "Demasiados intentos, espera un momento."
-            : "No se pudo actualizar tu me gusta.",
-        );
+        setError(response.status === TOO_MANY_REQUESTS_STATUS ? "throttled" : "failed");
 
         return false;
       },
       onNetworkError: () => {
-        setError("No se pudo actualizar tu me gusta.");
+        setError("failed");
 
         return false;
       },

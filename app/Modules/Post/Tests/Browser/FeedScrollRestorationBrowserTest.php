@@ -181,3 +181,25 @@ it('measures the posts again when the saved heights no longer match', function (
 
     $webpage->assertNoJavaScriptErrors();
 });
+
+it('does not overlap posts whose image takes its space before it finishes loading', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    signInWithLongFeed($testCase, withImages: true);
+
+    $webpage = visit(route('friendships.index', absolute: false))
+        ->assertScript('window.history.state?.scrollRegions !== undefined');
+
+    // A slow image grows its post as soon as its size is known, while the browser still reports it as loading.
+    $webpage->script('Object.defineProperty(HTMLImageElement.prototype, "complete", { get: () => false })');
+
+    $webpage->click('a[href$="/home"]')
+        ->assertPathIs('/home')
+        ->assertSee('Feed post 25.')
+        ->assertScript('[...document.querySelectorAll("[data-index] section img")].every((image) => image.naturalWidth === 1200)')
+        ->wait(1);
+
+    expect($webpage->script(FEED_LARGEST_GAP))->toBeLessThanOrEqual(1);
+
+    $webpage->assertNoJavaScriptErrors();
+});
