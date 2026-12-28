@@ -8,6 +8,7 @@ interface CharacterCounterProps extends Omit<ComponentProps<"p">, "children"> {
   current: number;
   id: string;
   max: number;
+  text?: string;
 }
 
 function CharacterCounter({
@@ -15,6 +16,7 @@ function CharacterCounter({
   current,
   id,
   max,
+  text,
   ...props
 }: CharacterCounterProps): JSX.Element {
   const safeCurrent = Math.max(0, current);
@@ -35,7 +37,7 @@ function CharacterCounter({
       )}
       {...(announcesState ? { "aria-live": "polite", role: "status" } : {})}
     >
-      {safeCurrent} / {safeMax} caracteres
+      {text ?? `${String(safeCurrent)} / ${String(safeMax)} caracteres`}
     </p>
   );
 }

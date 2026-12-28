@@ -1,4 +1,4 @@
-import type { JSX, SubmitEvent } from "react";
+import type { JSX, RefObject, SubmitEvent } from "react";
 import { useState } from "react";
 
 import { useForm } from "@inertiajs/react";
@@ -21,24 +21,39 @@ import {
 import { Separator } from "@/shared/components/shadcn/ui/separator";
 import { Spinner } from "@/shared/components/shadcn/ui/spinner";
 
+import { useTranslation } from "@/shared/hooks";
+
+import type { DeletedComment } from "../../types/comment";
+
 interface CommentDeleteDialogProps {
   commentId: number;
-  onDeleted: () => void;
+  onDeleted: (deletedComment: DeletedComment) => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
+  returnFocusRef?: RefObject<HTMLButtonElement | null>;
 }
 
-function CommentDeleteDialog({ open, ...bodyProps }: CommentDeleteDialogProps): JSX.Element {
+function CommentDeleteDialog(props: CommentDeleteDialogProps): JSX.Element {
+  const { open, returnFocusRef, ...bodyProps } = props;
+
   return (
     <Dialog onOpenChange={bodyProps.onOpenChange} open={open}>
-      <DialogContent className="flex flex-col">
+      <DialogContent
+        className="flex flex-col"
+        onCloseAutoFocus={(event) => {
+          if (!returnFocusRef?.current) return;
+
+          event.preventDefault();
+          returnFocusRef.current.focus();
+        }}
+      >
         <CommentDeleteDialogBody {...bodyProps} />
       </DialogContent>
     </Dialog>
   );
 }
 
-type CommentDeleteDialogBodyProps = Omit<CommentDeleteDialogProps, "open">;
+type CommentDeleteDialogBodyProps = Omit<CommentDeleteDialogProps, "open" | "returnFocusRef">;
 
 /**
  * Mounted only while the dialog is open, so a failed attempt never leaves its error for the next opening.
@@ -48,6 +63,7 @@ function CommentDeleteDialogBody({
   onDeleted,
   onOpenChange,
 }: CommentDeleteDialogBodyProps): JSX.Element {
+  const { t } = useTranslation();
   const { processing, submit } = useForm({});
 
   const [serverError, setServerError] = useState<null | string>(null);
@@ -65,23 +81,26 @@ function CommentDeleteDialogBody({
       onHttpException: (response) => {
         setServerError(
           response.status === 429
-            ? "Estás eliminando demasiado rápido. Espera un momento e inténtalo de nuevo."
-            : "No se pudo eliminar el comentario. Inténtalo de nuevo.",
+            ? t("comment/thread.errors.delete_throttled")
+            : t("comment/thread.errors.delete_failed"),
         );
 
         return false;
       },
       onNetworkError: () => {
-        setServerError("No se pudo conectar con el servidor. Revisa tu conexión.");
+        setServerError(t("comment/thread.errors.network"));
 
         return false;
       },
-      onSuccess: () => {
-        onDeleted();
+      onSuccess: (page) => {
+        const deletedComment = page.flash["deletedComment"] as DeletedComment | undefined;
 
         onOpenChange(false);
+        onDeleted(deletedComment ?? { id: commentId, permanently: true });
       },
+      only: ["post"],
       preserveScroll: true,
+      preserveState: true,
     });
   };
 
@@ -90,14 +109,12 @@ function CommentDeleteDialogBody({
       <DialogHeader>
         <DialogTitle asChild>
           <div className="flex items-center gap-2">
-            <LuTrash2 className="h-5 w-5 text-destructive" />
-            Eliminar comentario
+            <LuTrash2 aria-hidden="true" className="h-5 w-5 text-destructive" />
+            {t("comment/thread.delete_dialog.title")}
           </div>
         </DialogTitle>
 
-        <DialogDescription>
-          ¿Seguro que quieres eliminar este comentario? Esta acción no se puede deshacer.
-        </DialogDescription>
+        <DialogDescription>{t("comment/thread.delete_dialog.description")}</DialogDescription>
 
         <Separator />
       </DialogHeader>
@@ -109,7 +126,7 @@ function CommentDeleteDialogBody({
       <DialogFooter>
         <DialogClose asChild>
           <Button className="cursor-pointer" disabled={processing} type="button" variant="outline">
-            Cancelar
+            {t("comment/thread.delete_dialog.cancel")}
           </Button>
         </DialogClose>
 
@@ -123,10 +140,10 @@ function CommentDeleteDialogBody({
           {processing ? (
             <>
               <Spinner />
-              Eliminando...
+              {t("comment/thread.delete_dialog.deleting")}
             </>
           ) : (
-            "Eliminar"
+            t("comment/thread.delete_dialog.confirm")
           )}
         </Button>
       </DialogFooter>
