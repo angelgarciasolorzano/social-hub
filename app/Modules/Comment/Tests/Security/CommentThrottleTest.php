@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Modules\Comment\Models\Comment;
-use App\Modules\Comment\Props\CommentThreadProps;
 use App\Modules\Post\Models\Post;
 use App\Modules\User\Models\User;
 use Illuminate\Testing\TestResponse;
@@ -59,7 +58,7 @@ function destroyCommentAs(TestCase $testCase, User $user, Comment $comment): Tes
 }
 
 /**
- * Ask the home page for the comments of the given post the way the dialog does, as the given user.
+ * Ask the page of the given post for its comments, as the given user.
  *
  * @return TestResponse<Response>
  */
@@ -68,8 +67,8 @@ function loadCommentsAs(TestCase $testCase, User $user, Post $post): TestRespons
     $testCase->actingAs($user);
 
     return $testCase->get(
-        route('home', [CommentThreadProps::COMMENTS_PARAMETER => $post->id]),
-        inertiaPartialHeaders($testCase, 'home/Home', 'comments'),
+        route('posts.show', $post),
+        inertiaPartialHeaders($testCase, 'post/Show', 'comments'),
     );
 }
 
