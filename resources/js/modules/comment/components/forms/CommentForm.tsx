@@ -66,6 +66,7 @@ function CommentForm(props: CommentFormProps): JSX.Element {
 
         setOpenModalComment(false);
       },
+      preserveScroll: true,
       reset: ["content"],
     });
   };

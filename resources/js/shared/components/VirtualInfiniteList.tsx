@@ -1,9 +1,37 @@
 import type { JSX, Key, ReactNode } from "react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
-import { InfiniteScroll, usePage } from "@inertiajs/react";
+import { InfiniteScroll, router, usePage } from "@inertiajs/react";
 
-import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  measureElement,
+  useVirtualizer,
+  type VirtualItem,
+  type Virtualizer,
+} from "@tanstack/react-virtual";
+
+interface SavedListPosition {
+  measurements: VirtualItem[];
+  scrollOffset: number;
+}
+
+/**
+ * Keep the known height of an item while its images load. Without them the item is shorter, and the list
+ * would move the scroll position to make up for a height that comes back a moment later.
+ */
+function measureItem(
+  element: Element,
+  entry: ResizeObserverEntry | undefined,
+  virtualizer: Virtualizer<HTMLDivElement, Element>,
+): number {
+  const itemKey = virtualizer.options.getItemKey(virtualizer.indexFromElement(element));
+  const knownSize = virtualizer.itemSizeCache.get(itemKey);
+  const isLoadingImages = [...element.querySelectorAll("img")].some((image) => !image.complete);
+
+  return knownSize !== undefined && isLoadingImages
+    ? knownSize
+    : measureElement(element, entry, virtualizer);
+}
 
 interface VirtualInfiniteListProps<Item> {
   data: string;
@@ -32,6 +60,12 @@ function VirtualInfiniteList<Item>(props: VirtualInfiniteListProps<Item>): JSX.E
 
   const listRef = useRef<HTMLDivElement | null>(null);
 
+  const positionKey = `${data}:list-position`;
+
+  const [savedPosition] = useState<SavedListPosition | undefined>(() =>
+    router.restore<SavedListPosition>(positionKey),
+  );
+
   const [scrollMargin, setScrollMargin] = useState<number>(0);
 
   const hasNextPage = (scrollProps?.[data]?.nextPage ?? null) !== null;
@@ -50,6 +84,9 @@ function VirtualInfiniteList<Item>(props: VirtualInfiniteListProps<Item>): JSX.E
     count: items.length,
     getScrollElement: () => scrollElement,
     estimateSize: () => estimateSize,
+    initialMeasurementsCache: savedPosition?.measurements ?? [],
+    initialOffset: savedPosition?.scrollOffset ?? 0,
+    measureElement: measureItem,
     overscan: 5,
     scrollMargin,
     useFlushSync: false,
@@ -59,6 +96,29 @@ function VirtualInfiniteList<Item>(props: VirtualInfiniteListProps<Item>): JSX.E
       return item === undefined ? index : getItemKey(item);
     },
   });
+
+  const { isScrolling } = rowVirtualizer;
+
+  const savePosition = useEffectEvent(() => {
+    const position: SavedListPosition = {
+      measurements: rowVirtualizer.takeSnapshot(),
+      scrollOffset: scrollElement?.scrollTop ?? 0,
+    };
+
+    router.remember(position, positionKey);
+  });
+
+  useEffect(() => {
+    if (scrollElement !== null && !isScrolling) savePosition();
+  }, [isScrolling, items.length, scrollElement]);
+
+  useEffect(
+    () =>
+      router.on("before", () => {
+        savePosition();
+      }),
+    [],
+  );
 
   return (
     <InfiniteScroll buffer={200} data={data} onlyNext preserveUrl>

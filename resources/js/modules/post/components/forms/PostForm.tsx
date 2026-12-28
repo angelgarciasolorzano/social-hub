@@ -47,6 +47,7 @@ function PostForm({ form, setOpen }: PostFormtProps): JSX.Element {
         setOpen(false);
         form.reset();
       },
+      preserveScroll: true,
       reset: ["posts"],
     });
   };
