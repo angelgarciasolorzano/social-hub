@@ -1,0 +1,1951 @@
+{
+  "planName": "soc-111-post-comment-modules-refactor",
+  "title": "SOC-111: Orden interno de los módulos de publicaciones y comentarios",
+  "issue": {
+    "key": "SOC-111",
+    "url": "https://linear.app/social-hub-ang/issue/SOC-111/improvement-move-post-comments-from-a-dialog-to-the-post-page-and"
+  },
+  "continues": "soc-111-post-page-comments-redesign",
+  "planningMode": "HOLD",
+  "reviewDefault": "claude",
+  "executionStyle": "Dentro de `gitbutler/workspace`, sin cambiar de rama; el usuario hace los commits. Se para después de cada tarea, o de cada grupo que el usuario pida junto. Cada tarea pasa Prettier, ESLint, tipos y solo las pruebas de navegador que cubren lo que toca, en secuencia. La suite completa y `composer doctor` corren solo en la última.",
+  "overview": "Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la interfaz: la lógica de los componentes de `modules/post` y `modules/comment` pasa a hooks, los textos y números fijos a `data/` y `constants/`, y los componentes se agrupan por tipo de pieza. Lo que ve y puede hacer la persona no cambia.",
+  "scopeChallenge": [
+    "**Modo** HOLD y revisión `claude`, elegidos por el usuario el 2026-12-28.",
+    "**Alcance (usuario):** los dos módulos y lo repetido: un hook para copiar enlace y `useDialogFocusRestoration` en `shared/hooks/`.",
+    "**Carpetas (usuario):** por tipo de pieza, como `friendship` y `announcement`. Los hooks se agrupan solo en comentarios.",
+    "**`data/` y `constants/`:** `data/` guarda listas y textos (claves de traducción); `constants/`, valores sueltos. Las dos carpetas ya existen en el proyecto.",
+    "**Qué no se extrae:** un estado visual de una línea, como la imagen que falló o el menú abierto, se queda en su componente. Un hook por cada `useState` no aclara nada.",
+    "**Mover un archivo** es crear el nuevo y borrar el antiguo después. Si lo importan más archivos de los que caben en la tarea, el antiguo queda como reexportación una o varias tareas."
+  ],
+  "prerequisites": [
+    "El plan original está terminado, con sus 64 tareas y `composer doctor` sin fallos.",
+    "Antes de TASK-001 se hacen capturas de la publicación, el inicio y el diálogo de crear en claro, oscuro y móvil, fuera del repositorio.",
+    "Base `social-hub-testing` y Chromium de Playwright.",
+    "Sin dependencias nuevas."
+  ],
+  "nonGoals": [
+    "Cambiar el diseño, incluidas las diferencias con los mockups anotadas en el plan original.",
+    "Cambiar textos, rutas, props del servidor o el comportamiento.",
+    "Tocar PHP, salvo una prueba que cita rutas de archivos.",
+    "Unir `PostLikeButton` y `CommentLikeButton`: sus tamaños y textos difieren.",
+    "Mover `Show.tsx`: el servidor lo nombra `post/Show`.",
+    "Reordenar otros módulos."
+  ],
+  "contracts": [
+    {
+      "name": "Entradas públicas",
+      "detail": "`@/modules/post` exporta `PostCard`, `PostDialog`, `useRefreshOpenedPost` y los tipos; `@/modules/comment`, `CommentThread`. No cambian."
+    },
+    {
+      "name": "useCopyLink",
+      "detail": "`useCopyLink({ copiedKey, failedKey }): { copyLink(path: string): void }`. Lo crea TASK-001 y lo usan TASK-010, TASK-039."
+    },
+    {
+      "name": "useCommentRequestError",
+      "detail": "`useCommentRequestError({ failedKey, throttledKey })` devuelve `{ requestError, clearRequestError, requestErrorHandlers }`, y los manejadores devuelven `false` para que Inertia no abra su diálogo. Lo crea TASK-008 y lo usa también TASK-009."
+    },
+    {
+      "name": "Historial",
+      "detail": "Las claves `comment-thread-open-<id>`, `comment-replies-<id>`, `opened-post` y `post-opened-from-list` no cambian."
+    },
+    {
+      "name": "Peticiones",
+      "detail": "Publicar, editar y eliminar comentarios siguen pidiendo solo `post`; una respuesta completa perdería las páginas cargadas."
+    },
+    {
+      "name": "Estilo",
+      "detail": "Props separadas dentro del componente, una línea en blanco entre hooks, sin comentario encima de los componentes, tipo de retorno interno en cada hook y archivos de tipos sin comentarios."
+    }
+  ],
+  "targetStructure": {
+    "comment": [
+      "components/card/ — CommentCard, DeletedCommentCard, CommentCardMenu",
+      "components/dialog/ — CommentDeleteDialog",
+      "components/forms/ — CommentComposer",
+      "components/skeleton/ — CommentSkeletonList",
+      "components/thread/ — CommentThread, CommentReplies, CommentReplyComposer, CommentRepliesActions, CommentListEnd, CommentEmptyState, LinkedComment, MissingLinkedComment",
+      "components/ui/ — CommentLikeButton, CommentLoadError, CommentRow, CommentSortSelect, CommentThreadLine",
+      "constants/ — commentContent, commentThread",
+      "data/ — commentComposerTexts",
+      "hooks/card/ — useCommentCardMenu",
+      "hooks/dialog/ — useCommentDelete, useDeletedCommentFocus",
+      "hooks/forms/ — useCommentComposer, useCommentRequestError",
+      "hooks/thread/ — useCommentReplies, useCommentReplyThread, useCommentSort, useLinkedCommentFocus, usePostComments",
+      "types/ — comment, commentComposer",
+      "utils/ — commentList, linkedCommentUrl"
+    ],
+    "post": [
+      "components/card/ — PostCard, PostSummaryCard, FullPostCard, PostCardMenu, PostImage, PostText",
+      "components/dialog/ — PostDialog",
+      "components/forms/ — PostForm, PostImageCard, PostImagePreview, PostImageEmptyState",
+      "components/ui/ — PostLikeButton",
+      "constants/ — postImage",
+      "hooks/ — useClampedText, useOpenedPost, usePostForm, usePostImage, useRefreshOpenedPost"
+    ]
+  },
+  "existingCodeLeverage": [
+    "`useClipboard`, `useDialog`, `useHistoryState`, `useLikeToggle` y `useTranslation` de `shared/hooks/`.",
+    "`modules/friendship` como modelo de carpetas y `setting/modules/twoFactor/data/` como modelo de datos con claves.",
+    "`PostThreadBrowserTest`, `LinkedCommentBrowserTest`, `PostDialogBrowserTest` y `FeedScrollRestorationBrowserTest` ya cubren el comportamiento que no debe cambiar."
+  ],
+  "failureModes": [
+    "**Un hook cambia el orden de los efectos:** el foco del comentario enlazado depende de cuándo cargan las respuestas. TASK-011 ejecuta `LinkedCommentBrowserTest`.",
+    "**El borrador de la publicación se pierde:** el formulario debe vivir en `PostDialog`, que no se desmonta al cerrar, y no en `PostForm`.",
+    "**Un archivo de reexportación se queda:** los cuatro se borran en TASK-019, TASK-030, TASK-045, TASK-046.",
+    "**Las pruebas de navegador usan la compilación:** hay que ejecutar `npm run build` antes, o prueban el código anterior.",
+    "**Ciclo de imports** entre `home` y `post` al usar la entrada pública: TASK-037 lo comprueba."
+  ],
+  "shipCut": "Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación igual. Los cortes más limpios son TASK-012 (los comentarios con su lógica en hooks), TASK-032 (comentarios completo) y TASK-045 (publicaciones completo). Las tareas P2 son las menos urgentes, pero TASK-046 y TASK-019 deben hacerse para no dejar reexportaciones.",
+  "testCoverageMap": [
+    {
+      "area": "Comentar, responder, editar, eliminar y ordenar",
+      "tests": "PostThreadBrowserTest"
+    },
+    {
+      "area": "Comentario enlazado",
+      "tests": "LinkedCommentBrowserTest"
+    },
+    {
+      "area": "Crear publicación e imagen",
+      "tests": "PostDialogBrowserTest"
+    },
+    {
+      "area": "Volver al inicio",
+      "tests": "FeedScrollRestorationBrowserTest"
+    },
+    {
+      "area": "Textos y claves",
+      "tests": "FrontendTranslationKeysTest, SettingHardcodedTextTest"
+    },
+    {
+      "area": "Sin prueba propia, se revisa a mano",
+      "tests": "Copiar enlace sin permiso, fallo de red y 429 al eliminar, arrastrar una imagen"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "phase": "1. Piezas compartidas y pruebas",
+      "title": "Hook compartido para copiar un enlace",
+      "description": "Los menús de la publicación y del comentario repiten la misma función. `useCopyLink` envuelve `useClipboard`, convierte la ruta en una dirección completa y muestra el aviso. Recibe las claves de los dos textos, porque cada módulo tiene los suyos.",
+      "type": "refactor",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/shared/hooks/useCopyLink.ts"
+      ],
+      "filesToModify": [
+        "resources/js/shared/hooks/index.ts"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/shared/hooks/useCopyLink.ts",
+        "resources/js/shared/hooks/index.ts"
+      ],
+      "acceptanceCriteria": [
+        "`useCopyLink({ copiedKey, failedKey })` devuelve `{ copyLink(path: string): void }` y se exporta en `shared/hooks/index.ts`.",
+        "`useClipboard` no cambia y sus otros usos tampoco.",
+        "Borde: si el navegador no permite copiar, sale el aviso de error y ninguna promesa queda sin tratar."
+      ],
+      "validateCommand": "npx prettier --check resources/js/shared/hooks/useCopyLink.ts resources/js/shared/hooks/index.ts && npx eslint resources/js/shared/hooks/useCopyLink.ts resources/js/shared/hooks/index.ts && npm run types",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-002",
+      "phase": "1. Piezas compartidas y pruebas",
+      "title": "Llevar `useDialogFocusRestoration` a los hooks compartidos",
+      "description": "`PostDialog` lo importa desde `setting/shared`, aunque no es de los ajustes. Se crea en `shared/hooks/` y el archivo antiguo queda como una reexportación hasta que nadie lo use.",
+      "type": "refactor",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/shared/hooks/useDialogFocusRestoration.ts"
+      ],
+      "filesToModify": [
+        "resources/js/shared/hooks/index.ts",
+        "resources/js/modules/setting/shared/hooks/useDialogFocusRestoration.ts"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/shared/hooks/useDialogFocusRestoration.ts",
+        "resources/js/shared/hooks/index.ts",
+        "resources/js/modules/setting/shared/hooks/useDialogFocusRestoration.ts"
+      ],
+      "acceptanceCriteria": [
+        "El hook compartido es igual al actual y se exporta en `shared/hooks/index.ts`.",
+        "Borde: los 10 archivos que usan la ruta antigua siguen compilando sin tocarlos."
+      ],
+      "validateCommand": "npx prettier --check resources/js/shared/hooks/useDialogFocusRestoration.ts resources/js/shared/hooks/index.ts resources/js/modules/setting/shared/hooks/useDialogFocusRestoration.ts && npx eslint resources/js/shared/hooks/useDialogFocusRestoration.ts resources/js/shared/hooks/index.ts resources/js/modules/setting/shared/hooks/useDialogFocusRestoration.ts && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-001"
+      ]
+    },
+    {
+      "id": "TASK-003",
+      "phase": "1. Piezas compartidas y pruebas",
+      "title": "Usar el hook compartido en los diálogos de 2FA activado",
+      "description": "Solo cambia el import de `useDialogFocusRestoration`, que pasa a `@/shared/hooks`.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorEnable/RegenerateCodesDialog.tsx",
+        "resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorEnable/TwoFactorActivationDetailsDialog.tsx",
+        "resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorEnable/DisabledTwoFactorDialog.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorEnable/RegenerateCodesDialog.tsx",
+        "resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorEnable/TwoFactorActivationDetailsDialog.tsx",
+        "resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorEnable/DisabledTwoFactorDialog.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Los tres archivos importan el hook desde `@/shared/hooks`.",
+        "Borde: el diff solo toca líneas de import."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorEnable/RegenerateCodesDialog.tsx resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorEnable/TwoFactorActivationDetailsDialog.tsx resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorEnable/DisabledTwoFactorDialog.tsx && npx eslint resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorEnable/RegenerateCodesDialog.tsx resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorEnable/TwoFactorActivationDetailsDialog.tsx resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorEnable/DisabledTwoFactorDialog.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-002"
+      ]
+    },
+    {
+      "id": "TASK-004",
+      "phase": "1. Piezas compartidas y pruebas",
+      "title": "Usar el hook compartido en los diálogos informativos de dispositivos",
+      "description": "Solo cambia el import de `useDialogFocusRestoration`, que pasa a `@/shared/hooks`.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/setting/modules/trustedDevice/components/dialog/info/TrustedDeviceKeyboardShortcutsDialog.tsx",
+        "resources/js/modules/setting/modules/trustedDevice/components/dialog/info/TrustedDeviceRecommendationsDialog.tsx",
+        "resources/js/modules/setting/modules/trustedDevice/components/dialog/info/TrustedDeviceSummaryDialog.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/setting/modules/trustedDevice/components/dialog/info/TrustedDeviceKeyboardShortcutsDialog.tsx",
+        "resources/js/modules/setting/modules/trustedDevice/components/dialog/info/TrustedDeviceRecommendationsDialog.tsx",
+        "resources/js/modules/setting/modules/trustedDevice/components/dialog/info/TrustedDeviceSummaryDialog.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Los tres archivos importan el hook desde `@/shared/hooks`.",
+        "Borde: el diff solo toca líneas de import."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/setting/modules/trustedDevice/components/dialog/info/TrustedDeviceKeyboardShortcutsDialog.tsx resources/js/modules/setting/modules/trustedDevice/components/dialog/info/TrustedDeviceRecommendationsDialog.tsx resources/js/modules/setting/modules/trustedDevice/components/dialog/info/TrustedDeviceSummaryDialog.tsx && npx eslint resources/js/modules/setting/modules/trustedDevice/components/dialog/info/TrustedDeviceKeyboardShortcutsDialog.tsx resources/js/modules/setting/modules/trustedDevice/components/dialog/info/TrustedDeviceRecommendationsDialog.tsx resources/js/modules/setting/modules/trustedDevice/components/dialog/info/TrustedDeviceSummaryDialog.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-002"
+      ]
+    },
+    {
+      "id": "TASK-005",
+      "phase": "1. Piezas compartidas y pruebas",
+      "title": "Usar el hook compartido en los demás diálogos de ajustes",
+      "description": "Solo cambia el import de `useDialogFocusRestoration`, que pasa a `@/shared/hooks`.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorDisabled/TwoFactorSetupDialog.tsx",
+        "resources/js/modules/setting/modules/trustedDevice/components/dialog/actions/TrustedDeviceRenameDialog.tsx",
+        "resources/js/modules/setting/modules/trustedDevice/components/dialog/actions/TrustedDeviceDetailsDialog.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorDisabled/TwoFactorSetupDialog.tsx",
+        "resources/js/modules/setting/modules/trustedDevice/components/dialog/actions/TrustedDeviceRenameDialog.tsx",
+        "resources/js/modules/setting/modules/trustedDevice/components/dialog/actions/TrustedDeviceDetailsDialog.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Los tres archivos importan el hook desde `@/shared/hooks`.",
+        "Borde: el diff solo toca líneas de import."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorDisabled/TwoFactorSetupDialog.tsx resources/js/modules/setting/modules/trustedDevice/components/dialog/actions/TrustedDeviceRenameDialog.tsx resources/js/modules/setting/modules/trustedDevice/components/dialog/actions/TrustedDeviceDetailsDialog.tsx && npx eslint resources/js/modules/setting/modules/twoFactor/components/dialog/twoFactorDisabled/TwoFactorSetupDialog.tsx resources/js/modules/setting/modules/trustedDevice/components/dialog/actions/TrustedDeviceRenameDialog.tsx resources/js/modules/setting/modules/trustedDevice/components/dialog/actions/TrustedDeviceDetailsDialog.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-002"
+      ]
+    },
+    {
+      "id": "TASK-006",
+      "phase": "1. Piezas compartidas y pruebas",
+      "title": "Que la prueba de textos no dependa de archivos que se mueven",
+      "description": "`SettingHardcodedTextTest` comprueba que encuentra `PostCard.tsx` y `CommentCard.tsx` en su carpeta actual. Se cambian por `post/Show.tsx` y `comment/components/forms/CommentComposer.tsx`, que no se mueven. Es el único cambio de PHP del plan.",
+      "type": "test",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "tests/Feature/Translation/SettingHardcodedTextTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "tests/Feature/Translation/SettingHardcodedTextTest.php"
+      ],
+      "acceptanceCriteria": [
+        "La prueba sigue exigiendo un archivo de cada módulo traducido y más de 110 archivos.",
+        "Borde: si se quita `modules/post` o `modules/comment` de la lista de carpetas, la prueba falla."
+      ],
+      "validateCommand": "composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --dirty --format agent && php artisan test --compact tests/Feature/Translation/SettingHardcodedTextTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-007",
+      "phase": "2. Comentarios: lógica a hooks y datos",
+      "title": "Textos y tipos de `CommentComposer` en sus carpetas",
+      "description": "`COMPOSER_TEXTS` pasa a `data/commentComposerTexts.ts` como `commentComposerTexts`, con claves de traducción, igual que los demás `data/`. Las props de los tres usos (comentar, responder y editar) pasan a `types/commentComposer.ts`, porque las necesitarán el componente y su hook.",
+      "type": "refactor",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/data/commentComposerTexts.ts",
+        "resources/js/modules/comment/types/commentComposer.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/forms/CommentComposer.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/data/commentComposerTexts.ts",
+        "resources/js/modules/comment/types/commentComposer.ts",
+        "resources/js/modules/comment/components/forms/CommentComposer.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Los datos se comprueban con `satisfies`: falta de una clave o de un uso da error de tipos.",
+        "El archivo de tipos no lleva comentarios.",
+        "Borde: `FrontendTranslationKeysTest` sigue encontrando todas las claves en los dos idiomas."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/data/commentComposerTexts.ts resources/js/modules/comment/types/commentComposer.ts resources/js/modules/comment/components/forms/CommentComposer.tsx && npx eslint resources/js/modules/comment/data/commentComposerTexts.ts resources/js/modules/comment/types/commentComposer.ts resources/js/modules/comment/components/forms/CommentComposer.tsx && npm run types && php artisan test --compact tests/Feature/Translation",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-008",
+      "phase": "2. Comentarios: lógica a hooks y datos",
+      "title": "`CommentComposer` sin lógica",
+      "description": "`useCommentComposer(props)` se queda con el formulario, el foco inicial, el recuento, los atajos, el envío y sus errores; el componente solo pinta. El error de una petición (429, otro fallo o red) está repetido en el diálogo de eliminar, así que va a `useCommentRequestError({ failedKey, throttledKey })`, que devuelve el mensaje, cómo limpiarlo y los dos manejadores para Inertia. Se quita el comentario de encima del componente; lo que explica pasa al hook.",
+      "type": "refactor",
+      "priority": "P0",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/hooks/forms/useCommentRequestError.ts",
+        "resources/js/modules/comment/hooks/forms/useCommentComposer.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/forms/CommentComposer.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/hooks/forms/useCommentRequestError.ts",
+        "resources/js/modules/comment/hooks/forms/useCommentComposer.ts",
+        "resources/js/modules/comment/components/forms/CommentComposer.tsx"
+      ],
+      "acceptanceCriteria": [
+        "El componente no tiene `useState`, `useEffect`, `useRef` ni `useForm`.",
+        "Comentar, responder, editar, Ctrl/Cmd + Enter y Escape hacen lo mismo que hoy, y la petición sigue pidiendo solo `post`.",
+        "Borde: con un 429, un error de validación o un fallo de red el texto no se pierde, y un doble envío hace una sola petición."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/hooks/forms/useCommentRequestError.ts resources/js/modules/comment/hooks/forms/useCommentComposer.ts resources/js/modules/comment/components/forms/CommentComposer.tsx && npx eslint resources/js/modules/comment/hooks/forms/useCommentRequestError.ts resources/js/modules/comment/hooks/forms/useCommentComposer.ts resources/js/modules/comment/components/forms/CommentComposer.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php && vendor/bin/pest --compact app/Modules/Comment/Tests/Browser/LinkedCommentBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-007"
+      ]
+    },
+    {
+      "id": "TASK-009",
+      "phase": "2. Comentarios: lógica a hooks y datos",
+      "title": "`CommentDeleteDialog` sin lógica",
+      "description": "`useCommentDelete` hace la petición y guarda su error con `useCommentRequestError`. `useDeletedCommentFocus` decide a dónde va el foco cuando el comentario desaparece, y se lleva `findNearbyElements`. No abre ni cierra el diálogo: eso sigue en `useDialog`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/hooks/dialog/useCommentDelete.ts",
+        "resources/js/modules/comment/hooks/dialog/useDeletedCommentFocus.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/dialog/CommentDeleteDialog.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/hooks/dialog/useCommentDelete.ts",
+        "resources/js/modules/comment/hooks/dialog/useDeletedCommentFocus.ts",
+        "resources/js/modules/comment/components/dialog/CommentDeleteDialog.tsx"
+      ],
+      "acceptanceCriteria": [
+        "El diálogo solo pinta y conecta los dos hooks.",
+        "Un error no reaparece al volver a abrir el diálogo.",
+        "Borde: al eliminar, el foco va al elemento más cercano que siga en la página, y con un 429 el diálogo queda abierto con su mensaje."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/hooks/dialog/useCommentDelete.ts resources/js/modules/comment/hooks/dialog/useDeletedCommentFocus.ts resources/js/modules/comment/components/dialog/CommentDeleteDialog.tsx && npx eslint resources/js/modules/comment/hooks/dialog/useCommentDelete.ts resources/js/modules/comment/hooks/dialog/useDeletedCommentFocus.ts resources/js/modules/comment/components/dialog/CommentDeleteDialog.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-008"
+      ]
+    },
+    {
+      "id": "TASK-010",
+      "phase": "2. Comentarios: lógica a hooks y datos",
+      "title": "`CommentCardMenu` sin lógica",
+      "description": "`useCommentCardMenu` se queda con copiar enlace (con `useCopyLink`) y con la acción que espera a que se cierre el menú.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/hooks/card/useCommentCardMenu.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentCardMenu.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/hooks/card/useCommentCardMenu.ts",
+        "resources/js/modules/comment/components/CommentCardMenu.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Copiar, editar y eliminar funcionan igual, y el enlace copiado lleva `?comment=<id>`.",
+        "Borde: el campo de edición y el diálogo se abren cuando el menú ya se cerró, sin perder el foco."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/hooks/card/useCommentCardMenu.ts resources/js/modules/comment/components/CommentCardMenu.tsx && npx eslint resources/js/modules/comment/hooks/card/useCommentCardMenu.ts resources/js/modules/comment/components/CommentCardMenu.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-001"
+      ]
+    },
+    {
+      "id": "TASK-011",
+      "phase": "2. Comentarios: lógica a hooks y datos",
+      "title": "Estado del hilo de respuestas en hooks",
+      "description": "`CommentReplies` tiene 304 líneas. `useCommentReplyThread` se queda con abrir y cerrar el hilo, el campo de respuesta abierto y lo que ocurre al publicar o eliminar una respuesta; por dentro usa `useCommentReplies`, que el componente ya no importa. `useLinkedCommentFocus` lleva la vista y el foco al comentario enlazado. Las claves de `useHistoryState` no cambian.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "L",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts",
+        "resources/js/modules/comment/hooks/thread/useLinkedCommentFocus.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentReplies.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts",
+        "resources/js/modules/comment/hooks/thread/useLinkedCommentFocus.ts",
+        "resources/js/modules/comment/components/CommentReplies.tsx"
+      ],
+      "acceptanceCriteria": [
+        "El componente no tiene `useState`, `useEffect` ni `useEffectEvent`.",
+        "Al volver atrás en el historial, el hilo sigue abierto o cerrado como estaba.",
+        "Borde: un hilo recuperado del historial no salta otra vez al comentario enlazado, y eliminar la última respuesta de un comentario eliminado quita los dos."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts resources/js/modules/comment/hooks/thread/useLinkedCommentFocus.ts resources/js/modules/comment/components/CommentReplies.tsx && npx eslint resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts resources/js/modules/comment/hooks/thread/useLinkedCommentFocus.ts resources/js/modules/comment/components/CommentReplies.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php && vendor/bin/pest --compact app/Modules/Comment/Tests/Browser/LinkedCommentBrowserTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-012",
+      "phase": "2. Comentarios: lógica a hooks y datos",
+      "title": "Dirección del comentario enlazado en `utils/`",
+      "description": "`readLinkedCommentParam` y `withoutLinkedCommentParam` son funciones puras de `usePostComments`. Pasan a `utils/linkedCommentUrl.ts` junto con el nombre del parámetro.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/utils/linkedCommentUrl.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/hooks/usePostComments.ts"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/utils/linkedCommentUrl.ts",
+        "resources/js/modules/comment/hooks/usePostComments.ts"
+      ],
+      "acceptanceCriteria": [
+        "`usePostComments` solo conserva lógica de React e Inertia.",
+        "Borde: al eliminar el comentario enlazado se quita `comment` de la dirección y se conservan `sort` y el ancla."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/utils/linkedCommentUrl.ts resources/js/modules/comment/hooks/usePostComments.ts && npx eslint resources/js/modules/comment/utils/linkedCommentUrl.ts resources/js/modules/comment/hooks/usePostComments.ts && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Comment/Tests/Browser/LinkedCommentBrowserTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-013",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "`CommentThreadLine` en su archivo",
+      "description": "La línea del hilo se exporta desde `CommentCard.tsx`, aunque la usan los dos. Pasa a `ui/`, sin el comentario de encima.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/ui/CommentThreadLine.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentCard.tsx",
+        "resources/js/modules/comment/components/CommentReplies.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/ui/CommentThreadLine.tsx",
+        "resources/js/modules/comment/components/CommentCard.tsx",
+        "resources/js/modules/comment/components/CommentReplies.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`CommentCard.tsx` solo exporta su componente.",
+        "Borde: la línea sigue llenando el alto que deja su columna en comentarios, respuestas y comentarios eliminados."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/ui/CommentThreadLine.tsx resources/js/modules/comment/components/CommentCard.tsx resources/js/modules/comment/components/CommentReplies.tsx && npx eslint resources/js/modules/comment/components/ui/CommentThreadLine.tsx resources/js/modules/comment/components/CommentCard.tsx resources/js/modules/comment/components/CommentReplies.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-011"
+      ]
+    },
+    {
+      "id": "TASK-014",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "`DeletedCommentCard` en su archivo",
+      "description": "El aviso de comentario eliminado sale de `CommentCard.tsx` a `card/`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/card/DeletedCommentCard.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentCard.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/card/DeletedCommentCard.tsx",
+        "resources/js/modules/comment/components/CommentCard.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`CommentCard` elige entre los dos y no pinta el aviso.",
+        "Borde: un comentario con `content` nulo muestra el aviso aunque no venga marcado como eliminado."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/card/DeletedCommentCard.tsx resources/js/modules/comment/components/CommentCard.tsx && npx eslint resources/js/modules/comment/components/card/DeletedCommentCard.tsx resources/js/modules/comment/components/CommentCard.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-013"
+      ]
+    },
+    {
+      "id": "TASK-015",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Mover `CommentCardMenu`",
+      "description": "Pasa de `comment/components/` a `comment/components/card/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/card/CommentCardMenu.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentCard.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/components/CommentCardMenu.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/components/card/CommentCardMenu.tsx",
+        "resources/js/modules/comment/components/CommentCard.tsx",
+        "resources/js/modules/comment/components/CommentCardMenu.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: no queda ningún import de la ruta antigua."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/card/CommentCardMenu.tsx resources/js/modules/comment/components/CommentCard.tsx && npx eslint resources/js/modules/comment/components/card/CommentCardMenu.tsx resources/js/modules/comment/components/CommentCard.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-010",
+        "TASK-014"
+      ]
+    },
+    {
+      "id": "TASK-016",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Mover `CommentLikeButton`",
+      "description": "Pasa de `comment/components/` a `comment/components/ui/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/ui/CommentLikeButton.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentCard.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/components/CommentLikeButton.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/components/ui/CommentLikeButton.tsx",
+        "resources/js/modules/comment/components/CommentCard.tsx",
+        "resources/js/modules/comment/components/CommentLikeButton.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: no queda ningún import de la ruta antigua."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/ui/CommentLikeButton.tsx resources/js/modules/comment/components/CommentCard.tsx && npx eslint resources/js/modules/comment/components/ui/CommentLikeButton.tsx resources/js/modules/comment/components/CommentCard.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-015"
+      ]
+    },
+    {
+      "id": "TASK-017",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Mover `CommentCard`",
+      "description": "Pasa de `comment/components/` a `comment/components/card/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/card/CommentCard.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentReplies.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/components/CommentCard.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/components/card/CommentCard.tsx",
+        "resources/js/modules/comment/components/CommentReplies.tsx",
+        "resources/js/modules/comment/components/CommentCard.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: `SettingHardcodedTextTest` sigue pasando con el archivo en su sitio nuevo."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/card/CommentCard.tsx resources/js/modules/comment/components/CommentReplies.tsx && npx eslint resources/js/modules/comment/components/card/CommentCard.tsx resources/js/modules/comment/components/CommentReplies.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-006",
+        "TASK-016"
+      ]
+    },
+    {
+      "id": "TASK-018",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Separar los estados de carga",
+      "description": "`CommentLoadStates.tsx` tiene dos componentes con dos fines. `CommentSkeletonList` va a `skeleton/` y `CommentLoadError` a `ui/`. El archivo antiguo queda como reexportación hasta la tarea siguiente.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/skeleton/CommentSkeletonList.tsx",
+        "resources/js/modules/comment/components/ui/CommentLoadError.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentLoadStates.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/skeleton/CommentSkeletonList.tsx",
+        "resources/js/modules/comment/components/ui/CommentLoadError.tsx",
+        "resources/js/modules/comment/components/CommentLoadStates.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Cada componente tiene su archivo y su export por defecto.",
+        "Borde: `CommentThread` y `CommentReplies` siguen compilando sin tocarlos."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/skeleton/CommentSkeletonList.tsx resources/js/modules/comment/components/ui/CommentLoadError.tsx resources/js/modules/comment/components/CommentLoadStates.tsx && npx eslint resources/js/modules/comment/components/skeleton/CommentSkeletonList.tsx resources/js/modules/comment/components/ui/CommentLoadError.tsx resources/js/modules/comment/components/CommentLoadStates.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-019",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Usar los estados de carga nuevos",
+      "description": "Los dos componentes que los usan importan los archivos nuevos y se borra `CommentLoadStates.tsx`.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentThread.tsx",
+        "resources/js/modules/comment/components/CommentReplies.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/components/CommentLoadStates.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/components/CommentThread.tsx",
+        "resources/js/modules/comment/components/CommentReplies.tsx",
+        "resources/js/modules/comment/components/CommentLoadStates.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`CommentLoadStates` no aparece en `resources/js`.",
+        "Borde: los esqueletos y el error con su botón de reintentar se ven igual."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/CommentThread.tsx resources/js/modules/comment/components/CommentReplies.tsx && npx eslint resources/js/modules/comment/components/CommentThread.tsx resources/js/modules/comment/components/CommentReplies.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-017",
+        "TASK-018"
+      ]
+    },
+    {
+      "id": "TASK-020",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "`CommentRow` en su archivo",
+      "description": "La fila que resalta el comentario enlazado sale de `CommentReplies.tsx` a `ui/`.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/ui/CommentRow.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentReplies.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/ui/CommentRow.tsx",
+        "resources/js/modules/comment/components/CommentReplies.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`CommentReplies.tsx` no define `CommentRow`.",
+        "Borde: una fila que no está enlazada no añade ningún elemento a la página."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/ui/CommentRow.tsx resources/js/modules/comment/components/CommentReplies.tsx && npx eslint resources/js/modules/comment/components/ui/CommentRow.tsx resources/js/modules/comment/components/CommentReplies.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-019"
+      ]
+    },
+    {
+      "id": "TASK-021",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Partes de `CommentReplies`",
+      "description": "`renderComposer` es una función que devuelve JSX: pasa a ser el componente `CommentReplyComposer`. Los botones de ver, ocultar y cargar más pasan a `CommentRepliesActions`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/thread/CommentReplyComposer.tsx",
+        "resources/js/modules/comment/components/thread/CommentRepliesActions.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentReplies.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/thread/CommentReplyComposer.tsx",
+        "resources/js/modules/comment/components/thread/CommentRepliesActions.tsx",
+        "resources/js/modules/comment/components/CommentReplies.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`CommentReplies` queda por debajo de unas 150 líneas y sin funciones que devuelvan JSX.",
+        "Borde: responder a otra persona del hilo abre un campo vacío (la `key` sigue siendo el id del comentario), y el botón de cargar más no aparece tras un error."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/thread/CommentReplyComposer.tsx resources/js/modules/comment/components/thread/CommentRepliesActions.tsx resources/js/modules/comment/components/CommentReplies.tsx && npx eslint resources/js/modules/comment/components/thread/CommentReplyComposer.tsx resources/js/modules/comment/components/thread/CommentRepliesActions.tsx resources/js/modules/comment/components/CommentReplies.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-020"
+      ]
+    },
+    {
+      "id": "TASK-022",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Mover `useCommentReplies`",
+      "description": "Pasa de `comment/hooks/` a `comment/hooks/thread/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/hooks/thread/useCommentReplies.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/hooks/useCommentReplies.ts"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/hooks/thread/useCommentReplies.ts",
+        "resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts",
+        "resources/js/modules/comment/hooks/useCommentReplies.ts"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: la clave del historial `comment-replies-<id>` no cambia."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/hooks/thread/useCommentReplies.ts resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts && npx eslint resources/js/modules/comment/hooks/thread/useCommentReplies.ts resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-011"
+      ]
+    },
+    {
+      "id": "TASK-023",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Mover `CommentReplies`",
+      "description": "Pasa a `thread/`. Lo importan `LinkedComment` y `CommentThread`: aquí cambia el primero y el archivo antiguo queda como reexportación para el segundo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/thread/CommentReplies.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentReplies.tsx",
+        "resources/js/modules/comment/components/LinkedComment.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/thread/CommentReplies.tsx",
+        "resources/js/modules/comment/components/CommentReplies.tsx",
+        "resources/js/modules/comment/components/LinkedComment.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: `CommentThread` sigue compilando sin tocarlo."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/thread/CommentReplies.tsx resources/js/modules/comment/components/CommentReplies.tsx resources/js/modules/comment/components/LinkedComment.tsx && npx eslint resources/js/modules/comment/components/thread/CommentReplies.tsx resources/js/modules/comment/components/CommentReplies.tsx resources/js/modules/comment/components/LinkedComment.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-021",
+        "TASK-022"
+      ]
+    },
+    {
+      "id": "TASK-024",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "`MissingLinkedComment` en su archivo",
+      "description": "El aviso de comentario que ya no existe sale de `LinkedComment.tsx` a `thread/`.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/thread/MissingLinkedComment.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/LinkedComment.tsx",
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/thread/MissingLinkedComment.tsx",
+        "resources/js/modules/comment/components/LinkedComment.tsx",
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`LinkedComment.tsx` solo exporta su componente.",
+        "Borde: con un `?comment=` que no existe sale el aviso y la lista completa."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/thread/MissingLinkedComment.tsx resources/js/modules/comment/components/LinkedComment.tsx resources/js/modules/comment/components/CommentThread.tsx && npx eslint resources/js/modules/comment/components/thread/MissingLinkedComment.tsx resources/js/modules/comment/components/LinkedComment.tsx resources/js/modules/comment/components/CommentThread.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-023"
+      ]
+    },
+    {
+      "id": "TASK-025",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Mover `LinkedComment`",
+      "description": "Pasa de `comment/components/` a `comment/components/thread/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/thread/LinkedComment.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/components/LinkedComment.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/components/thread/LinkedComment.tsx",
+        "resources/js/modules/comment/components/CommentThread.tsx",
+        "resources/js/modules/comment/components/LinkedComment.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: una respuesta enlazada se marca dentro de su hilo."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/thread/LinkedComment.tsx resources/js/modules/comment/components/CommentThread.tsx && npx eslint resources/js/modules/comment/components/thread/LinkedComment.tsx resources/js/modules/comment/components/CommentThread.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Comment/Tests/Browser/LinkedCommentBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-024"
+      ]
+    },
+    {
+      "id": "TASK-026",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Mover `CommentSortSelect`",
+      "description": "Pasa de `comment/components/` a `comment/components/ui/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/ui/CommentSortSelect.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/components/CommentSortSelect.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/components/ui/CommentSortSelect.tsx",
+        "resources/js/modules/comment/components/CommentThread.tsx",
+        "resources/js/modules/comment/components/CommentSortSelect.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: no queda ningún import de la ruta antigua."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/ui/CommentSortSelect.tsx resources/js/modules/comment/components/CommentThread.tsx && npx eslint resources/js/modules/comment/components/ui/CommentSortSelect.tsx resources/js/modules/comment/components/CommentThread.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-025"
+      ]
+    },
+    {
+      "id": "TASK-027",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Mover `useCommentSort`",
+      "description": "Pasa de `comment/hooks/` a `comment/hooks/thread/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/hooks/thread/useCommentSort.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/hooks/useCommentSort.ts"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/hooks/thread/useCommentSort.ts",
+        "resources/js/modules/comment/components/CommentThread.tsx",
+        "resources/js/modules/comment/hooks/useCommentSort.ts"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: el orden por defecto sigue fuera de la dirección."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/hooks/thread/useCommentSort.ts resources/js/modules/comment/components/CommentThread.tsx && npx eslint resources/js/modules/comment/hooks/thread/useCommentSort.ts resources/js/modules/comment/components/CommentThread.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-026"
+      ]
+    },
+    {
+      "id": "TASK-028",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Mover `usePostComments`",
+      "description": "Pasa de `comment/hooks/` a `comment/hooks/thread/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/hooks/thread/usePostComments.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/hooks/usePostComments.ts"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/hooks/thread/usePostComments.ts",
+        "resources/js/modules/comment/components/CommentThread.tsx",
+        "resources/js/modules/comment/hooks/usePostComments.ts"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: no quedan hooks sueltos en `comment/hooks/`."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/hooks/thread/usePostComments.ts resources/js/modules/comment/components/CommentThread.tsx && npx eslint resources/js/modules/comment/hooks/thread/usePostComments.ts resources/js/modules/comment/components/CommentThread.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-012",
+        "TASK-027"
+      ]
+    },
+    {
+      "id": "TASK-029",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Números del hilo en `constants/`",
+      "description": "`NEXT_PAGE_BUFFER`, los números de esqueletos y `MAX_REPLY_SKELETONS` pasan a `constants/commentThread.ts`. `NEXT_PAGE_REQUEST_OPTIONS` se queda en `CommentThread`, porque son funciones y no un valor.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/constants/commentThread.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentThread.tsx",
+        "resources/js/modules/comment/components/thread/CommentReplies.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/constants/commentThread.ts",
+        "resources/js/modules/comment/components/CommentThread.tsx",
+        "resources/js/modules/comment/components/thread/CommentReplies.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Los valores son los mismos: 300, 2, 4 y 3.",
+        "Borde: ningún componente de comentarios declara un número suelto de esos."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/constants/commentThread.ts resources/js/modules/comment/components/CommentThread.tsx resources/js/modules/comment/components/thread/CommentReplies.tsx && npx eslint resources/js/modules/comment/constants/commentThread.ts resources/js/modules/comment/components/CommentThread.tsx resources/js/modules/comment/components/thread/CommentReplies.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-028"
+      ]
+    },
+    {
+      "id": "TASK-030",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "`CommentListEnd` en su archivo",
+      "description": "El final de la lista sale de `CommentThread.tsx` a `thread/`. `CommentThread` importa ya `CommentReplies` de su sitio nuevo y se borra la reexportación.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/thread/CommentListEnd.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/components/CommentReplies.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/components/thread/CommentListEnd.tsx",
+        "resources/js/modules/comment/components/CommentThread.tsx",
+        "resources/js/modules/comment/components/CommentReplies.tsx"
+      ],
+      "acceptanceCriteria": [
+        "No queda ningún import de `components/CommentReplies`.",
+        "Borde: cargando, con error, con más páginas y al terminar se ve lo mismo que hoy."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/thread/CommentListEnd.tsx resources/js/modules/comment/components/CommentThread.tsx && npx eslint resources/js/modules/comment/components/thread/CommentListEnd.tsx resources/js/modules/comment/components/CommentThread.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-029"
+      ]
+    },
+    {
+      "id": "TASK-031",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "`CommentEmptyState` en su archivo",
+      "description": "El aviso de publicación sin comentarios pasa a `thread/`, y `CommentThread` queda solo como el orden de sus partes.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/thread/CommentEmptyState.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/thread/CommentEmptyState.tsx",
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`CommentThread.tsx` define un solo componente.",
+        "Borde: no aparece mientras quede una página por cargar ni con un comentario enlazado."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/thread/CommentEmptyState.tsx resources/js/modules/comment/components/CommentThread.tsx && npx eslint resources/js/modules/comment/components/thread/CommentEmptyState.tsx resources/js/modules/comment/components/CommentThread.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-030"
+      ]
+    },
+    {
+      "id": "TASK-032",
+      "phase": "3. Comentarios: componentes en carpetas",
+      "title": "Mover `CommentThread`",
+      "description": "Pasa de `comment/components/` a `comment/components/thread/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/thread/CommentThread.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/index.ts"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/components/thread/CommentThread.tsx",
+        "resources/js/modules/comment/index.ts",
+        "resources/js/modules/comment/components/CommentThread.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: `@/modules/comment` sigue exportando `CommentThread` y no quedan archivos sueltos en `comment/components/`."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/thread/CommentThread.tsx resources/js/modules/comment/index.ts && npx eslint resources/js/modules/comment/components/thread/CommentThread.tsx resources/js/modules/comment/index.ts && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php && vendor/bin/pest --compact app/Modules/Comment/Tests/Browser/LinkedCommentBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-031"
+      ]
+    },
+    {
+      "id": "TASK-033",
+      "phase": "4. Publicaciones: lógica a hooks y datos",
+      "title": "Envío de la publicación en `usePostForm`",
+      "description": "El formulario se crea en `PostDialog` y se envía en `PostForm`. `usePostForm` reúne las dos cosas y se usa en `PostDialog`, que sigue montado al cerrar: por eso el borrador se conserva. Se corrigen `PostFormtProps` y los parámetros `e`, que las reglas no permiten.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/hooks/usePostForm.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/components/forms/PostForm.tsx",
+        "resources/js/modules/post/components/PostDialog.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/hooks/usePostForm.ts",
+        "resources/js/modules/post/components/forms/PostForm.tsx",
+        "resources/js/modules/post/components/PostDialog.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`PostForm` recibe el formulario y `onSubmit`, y ya no conoce la ruta.",
+        "Al publicar se cierra el diálogo, se vacía el formulario y se recarga la lista, como hoy.",
+        "Borde: con un error, o al cerrar y volver a abrir, el texto y la imagen siguen ahí."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/hooks/usePostForm.ts resources/js/modules/post/components/forms/PostForm.tsx resources/js/modules/post/components/PostDialog.tsx && npx eslint resources/js/modules/post/hooks/usePostForm.ts resources/js/modules/post/components/forms/PostForm.tsx resources/js/modules/post/components/PostDialog.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostDialogBrowserTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-034",
+      "phase": "4. Publicaciones: lógica a hooks y datos",
+      "title": "Arrastre y tipos de imagen fuera de `PostImageCard`",
+      "description": "El estado de arrastrar pasa a `usePostImage` y `ACCEPTED_IMAGE_TYPES` a `constants/postImage.ts`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/constants/postImage.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/hooks/usePostImage.ts",
+        "resources/js/modules/post/components/forms/PostImageCard.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/constants/postImage.ts",
+        "resources/js/modules/post/hooks/usePostImage.ts",
+        "resources/js/modules/post/components/forms/PostImageCard.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`PostImageCard` no tiene estado propio.",
+        "Borde: al soltar algo que no es un archivo se quita el resaltado y la imagen elegida se conserva."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/constants/postImage.ts resources/js/modules/post/hooks/usePostImage.ts resources/js/modules/post/components/forms/PostImageCard.tsx && npx eslint resources/js/modules/post/constants/postImage.ts resources/js/modules/post/hooks/usePostImage.ts resources/js/modules/post/components/forms/PostImageCard.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostDialogBrowserTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-035",
+      "phase": "4. Publicaciones: lógica a hooks y datos",
+      "title": "Medida del texto en `useClampedText`",
+      "description": "El cálculo de si el texto se corta, con su `ResizeObserver`, sale de `PostText`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/hooks/useClampedText.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/components/PostText.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/hooks/useClampedText.ts",
+        "resources/js/modules/post/components/PostText.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`PostText` no tiene `useState`, `useRef` ni `useLayoutEffect`.",
+        "Borde: al cambiar el ancho se vuelve a medir, y un texto corto no muestra «Ver más»."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/hooks/useClampedText.ts resources/js/modules/post/components/PostText.tsx && npx eslint resources/js/modules/post/hooks/useClampedText.ts resources/js/modules/post/components/PostText.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-036",
+      "phase": "5. Publicaciones: componentes en carpetas",
+      "title": "Partes de `PostImageCard`",
+      "description": "`ImagePreview` (con su aviso de carga) e `ImageEmptyState` pasan a `forms/PostImagePreview.tsx` y `forms/PostImageEmptyState.tsx`.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/components/forms/PostImagePreview.tsx",
+        "resources/js/modules/post/components/forms/PostImageEmptyState.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/components/forms/PostImageCard.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/components/forms/PostImagePreview.tsx",
+        "resources/js/modules/post/components/forms/PostImageEmptyState.tsx",
+        "resources/js/modules/post/components/forms/PostImageCard.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`PostImageCard.tsx` define un solo componente.",
+        "Borde: una imagen que no se puede mostrar deja su nombre, y las direcciones temporales se liberan al cambiarla."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/components/forms/PostImagePreview.tsx resources/js/modules/post/components/forms/PostImageEmptyState.tsx resources/js/modules/post/components/forms/PostImageCard.tsx && npx eslint resources/js/modules/post/components/forms/PostImagePreview.tsx resources/js/modules/post/components/forms/PostImageEmptyState.tsx resources/js/modules/post/components/forms/PostImageCard.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostDialogBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-034"
+      ]
+    },
+    {
+      "id": "TASK-037",
+      "phase": "5. Publicaciones: componentes en carpetas",
+      "title": "`HomePostHeader` usa la entrada pública",
+      "description": "Importa `PostDialog` por su ruta interna; pasa a `@/modules/post`, como pide la guía.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/home/components/header/HomePostHeader.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/home/components/header/HomePostHeader.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Ningún archivo de otro módulo importa rutas internas de `modules/post`.",
+        "Borde: no aparece un ciclo de imports con `home`: la compilación termina y el inicio carga."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/home/components/header/HomePostHeader.tsx && npx eslint resources/js/modules/home/components/header/HomePostHeader.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostDialogBrowserTest.php",
+      "review": "claude",
+      "dependsOn": []
+    },
+    {
+      "id": "TASK-038",
+      "phase": "5. Publicaciones: componentes en carpetas",
+      "title": "Mover `PostDialog`",
+      "description": "Pasa de `post/components/` a `post/components/dialog/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo. Importa ya `useDialogFocusRestoration` de `@/shared/hooks`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/components/dialog/PostDialog.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/index.ts"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/post/components/PostDialog.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/post/components/dialog/PostDialog.tsx",
+        "resources/js/modules/post/index.ts",
+        "resources/js/modules/post/components/PostDialog.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: al cerrar el diálogo el foco vuelve al botón que lo abrió."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/components/dialog/PostDialog.tsx resources/js/modules/post/index.ts && npx eslint resources/js/modules/post/components/dialog/PostDialog.tsx resources/js/modules/post/index.ts && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostDialogBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-002",
+        "TASK-033",
+        "TASK-037"
+      ]
+    },
+    {
+      "id": "TASK-039",
+      "phase": "5. Publicaciones: componentes en carpetas",
+      "title": "Mover `PostCardMenu`",
+      "description": "Pasa de `post/components/` a `post/components/card/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo. Aquí se cambia además su función de copiar por `useCopyLink`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/components/card/PostCardMenu.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/components/PostCard.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/post/components/PostCardMenu.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/post/components/card/PostCardMenu.tsx",
+        "resources/js/modules/post/components/PostCard.tsx",
+        "resources/js/modules/post/components/PostCardMenu.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Copiar enlace da el mismo resultado y los mismos avisos que hoy.",
+        "Borde: si no se puede copiar, sale el aviso de error."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/components/card/PostCardMenu.tsx resources/js/modules/post/components/PostCard.tsx && npx eslint resources/js/modules/post/components/card/PostCardMenu.tsx resources/js/modules/post/components/PostCard.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-001"
+      ]
+    },
+    {
+      "id": "TASK-040",
+      "phase": "5. Publicaciones: componentes en carpetas",
+      "title": "Mover `PostText`",
+      "description": "Pasa de `post/components/` a `post/components/card/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/components/card/PostText.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/components/PostCard.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/post/components/PostText.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/post/components/card/PostText.tsx",
+        "resources/js/modules/post/components/PostCard.tsx",
+        "resources/js/modules/post/components/PostText.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: no queda ningún import de la ruta antigua."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/components/card/PostText.tsx resources/js/modules/post/components/PostCard.tsx && npx eslint resources/js/modules/post/components/card/PostText.tsx resources/js/modules/post/components/PostCard.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-035",
+        "TASK-039"
+      ]
+    },
+    {
+      "id": "TASK-041",
+      "phase": "5. Publicaciones: componentes en carpetas",
+      "title": "Mover `PostLikeButton`",
+      "description": "Pasa de `post/components/` a `post/components/ui/`, sin cambiar lo que hace. Se crea el archivo nuevo, se cambia el import y se borra el antiguo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/components/ui/PostLikeButton.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/components/PostCard.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/post/components/PostLikeButton.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/post/components/ui/PostLikeButton.tsx",
+        "resources/js/modules/post/components/PostCard.tsx",
+        "resources/js/modules/post/components/PostLikeButton.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: no queda ningún import de la ruta antigua."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/components/ui/PostLikeButton.tsx resources/js/modules/post/components/PostCard.tsx && npx eslint resources/js/modules/post/components/ui/PostLikeButton.tsx resources/js/modules/post/components/PostCard.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-040"
+      ]
+    },
+    {
+      "id": "TASK-042",
+      "phase": "5. Publicaciones: componentes en carpetas",
+      "title": "`PostImage` en su archivo",
+      "description": "La imagen de la publicación, con su aviso si falla, sale de `PostCard.tsx` a `card/`. Conserva su único estado, que es solo visual.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/components/card/PostImage.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/components/PostCard.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/components/card/PostImage.tsx",
+        "resources/js/modules/post/components/PostCard.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`PostCard.tsx` no define `PostImage`.",
+        "Borde: una imagen que no carga deja el aviso con el mismo alto, sin mover la lista."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/components/card/PostImage.tsx resources/js/modules/post/components/PostCard.tsx && npx eslint resources/js/modules/post/components/card/PostImage.tsx resources/js/modules/post/components/PostCard.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-041"
+      ]
+    },
+    {
+      "id": "TASK-043",
+      "phase": "5. Publicaciones: componentes en carpetas",
+      "title": "`PostSummaryCard` y `FullPostCard` en sus archivos",
+      "description": "Las dos formas de la tarjeta pasan a `card/`, y `PostCard` queda como la pieza que elige con `isFullView`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/components/card/PostSummaryCard.tsx",
+        "resources/js/modules/post/components/card/FullPostCard.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/components/PostCard.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/components/card/PostSummaryCard.tsx",
+        "resources/js/modules/post/components/card/FullPostCard.tsx",
+        "resources/js/modules/post/components/PostCard.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`PostCard.tsx` define un solo componente y su API no cambia.",
+        "Borde: una publicación con el autor eliminado y sin imagen se ve igual en las dos formas."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/components/card/PostSummaryCard.tsx resources/js/modules/post/components/card/FullPostCard.tsx resources/js/modules/post/components/PostCard.tsx && npx eslint resources/js/modules/post/components/card/PostSummaryCard.tsx resources/js/modules/post/components/card/FullPostCard.tsx resources/js/modules/post/components/PostCard.tsx && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-042"
+      ]
+    },
+    {
+      "id": "TASK-044",
+      "phase": "5. Publicaciones: componentes en carpetas",
+      "title": "Mover `PostCard`",
+      "description": "Pasa a `card/`. Lo importan `Show.tsx` y el índice: aquí cambia el primero y el archivo antiguo queda como reexportación para el segundo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/components/card/PostCard.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/components/PostCard.tsx",
+        "resources/js/modules/post/Show.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/components/card/PostCard.tsx",
+        "resources/js/modules/post/components/PostCard.tsx",
+        "resources/js/modules/post/Show.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Solo cambian la carpeta y las rutas de los imports.",
+        "Borde: el inicio y el perfil siguen compilando sin tocarlos."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/components/card/PostCard.tsx resources/js/modules/post/components/PostCard.tsx resources/js/modules/post/Show.tsx && npx eslint resources/js/modules/post/components/card/PostCard.tsx resources/js/modules/post/components/PostCard.tsx resources/js/modules/post/Show.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-006",
+        "TASK-043"
+      ]
+    },
+    {
+      "id": "TASK-045",
+      "phase": "5. Publicaciones: componentes en carpetas",
+      "title": "Cerrar la carpeta de publicaciones",
+      "description": "El índice exporta la ruta nueva y se borra la reexportación.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/post/index.ts"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/post/components/PostCard.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/post/index.ts",
+        "resources/js/modules/post/components/PostCard.tsx"
+      ],
+      "acceptanceCriteria": [
+        "`@/modules/post` exporta lo mismo que hoy: `PostCard`, `PostDialog`, `useRefreshOpenedPost` y los tipos.",
+        "Borde: no quedan archivos sueltos en `post/components/`, y la posición del inicio se recupera al volver atrás."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/index.ts && npx eslint resources/js/modules/post/index.ts && npm run types && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/FeedScrollRestorationBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-038",
+        "TASK-044"
+      ]
+    },
+    {
+      "id": "TASK-046",
+      "phase": "6. Cierre",
+      "title": "Borrar la ruta antigua de `useDialogFocusRestoration`",
+      "description": "Ya no la usa nadie: se borra la reexportación de `setting/shared/hooks/`.",
+      "type": "refactor",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [],
+      "filesToDelete": [
+        "resources/js/modules/setting/shared/hooks/useDialogFocusRestoration.ts"
+      ],
+      "writeScope": [
+        "resources/js/modules/setting/shared/hooks/useDialogFocusRestoration.ts"
+      ],
+      "acceptanceCriteria": [
+        "`grep` no encuentra la ruta antigua en `resources/js`.",
+        "Borde: `npm run types` y la compilación pasan sin el archivo."
+      ],
+      "validateCommand": "! grep -rn 'setting/shared/hooks/useDialogFocusRestoration' resources/js && npm run types && npm run build",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-003",
+        "TASK-004",
+        "TASK-005",
+        "TASK-038"
+      ]
+    },
+    {
+      "id": "TASK-047",
+      "phase": "6. Cierre",
+      "title": "Documentar la estructura nueva",
+      "description": "`content.md` recoge las carpetas, los hooks y los datos de los dos módulos. `frontend.md` actualiza el ejemplo del índice, añade `constants/` y las subcarpetas de `components/` (`card`, `dialog`, `forms`, `skeleton`, `thread`, `ui`) y nombra `useCopyLink`.",
+      "type": "docs",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "general-purpose",
+      "filesToCreate": [],
+      "filesToModify": [
+        "docs/architecture/modules/content.md",
+        "docs/architecture/frontend.md"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "docs/architecture/modules/content.md",
+        "docs/architecture/frontend.md"
+      ],
+      "acceptanceCriteria": [
+        "Todas las rutas que citan los dos documentos existen.",
+        "Borde: `CLAUDE.md` y la habilidad del proyecto siguen siendo ciertos; `constants/commentContent.ts` no se mueve."
+      ],
+      "validateCommand": "git diff --check -- docs && ! grep -rnE 'CommentLoadStates|components/PostCard\"|components/PostDialog\"' docs/architecture",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-032",
+        "TASK-045",
+        "TASK-046"
+      ]
+    },
+    {
+      "id": "TASK-048",
+      "phase": "6. Cierre",
+      "title": "Comprobación final",
+      "description": "Todas las puertas, la suite completa, las pruebas de navegador y, al final, `composer doctor`. Se comparan en claro, oscuro y móvil la publicación, el inicio y el diálogo de crear con capturas hechas antes de TASK-001: no debe haber diferencias. Los resultados se anotan en este plan.",
+      "type": "test",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.md",
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.json"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.md",
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.json"
+      ],
+      "acceptanceCriteria": [
+        "Pint, Rector (caché, dry y apply), PHPStan, Prettier, ESLint, tipos y las dos compilaciones pasan, y ESLint no da más avisos que los 18 de antes.",
+        "`composer test` y `composer test:browser` pasan sin cambiar ninguna prueba salvo la de TASK-006, y las capturas son iguales.",
+        "Borde: `composer doctor` es lo último que se ejecuta y termina sin fallos."
+      ],
+      "validateCommand": "composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build:ssr && composer test && composer test:browser && composer doctor",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-009",
+        "TASK-036",
+        "TASK-047"
+      ]
+    }
+  ],
+  "dependencies": {
+    "TASK-001": [],
+    "TASK-002": [
+      "TASK-001"
+    ],
+    "TASK-003": [
+      "TASK-002"
+    ],
+    "TASK-004": [
+      "TASK-002"
+    ],
+    "TASK-005": [
+      "TASK-002"
+    ],
+    "TASK-006": [],
+    "TASK-007": [],
+    "TASK-008": [
+      "TASK-007"
+    ],
+    "TASK-009": [
+      "TASK-008"
+    ],
+    "TASK-010": [
+      "TASK-001"
+    ],
+    "TASK-011": [],
+    "TASK-012": [],
+    "TASK-013": [
+      "TASK-011"
+    ],
+    "TASK-014": [
+      "TASK-013"
+    ],
+    "TASK-015": [
+      "TASK-010",
+      "TASK-014"
+    ],
+    "TASK-016": [
+      "TASK-015"
+    ],
+    "TASK-017": [
+      "TASK-006",
+      "TASK-016"
+    ],
+    "TASK-018": [],
+    "TASK-019": [
+      "TASK-017",
+      "TASK-018"
+    ],
+    "TASK-020": [
+      "TASK-019"
+    ],
+    "TASK-021": [
+      "TASK-020"
+    ],
+    "TASK-022": [
+      "TASK-011"
+    ],
+    "TASK-023": [
+      "TASK-021",
+      "TASK-022"
+    ],
+    "TASK-024": [
+      "TASK-023"
+    ],
+    "TASK-025": [
+      "TASK-024"
+    ],
+    "TASK-026": [
+      "TASK-025"
+    ],
+    "TASK-027": [
+      "TASK-026"
+    ],
+    "TASK-028": [
+      "TASK-012",
+      "TASK-027"
+    ],
+    "TASK-029": [
+      "TASK-028"
+    ],
+    "TASK-030": [
+      "TASK-029"
+    ],
+    "TASK-031": [
+      "TASK-030"
+    ],
+    "TASK-032": [
+      "TASK-031"
+    ],
+    "TASK-033": [],
+    "TASK-034": [],
+    "TASK-035": [],
+    "TASK-036": [
+      "TASK-034"
+    ],
+    "TASK-037": [],
+    "TASK-038": [
+      "TASK-002",
+      "TASK-033",
+      "TASK-037"
+    ],
+    "TASK-039": [
+      "TASK-001"
+    ],
+    "TASK-040": [
+      "TASK-035",
+      "TASK-039"
+    ],
+    "TASK-041": [
+      "TASK-040"
+    ],
+    "TASK-042": [
+      "TASK-041"
+    ],
+    "TASK-043": [
+      "TASK-042"
+    ],
+    "TASK-044": [
+      "TASK-006",
+      "TASK-043"
+    ],
+    "TASK-045": [
+      "TASK-038",
+      "TASK-044"
+    ],
+    "TASK-046": [
+      "TASK-003",
+      "TASK-004",
+      "TASK-005",
+      "TASK-038"
+    ],
+    "TASK-047": [
+      "TASK-032",
+      "TASK-045",
+      "TASK-046"
+    ],
+    "TASK-048": [
+      "TASK-009",
+      "TASK-036",
+      "TASK-047"
+    ]
+  },
+  "executionSummary": {
+    "taskCount": 48,
+    "executionOrder": [
+      "TASK-001",
+      "TASK-002",
+      "TASK-003",
+      "TASK-004",
+      "TASK-005",
+      "TASK-006",
+      "TASK-007",
+      "TASK-008",
+      "TASK-009",
+      "TASK-010",
+      "TASK-011",
+      "TASK-012",
+      "TASK-013",
+      "TASK-014",
+      "TASK-015",
+      "TASK-016",
+      "TASK-017",
+      "TASK-018",
+      "TASK-019",
+      "TASK-020",
+      "TASK-021",
+      "TASK-022",
+      "TASK-023",
+      "TASK-024",
+      "TASK-025",
+      "TASK-026",
+      "TASK-027",
+      "TASK-028",
+      "TASK-029",
+      "TASK-030",
+      "TASK-031",
+      "TASK-032",
+      "TASK-033",
+      "TASK-034",
+      "TASK-035",
+      "TASK-036",
+      "TASK-037",
+      "TASK-038",
+      "TASK-039",
+      "TASK-040",
+      "TASK-041",
+      "TASK-042",
+      "TASK-043",
+      "TASK-044",
+      "TASK-045",
+      "TASK-046",
+      "TASK-047",
+      "TASK-048"
+    ],
+    "criticalPath": [
+      "TASK-011",
+      "TASK-013",
+      "TASK-014",
+      "TASK-015",
+      "TASK-016",
+      "TASK-017",
+      "TASK-019",
+      "TASK-020",
+      "TASK-021",
+      "TASK-023",
+      "TASK-024",
+      "TASK-025",
+      "TASK-026",
+      "TASK-027",
+      "TASK-028",
+      "TASK-029",
+      "TASK-030",
+      "TASK-031",
+      "TASK-032",
+      "TASK-047",
+      "TASK-048"
+    ],
+    "parallelLayers": [
+      [
+        "TASK-001",
+        "TASK-006",
+        "TASK-007",
+        "TASK-011",
+        "TASK-012",
+        "TASK-018",
+        "TASK-033",
+        "TASK-034",
+        "TASK-035",
+        "TASK-037"
+      ],
+      [
+        "TASK-002",
+        "TASK-008",
+        "TASK-010",
+        "TASK-013",
+        "TASK-022",
+        "TASK-036",
+        "TASK-039"
+      ],
+      [
+        "TASK-003",
+        "TASK-004",
+        "TASK-005",
+        "TASK-009",
+        "TASK-014",
+        "TASK-038",
+        "TASK-040"
+      ],
+      [
+        "TASK-015",
+        "TASK-041",
+        "TASK-046"
+      ],
+      [
+        "TASK-016",
+        "TASK-042"
+      ],
+      [
+        "TASK-017",
+        "TASK-043"
+      ],
+      [
+        "TASK-019",
+        "TASK-044"
+      ],
+      [
+        "TASK-020",
+        "TASK-045"
+      ],
+      [
+        "TASK-021"
+      ],
+      [
+        "TASK-023"
+      ],
+      [
+        "TASK-024"
+      ],
+      [
+        "TASK-025"
+      ],
+      [
+        "TASK-026"
+      ],
+      [
+        "TASK-027"
+      ],
+      [
+        "TASK-028"
+      ],
+      [
+        "TASK-029"
+      ],
+      [
+        "TASK-030"
+      ],
+      [
+        "TASK-031"
+      ],
+      [
+        "TASK-032"
+      ],
+      [
+        "TASK-047"
+      ],
+      [
+        "TASK-048"
+      ]
+    ]
+  }
+}
