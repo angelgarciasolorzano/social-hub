@@ -14,6 +14,7 @@ use App\Modules\Comment\Requests\CommentStoreRequest;
 use App\Modules\Comment\Requests\CommentUpdateRequest;
 use App\Modules\Post\Models\Post;
 use App\Modules\User\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
@@ -22,6 +23,11 @@ use Inertia\Inertia;
 
 class CommentController extends Controller
 {
+    /**
+     * Publish a comment on a post, or a reply to a comment, that the authenticated user may see.
+     *
+     * @throws ModelNotFoundException<Comment|Post> when the user may not see the post, with the same answer as an id that does not exist
+     */
     public function store(CommentStoreRequest $commentStoreRequest): RedirectResponse
     {
         $user = $this->authenticatedUser($commentStoreRequest);
@@ -30,6 +36,11 @@ class CommentController extends Controller
         $modelType = CommentType::from($commentStoreRequest->string('commentable_type')->toString())->modelClass();
 
         $target = $modelType::query()->findOrFail($commentStoreRequest->integer('commentable_id'));
+
+        throw_unless(
+            $target->isVisibleTo($user),
+            new ModelNotFoundException()->setModel($target::class, [$target->id]),
+        );
 
         $thread = $target;
         $repliedToUserId = null;

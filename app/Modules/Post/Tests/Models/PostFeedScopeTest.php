@@ -18,29 +18,6 @@ function feedPostIdsOf(User $user): array
         ->all());
 }
 
-/**
- * Create an author that has the given relation with the viewer.
- */
-function authorRelatedTo(User $viewer, string $relation): User
-{
-    if ($relation === 'the viewer') {
-        return $viewer;
-    }
-
-    $author = $relation === 'suspended friend' ? createSuspendedUser() : createUser();
-
-    match ($relation) {
-        'friend who received the request', 'suspended friend' => createFriendship($viewer, $author),
-        'friend who sent the request' => createFriendship($author, $viewer),
-        'sent request' => createFriendRequest($viewer, $author),
-        'received request' => createFriendRequest($author, $viewer),
-        'removed friend' => createFriendship($viewer, $author)->delete(),
-        default => null,
-    };
-
-    return $author;
-}
-
 it('shows the own posts and the posts of accepted friends from both sides of the pair', function (): void {
     $user = createUser();
     $friendWhoReceived = createUser();
