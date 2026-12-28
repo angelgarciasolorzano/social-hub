@@ -30,6 +30,11 @@ const FEED_FIRST_POST_IN_VIEW = '(() => {
 })()';
 
 /**
+ * The images of the posts that are drawn, without the profile pictures.
+ */
+const FEED_POST_IMAGES = '[...document.querySelectorAll("[data-index] img[src*=browser-test-media]")]';
+
+/**
  * The largest gap or overlap, in pixels, between two consecutive posts of the list.
  */
 const FEED_LARGEST_GAP = '(() => {
@@ -107,7 +112,8 @@ it('shows the same post of the second page after going to another page and back'
     $webpage->script('(() => {
         const container = '.FEED_CONTAINER.';
         const row = document.querySelector("[data-index=\\"11\\"]");
-        container.scrollBy(0, row.getBoundingClientRect().bottom - container.getBoundingClientRect().top - 550);
+        const { bottom, height } = row.getBoundingClientRect();
+        container.scrollBy(0, bottom - container.getBoundingClientRect().top - Math.min(550, height - 50));
     })()');
     $webpage->wait(1);
 
@@ -137,7 +143,7 @@ it('shows the same post of the second page after going to another page and back'
         ->and($webpage->script(FEED_LARGEST_GAP))->toBeLessThanOrEqual(1);
 
     if ($withImages) {
-        $webpage->assertScript('[...document.querySelectorAll("[data-index] section img")].some((image) => image.naturalWidth === 1200)');
+        $webpage->assertScript(FEED_POST_IMAGES.'.some((image) => image.naturalWidth === 1200)');
     }
 
     $webpage->assertNoJavaScriptErrors();
@@ -196,7 +202,8 @@ it('does not overlap posts whose image takes its space before it finishes loadin
     $webpage->click('a[href$="/home"]')
         ->assertPathIs('/home')
         ->assertSee('Feed post 25.')
-        ->assertScript('[...document.querySelectorAll("[data-index] section img")].every((image) => image.naturalWidth === 1200)')
+        ->assertScript(FEED_POST_IMAGES.'.length > 0')
+        ->assertScript(FEED_POST_IMAGES.'.every((image) => image.naturalWidth === 1200)')
         ->wait(1);
 
     expect($webpage->script(FEED_LARGEST_GAP))->toBeLessThanOrEqual(1);

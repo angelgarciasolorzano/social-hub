@@ -23,33 +23,36 @@ class ProfileController extends Controller
     public function __construct(
         private readonly CommentThreadProps $commentThreadProps,
         private readonly RefreshedPostProps $refreshedPostProps,
-        private readonly FrontendTranslations $frontendTranslations,
     ) {}
 
     /**
      * Show the authenticated user their own profile.
      */
-    public function index(Request $request): Response
+    public function index(Request $request, FrontendTranslations $frontendTranslations): Response
     {
         $viewer = $this->viewer($request);
 
-        return $this->profilePage($request, $viewer, $viewer);
+        return $this->profilePage($request, $viewer, $viewer, $frontendTranslations);
     }
 
     /**
      * Show the profile of a user, whose posts are only for them and their friends.
      */
-    public function show(Request $request, User $user): Response
+    public function show(Request $request, User $user, FrontendTranslations $frontendTranslations): Response
     {
-        return $this->profilePage($request, $user, $this->viewer($request));
+        return $this->profilePage($request, $user, $this->viewer($request), $frontendTranslations);
     }
 
     /**
      * Render the profile. Whoever cannot see the posts gets an empty list and `canSeePosts` in false, never the posts.
      */
-    private function profilePage(Request $request, User $profileUser, User $viewer): Response
-    {
-        $this->frontendTranslations->use('notification/center', 'post/card', 'comment/thread', 'profile/page');
+    private function profilePage(
+        Request $request,
+        User $profileUser,
+        User $viewer,
+        FrontendTranslations $frontendTranslations,
+    ): Response {
+        $frontendTranslations->use('notification/center', 'post/card', 'comment/thread', 'profile/page');
 
         return Inertia::render('profile/Profile', [
             'user' => new UserResource($profileUser)->resolve($request),

@@ -1,14 +1,19 @@
 import { RiImageEditLine } from "react-icons/ri";
 
+import { useTranslation } from "@/shared/hooks";
+
 import { UserImageType } from "../enums/userImageType";
 import { useUserImageUpload } from "../hooks/useUserImageUpload";
 import ProfileImageUploadModal from "./modals/ProfileImageUploadDialog";
 
 interface ProfilePictureProps {
   profilePicture: string;
+  userName: string;
 }
 
-function ProfilePicture({ profilePicture }: ProfilePictureProps) {
+function ProfilePicture({ profilePicture, userName }: ProfilePictureProps) {
+  const { t } = useTranslation();
+
   const {
     isHover,
     isModalOpen,
@@ -33,7 +38,7 @@ function ProfilePicture({ profilePicture }: ProfilePictureProps) {
     >
       <img
         className="h-full w-full rounded-full border border-white object-cover shadow-md dark:border-gray-600"
-        alt="Foto de perfil"
+        alt={t("profile/page.pictures.avatar_alt", { name: userName })}
         src={profilePicture}
       />
 

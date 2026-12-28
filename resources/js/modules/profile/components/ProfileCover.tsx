@@ -1,14 +1,19 @@
 import { RiImageEditLine } from "react-icons/ri";
 
+import { useTranslation } from "@/shared/hooks";
+
 import { UserImageType } from "../enums/userImageType";
 import { useUserImageUpload } from "../hooks/useUserImageUpload";
 import ProfileImageUploadDialog from "./modals/ProfileImageUploadDialog";
 
 interface ProfileCoverProps {
   coverImage: string;
+  userName: string;
 }
 
-function ProfileCover({ coverImage }: ProfileCoverProps) {
+function ProfileCover({ coverImage, userName }: ProfileCoverProps) {
+  const { t } = useTranslation();
+
   const {
     isHover,
     isModalOpen,
@@ -31,7 +36,7 @@ function ProfileCover({ coverImage }: ProfileCoverProps) {
     >
       <img
         className="h-full w-full rounded-md object-cover"
-        alt="Foto de portada"
+        alt={t("profile/page.pictures.cover_alt", { name: userName })}
         src={coverImage}
       />
 

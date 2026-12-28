@@ -44,6 +44,7 @@ interface UseFriendshipButtonReturn {
  * The state of a friendship button: it shows the new state at once (optimistic) and then applies the
  * one the server answers. A refusal with a body (a race with the other person) applies the stored
  * state and shows its message; any other failure restores the previous state with a generic error.
+ * When the page receives a new state, because the other person answered, the button shows it too.
  */
 export function useFriendshipButton({
   friendshipId: initialFriendshipId,
@@ -59,6 +60,8 @@ export function useFriendshipButton({
     friendshipState: initialFriendshipState,
   });
 
+  const [pageStatus, setPageStatus] = useState<FriendshipStatus>(friendshipStatus);
+
   const [pendingAction, setPendingAction] = useState<FriendshipAction | null>(null);
 
   const [requestError, setRequestError] = useState<null | string>(null);
@@ -66,6 +69,21 @@ export function useFriendshipButton({
   const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState<boolean>(false);
 
   const friendshipRequest = useHttp<Record<string, never>, FriendshipActionResponse>(() => ({}));
+
+  const hasPageStatusChanged =
+    pageStatus.friendshipId !== initialFriendshipId ||
+    pageStatus.friendshipState !== initialFriendshipState;
+
+  if (hasPageStatusChanged) {
+    const nextStatus = {
+      friendshipId: initialFriendshipId,
+      friendshipState: initialFriendshipState,
+    };
+
+    setPageStatus(nextStatus);
+
+    if (!friendshipRequest.processing) setFriendshipStatus(nextStatus);
+  }
 
   const applyServerStatus = (friendshipActionResponse: FriendshipActionResponse): void => {
     setFriendshipStatus({
