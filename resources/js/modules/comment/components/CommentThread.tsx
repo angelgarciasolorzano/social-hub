@@ -5,17 +5,21 @@ import { InfiniteScroll } from "@inertiajs/react";
 
 import { useTranslation } from "@/shared/hooks";
 
+import { useCommentSort } from "../hooks/useCommentSort";
 import { usePostComments } from "../hooks/usePostComments";
 import type { Comment } from "../types/comment";
 import { CommentLoadError, CommentSkeletonList } from "./CommentLoadStates";
 import CommentReplies from "./CommentReplies";
+import CommentSortSelect from "./CommentSortSelect";
 import CommentComposer from "./forms/CommentComposer";
+import LinkedComment, { MissingLinkedComment } from "./LinkedComment";
 
 const NEXT_PAGE_BUFFER = 300;
 
 const NEXT_PAGE_SKELETON_COUNT = 2;
 
-// Returning false keeps Inertia from opening its own error dialog: the list shows the failure and the retry.
+const SORTING_SKELETON_COUNT = 4;
+
 const NEXT_PAGE_REQUEST_OPTIONS = {
   onHttpException: () => false,
   onNetworkError: () => false,
@@ -32,14 +36,25 @@ function CommentThread({ postId }: CommentThreadProps): JSX.Element {
     addComment,
     changeRepliesCount,
     comments,
+    commentSort,
     hasMoreComments,
+    isLinkedCommentMissing,
+    linkedComment,
+    linkedCommentParam,
     removeComment,
     updateCommentContent,
   } = usePostComments();
 
+  const { changeSort, isSorting, selectedSort } = useCommentSort({
+    commentSort,
+    linkedCommentParam: linkedComment === null ? null : linkedCommentParam,
+    postId,
+  });
+
   const titleId = useId();
 
-  const isEmpty = comments.length === 0 && !hasMoreComments;
+  const isEmpty = comments.length === 0 && !hasMoreComments && linkedComment === null;
+  const canSort = comments.length > 1 || hasMoreComments;
 
   return (
     <section
@@ -48,14 +63,46 @@ function CommentThread({ postId }: CommentThreadProps): JSX.Element {
       tabIndex={-1}
     >
       <div className="space-y-3 border-b px-4 py-3.5 sm:px-5">
-        <h2 className="font-semibold" id={titleId}>
-          {t("comment/thread.list.title")}
-        </h2>
+        <div className="flex min-h-8 items-center justify-between gap-3">
+          <h2 className="font-semibold" id={titleId}>
+            {t("comment/thread.list.title")}
+          </h2>
+
+          {canSort && (
+            <CommentSortSelect
+              commentSort={selectedSort}
+              isSorting={isSorting}
+              onSortChange={changeSort}
+            />
+          )}
+        </div>
 
         <CommentComposer kind="comment" onPublished={addComment} postId={postId} />
       </div>
 
-      {isEmpty ? (
+      {isLinkedCommentMissing && <MissingLinkedComment />}
+
+      {linkedComment !== null && (
+        <LinkedComment
+          key={linkedCommentParam}
+          linkedComment={linkedComment}
+          onDeleted={removeComment}
+          onRepliesCountChange={changeRepliesCount}
+          onUpdated={updateCommentContent}
+          postId={postId}
+        />
+      )}
+
+      {isSorting && (
+        <CommentSkeletonList
+          className="px-4 py-3.5 sm:px-5"
+          commentSkeletonCount={SORTING_SKELETON_COUNT}
+          isReply
+          label={t("comment/thread.list.loading")}
+        />
+      )}
+
+      {isEmpty && (
         <div className="px-5 py-10 text-center">
           <p className="font-medium">{t("comment/thread.list.empty_title")}</p>
 
@@ -63,7 +110,9 @@ function CommentThread({ postId }: CommentThreadProps): JSX.Element {
             {t("comment/thread.list.empty_description")}
           </p>
         </div>
-      ) : (
+      )}
+
+      {!isEmpty && !isSorting && (
         <InfiniteScroll
           as="ul"
           buffer={NEXT_PAGE_BUFFER}

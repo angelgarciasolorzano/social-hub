@@ -1,10 +1,12 @@
-import type { JSX } from "react";
-import { useRef, useState } from "react";
+import type { JSX, ReactNode, RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "@/shared/components/shadcn/ui/button";
 import { Spinner } from "@/shared/components/shadcn/ui/spinner";
 
 import { useTranslation } from "@/shared/hooks";
+
+import { cn } from "@/shared/lib/utils";
 
 import { useCommentReplies } from "../hooks/useCommentReplies";
 import type { Comment, DeletedComment } from "../types/comment";
@@ -16,14 +18,28 @@ const MAX_REPLY_SKELETONS = 3;
 
 interface CommentRepliesProps {
   comment: Comment;
+  linkedId?: number;
+  linkedReply?: Comment | null;
   onDeleted: (deletedComment: DeletedComment) => void;
   onRepliesCountChange: (delta: number) => void;
+  onReplyDeleted?: (deletedReply: DeletedComment) => void;
+  onReplyUpdated?: (replyId: number, content: string) => void;
   onUpdated: (content: string) => void;
   postId: number;
 }
 
 function CommentReplies(props: CommentRepliesProps): JSX.Element {
-  const { comment, onDeleted, onRepliesCountChange, onUpdated, postId } = props;
+  const {
+    comment,
+    linkedId,
+    linkedReply = null,
+    onDeleted,
+    onRepliesCountChange,
+    onReplyDeleted,
+    onReplyUpdated,
+    onUpdated,
+    postId,
+  } = props;
 
   const { t, tChoice } = useTranslation();
 
@@ -38,16 +54,38 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
     removeReply,
     replies,
     updateReplyContent,
-  } = useCommentReplies(comment.id);
+  } = useCommentReplies(comment.id, linkedReply === null ? [] : [linkedReply]);
 
-  const [isOpen, setIsOpen] = useState<boolean>(false);
+  const [isOpen, setIsOpen] = useState<boolean>(linkedId !== undefined);
   const [replyTargetId, setReplyTargetId] = useState<null | number>(null);
 
+  const linkedRowRef = useRef<HTMLDivElement | null>(null);
   const replyButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const { repliesCount } = comment.repliesInfo;
   const hasReplies = repliesCount > 0;
   const isFirstLoad = isLoading && !hasLoaded;
+
+  const loadLinkedThread = useEffectEvent(() => {
+    if (linkedId !== undefined && hasReplies) loadReplies();
+  });
+
+  useEffect(() => {
+    loadLinkedThread();
+  }, []);
+
+  const showLinkedRow = useEffectEvent(() => {
+    const linkedRow = linkedRowRef.current;
+
+    if (linkedRow === null || (hasLoaded && document.activeElement !== linkedRow)) return;
+
+    linkedRow.focus({ preventScroll: true });
+    linkedRow.scrollIntoView({ block: "center" });
+  });
+
+  useEffect(() => {
+    showLinkedRow();
+  }, [hasLoaded]);
 
   const openReplies = () => {
     setIsOpen(true);
@@ -64,7 +102,6 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
 
     setIsOpen(false);
 
-    // A field under a hidden reply would come back by surprise the next time the thread opens.
     if (replyTargetId !== comment.id) setReplyTargetId(null);
   };
 
@@ -86,7 +123,11 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
   };
 
   const handleReplyDeleted = (deletedReply: DeletedComment) => {
-    removeReply(deletedReply);
+    const isThreadGone = comment.isDeleted && repliesCount <= 1;
+
+    if (!isThreadGone) removeReply(deletedReply);
+
+    onReplyDeleted?.(deletedReply);
     onRepliesCountChange(-1);
   };
 
@@ -115,16 +156,18 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
 
   return (
     <>
-      <CommentCard
-        comment={comment}
-        hasThreadLine={hasReplies || replyTargetId === comment.id}
-        onDeleted={onDeleted}
-        onReply={(replyButton) => {
-          openComposer(comment.id, replyButton);
-        }}
-        onUpdated={onUpdated}
-        postId={postId}
-      />
+      <CommentRow isLinked={linkedId === comment.id} linkedRowRef={linkedRowRef}>
+        <CommentCard
+          comment={comment}
+          hasThreadLine={hasReplies || replyTargetId === comment.id}
+          onDeleted={onDeleted}
+          onReply={(replyButton) => {
+            openComposer(comment.id, replyButton);
+          }}
+          onUpdated={onUpdated}
+          postId={postId}
+        />
+      </CommentRow>
 
       {renderComposer(comment)}
 
@@ -134,18 +177,21 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
             <ul>
               {replies.map((reply) => (
                 <li className="outline-none" key={reply.id} tabIndex={-1}>
-                  <CommentCard
-                    comment={reply}
-                    hasThreadLine
-                    onDeleted={handleReplyDeleted}
-                    onReply={(replyButton) => {
-                      openComposer(reply.id, replyButton);
-                    }}
-                    onUpdated={(content) => {
-                      updateReplyContent(reply.id, content);
-                    }}
-                    postId={postId}
-                  />
+                  <CommentRow isLinked={linkedId === reply.id} linkedRowRef={linkedRowRef}>
+                    <CommentCard
+                      comment={reply}
+                      hasThreadLine
+                      onDeleted={handleReplyDeleted}
+                      onReply={(replyButton) => {
+                        openComposer(reply.id, replyButton);
+                      }}
+                      onUpdated={(content) => {
+                        updateReplyContent(reply.id, content);
+                        onReplyUpdated?.(reply.id, content);
+                      }}
+                      postId={postId}
+                    />
+                  </CommentRow>
 
                   {renderComposer(reply)}
                 </li>
@@ -219,6 +265,29 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
         </div>
       )}
     </>
+  );
+}
+
+interface CommentRowProps {
+  children: ReactNode;
+  isLinked: boolean;
+  linkedRowRef: RefObject<HTMLDivElement | null>;
+}
+
+function CommentRow({ children, isLinked, linkedRowRef }: CommentRowProps): JSX.Element {
+  if (!isLinked) return <>{children}</>;
+
+  return (
+    <div
+      className={cn(
+        "-mx-2 -mt-2 rounded-lg bg-primary/7 px-2 pt-2 outline-none",
+        "motion-safe:duration-700 motion-safe:animate-in motion-safe:fade-in",
+      )}
+      ref={linkedRowRef}
+      tabIndex={-1}
+    >
+      {children}
+    </div>
   );
 }
 

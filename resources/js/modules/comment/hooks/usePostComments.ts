@@ -17,13 +17,17 @@ import {
   withRepliesDelta,
 } from "../utils/commentList";
 
+const LINKED_COMMENT_PARAM = "comment";
+
 interface UsePostCommentsReturn {
   addComment: (comment: Comment) => void;
   changeRepliesCount: (commentId: number, delta: number) => void;
   comments: Comment[];
   commentSort: CommentSort;
   hasMoreComments: boolean;
+  isLinkedCommentMissing: boolean;
   linkedComment: LinkedCommentThread | null;
+  linkedCommentParam: null | string;
   removeComment: (deletedComment: DeletedComment) => void;
   updateCommentContent: (commentId: number, content: string) => void;
 }
@@ -34,18 +38,42 @@ interface UsePostCommentsReturn {
  * The changes are saved in the page props: they are still there after going to another page and back.
  */
 export function usePostComments(): UsePostCommentsReturn {
-  const { props, scrollProps } = usePage<PostCommentsPageProps>();
+  const { props, scrollProps, url } = usePage<PostCommentsPageProps>();
   const { comments, commentSort, linkedComment } = props;
 
   const hasMoreComments = (scrollProps?.["comments"]?.nextPage ?? null) !== null;
+  const linkedCommentParam = readLinkedCommentParam(url);
 
-  // With the oldest first, a new comment goes after pages that may not be loaded: it arrives with the last one.
+  const listedComments =
+    linkedComment === null
+      ? comments.data
+      : comments.data.filter((comment) => comment.id !== linkedComment.comment.id);
+
   const addComment = (newComment: Comment) => {
     if (commentSort === "oldest" && hasMoreComments) return;
 
     replaceComments((currentComments) =>
       addCommentToList(currentComments, newComment, commentSort === "newest" ? "start" : "end"),
     );
+  };
+
+  const applyChange = (commentId: number, change: CommentChange) => {
+    const isUnpinned =
+      linkedComment !== null && changeLinkedComment(linkedComment, commentId, change) === null;
+
+    router.replace<PostCommentsPageProps>({
+      preserveScroll: true,
+      preserveState: true,
+      props: (currentProps) => ({
+        ...currentProps,
+        comments: {
+          ...currentProps.comments,
+          data: changeComment(currentProps.comments.data, commentId, change),
+        },
+        linkedComment: changeLinkedComment(currentProps.linkedComment, commentId, change),
+      }),
+      ...(isUnpinned ? { url: withoutLinkedCommentParam(url) } : {}),
+    });
   };
 
   const updateCommentContent = (commentId: number, content: string) => {
@@ -63,35 +91,33 @@ export function usePostComments(): UsePostCommentsReturn {
   return {
     addComment,
     changeRepliesCount,
-    comments: comments.data,
+    comments: listedComments,
     commentSort,
     hasMoreComments,
+    isLinkedCommentMissing: linkedCommentParam !== null && linkedComment === null,
     linkedComment,
+    linkedCommentParam,
     removeComment,
     updateCommentContent,
   };
-}
-
-/**
- * Change a comment wherever the page shows it: in the list or as the linked one.
- */
-function applyChange(commentId: number, change: CommentChange): void {
-  router.replace<PostCommentsPageProps>({
-    preserveScroll: true,
-    preserveState: true,
-    props: (currentProps) => ({
-      ...currentProps,
-      comments: {
-        ...currentProps.comments,
-        data: changeComment(currentProps.comments.data, commentId, change),
-      },
-      linkedComment: changeLinkedComment(currentProps.linkedComment, commentId, change),
-    }),
-  });
 }
 
 function replaceComments(replace: (currentComments: Comment[]) => Comment[]): void {
   router.replaceProp("comments.data", (currentComments: unknown) =>
     replace(currentComments as Comment[]),
   );
+}
+
+function readLinkedCommentParam(pageUrl: string): null | string {
+  return new URL(pageUrl, window.location.origin).searchParams.get(LINKED_COMMENT_PARAM);
+}
+
+function withoutLinkedCommentParam(pageUrl: string): string {
+  const { hash, pathname, searchParams } = new URL(pageUrl, window.location.origin);
+
+  searchParams.delete(LINKED_COMMENT_PARAM);
+
+  const query = searchParams.toString();
+
+  return `${pathname}${query === "" ? "" : `?${query}`}${hash}`;
 }
