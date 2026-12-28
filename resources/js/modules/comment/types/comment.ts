@@ -1,4 +1,4 @@
-import type { User } from "@/shared/types";
+import type { SharedData } from "@/shared/types";
 import type { LikesInfo } from "@/shared/types/likes";
 
 import type { CommentTypeValues } from "../enums/commentType";
@@ -13,6 +13,12 @@ interface CommentRepliedTo {
   name: string;
 }
 
+export interface CommentAuthor {
+  id: number;
+  name: string;
+  profilePicture: string;
+}
+
 export interface Comment {
   content: null | string;
   createdAt: string;
@@ -23,7 +29,7 @@ export interface Comment {
   likesInfo: LikesInfo;
   repliedTo?: CommentRepliedTo | null;
   repliesInfo: CommentReplies;
-  user: null | User;
+  user: CommentAuthor | null;
 }
 
 export interface CommentFormData {
@@ -40,6 +46,25 @@ export interface PaginatedComments {
   per_page: number;
   prev_cursor: string | null;
   prev_page_url: string | null;
+}
+
+export type CommentSort = "newest" | "oldest";
+
+export interface LinkedCommentThread {
+  comment: Comment;
+  reply: Comment | null;
+}
+
+export interface DeletedComment {
+  id: number;
+  permanently: boolean;
+}
+
+export interface PostCommentsPageProps extends SharedData {
+  comments: PaginatedComments;
+  commentSort: CommentSort;
+  linkedComment: LinkedCommentThread | null;
+  replies?: PaginatedComments;
 }
 
 export type CommentsLoadFailure = "more" | "refresh";
