@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Home\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Comment\Props\CommentThreadProps;
 use App\Modules\Post\Models\Post;
 use App\Modules\Post\Props\RefreshedPostProps;
 use App\Modules\Post\Resources\PostResource;
@@ -19,7 +18,6 @@ use Inertia\Response;
 class HomeController extends Controller
 {
     public function __invoke(
-        CommentThreadProps $commentThreadProps,
         RefreshedPostProps $refreshedPostProps,
         FrontendTranslations $frontendTranslations,
     ): Response {
@@ -38,7 +36,6 @@ class HomeController extends Controller
                     ->cursorPaginate(10),
             )),
             $refreshedPostProps,
-            $commentThreadProps,
         ]);
     }
 }

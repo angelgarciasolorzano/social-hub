@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\User\Profile\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Comment\Props\CommentThreadProps;
 use App\Modules\Friendship\Props\ProfileFriendshipProps;
 use App\Modules\Post\Models\Post;
 use App\Modules\Post\Props\RefreshedPostProps;
@@ -21,7 +20,6 @@ use Inertia\Response;
 class ProfileController extends Controller
 {
     public function __construct(
-        private readonly CommentThreadProps $commentThreadProps,
         private readonly RefreshedPostProps $refreshedPostProps,
     ) {}
 
@@ -66,7 +64,6 @@ class ProfileController extends Controller
                     ->cursorPaginate(10),
             )),
             $this->refreshedPostProps,
-            $this->commentThreadProps,
             ProfileFriendshipProps::for($profileUser, $viewer),
         ]);
     }

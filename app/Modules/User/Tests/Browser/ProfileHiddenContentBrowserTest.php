@@ -22,15 +22,21 @@ it('shows the posts once the request is accepted and hides them again when the f
     $hiddenTitle = translatedTextIn(PreferredLocale::ENGLISH, 'profile/page.hidden.title');
     $removeLabel = translatedTextIn(PreferredLocale::ENGLISH, 'friendship/button.menu.remove_friend');
 
-    visit(route('profile.show', $profileUser, absolute: false))
+    $webpage = visit(route('profile.show', $profileUser, absolute: false))
         ->assertSee($hiddenTitle)
         ->assertSee(translatedTextIn(PreferredLocale::ENGLISH, 'profile/page.hidden.request_received'))
         ->assertScript('document.documentElement.innerHTML.includes("Hidden post")', false)
         ->click('[scroll-region] button:has-text("'.translatedTextIn(PreferredLocale::ENGLISH, 'friendship/button.states.accept').'")')
         ->assertSee('Hidden post 12')
-        ->assertDontSee($hiddenTitle)
-        ->assertScript('(() => { const region = document.querySelector("[scroll-region]"); region.scrollTo(0, region.scrollHeight); return true; })()')
-        ->assertSee('Hidden post 01')
+        ->assertDontSee($hiddenTitle);
+
+    // Inertia puts the scroll position back right after a reload, so one jump may be undone before it loads the next page.
+    for ($attempt = 0; $attempt < 20 && $webpage->script('document.body.textContent.includes("Hidden post 01")') !== true; $attempt++) {
+        $webpage->script('document.querySelector("[scroll-region]").scrollTo(0, 100000)');
+        $webpage->wait(0.1);
+    }
+
+    $webpage->assertSee('Hidden post 01')
         ->click('[scroll-region] button[aria-haspopup="menu"]:has-text("'.translatedTextIn(PreferredLocale::ENGLISH, 'friendship/button.states.friends').'")')
         ->click('[role=menuitem]:has-text("'.$removeLabel.'")')
         ->click('[role=dialog] button:has-text("'.$removeLabel.'"), [role=alertdialog] button:has-text("'.$removeLabel.'")')

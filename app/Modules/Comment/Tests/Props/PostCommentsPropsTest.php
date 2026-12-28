@@ -138,6 +138,13 @@ it('lists the comments of a post ten at a time in descending id order with their
         ->and($firstPage->nextCursor()?->encode())->toBeString();
 });
 
+it('delivers an empty page for a post without comments', function (): void {
+    $comments = resolvePostThread('comments', createPost(), [], createUser());
+
+    expect($comments->items())->toBeEmpty()
+        ->and($comments->nextCursor())->toBeNull();
+});
+
 it('lists the replies of a comment oldest first and pages them in ascending id order', function (): void {
     $parentComment = createComment();
     $replyIds = array_map(static fn (Comment $comment): int => $comment->id, createCommentsOn($parentComment, 12));

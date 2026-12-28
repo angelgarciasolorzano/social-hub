@@ -82,6 +82,27 @@ it('serves the real comments and likes of each post', function (string $routeNam
             ->where('posts.data.0.likesInfo', ['count' => 1, 'likedByMe' => true]));
 })->with('post listing pages');
 
+it('never delivers comments, whether the post is visible or not', function (string $routeName, string $component): void {
+    $user = createUser();
+    $profileOwner = postListingAuthorFor($routeName, $user);
+    $visibleComment = createCommentOn(createPost($profileOwner), attributes: ['content' => 'Comentario visible']);
+    $hiddenComment = createComment(attributes: ['content' => 'Comentario ajeno']);
+
+    $this->actingAs($user);
+    $headers = [...inertiaPartialHeaders($this, $component, 'comments'), 'X-Inertia-Partial-Data' => 'comments,replies'];
+
+    foreach ([$visibleComment, $hiddenComment] as $comment) {
+        $query = http_build_query(['comments_post' => $comment->commentable_id, 'replies_comment' => $comment->id]);
+
+        $this->get(postListingUrl($routeName, $profileOwner).'?'.$query, $headers)
+            ->assertOk()
+            ->assertJsonPath('component', $component)
+            ->assertJsonMissingPath('props.comments')
+            ->assertJsonMissingPath('props.replies')
+            ->assertDontSee($comment->content);
+    }
+})->with('post listing pages');
+
 it('serves each post with its own author, not the authenticated user', function (): void {
     $user = createUser();
     $author = postListingAuthorFor('home', $user);
