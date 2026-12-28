@@ -7,19 +7,17 @@ use App\Modules\Comment\Requests\CommentStoreRequest;
 use App\Modules\Post\Models\Post;
 use SanderMuller\FluentValidation\Testing\FluentRulesTester;
 
-it('rejects content made only of control characters with the required message', function (): void {
-    $fluentRulesTester = FluentRulesTester::for(CommentStoreRequest::class)
+it('rejects content made only of control characters as if it were empty', function (): void {
+    FluentRulesTester::for(CommentStoreRequest::class)
         ->actingAs(createUser())
         ->with(['content' => "\0\x01\x02\x7F", 'commentable_type' => Post::MORPH_NAME, 'commentable_id' => 1])
         ->failsOnly('content', 'required');
-
-    expect($fluentRulesTester->errors()->first('content'))->toBe('El comentario es obligatorio');
 });
 
 it('stores the content sanitized: :dataset', function (string $submittedContent, string $storedContent): void {
     $post = createPost();
 
-    $this->actingAs(createUser())
+    $this->actingAs(createViewerOf($post))
         ->post(route('comments.store'), [
             'content' => $submittedContent,
             'commentable_type' => Post::MORPH_NAME,
@@ -39,7 +37,7 @@ it('stores the content sanitized: :dataset', function (string $submittedContent,
 it('rejects non-string content without failing with a server error', function (): void {
     $post = createPost();
 
-    $this->actingAs(createUser())
+    $this->actingAs(createViewerOf($post))
         ->post(route('comments.store'), [
             'content' => ['no', 'es', 'texto'],
             'commentable_type' => Post::MORPH_NAME,

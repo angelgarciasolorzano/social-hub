@@ -20,8 +20,8 @@ function togglePostLikeAs(TestCase $testCase, User $user, Post $post): TestRespo
 }
 
 it('likes a post the user has not liked yet', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
 
     togglePostLikeAs($this, $user, $post)
         ->assertOk()
@@ -31,8 +31,8 @@ it('likes a post the user has not liked yet', function (): void {
 });
 
 it('removes the like when the user toggles a post they already liked', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
     createLike($user, $post);
 
     togglePostLikeAs($this, $user, $post)
@@ -43,8 +43,8 @@ it('removes the like when the user toggles a post they already liked', function 
 });
 
 it('likes again after the like was removed', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
 
     togglePostLikeAs($this, $user, $post);
     togglePostLikeAs($this, $user, $post);
@@ -53,9 +53,9 @@ it('likes again after the like was removed', function (): void {
 });
 
 it('does not change the like of another user', function (): void {
-    $user = createUser();
-    $otherUser = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
+    $otherUser = createUser();
     createLike($otherUser, $post);
 
     togglePostLikeAs($this, $user, $post)
@@ -73,9 +73,9 @@ it('likes the post of the user itself', function (): void {
 });
 
 it('keeps the like of the user on a comment when liking a post', function (): void {
-    $user = createUser();
-    $comment = createComment();
     $post = createPost();
+    $user = createViewerOf($post);
+    $comment = createComment();
 
     createLike($user, $comment);
 

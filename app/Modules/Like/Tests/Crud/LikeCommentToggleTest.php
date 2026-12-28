@@ -20,8 +20,8 @@ function toggleLikeAs(TestCase $testCase, User $user, Comment $comment): TestRes
 }
 
 it('likes a comment the user has not liked yet', function (): void {
-    $user = createUser();
     $comment = createComment();
+    $user = createViewerOf($comment);
 
     toggleLikeAs($this, $user, $comment)
         ->assertOk()
@@ -31,8 +31,8 @@ it('likes a comment the user has not liked yet', function (): void {
 });
 
 it('removes the like when the user toggles a comment they already liked', function (): void {
-    $user = createUser();
     $comment = createComment();
+    $user = createViewerOf($comment);
     createLike($user, $comment);
 
     toggleLikeAs($this, $user, $comment)
@@ -43,8 +43,8 @@ it('removes the like when the user toggles a comment they already liked', functi
 });
 
 it('likes again after the like was removed', function (): void {
-    $user = createUser();
     $comment = createComment();
+    $user = createViewerOf($comment);
 
     toggleLikeAs($this, $user, $comment);
     toggleLikeAs($this, $user, $comment);
@@ -53,9 +53,9 @@ it('likes again after the like was removed', function (): void {
 });
 
 it('does not change the like of another user', function (): void {
-    $user = createUser();
-    $otherUser = createUser();
     $comment = createComment();
+    $user = createViewerOf($comment);
+    $otherUser = createUser();
     createLike($otherUser, $comment);
 
     toggleLikeAs($this, $user, $comment)
@@ -65,16 +65,17 @@ it('does not change the like of another user', function (): void {
 });
 
 it('likes a reply', function (): void {
-    $user = createUser();
     $comment = createCommentOn(createComment());
+    $user = createViewerOf($comment);
 
     toggleLikeAs($this, $user, $comment)
         ->assertExactJson(['liked' => true, 'likesCount' => 1]);
 });
 
 it('likes the comment of the user itself', function (): void {
-    $user = createUser();
-    $comment = createComment($user);
+    $post = createPost();
+    $user = createViewerOf($post);
+    $comment = createCommentOn($post, $user);
 
     toggleLikeAs($this, $user, $comment)
         ->assertExactJson(['liked' => true, 'likesCount' => 1]);

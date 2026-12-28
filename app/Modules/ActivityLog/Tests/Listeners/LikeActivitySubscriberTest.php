@@ -21,8 +21,8 @@ function recordedLikeActivities(): array
 }
 
 it('records adding and removing a like on a post', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
 
     $this->actingAs($user)->postJson(route('posts.like', $post))->assertOk();
     $this->actingAs($user)->postJson(route('posts.like', $post))->assertOk();
@@ -34,8 +34,8 @@ it('records adding and removing a like on a post', function (): void {
 });
 
 it('records adding a like on a comment', function (): void {
-    $user = createUser();
     $comment = createComment();
+    $user = createViewerOf($comment);
 
     $this->actingAs($user)->postJson(route('comments.like', $comment))->assertOk();
 

@@ -20,7 +20,7 @@ function postListingUrl(string $routeName, ?User $user = null): string
 
 /**
  * The author whose posts the page lists to the given user: the user on their own profile, otherwise
- * someone else, who is a friend on the home page because the feed only shows friends.
+ * a friend, because nobody else's posts are visible.
  */
 function postListingAuthorFor(string $routeName, User $user): User
 {
@@ -29,10 +29,7 @@ function postListingAuthorFor(string $routeName, User $user): User
     }
 
     $author = createUser();
-
-    if ($routeName === 'home') {
-        createFriendship($user, $author);
-    }
+    createFriendship($user, $author);
 
     return $author;
 }

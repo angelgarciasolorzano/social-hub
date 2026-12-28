@@ -74,8 +74,8 @@ function loadCommentsAs(TestCase $testCase, User $user, Post $post): TestRespons
 }
 
 it('allows 6 comments per minute and then answers 429', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
 
     foreach (range(1, 6) as $attempt) {
         storeCommentAs($this, $user, $post)->assertRedirect();
@@ -87,8 +87,8 @@ it('allows 6 comments per minute and then answers 429', function (): void {
 });
 
 it('shares the publishing budget between posts, comments and replies', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
     $comment = createCommentOn($post);
     $reply = createCommentOn($comment);
 
@@ -100,8 +100,8 @@ it('shares the publishing budget between posts, comments and replies', function 
 });
 
 it('lets the user comment again once the minute has passed', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
 
     foreach (range(1, 6) as $attempt) {
         storeCommentAs($this, $user, $post);
@@ -118,8 +118,8 @@ it('lets the user comment again once the minute has passed', function (): void {
 
 it('throttles each user independently', function (): void {
     $post = createPost();
-    $user = createUser();
-    $bystander = createUser();
+    $user = createViewerOf($post);
+    $bystander = createViewerOf($post);
 
     foreach (range(1, 7) as $attempt) {
         storeCommentAs($this, $user, $post);
@@ -130,8 +130,8 @@ it('throttles each user independently', function (): void {
 });
 
 it('does not let listing comments consume the comment publishing budget', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
 
     foreach (range(1, 20) as $attempt) {
         loadCommentsAs($this, $user, $post)->assertOk();
@@ -141,8 +141,8 @@ it('does not let listing comments consume the comment publishing budget', functi
 });
 
 it('does not let publishing comments consume the comment reading budget', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
 
     foreach (range(1, 6) as $attempt) {
         storeCommentAs($this, $user, $post)->assertRedirect();
@@ -154,8 +154,8 @@ it('does not let publishing comments consume the comment reading budget', functi
 });
 
 it('allows 60 listings per minute and then answers 429', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
 
     foreach (range(1, 60) as $attempt) {
         loadCommentsAs($this, $user, $post)->assertOk();
@@ -165,8 +165,8 @@ it('allows 60 listings per minute and then answers 429', function (): void {
 });
 
 it('lets the user read comments again once the minute has passed', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
 
     foreach (range(1, 61) as $attempt) {
         loadCommentsAs($this, $user, $post);
@@ -232,9 +232,10 @@ it('throttles editing and deleting each user independently', function (): void {
 });
 
 it('does not share the editing budget with deleting, publishing or liking', function (): void {
-    $user = createUser();
-    $comment = createComment($user);
-    $commentToDelete = createComment($user);
+    $post = createPost();
+    $user = createViewerOf($post);
+    $comment = createCommentOn($post, $user);
+    $commentToDelete = createCommentOn($post, $user);
 
     foreach (range(1, 10) as $attempt) {
         updateCommentAs($this, $user, $comment);
@@ -242,7 +243,7 @@ it('does not share the editing budget with deleting, publishing or liking', func
 
     updateCommentAs($this, $user, $comment)->assertTooManyRequests();
     destroyCommentAs($this, $user, $commentToDelete)->assertRedirect();
-    storeCommentAs($this, $user, createPost())->assertRedirect();
+    storeCommentAs($this, $user, $post)->assertRedirect();
     $this->actingAs($user)->postJson(route('comments.like', $comment))->assertOk();
 });
 
