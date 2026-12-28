@@ -10,10 +10,12 @@ import { useDateTime, useTranslation } from "@/shared/hooks";
 
 import { cn } from "@/shared/lib/utils";
 
-import type { Comment, DeletedComment } from "../types/comment";
+import type { Comment, DeletedComment } from "../../types/comment";
+import CommentComposer from "../forms/CommentComposer";
+import CommentLikeButton from "../ui/CommentLikeButton";
+import CommentThreadLine from "../ui/CommentThreadLine";
 import CommentCardMenu from "./CommentCardMenu";
-import CommentLikeButton from "./CommentLikeButton";
-import CommentComposer from "./forms/CommentComposer";
+import DeletedCommentCard from "./DeletedCommentCard";
 
 interface CommentCardProps {
   comment: Comment;
@@ -158,52 +160,6 @@ function LiveCommentCard(props: LiveCommentCardProps): JSX.Element {
         )}
       </div>
     </article>
-  );
-}
-
-interface DeletedCommentCardProps {
-  hasThreadLine: boolean;
-}
-
-function DeletedCommentCard({ hasThreadLine }: DeletedCommentCardProps): JSX.Element {
-  const { t } = useTranslation();
-
-  return (
-    <article className="flex gap-3">
-      <div className="flex flex-col items-center">
-        <span
-          aria-hidden="true"
-          className="size-9 shrink-0 rounded-full border border-dashed border-muted-foreground"
-        />
-
-        {hasThreadLine && <CommentThreadLine className="mt-1.5" />}
-      </div>
-
-      <p
-        className={cn(
-          "flex min-h-9 items-center text-[15px] text-muted-foreground",
-          hasThreadLine && "mb-4",
-        )}
-      >
-        {t("comment/thread.card.deleted")}
-      </p>
-    </article>
-  );
-}
-
-interface CommentThreadLineProps {
-  className?: string;
-}
-
-/**
- * The line that joins the picture above it with the next one of the same thread. It fills the height left by its column.
- */
-export function CommentThreadLine({ className }: CommentThreadLineProps): JSX.Element {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn("w-0.5 flex-1 rounded-full bg-muted-foreground/30", className)}
-    />
   );
 }
 

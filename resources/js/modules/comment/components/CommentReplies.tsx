@@ -1,18 +1,17 @@
-import type { JSX, ReactNode, RefObject } from "react";
-
-import { Button } from "@/shared/components/shadcn/ui/button";
-import { Spinner } from "@/shared/components/shadcn/ui/spinner";
+import type { JSX } from "react";
 
 import { useTranslation } from "@/shared/hooks";
-
-import { cn } from "@/shared/lib/utils";
 
 import { useCommentReplyThread } from "../hooks/thread/useCommentReplyThread";
 import { useLinkedCommentFocus } from "../hooks/thread/useLinkedCommentFocus";
 import type { Comment, DeletedComment } from "../types/comment";
-import CommentCard, { CommentThreadLine } from "./CommentCard";
-import { CommentLoadError, CommentSkeletonList } from "./CommentLoadStates";
-import CommentComposer from "./forms/CommentComposer";
+import CommentCard from "./card/CommentCard";
+import CommentSkeletonList from "./skeleton/CommentSkeletonList";
+import CommentRepliesActions from "./thread/CommentRepliesActions";
+import CommentReplyComposer from "./thread/CommentReplyComposer";
+import CommentLoadError from "./ui/CommentLoadError";
+import CommentRow from "./ui/CommentRow";
+import CommentThreadLine from "./ui/CommentThreadLine";
 
 const MAX_REPLY_SKELETONS = 3;
 
@@ -41,7 +40,7 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
     postId,
   } = props;
 
-  const { t, tChoice } = useTranslation();
+  const { t } = useTranslation();
 
   const {
     closeComposer,
@@ -75,29 +74,6 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
   const hasReplies = repliesCount > 0;
   const isFirstLoad = isLoading && !hasLoaded;
 
-  const renderComposer = (target: Comment): JSX.Element | null => {
-    if (replyTargetId !== target.id) return null;
-
-    return (
-      <div className="relative pb-3">
-        {hasReplies && (
-          <span className="absolute inset-y-0 top-10.5 left-0 flex w-9 flex-col items-center">
-            <CommentThreadLine />
-          </span>
-        )}
-
-        <CommentComposer
-          key={target.id}
-          authorName={target.user?.name ?? t("comment/thread.card.deleted_author")}
-          commentId={target.id}
-          kind="reply"
-          onCancel={closeComposer}
-          onPublished={handleReplyPublished}
-        />
-      </div>
-    );
-  };
-
   return (
     <>
       <CommentRow isLinked={linkedId === comment.id} linkedRowRef={linkedRowRef}>
@@ -113,7 +89,14 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
         />
       </CommentRow>
 
-      {renderComposer(comment)}
+      {replyTargetId === comment.id && (
+        <CommentReplyComposer
+          hasThreadLine={hasReplies}
+          onCancel={closeComposer}
+          onPublished={handleReplyPublished}
+          target={comment}
+        />
+      )}
 
       {isOpen && (
         <>
@@ -136,7 +119,14 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
                     />
                   </CommentRow>
 
-                  {renderComposer(reply)}
+                  {replyTargetId === reply.id && (
+                    <CommentReplyComposer
+                      hasThreadLine={hasReplies}
+                      onCancel={closeComposer}
+                      onPublished={handleReplyPublished}
+                      target={reply}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
@@ -171,65 +161,16 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
       )}
 
       {hasReplies && (
-        <div className="flex gap-3">
-          <span className="flex h-5 w-9 shrink-0 flex-col items-center">
-            <CommentThreadLine />
-          </span>
-
-          <div className="flex flex-wrap gap-x-4">
-            {isOpen && hasLoaded && hasMoreReplies && !hasFailed && (
-              <Button
-                aria-disabled={isLoading}
-                className="cursor-pointer px-0"
-                onClick={loadMoreReplies}
-                type="button"
-                variant="link"
-              >
-                {isLoading && <Spinner />}
-                {isLoading
-                  ? t("comment/thread.replies.loading_more")
-                  : t("comment/thread.replies.show_more")}
-              </Button>
-            )}
-
-            <Button
-              aria-expanded={isOpen}
-              className="cursor-pointer px-0"
-              onClick={toggleReplies}
-              type="button"
-              variant="link"
-            >
-              {isOpen
-                ? t("comment/thread.replies.hide")
-                : tChoice("comment/thread.replies.show", repliesCount, { count: repliesCount })}
-            </Button>
-          </div>
-        </div>
+        <CommentRepliesActions
+          canLoadMore={isOpen && hasLoaded && hasMoreReplies && !hasFailed}
+          isLoading={isLoading}
+          isOpen={isOpen}
+          onLoadMore={loadMoreReplies}
+          onToggle={toggleReplies}
+          repliesCount={repliesCount}
+        />
       )}
     </>
-  );
-}
-
-interface CommentRowProps {
-  children: ReactNode;
-  isLinked: boolean;
-  linkedRowRef: RefObject<HTMLDivElement | null>;
-}
-
-function CommentRow({ children, isLinked, linkedRowRef }: CommentRowProps): JSX.Element {
-  if (!isLinked) return <>{children}</>;
-
-  return (
-    <div
-      className={cn(
-        "-mx-2 -mt-2 rounded-lg bg-primary/7 px-2 pt-2 outline-none",
-        "motion-safe:duration-700 motion-safe:animate-in motion-safe:fade-in",
-      )}
-      ref={linkedRowRef}
-      tabIndex={-1}
-    >
-      {children}
-    </div>
   );
 }
 

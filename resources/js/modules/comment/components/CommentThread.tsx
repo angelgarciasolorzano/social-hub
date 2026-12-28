@@ -8,11 +8,12 @@ import { useTranslation } from "@/shared/hooks";
 import { useCommentSort } from "../hooks/useCommentSort";
 import { usePostComments } from "../hooks/usePostComments";
 import type { Comment } from "../types/comment";
-import { CommentLoadError, CommentSkeletonList } from "./CommentLoadStates";
 import CommentReplies from "./CommentReplies";
 import CommentSortSelect from "./CommentSortSelect";
 import CommentComposer from "./forms/CommentComposer";
 import LinkedComment, { MissingLinkedComment } from "./LinkedComment";
+import CommentSkeletonList from "./skeleton/CommentSkeletonList";
+import CommentLoadError from "./ui/CommentLoadError";
 
 const NEXT_PAGE_BUFFER = 300;
 

@@ -12,9 +12,9 @@ import {
 
 import { useTranslation } from "@/shared/hooks";
 
-import { useCommentCardMenu } from "../hooks/card/useCommentCardMenu";
-import type { Comment, DeletedComment } from "../types/comment";
-import CommentDeleteDialog from "./dialog/CommentDeleteDialog";
+import { useCommentCardMenu } from "../../hooks/card/useCommentCardMenu";
+import type { Comment, DeletedComment } from "../../types/comment";
+import CommentDeleteDialog from "../dialog/CommentDeleteDialog";
 
 interface CommentCardMenuProps {
   authorName: string;

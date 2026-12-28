@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useHistoryState } from "@/shared/hooks";
 
 import type { Comment, DeletedComment } from "../../types/comment";
-import { useCommentReplies } from "../useCommentReplies";
+import { useCommentReplies } from "./useCommentReplies";
 
 interface UseCommentReplyThreadOptions {
   comment: Comment;

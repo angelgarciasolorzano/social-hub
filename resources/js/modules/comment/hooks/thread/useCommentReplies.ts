@@ -4,14 +4,14 @@ import { router } from "@inertiajs/react";
 
 import { useHistoryState } from "@/shared/hooks";
 
-import type { Comment, DeletedComment, PaginatedComments } from "../types/comment";
+import type { Comment, DeletedComment, PaginatedComments } from "../../types/comment";
 import {
   addComment,
   asDeleted,
   changeComment,
   mergeReplies,
   withContent,
-} from "../utils/commentList";
+} from "../../utils/commentList";
 
 interface LoadedReplies {
   hasLoaded: boolean;
