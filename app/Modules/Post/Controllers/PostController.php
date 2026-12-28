@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Post\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Comment\Props\CommentThreadProps;
+use App\Modules\Comment\Props\PostCommentsProps;
 use App\Modules\Post\Events\PostCreated;
 use App\Modules\Post\Models\Post;
 use App\Modules\Post\Requests\PostRequest;
 use App\Modules\Post\Resources\PostResource;
 use App\Modules\User\Models\User;
 use App\Support\Translation\FrontendTranslations;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -59,25 +60,29 @@ class PostController extends Controller
         ])->back();
     }
 
+    /**
+     * Show the post with the first page of its comments to its author and their friends.
+     *
+     * @throws ModelNotFoundException<Post> when the user may not see the post, with the same answer as an id that does not exist
+     */
     public function show(
         Request $request,
         Post $post,
-        CommentThreadProps $commentThreadProps,
         FrontendTranslations $frontendTranslations,
     ): Response {
         $viewer = $request->user();
 
         abort_unless($viewer instanceof User, 401);
 
-        $frontendTranslations->use('notification/center');
+        throw_unless($post->isVisibleTo($viewer), new ModelNotFoundException()->setModel(Post::class, [$post->id]));
 
-        $loadedPost = Post::with(['user.media', 'media'])
-            ->withEngagementFor($viewer)
-            ->findOrFail($post->id);
+        $frontendTranslations->use('notification/center', 'post/card', 'comment/thread');
 
         return Inertia::render('post/Show', [
-            'post' => new PostResource($loadedPost)->resolve($request),
-            $commentThreadProps,
+            'post' => fn (): array => new PostResource(
+                Post::with(['user.media', 'media'])->withEngagementFor($viewer)->findOrFail($post->id),
+            )->resolve($request),
+            new PostCommentsProps($request, $post),
         ]);
     }
 }
