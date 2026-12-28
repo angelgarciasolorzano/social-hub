@@ -12,8 +12,10 @@ use App\Modules\Comment\Events\CommentUpdated;
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Comment\Requests\CommentStoreRequest;
 use App\Modules\Comment\Requests\CommentUpdateRequest;
+use App\Modules\Comment\Resources\CommentResource;
 use App\Modules\Post\Models\Post;
 use App\Modules\User\Models\User;
+use App\Support\Translation\TranslatedText;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,6 +27,7 @@ class CommentController extends Controller
 {
     /**
      * Publish a comment on a post, or a reply to a comment, that the authenticated user may see.
+     * The flash carries the new comment, so the page adds it to its list without loading it again.
      *
      * @throws ModelNotFoundException<Comment|Post> when the user may not see the post, with the same answer as an id that does not exist
      */
@@ -60,7 +63,8 @@ class CommentController extends Controller
 
         return Inertia::flash([
             'type' => 'success',
-            'message' => 'Comentario publicado correctamente',
+            'message' => TranslatedText::of('comment/thread.messages.created'),
+            'comment' => new CommentResource($comment->load(['user.media', 'repliedToUser:id,name']))->resolve($commentStoreRequest),
         ])->back();
     }
 
@@ -77,10 +81,13 @@ class CommentController extends Controller
 
         return Inertia::flash([
             'type' => 'success',
-            'message' => 'Comentario actualizado correctamente',
+            'message' => TranslatedText::of('comment/thread.messages.updated'),
         ])->back();
     }
 
+    /**
+     * Delete the comment. The flash tells whether it is gone for good or stays as a deleted comment that keeps its replies.
+     */
     #[Authorize('delete', 'comment')]
     public function destroy(Request $request, Comment $comment): RedirectResponse
     {
@@ -104,7 +111,8 @@ class CommentController extends Controller
 
         return Inertia::flash([
             'type' => 'success',
-            'message' => 'Comentario eliminado correctamente',
+            'message' => TranslatedText::of('comment/thread.messages.deleted'),
+            'deletedComment' => ['id' => $comment->id, 'permanently' => $deletedPermanently],
         ])->back();
     }
 

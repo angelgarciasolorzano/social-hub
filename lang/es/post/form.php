@@ -43,7 +43,6 @@ return [
     'messages' => [
         'created' => 'Publicación creada correctamente',
         'view' => 'Ver publicación',
-        'failed' => 'No se pudo crear la publicación, por favor intenta de nuevo',
-        'image_failed' => 'No fue posible subir la imagen, por favor intenta de nuevo',
+        'image_failed' => 'La publicación se creó, pero no fue posible subir la imagen',
     ],
 ];

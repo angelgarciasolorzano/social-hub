@@ -12,26 +12,25 @@ use App\Modules\Post\Requests\PostRequest;
 use App\Modules\Post\Resources\PostResource;
 use App\Modules\User\Models\User;
 use App\Support\Translation\FrontendTranslations;
+use App\Support\Translation\TranslatedText;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\MediaLibrary\MediaCollections\Exceptions\FileDoesNotExist;
 use Spatie\MediaLibrary\MediaCollections\Exceptions\FileIsTooBig;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 
 class PostController extends Controller
 {
+    /**
+     * Publish a post. When its image cannot be saved the post stays without it, and the notice says so.
+     */
     public function store(PostRequest $postRequest): RedirectResponse
     {
         $user = $postRequest->user();
 
-        if ($user === null) {
-            return back()->with('notification', [
-                'type' => 'error',
-                'message' => 'No se pudo crear la publicación, por favor intente de nuevo',
-            ]);
-        }
+        abort_unless($user instanceof User, 401);
 
         $post = $user->posts()->create([
             'content' => $postRequest->input('content'),
@@ -39,23 +38,24 @@ class PostController extends Controller
 
         event(new PostCreated($post));
 
+        $type = 'success';
+        $message = TranslatedText::of('post/form.messages.created');
+
         if ($postRequest->hasFile('image_file')) {
             try {
-                $post->addMediaFromRequest('image_file')->toMediaCollection('posts_images');
+                $post->addMediaFromRequest('image_file')->toMediaCollection(Post::POSTS_IMAGES_MEDIA_COLLECTION);
             } catch (FileDoesNotExist|FileIsTooBig) {
-                return back()->with('notification', [
-                    'type' => 'error',
-                    'message' => 'No fue posible subir la imagen, por favor intente de nuevo',
-                ]);
+                $type = 'error';
+                $message = TranslatedText::of('post/form.messages.image_failed');
             }
         }
 
         return Inertia::flash([
-            'type' => 'success',
-            'message' => 'Publicación creada correctamente',
+            'type' => $type,
+            'message' => $message,
             'action' => [
-                'label' => 'Ver publicación',
-                'url' => route('profile.index'),
+                'label' => TranslatedText::of('post/form.messages.view'),
+                'url' => route('posts.show', $post),
             ],
         ])->back();
     }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Comment\Models\Comment;
+use App\Modules\User\Enums\PreferredLocale;
 use App\Modules\User\Models\User;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,7 +31,6 @@ it('lets the author edit the comment and flashes a success message', function ()
 
     $testResponse->assertRedirect();
     $testResponse->assertInertiaFlash('type', 'success');
-    $testResponse->assertInertiaFlash('message', 'Comentario actualizado correctamente');
 
     expect($comment->fresh()?->content)->toBe('Texto corregido');
 });
@@ -117,3 +117,13 @@ it('rejects an empty content and leaves the comment untouched', function (): voi
     expect($comment->fresh()?->content)->toBe('Original')
         ->and($comment->fresh()?->edited_at)->toBeNull();
 });
+
+it('confirms the edit in the language of the person', function (PreferredLocale $preferredLocale): void {
+    $user = createUserPreferring($preferredLocale);
+
+    editCommentAs($this, $user, createComment($user), 'Texto corregido')
+        ->assertInertiaFlash('message', translatedTextIn($preferredLocale, 'comment/thread.messages.updated'));
+})->with([
+    'English' => [PreferredLocale::ENGLISH],
+    'Spanish' => [PreferredLocale::SPANISH],
+]);

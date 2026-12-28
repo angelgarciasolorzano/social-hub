@@ -43,7 +43,6 @@ return [
     'messages' => [
         'created' => 'Post created successfully',
         'view' => 'View post',
-        'failed' => 'The post could not be created, please try again',
-        'image_failed' => 'The image could not be uploaded, please try again',
+        'image_failed' => 'The post was created, but the image could not be uploaded',
     ],
 ];
