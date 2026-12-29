@@ -315,7 +315,7 @@ After changing environment variables, clear the configuration cache if needed an
 composer phpstan-clear-cache
 ```
 
-Clears PHPStan's result cache.
+Clears PHPStan's result cache, with the same 2G limit as `composer phpstan` (SOC-113): when PHPStan also has to rebuild its container, PHP's default 128 MB ran out and the cache was left in place.
 
 **When:** when PHPStan reports "odd" errors that look cached, or after large changes to `phpstan.neon`.
 

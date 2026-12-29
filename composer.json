@@ -145,7 +145,7 @@
         "pint-fix": "vendor/bin/pint",
         "pint-dirty": "vendor/bin/pint --dirty",
         "phpstan": "vendor/bin/phpstan analyse --memory-limit=2G",
-        "phpstan-clear-cache": "vendor/bin/phpstan clear-result-cache",
+        "phpstan-clear-cache": "vendor/bin/phpstan clear-result-cache --memory-limit=2G",
         "rector-clear-cache": "rm -rf storage/rector",
         "rector": "vendor/bin/rector process",
         "rector-dry": "vendor/bin/rector process --dry-run"
