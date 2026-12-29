@@ -269,7 +269,7 @@
     {
       "id": "TASK-009",
       "title": "Comprobación final",
-      "description": "Pasar todas las comprobaciones sobre el conjunto y anotar los resultados y las casillas en el plan. `composer doctor` va el último. No lanzar pruebas en otra sesión a la vez: comparten la base `social-hub-testing` y se rompen entre ellas.",
+      "description": "Pasar todas las comprobaciones sobre el conjunto y anotar los resultados y las casillas en el plan. `composer doctor` va el último. No lanzar pruebas en otra sesión a la vez: comparten la base `social-hub-testing` y se rompen entre ellas.\n\n**Resultado (2026-12-29):** `composer test` pasa 4535 pruebas (las 4527 que había tras fusionar SOC-111 más las 8 de este plan) y `composer test:browser` las mismas 78 de antes. Rector, Pint y PHPStan pasan sin cambios, y `composer doctor` cierra el plan. Queda la parte de GitHub, en «Pull Request Checks».",
       "type": "test",
       "priority": "P1",
       "effort": "S",

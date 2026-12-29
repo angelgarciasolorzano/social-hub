@@ -271,6 +271,8 @@ Ejecutar `php artisan boost:update` y revisar el diff. Los bloques de Boost nunc
 
 Pasar todas las comprobaciones sobre el conjunto y anotar los resultados y las casillas en el plan. `composer doctor` va el último. No lanzar pruebas en otra sesión a la vez: comparten la base `social-hub-testing` y se rompen entre ellas.
 
+**Resultado (2026-12-29):** `composer test` pasa 4535 pruebas (las 4527 que había tras fusionar SOC-111 más las 8 de este plan) y `composer test:browser` las mismas 78 de antes. Rector, Pint y PHPStan pasan sin cambios, y `composer doctor` cierra el plan. Queda la parte de GitHub, en «Pull Request Checks».
+
 **Type:** test  
 **Effort:** S  
 **Agent:** laravel-senior-engineer  
@@ -285,9 +287,9 @@ Pasar todas las comprobaciones sobre el conjunto y anotar los resultados y las c
 
 **Acceptance Criteria:**
 
-- [ ] `composer test` ejecuta las mismas pruebas que antes más las añadidas por este plan, y `composer test:browser` las mismas que antes.
-- [ ] Rector (caché, dry y apply), Pint y PHPStan pasan sin cambios pendientes.
-- [ ] Falla: cualquier prueba de navegador que falle se investiga; no se repite hasta que pase ni se omite.
+- [x] `composer test` ejecuta las mismas pruebas que antes más las añadidas por este plan, y `composer test:browser` las mismas que antes.
+- [x] Rector (caché, dry y apply), Pint y PHPStan pasan sin cambios pendientes.
+- [x] Falla: cualquier prueba de navegador que falle se investiga; no se repite hasta que pase ni se omite.
 
 **validateCommand:**
 
