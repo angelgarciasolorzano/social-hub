@@ -64,9 +64,9 @@ Añadir a `phpunit.xml` la suite `Browser`, con los dos comodines que ya usa `te
 
 **Acceptance Criteria:**
 
-- [ ] `--testsuite=Browser` lista las mismas pruebas que `--group=browser`, y `--exclude-testsuite=Browser` las mismas que `--exclude-group=browser` (referencia del 2026-12-29 con SOC-111: 78 y 4509).
-- [ ] Falla: una carpeta `Tests/Browser` de un módulo o submódulo sin `<exclude>` en su suite hace fallar la prueba, con un mensaje que nombra la carpeta y dice qué añadir.
-- [ ] Borde: una ruta con comodines es válida si coincide con alguna carpeta y se avisa si no coincide con ninguna; los avisos que ya existían siguen funcionando.
+- [x] `--testsuite=Browser` lista las mismas pruebas que `--group=browser`, y `--exclude-testsuite=Browser` las mismas que `--exclude-group=browser` (referencia del 2026-12-29 con SOC-111: 78 y 4509).
+- [x] Falla: una carpeta `Tests/Browser` de un módulo o submódulo sin `<exclude>` en su suite hace fallar la prueba, con un mensaje que nombra la carpeta y dice qué añadir.
+- [x] Borde: una ruta con comodines es válida si coincide con alguna carpeta y se avisa si no coincide con ninguna; los avisos que ya existían siguen funcionando.
 
 **validateCommand:**
 
@@ -92,9 +92,9 @@ Añadir `--exclude-testsuite=Browser` al script `test`, conservando `--exclude-g
 
 **Acceptance Criteria:**
 
-- [ ] `composer test:browser` sigue compilando y ejecutando todas las pruebas de navegador, y `composer test:browser-run -- --shard=1/3` ejecuta solo una parte. `test:recreate` hereda el cambio de `test`.
-- [ ] Una prueba comprueba que `test` excluye la suite `Browser` y que `test:browser` la ejecuta.
-- [ ] Borde: sin Node en el `PATH`, Pest arranca con las opciones nuevas y pasa las pruebas de un módulo que tiene carpeta `Browser`; hoy termina con «Playwright is not installed».
+- [x] `composer test:browser` sigue compilando y ejecutando todas las pruebas de navegador, y `composer test:browser-run -- --shard=1/3` ejecuta solo una parte. `test:recreate` hereda el cambio de `test`.
+- [x] Una prueba comprueba que `test` excluye la suite `Browser` y que `test:browser` la ejecuta.
+- [x] Borde: sin Node en el `PATH`, Pest arranca con las opciones nuevas y pasa las pruebas de un módulo que tiene carpeta `Browser`; hoy termina con «Playwright is not installed».
 
 **validateCommand:**
 
@@ -149,8 +149,8 @@ Quitar de `backend-code-quality-test.yml` los pasos «Setup Node.js» e «Instal
 
 **Acceptance Criteria:**
 
-- [ ] El workflow no nombra Node ni npm y sigue ejecutando `composer test`.
-- [ ] Borde: el job se sigue llamando `backend-test`; con otro nombre, la protección de `main` esperaría una comprobación que nunca llega.
+- [x] El workflow no nombra Node ni npm y sigue ejecutando `composer test`.
+- [x] Borde: el job se sigue llamando `backend-test`; con otro nombre, la protección de `main` esperaría una comprobación que nunca llega.
 
 **validateCommand:**
 
