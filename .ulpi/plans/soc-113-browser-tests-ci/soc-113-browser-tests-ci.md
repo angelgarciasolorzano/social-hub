@@ -231,8 +231,8 @@ En `enforce-tests.blade.php`, la sección «Pest Browser» dice que no hay workf
 
 **Acceptance Criteria:**
 
-- [ ] Las dos guías explican qué hacer al añadir pruebas de navegador a un módulo.
-- [ ] Borde: no queda ninguna frase que niegue el workflow de CI.
+- [x] Las dos guías explican qué hacer al añadir pruebas de navegador a un módulo.
+- [x] Borde: no queda ninguna frase que niegue el workflow de CI.
 
 **validateCommand:**
 
@@ -258,8 +258,8 @@ Ejecutar `php artisan boost:update` y revisar el diff. Los bloques de Boost nunc
 
 **Acceptance Criteria:**
 
-- [ ] Los bloques de Boost de los dos archivos contienen los textos de TASK-007.
-- [ ] Borde: el diff solo toca esos bloques; las secciones propias de `CLAUDE.md` quedan igual.
+- [x] Los bloques de Boost de los dos archivos contienen los textos de TASK-007.
+- [x] Borde: el diff solo toca esos bloques; las secciones propias de `CLAUDE.md` quedan igual.
 
 **validateCommand:**
 
