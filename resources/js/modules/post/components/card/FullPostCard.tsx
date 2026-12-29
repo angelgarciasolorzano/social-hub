@@ -34,7 +34,7 @@ function FullPostCard({ post }: FullPostCardProps): JSX.Element {
         <PostCardMenu authorName={authorName} postId={post.id} />
       </header>
 
-      <p className="mt-3.5 text-[17px] leading-normal wrap-anywhere whitespace-pre-line">
+      <p className="mt-3.5 text-[15px] leading-normal wrap-anywhere whitespace-pre-line">
         {post.content}
       </p>
 
@@ -42,7 +42,7 @@ function FullPostCard({ post }: FullPostCardProps): JSX.Element {
         <PostImage authorName={authorName} className="mt-3.5 sm:h-90" src={post.image} />
       )}
 
-      <time className="mt-3.5 block text-[15px] text-muted-foreground" dateTime={post.createdAt}>
+      <time className="mt-3.5 block text-sm text-muted-foreground" dateTime={post.createdAt}>
         {formatLongDate(post.createdAt)}
       </time>
     </article>

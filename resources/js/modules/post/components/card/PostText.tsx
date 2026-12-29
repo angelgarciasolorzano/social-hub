@@ -20,7 +20,7 @@ function PostText({ authorName, content, postId }: PostTextProps): JSX.Element {
   const { isClamped, textRef } = useClampedText(content);
 
   return (
-    <div>
+    <div className="text-[15px]">
       <p className="line-clamp-6 leading-normal wrap-anywhere whitespace-pre-line" ref={textRef}>
         {content}
       </p>
