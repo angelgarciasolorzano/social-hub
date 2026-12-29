@@ -204,8 +204,8 @@ Explicar en `backend-commands.md` los scripts nuevos, por qué `composer test` y
 
 **Acceptance Criteria:**
 
-- [ ] Los tres documentos describen los dos workflows y los scripts tal como quedaron.
-- [ ] Borde: ninguno sigue diciendo que el CI no ejecuta las pruebas de navegador.
+- [x] Los tres documentos describen los dos workflows y los scripts tal como quedaron.
+- [x] Borde: ninguno sigue diciendo que el CI no ejecuta las pruebas de navegador.
 
 **validateCommand:**
 

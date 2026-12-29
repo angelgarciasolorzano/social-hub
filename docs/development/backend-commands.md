@@ -101,7 +101,7 @@ composer phpstan   # Rector can introduce type issues
 composer test
 ```
 
-Clears the cached config and runs the Pest suite **in parallel**, excluding the `browser` group (SOC-59): `LARAVEL_PARALLEL_TESTING=1 php -d memory_limit=2G vendor/bin/pest --parallel --max-processes=5 --exclude-group=browser --passthru-php="'-d' 'memory_limit=1G'"`. `composer test:recreate` does the same after recreating every worker's database (`LARAVEL_PARALLEL_TESTING_RECREATE_DATABASES=1`).
+Clears the cached config and runs the Pest suite **in parallel** (SOC-59), without the browser tests: `LARAVEL_PARALLEL_TESTING=1 php -d memory_limit=2G vendor/bin/pest --parallel --max-processes=5 --exclude-testsuite=Browser --exclude-group=browser --passthru-php="'-d' 'memory_limit=1G'"`. `composer test:recreate` does the same after recreating every worker's database (`LARAVEL_PARALLEL_TESTING_RECREATE_DATABASES=1`).
 
 - 🌡️ `--max-processes=5` caps the workers (SOC-105): without it paratest starts one per core, 14 on the development Mac, which kept the whole machine busy. It is only a cap, so a machine with fewer cores, such as a CI runner, still uses one per core
 - ⚡ Laravel spreads the files over those processes and creates one MySQL database per process (`social-hub-testing_test_1`, `_test_2`, …) that it reuses on later runs; the database user must be able to create databases (locally and in the CI MySQL service `root` does). To recreate them after changing migrations, run `composer test:recreate`; `composer test -- --recreate-databases` does not work, because Composer forwards the option to the first command of the script (`config:clear`)
@@ -111,7 +111,7 @@ Clears the cached config and runs the Pest suite **in parallel**, excluding the 
 - ⚠️ A test file without a `namespace` cannot `use` a global class (`use LogicException;`): PHP ignores it with a warning, which Laravel turns into an `ErrorException` in paratest workers, aborting the run. Write the class without `use`
 - ⏱️ SOC-59 reference on a 14-core machine: 1211 tests in 13–25 s in parallel (depending on machine load) versus ~56 s serially; SOC-83: 2512 tests in about 50 s
 - ⚠️ **Not** for quick tests: it clears the cache before running
-- 🌐 Excludes the `browser` group; use `composer test:browser` to run browser tests with Chromium
+- 🌐 Does not need Node or `node_modules` (SOC-113): the browser plugin starts Playwright as soon as Pest **reads** a browser test, even one that `--exclude-group` drops later, so `--exclude-testsuite=Browser` keeps those files from being read. The group stays excluded as a second barrier. Use `composer test:browser` to run them
 - 🚫 Takes no arguments (`composer test -- <path>` fails because Composer also forwards them to `config:clear`); to filter use `php artisan test --compact <path>`
 - ✅ Useful before opening a PR; it is the command the CI workflow runs
 
@@ -122,15 +122,18 @@ npx playwright install chromium
 composer test:browser
 ```
 
-Install Chromium once for Pest Browser. `composer test:browser` builds the frontend once, then runs every Pest test in the `browser` group, including the module-owned tests under `Tests/Browser/`. It fails when the group has no tests.
+Install Chromium once for Pest Browser. `composer test:browser` builds the frontend once, then calls `composer test:browser-run`, which runs the `Browser` suite of `phpunit.xml`: every module-owned test under `Tests/Browser/`. It fails when the suite has no tests.
 
+- 🎯 To run only some tests, with the frontend already built (`npm run build`), pass the arguments to `composer test:browser-run`: `composer test:browser-run -- <path>`. `composer test:browser` takes none, because Composer also forwards them to `npm run build`
+- 🧩 To repeat one of the three parts of the CI: `composer test:browser-run -- --shard=2/3`. Pest splits the tests by itself, so there is no list to maintain
+- ⚠️ `--testsuite=<Module>` does not include the browser tests of that module; run them by path
 - ✅ The login browser test checks the guest login page and visibility of its email, password, and submit controls
 - ✅ The friendship search browser test (SOC-83) signs in, types a name, scrolls until the infinite scroll loads every page and sends a friend request
 - 🧠 Like `composer test` (SOC-83), the script calls `vendor/bin/pest` with `-d memory_limit=2G`: `php artisan test` starts Pest as a subprocess without the parent's `-d`, and a browser test, which also boots the application server in that process, ran out of PHP's default 128 MB
 - 🖱️ A test scrolls the `HomeLayout` content with `script(…scrollTo…)`: the infinite scroll's `IntersectionObserver` fires in headless Chromium, but not in a hidden browser tab, so a manual check needs the tab in front
 - 🗄️ Uses `.env.testing` and the existing MySQL database `social-hub-testing`; it does not create another database
-- 🌐 Uses Chromium only; no CI workflow or Firefox/WebKit setup is included
-- 🚫 The `browser` group is excluded from `composer test`, so the regular parallel suite does not launch Chromium
+- 🌐 Uses Chromium only, with no Firefox or WebKit setup. The `Backend Code Quality Browser` workflow runs it on every pull request (section 4)
+- 🚫 `composer test` leaves the `Browser` suite out, so the regular parallel suite does not launch Chromium
 - ⚠️ Requires Composer/npm dependencies, `.env.testing`, and the configured testing database to be available
 
 ### `composer pint-ci`
@@ -323,11 +326,17 @@ Each gate runs in its own GitHub Actions workflow, in parallel, with the same tr
 | Workflow (`name`)                      | File                                      | Command               | Specific setup                                            |
 | -------------------------------------- | ----------------------------------------- | --------------------- | --------------------------------------------------------- |
 | Backend Code Quality Test              | `backend-code-quality-test.yml`           | `composer test`       | MySQL 8.4 service and `.env.testing` from `.env.testing.example` |
+| Backend Code Quality Browser           | `backend-code-quality-browser.yml`        | `composer test:browser-run -- --shard=N/3` | Three jobs, each with MySQL 8.4, `.env.testing`, Node 24, Chromium and the built frontend |
 | Backend Code Quality Pint              | `backend-code-quality-pint.yml`           | `composer pint-ci`    | None                                                      |
 | Backend Code Quality Rector            | `backend-code-quality-rector.yml`         | `composer rector-dry` | `storage/rector` cache                                    |
 | Backend Code Quality PHPStan           | `backend-code-quality-phpstan.yml`        | `composer phpstan`    | MySQL 8.4 service + `.env.ci` + migrations + `composer ide-helper`, and `storage/phpstan` cache |
 | Backend Code Quality Laravel Doctor    | `backend-code-quality-doctor.yml`         | `composer doctor-ci`  | MySQL 8.4 service + `.env.ci` + migrations                 |
 
+- The Test workflow does not install Node or the npm packages (SOC-113).
+- The Browser workflow runs a third of the browser tests in each job, at the same time. The `backend-browser` job passes only when the three do, so it is the one to require on the protected branch, not each part.
+  - Chromium comes from the Playwright version of `package-lock.json` (`npx --no-install`), never from `@latest`.
+  - The build needs dummy `VITE_REVERB_*` values: without a key, Echo throws on every page and almost every test fails. No Reverb server runs.
+  - A failed part uploads its screenshots as the artifact `browser-screenshots-N`. Only the page assertions (`assertSee()` and the like) take one, not a plain `expect()`, and the cases of a dataset share the file, so the last one stays.
 - PHPStan **needs** `composer ide-helper` before analyzing: `phpstan.neon` scans `_ide_helper_models.php`, which is generated and not in git.
 - PHPStan and Laravel Doctor use the MySQL connection values from `.env.ci` with their isolated MySQL 8.4 service. Other CI workflows that copy `.env.ci` do not connect to a database.
 - PHPCPD and Sloppy are not in CI (experimental).
@@ -344,6 +353,8 @@ Each gate runs in its own GitHub Actions workflow, in parallel, with the same tr
 | `composer rector`              | Apply Rector                       | After `rector-dry`                 |
 | `composer test`                | Whole Pest suite (parallel)        | Before a PR                        |
 | `composer test:recreate`       | Same, recreating worker databases  | After changing migrations          |
+| `composer test:browser`        | Build and run every browser test   | After changing an interface they cover |
+| `composer test:browser-run`    | Browser tests, without building    | One file, or one part of the CI    |
 | `composer pint-ci`             | Read-only Pint, whole repo         | CI workflow gate                   |
 | `composer pint-fix`            | Format every PHP file              | When the whole repo needs it       |
 | `composer doctor`              | Local Laravel diagnostics          | Last gate of a plan's last task    |
