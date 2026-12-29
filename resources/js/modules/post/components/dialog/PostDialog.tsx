@@ -2,6 +2,7 @@ import type { Dispatch, JSX, SetStateAction } from "react";
 
 import { MdOutlinePostAdd } from "react-icons/md";
 
+import { InputError } from "@/shared/components/form";
 import { Button } from "@/shared/components/shadcn/ui/button";
 import {
   Dialog,
@@ -30,7 +31,7 @@ function PostDialog({ open, setOpen }: PostDialogProps): JSX.Element {
 
   const { onCloseAutoFocus, onOpenAutoFocus } = useDialogFocusRestoration();
 
-  const { form, handleSubmit } = usePostForm({
+  const { clearNetworkError, form, handleSubmit, networkError } = usePostForm({
     onPublished: () => {
       setOpen(false);
     },
@@ -43,6 +44,7 @@ function PostDialog({ open, setOpen }: PostDialogProps): JSX.Element {
           return;
         }
 
+        clearNetworkError();
         setOpen(nextOpen);
       }}
       open={open}
@@ -71,6 +73,8 @@ function PostDialog({ open, setOpen }: PostDialogProps): JSX.Element {
         <div className="-mx-4 max-h-[70vh] overflow-y-auto px-4">
           <PostForm form={form} onSubmit={handleSubmit} />
         </div>
+
+        <InputError message={networkError} role="alert" />
 
         <DialogFooter>
           <DialogClose asChild>

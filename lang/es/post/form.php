@@ -39,6 +39,10 @@ return [
         'image_max' => 'El archivo no debe superar los 5 MB',
     ],
 
+    'errors' => [
+        'network' => 'No se pudo conectar con el servidor. Revisa tu conexión.',
+    ],
+
     'messages' => [
         'created' => 'Publicación creada correctamente',
         'view' => 'Ver publicación',

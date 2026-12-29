@@ -4,7 +4,7 @@ Issue: [SOC-111](https://linear.app/social-hub-ang/issue/SOC-111/improvement-mov
 
 ## Overview
 
-Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la interfaz: la lógica de los componentes de `modules/post` y `modules/comment` pasa a hooks, los textos y números fijos a `data/` y `constants/`, y los componentes se agrupan por tipo de pieza. Lo que ve y puede hacer la persona no cambia.
+Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la interfaz: la lógica de los componentes de `modules/post` y `modules/comment` pasa a hooks, los textos y números fijos a `data/` y `constants/`, y los componentes se agrupan por tipo de pieza. Lo que ve y puede hacer la persona no cambia, salvo el error sin conexión al publicar que el usuario añadió al final.
 
 **Forma de trabajo:** Dentro de `gitbutler/workspace`, sin cambiar de rama; el usuario hace los commits. Se para después de cada tarea, o de cada grupo que el usuario pida junto. Cada tarea pasa Prettier, ESLint, tipos y solo las pruebas de navegador que cubren lo que toca, en secuencia. La suite completa y `composer doctor` corren solo en la última.
 
@@ -1314,7 +1314,38 @@ npx prettier --check resources/js/modules/post/components/card/PostCard.tsx reso
 
 **Fase 6. Cierre**
 
-### TASK-045: Documentar la estructura nueva
+### TASK-045: Error sin conexión al publicar
+
+Añadida por el usuario el 2026-12-29 al revisar la fase 5; es la única tarea que cambia lo que ve la persona. Si se corta la conexión al publicar, el diálogo conservaba el texto sin decir nada. Ahora `usePostForm` guarda el error, `PostDialog` lo muestra encima de los botones y el texto está en `lang/{en,es}/post/form.php`. Al ser un cambio de comportamiento toca más de 3 archivos: los dos idiomas y su prueba van juntos.
+
+**Type:** fix  
+**Effort:** S  
+**Agent:** react-vite-tailwind-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-044  
+
+**Acceptance Criteria:**
+
+- [ ] El mensaje sale con `role="alert"` en los dos idiomas y el borrador se conserva.
+- [ ] El siguiente intento publica con normalidad.
+- [ ] Borde: el mensaje no sigue ahí al cerrar y volver a abrir.
+
+**writeScope:**
+
+- modificar: `resources/js/modules/post/hooks/usePostForm.ts`
+- modificar: `resources/js/modules/post/components/dialog/PostDialog.tsx`
+- modificar: `lang/en/post/form.php`
+- modificar: `lang/es/post/form.php`
+- modificar: `app/Modules/Post/Tests/Browser/PostDialogBrowserTest.php`
+
+**validateCommand:**
+
+```bash
+npx prettier --check resources/js/modules/post && npx eslint resources/js/modules/post && npm run types && vendor/bin/pint --dirty --format agent && php artisan test --compact tests/Feature/Translation && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostDialogBrowserTest.php
+```
+
+### TASK-046: Documentar la estructura nueva
 
 `content.md` recoge las carpetas, los hooks y los datos de los dos módulos. `frontend.md` actualiza el ejemplo del índice, añade `constants/` y las subcarpetas de `components/` (`card`, `dialog`, `forms`, `skeleton`, `thread`, `ui`) y nombra `useCopyLink`.
 
@@ -1323,7 +1354,7 @@ npx prettier --check resources/js/modules/post/components/card/PostCard.tsx reso
 **Agent:** general-purpose  
 **Priority:** P2  
 **Review:** claude  
-**Depends on:** TASK-005, TASK-032, TASK-044  
+**Depends on:** TASK-005, TASK-032, TASK-045  
 
 **Acceptance Criteria:**
 
@@ -1341,7 +1372,7 @@ npx prettier --check resources/js/modules/post/components/card/PostCard.tsx reso
 git diff --check -- docs && ! grep -rnE 'CommentLoadStates|components/PostCard"|components/PostDialog"' docs/architecture
 ```
 
-### TASK-046: Comprobación final
+### TASK-047: Comprobación final
 
 Todas las puertas, la suite completa, las pruebas de navegador y, al final, `composer doctor`. Se comparan en claro, oscuro y móvil la publicación, el inicio y el diálogo de crear con capturas hechas antes de TASK-001: no debe haber diferencias. Los resultados se anotan en este plan.
 
@@ -1350,12 +1381,12 @@ Todas las puertas, la suite completa, las pruebas de navegador y, al final, `com
 **Agent:** laravel-senior-engineer  
 **Priority:** P1  
 **Review:** claude  
-**Depends on:** TASK-009, TASK-036, TASK-045  
+**Depends on:** TASK-009, TASK-036, TASK-046  
 
 **Acceptance Criteria:**
 
 - [ ] Pint, Rector (caché, dry y apply), PHPStan, Prettier, ESLint, tipos y las dos compilaciones pasan, y ESLint no da más avisos que los 18 de antes.
-- [ ] `composer test` y `composer test:browser` pasan sin cambiar ninguna prueba salvo la de TASK-006, y las capturas son iguales.
+- [ ] `composer test` y `composer test:browser` pasan sin cambiar ninguna prueba salvo la de TASK-006 y la que añade el error sin conexión, y las capturas son iguales.
 - [ ] Borde: `composer doctor` es lo último que se ejecuta y termina sin fallos.
 
 **writeScope:**
@@ -1394,8 +1425,8 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
 
 ## Execution Summary
 
-- Tareas: 46
-- Ruta crítica: TASK-011 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-045 → TASK-046
+- Tareas: 47
+- Ruta crítica: TASK-011 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-046 → TASK-047
 - Capa 1: TASK-001, TASK-006, TASK-007, TASK-011, TASK-012, TASK-034, TASK-035, TASK-037
 - Capa 2: TASK-002, TASK-008, TASK-010, TASK-013, TASK-022, TASK-036, TASK-039
 - Capa 3: TASK-003, TASK-004, TASK-009, TASK-014, TASK-033, TASK-040
@@ -1403,7 +1434,7 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
 - Capa 5: TASK-016, TASK-042
 - Capa 6: TASK-017, TASK-043
 - Capa 7: TASK-018, TASK-044
-- Capa 8: TASK-019
+- Capa 8: TASK-019, TASK-045
 - Capa 9: TASK-020
 - Capa 10: TASK-021
 - Capa 11: TASK-023
@@ -1416,8 +1447,8 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
 - Capa 18: TASK-030
 - Capa 19: TASK-031
 - Capa 20: TASK-032
-- Capa 21: TASK-045
-- Capa 22: TASK-046
+- Capa 21: TASK-046
+- Capa 22: TASK-047
 
 ## Task Dependencies
 
@@ -1549,14 +1580,17 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
     "TASK-043"
   ],
   "TASK-045": [
-    "TASK-005",
-    "TASK-032",
     "TASK-044"
   ],
   "TASK-046": [
+    "TASK-005",
+    "TASK-032",
+    "TASK-045"
+  ],
+  "TASK-047": [
     "TASK-009",
     "TASK-036",
-    "TASK-045"
+    "TASK-046"
   ]
 }
 ```

@@ -39,6 +39,10 @@ return [
         'image_max' => 'The file must not be larger than 5 MB',
     ],
 
+    'errors' => [
+        'network' => 'Could not connect to the server. Check your connection.',
+    ],
+
     'messages' => [
         'created' => 'Post created successfully',
         'view' => 'View post',

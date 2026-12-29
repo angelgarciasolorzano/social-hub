@@ -9,7 +9,7 @@
   "planningMode": "HOLD",
   "reviewDefault": "claude",
   "executionStyle": "Dentro de `gitbutler/workspace`, sin cambiar de rama; el usuario hace los commits. Se para después de cada tarea, o de cada grupo que el usuario pida junto. Cada tarea pasa Prettier, ESLint, tipos y solo las pruebas de navegador que cubren lo que toca, en secuencia. La suite completa y `composer doctor` corren solo en la última.",
-  "overview": "Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la interfaz: la lógica de los componentes de `modules/post` y `modules/comment` pasa a hooks, los textos y números fijos a `data/` y `constants/`, y los componentes se agrupan por tipo de pieza. Lo que ve y puede hacer la persona no cambia.",
+  "overview": "Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la interfaz: la lógica de los componentes de `modules/post` y `modules/comment` pasa a hooks, los textos y números fijos a `data/` y `constants/`, y los componentes se agrupan por tipo de pieza. Lo que ve y puede hacer la persona no cambia, salvo el error sin conexión al publicar que el usuario añadió al final.",
   "scopeChallenge": [
     "**Modo** HOLD y revisión `claude`, elegidos por el usuario el 2026-12-28.",
     "**Alcance (usuario):** los dos módulos y lo repetido: un hook para copiar enlace y `useDialogFocusRestoration` en `shared/hooks/`.",
@@ -1531,6 +1531,42 @@
     {
       "id": "TASK-045",
       "phase": "6. Cierre",
+      "title": "Error sin conexión al publicar",
+      "description": "Añadida por el usuario el 2026-12-29 al revisar la fase 5; es la única tarea que cambia lo que ve la persona. Si se corta la conexión al publicar, el diálogo conservaba el texto sin decir nada. Ahora `usePostForm` guarda el error, `PostDialog` lo muestra encima de los botones y el texto está en `lang/{en,es}/post/form.php`. Al ser un cambio de comportamiento toca más de 3 archivos: los dos idiomas y su prueba van juntos.",
+      "type": "fix",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/post/hooks/usePostForm.ts",
+        "resources/js/modules/post/components/dialog/PostDialog.tsx",
+        "lang/en/post/form.php",
+        "lang/es/post/form.php",
+        "app/Modules/Post/Tests/Browser/PostDialogBrowserTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/hooks/usePostForm.ts",
+        "resources/js/modules/post/components/dialog/PostDialog.tsx",
+        "lang/en/post/form.php",
+        "lang/es/post/form.php",
+        "app/Modules/Post/Tests/Browser/PostDialogBrowserTest.php"
+      ],
+      "acceptanceCriteria": [
+        "El mensaje sale con `role=\"alert\"` en los dos idiomas y el borrador se conserva.",
+        "El siguiente intento publica con normalidad.",
+        "Borde: el mensaje no sigue ahí al cerrar y volver a abrir."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post && npx eslint resources/js/modules/post && npm run types && vendor/bin/pint --dirty --format agent && php artisan test --compact tests/Feature/Translation && npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostDialogBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-044"
+      ]
+    },
+    {
+      "id": "TASK-046",
+      "phase": "6. Cierre",
       "title": "Documentar la estructura nueva",
       "description": "`content.md` recoge las carpetas, los hooks y los datos de los dos módulos. `frontend.md` actualiza el ejemplo del índice, añade `constants/` y las subcarpetas de `components/` (`card`, `dialog`, `forms`, `skeleton`, `thread`, `ui`) y nombra `useCopyLink`.",
       "type": "docs",
@@ -1556,11 +1592,11 @@
       "dependsOn": [
         "TASK-005",
         "TASK-032",
-        "TASK-044"
+        "TASK-045"
       ]
     },
     {
-      "id": "TASK-046",
+      "id": "TASK-047",
       "phase": "6. Cierre",
       "title": "Comprobación final",
       "description": "Todas las puertas, la suite completa, las pruebas de navegador y, al final, `composer doctor`. Se comparan en claro, oscuro y móvil la publicación, el inicio y el diálogo de crear con capturas hechas antes de TASK-001: no debe haber diferencias. Los resultados se anotan en este plan.",
@@ -1580,7 +1616,7 @@
       ],
       "acceptanceCriteria": [
         "Pint, Rector (caché, dry y apply), PHPStan, Prettier, ESLint, tipos y las dos compilaciones pasan, y ESLint no da más avisos que los 18 de antes.",
-        "`composer test` y `composer test:browser` pasan sin cambiar ninguna prueba salvo la de TASK-006, y las capturas son iguales.",
+        "`composer test` y `composer test:browser` pasan sin cambiar ninguna prueba salvo la de TASK-006 y la que añade el error sin conexión, y las capturas son iguales.",
         "Borde: `composer doctor` es lo último que se ejecuta y termina sin fallos."
       ],
       "validateCommand": "composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build:ssr && composer test && composer test:browser && composer doctor",
@@ -1588,7 +1624,7 @@
       "dependsOn": [
         "TASK-009",
         "TASK-036",
-        "TASK-045"
+        "TASK-046"
       ]
     }
   ],
@@ -1719,18 +1755,21 @@
       "TASK-043"
     ],
     "TASK-045": [
-      "TASK-005",
-      "TASK-032",
       "TASK-044"
     ],
     "TASK-046": [
+      "TASK-005",
+      "TASK-032",
+      "TASK-045"
+    ],
+    "TASK-047": [
       "TASK-009",
       "TASK-036",
-      "TASK-045"
+      "TASK-046"
     ]
   },
   "executionSummary": {
-    "taskCount": 46,
+    "taskCount": 47,
     "executionOrder": [
       "TASK-001",
       "TASK-002",
@@ -1777,7 +1816,8 @@
       "TASK-043",
       "TASK-044",
       "TASK-045",
-      "TASK-046"
+      "TASK-046",
+      "TASK-047"
     ],
     "criticalPath": [
       "TASK-011",
@@ -1800,8 +1840,8 @@
       "TASK-030",
       "TASK-031",
       "TASK-032",
-      "TASK-045",
-      "TASK-046"
+      "TASK-046",
+      "TASK-047"
     ],
     "parallelLayers": [
       [
@@ -1850,7 +1890,8 @@
         "TASK-044"
       ],
       [
-        "TASK-019"
+        "TASK-019",
+        "TASK-045"
       ],
       [
         "TASK-020"
@@ -1889,10 +1930,10 @@
         "TASK-032"
       ],
       [
-        "TASK-045"
+        "TASK-046"
       ],
       [
-        "TASK-046"
+        "TASK-047"
       ]
     ]
   }

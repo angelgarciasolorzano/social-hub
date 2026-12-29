@@ -39,6 +39,49 @@ it('creates a post with the keyboard, keeps the text after an error and returns 
     expect(Post::query()->sole()->content)->toBe('A post written with the keyboard');
 })->with([PreferredLocale::ENGLISH, PreferredLocale::SPANISH]);
 
+it('shows an error without a connection, keeps the text and publishes on the next attempt', function (PreferredLocale $preferredLocale): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    $testCase->actingAs(createUserPreferring($preferredLocale));
+
+    $openButton = 'button[aria-label="'.translatedTextIn($preferredLocale, 'post/form.dialog.open').'"]';
+    $publishButton = '[role=dialog] button[type=submit]';
+    $networkError = translatedTextIn($preferredLocale, 'post/form.errors.network');
+
+    $webpage = visit(route('home', absolute: false))
+        ->click($openButton)
+        ->fill('#post-content', 'A post without a connection');
+
+    $webpage->script(<<<'JS'
+        (() => {
+            window.originalSend = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.send = function () {
+                setTimeout(() => this.dispatchEvent(new ProgressEvent('error')), 50);
+            };
+        })()
+        JS);
+
+    $webpage->click($publishButton)
+        ->assertSeeIn('[role=dialog] [role=alert]', $networkError)
+        ->assertValue('#post-content', 'A post without a connection')
+        ->keys('#post-content', 'Escape')
+        ->assertMissing('[role=dialog]')
+        ->click($openButton)
+        ->assertValue('#post-content', 'A post without a connection')
+        ->assertDontSee($networkError);
+
+    expect(Post::query()->count())->toBe(0);
+
+    $webpage->script('(() => { XMLHttpRequest.prototype.send = window.originalSend; })()');
+
+    $webpage->click($publishButton)
+        ->assertMissing('[role=dialog]')
+        ->assertSee('A post without a connection')
+        ->assertNoJavaScriptErrors();
+
+    expect(Post::query()->sole()->content)->toBe('A post without a connection');
+})->with([PreferredLocale::ENGLISH, PreferredLocale::SPANISH]);
+
 it('keeps, removes and changes the image with the keyboard, and opens the new post from its notice', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
