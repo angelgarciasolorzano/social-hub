@@ -62,10 +62,6 @@ function browserSuiteProblems(string $root): array
         static fn (SimpleXMLElement $directory): array => File::glob($root.'/'.mb_trim((string) $directory), GLOB_ONLYDIR),
         array_values($configuration->xpath('testsuites/testsuite[@name="Browser"]/directory') ?: []),
     ));
-    $excludedFolders = array_map(
-        static fn (SimpleXMLElement $exclude): string => mb_trim((string) $exclude),
-        array_values($configuration->xpath('testsuites/testsuite/exclude') ?: []),
-    );
     $problems = [];
 
     foreach (moduleTestFolders($root) as $testFolder) {
@@ -75,7 +71,10 @@ function browserSuiteProblems(string $root): array
             continue;
         }
 
-        if (! in_array($browserFolder, $excludedFolders, true)) {
+        $moduleSuites = $configuration->xpath('testsuites/testsuite[directory[normalize-space()="'.$testFolder.'"]]') ?: [];
+        $suitesWithoutBrowser = $configuration->xpath('testsuites/testsuite[directory[normalize-space()="'.$testFolder.'"]][exclude[normalize-space()="'.$browserFolder.'"]]') ?: [];
+
+        if ($moduleSuites === [] || count($suitesWithoutBrowser) < count($moduleSuites)) {
             $problems[] = $browserFolder.' needs <exclude>'.$browserFolder.'</exclude> in the suite of its module in phpunit.xml';
         }
 
@@ -224,6 +223,21 @@ it('reports browser tests that the suite of their module does not exclude', func
     'module' => ['app/Modules/Example/Tests', 'app/Modules/*/Tests/Browser'],
     'feature submodule' => ['app/Modules/Example/Modules/Feature/Tests', 'app/Modules/*/Modules/*/Tests/Browser'],
 ]);
+
+it('reports browser tests that only the suite of another module excludes', function (): void {
+    withTemporaryTestSuites(
+        ['app/Modules/Example/Tests/Browser/ExampleBrowserTest.php', 'app/Modules/Other/Tests/OtherTest.php'],
+        ['app/Modules/Example/Tests', 'app/Modules/Other/Tests'],
+        function (string $root): void {
+            $otherSuite = '<directory>app/Modules/Other/Tests</directory>';
+            File::replaceInFile($otherSuite, $otherSuite.'<exclude>app/Modules/Example/Tests/Browser</exclude>', $root.'/phpunit.xml');
+
+            expect(testSuiteRegistrationProblems($root))
+                ->toBe(['app/Modules/Example/Tests/Browser needs <exclude>app/Modules/Example/Tests/Browser</exclude> in the suite of its module in phpunit.xml']);
+        },
+        browserSuiteFolders: ['app/Modules/*/Tests/Browser'],
+    );
+});
 
 it('reports browser tests that no suite runs', function (): void {
     withTemporaryTestSuites(
