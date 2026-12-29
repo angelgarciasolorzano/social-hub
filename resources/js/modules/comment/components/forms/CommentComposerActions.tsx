@@ -44,7 +44,7 @@ function CommentComposerActions(props: CommentComposerActionsProps): JSX.Element
 
       {onCancel && (
         <Button
-          className="cursor-pointer rounded-full"
+          className="cursor-pointer"
           disabled={processing}
           onClick={onCancel}
           type="button"
@@ -54,11 +54,7 @@ function CommentComposerActions(props: CommentComposerActionsProps): JSX.Element
         </Button>
       )}
 
-      <Button
-        className="cursor-pointer rounded-full"
-        disabled={!canSubmit || processing}
-        type="submit"
-      >
+      <Button className="cursor-pointer" disabled={!canSubmit || processing} type="submit">
         {processing && <Spinner />}
         {t(processing ? texts.submitting : texts.submit)}
       </Button>

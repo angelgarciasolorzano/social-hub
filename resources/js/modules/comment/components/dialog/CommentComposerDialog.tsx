@@ -92,7 +92,7 @@ function CommentComposerDialog(props: CommentComposerDialogProps): JSX.Element {
       open={isOpen}
     >
       <DialogContent
-        className="flex flex-col gap-0 overflow-hidden p-0 max-sm:inset-0 max-sm:h-dvh max-sm:max-w-none max-sm:translate-0 max-sm:rounded-none max-sm:border-0 sm:top-[8vh] sm:max-h-[84vh] sm:max-w-xl sm:translate-y-0 sm:rounded-2xl"
+        className="flex flex-col gap-0 overflow-hidden p-0 max-sm:inset-0 max-sm:h-dvh max-sm:max-w-none max-sm:translate-0 max-sm:rounded-none max-sm:border-0 sm:top-[8vh] sm:max-h-[84vh] sm:max-w-xl sm:translate-y-0"
         onCloseAutoFocus={returnFocus}
         onEscapeKeyDown={(event) => {
           if (event.isComposing) event.preventDefault();
@@ -104,7 +104,7 @@ function CommentComposerDialog(props: CommentComposerDialogProps): JSX.Element {
           <DialogClose asChild>
             <Button
               aria-label={t("comment/thread.composer.close")}
-              className="cursor-pointer rounded-full"
+              className="cursor-pointer"
               disabled={processing}
               size="icon"
               type="button"
