@@ -92,11 +92,13 @@ final readonly class CommentNotificationSubscriber
             return;
         }
 
-        $recipient->notify(new RepliedToCommentNotification(
+        $repliedToCommentNotification = new RepliedToCommentNotification(
             actorId: $commentCreated->user->id,
             actorName: $commentCreated->user->name,
             postId: $post->id,
             commentId: $threadComment->id,
-        ));
+        );
+
+        $recipient->notify($repliedToCommentNotification->forReply($reply->id));
     }
 }

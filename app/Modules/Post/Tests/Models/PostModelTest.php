@@ -52,7 +52,7 @@ it('is registered in the morph map under the post key', function (): void {
 });
 
 it('keeps a single image in the posts_images collection', function (): void {
-    Storage::fake('public');
+    Storage::fake(config()->string('media-library.private_disk_name'));
 
     $post = createPost(createUser());
 

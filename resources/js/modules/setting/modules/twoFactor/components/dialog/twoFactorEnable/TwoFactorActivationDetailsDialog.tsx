@@ -4,8 +4,6 @@ import { Link } from "@inertiajs/react";
 
 import { ArrowRight, Clock, ShieldCheck } from "lucide-react";
 
-import { useDialogFocusRestoration } from "@/modules/setting/shared/hooks/useDialogFocusRestoration";
-
 import TrustedDeviceIndexController from "@/shared/wayfinder/actions/App/Modules/Auth/Modules/TrustedDevice/Controllers/TrustedDeviceIndexController";
 
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/shadcn/ui/alert";
@@ -22,7 +20,7 @@ import {
 } from "@/shared/components/shadcn/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/components/shadcn/ui/tooltip";
 
-import { useDateTime, useTranslation } from "@/shared/hooks";
+import { useDateTime, useDialogFocusRestoration, useTranslation } from "@/shared/hooks";
 
 import { alertVariants } from "@/shared/lib/styling";
 

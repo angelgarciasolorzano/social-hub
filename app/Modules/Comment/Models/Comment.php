@@ -8,6 +8,7 @@ use App\Modules\Comment\Database\Factories\CommentFactory;
 use App\Modules\Comment\Enums\CommentType;
 use App\Modules\Comment\Policies\CommentPolicy;
 use App\Modules\Like\Models\Like;
+use App\Modules\Post\Models\Post;
 use App\Modules\User\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -102,6 +103,29 @@ class Comment extends Model
     public function commentable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * Get the post this comment belongs to: directly, or through its thread comment when it is a reply.
+     * A deleted thread comment still leads to its post; without the thread comment or the post it is null.
+     */
+    public function rootPost(): ?Post
+    {
+        $threadComment = $this->commentable_type === CommentType::COMMENT
+            ? self::withTrashed()->find($this->commentable_id)
+            : $this;
+
+        $post = $threadComment?->commentable;
+
+        return $post instanceof Post ? $post : null;
+    }
+
+    /**
+     * Check if the given user may see this comment, which follows the access rule of its post.
+     */
+    public function isVisibleTo(User $viewer): bool
+    {
+        return $this->rootPost()?->isVisibleTo($viewer) ?? false;
     }
 
     /**

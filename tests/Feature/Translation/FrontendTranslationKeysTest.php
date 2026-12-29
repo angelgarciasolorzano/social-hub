@@ -5,9 +5,10 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\File;
 
 /**
- * A quoted literal shaped like a key of the catalogs React reads: `setting/<group>.<key>` or `dates.<key>`.
+ * A quoted literal shaped like a key of the catalogs React reads: `<folder>/<group>.<key>`, for the
+ * folders of the settings, posts, comments and profile pages, or `dates.<key>`.
  */
-const FRONTEND_TRANSLATION_KEY_PATTERN = '/["\'`]((?:setting\/[a-z-]+|dates)\.[A-Za-z0-9_.]+)["\'`]/';
+const FRONTEND_TRANSLATION_KEY_PATTERN = '/["\'`]((?:(?:setting|post|comment|profile)\/[a-z-]+|dates)\.[A-Za-z0-9_.]+)["\'`]/';
 
 /**
  * Every translation key literal of the React sources, with the file and line it appears on. TypeScript does
@@ -52,11 +53,17 @@ function isFrontendTranslationText(string $key, string $locale): bool
     return isset($textsByCatalog[$locale][$group][$path]);
 }
 
-it('finds the translation keys the React settings pages use', function (): void {
+it('finds the translation keys the React pages use', function (): void {
     $usedKeys = array_unique(array_column(frontendTranslationKeyUsages(), 'key'));
 
     expect(count($usedKeys))->toBeGreaterThan(300)
-        ->and($usedKeys)->toContain('setting/common.actions.cancel', 'dates.formats.long');
+        ->and($usedKeys)->toContain(
+            'setting/common.actions.cancel',
+            'post/card.page.title',
+            'comment/thread.list.title',
+            'profile/page.hidden.title',
+            'dates.formats.long',
+        );
 });
 
 it('uses only keys that name a text in both languages', function (string $locale): void {

@@ -34,7 +34,7 @@ it('creates posts without an image by default', function (): void {
 });
 
 it('attaches exactly one seeding image with the withImage state', function (): void {
-    Storage::fake('public');
+    Storage::fake(config()->string('media-library.private_disk_name'));
 
     withTemporarySeedingImages([Post::TEST_IMAGES_GLOB_PATH], function (): void {
         $post = PostFactory::new()->withImage()->createOne();
@@ -44,7 +44,7 @@ it('attaches exactly one seeding image with the withImage state', function (): v
 });
 
 it('attaches no image when the withImage chance is zero', function (): void {
-    Storage::fake('public');
+    Storage::fake(config()->string('media-library.private_disk_name'));
 
     withTemporarySeedingImages([Post::TEST_IMAGES_GLOB_PATH], function (): void {
         $post = PostFactory::new()->withImage(0)->createOne();

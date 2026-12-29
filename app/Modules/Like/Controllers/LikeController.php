@@ -10,6 +10,7 @@ use App\Modules\Like\Events\LikeToggled;
 use App\Modules\Like\Models\Like;
 use App\Modules\Post\Models\Post;
 use App\Modules\User\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,12 +35,19 @@ class LikeController extends Controller
 
     /**
      * Toggle the like of the authenticated user and answer with the resulting state and total.
+     *
+     * @throws ModelNotFoundException<Comment|Post> when the user may not see the post, with the same answer as an id that does not exist
      */
     private function toggle(Request $request, Comment|Post $likeable): JsonResponse
     {
         $user = $request->user();
 
         abort_unless($user instanceof User, 401);
+
+        throw_unless(
+            $likeable->isVisibleTo($user),
+            new ModelNotFoundException()->setModel($likeable::class, [$likeable->id]),
+        );
 
         return response()->json([
             'liked' => $this->toggleLike($likeable, $user),

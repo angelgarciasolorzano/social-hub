@@ -24,7 +24,7 @@ function TwoFactorStepErrorAlert({ onRetry }: TwoFactorStepErrorAlertProps): JSX
         <AlertDescription>{t("setting/two-factor.error_alert.description")}</AlertDescription>
       </Alert>
 
-      <Button className="w-full cursor-pointer" onClick={onRetry} type="button" variant="outline">
+      <Button className="w-full" onClick={onRetry} type="button" variant="outline">
         <RotateCcw aria-hidden="true" />
         {t("setting/common.actions.retry")}
       </Button>

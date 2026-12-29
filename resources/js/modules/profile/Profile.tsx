@@ -1,6 +1,6 @@
 import type { JSX } from "react";
 
-import { InfiniteScroll, Link, router, usePage } from "@inertiajs/react";
+import { InfiniteScroll, Link, usePage } from "@inertiajs/react";
 
 import { GoPlus } from "react-icons/go";
 import { MdOutlineEditNote } from "react-icons/md";
@@ -8,6 +8,7 @@ import { MdOutlineEditNote } from "react-icons/md";
 import { index as friendshipsIndex } from "@/shared/wayfinder/routes/friendships";
 
 import { Button } from "@/shared/components/shadcn/ui/button";
+import { Skeleton } from "@/shared/components/shadcn/ui/skeleton";
 
 import { useTranslation } from "@/shared/hooks";
 import { useDialog } from "@/shared/hooks/useDialog";
@@ -19,22 +20,31 @@ import type { SharedData, User } from "@/shared/types";
 import { profileCoverPlaceholder, profilePicturePlaceholder } from "@/shared/assets";
 
 import FriendshipButton from "../friendship/components/ui/FriendshipButton";
+import { reloadFriendshipDependentProps } from "../friendship/utils/reloadFriendshipDependentProps";
 import { HomeLayout } from "../home";
-import { PostCard, type PostCollection, PostDialog } from "../post";
+import { PostCard, type PostCollection, PostDialog, useRefreshOpenedPost } from "../post";
 import ProfileCover from "./components/ProfileCover";
+import ProfileHiddenContent from "./components/ProfileHiddenContent";
 import ProfilePicture from "./components/ProfilePicture";
+import { useProfilePosts } from "./hooks/useProfilePosts";
 import type { ProfileFriendship } from "./types/profileFriendship";
 
 interface ProfileProps {
+  canSeePosts: boolean;
   posts: PostCollection;
   profileFriendship: ProfileFriendship;
   user: User;
 }
 
-function Profile({ posts, profileFriendship, user }: ProfileProps): JSX.Element {
+function Profile(props: ProfileProps): JSX.Element {
+  const { canSeePosts, posts, profileFriendship, user } = props;
+
   const { open, setOpen } = useDialog();
-  const { auth } = usePage<SharedData>().props;
-  const { tChoice } = useTranslation();
+  const { component, props: pageProps } = usePage<SharedData>();
+  const { t, tChoice } = useTranslation();
+  const { isLoadingPosts } = useProfilePosts(canSeePosts);
+
+  useRefreshOpenedPost();
 
   const friendsCountText = tChoice(
     "friendship/button.profile.friends_count",
@@ -46,15 +56,19 @@ function Profile({ posts, profileFriendship, user }: ProfileProps): JSX.Element 
     <HomeLayout>
       <div className="flex flex-col gap-4 px-4 py-3">
         <div className="relative">
-          <ProfileCover coverImage={validImage(user.coverImage, profileCoverPlaceholder)} />
+          <ProfileCover
+            coverImage={validImage(user.coverImage, profileCoverPlaceholder)}
+            userName={user.name}
+          />
 
           <ProfilePicture
             profilePicture={validImage(user.profilePicture, profilePicturePlaceholder)}
+            userName={user.name}
           />
         </div>
 
         <div className="px-6 pt-8">
-          <h4 className="text-lg font-bold dark:text-white">{user.name}</h4>
+          <h1 className="text-lg font-bold dark:text-white">{user.name}</h1>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-gray-600 dark:text-gray-400">
             {profileFriendship.isOwnProfile ? (
@@ -84,8 +98,8 @@ function Profile({ posts, profileFriendship, user }: ProfileProps): JSX.Element 
               friendshipState={profileFriendship.friendshipState}
               key={user.id}
               mutualFriendsCount={profileFriendship.mutualFriendsCount}
-              onChange={() => {
-                router.reload({ only: ["profileFriendship", "friendRequests"] });
+              onChange={(friendshipState) => {
+                reloadFriendshipDependentProps(component, friendshipState);
               }}
               profilePicture={user.profilePicture}
               userId={user.id}
@@ -95,41 +109,49 @@ function Profile({ posts, profileFriendship, user }: ProfileProps): JSX.Element 
         )}
 
         <div className="flex items-center gap-4">
-          {auth.user.id === user.id && (
+          {pageProps.auth.user.id === user.id && (
             <>
               <Button
-                className="cursor-pointer bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700"
+                className="bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700"
                 onClick={() => {
                   setOpen(true);
                 }}
               >
                 <GoPlus className="h-4 w-4" />
-                Agregar publicación
+                {t("profile/page.actions.add_post")}
               </Button>
 
-              <Button className="cursor-pointer" variant="secondary">
+              <Button variant="secondary">
                 <MdOutlineEditNote className="h-4 w-4" />
-                Editar perfil
+                {t("profile/page.actions.edit_profile")}
               </Button>
             </>
           )}
         </div>
 
-        <InfiniteScroll buffer={200} data="posts" preserveUrl>
-          {({ loadingNext }) => (
-            <div className="flex flex-col gap-8">
-              {posts.data.map((post) => (
-                <PostCard key={post.id} post={post} />
-              ))}
+        {!canSeePosts && (
+          <ProfileHiddenContent friendshipState={profileFriendship.friendshipState} />
+        )}
 
-              {loadingNext && (
-                <div className="my-4">
-                  <div className="h-24 animate-pulse rounded bg-gray-200" />
-                </div>
-              )}
-            </div>
-          )}
-        </InfiniteScroll>
+        {canSeePosts && isLoadingPosts && <Skeleton className="h-40 rounded-xl" />}
+
+        {canSeePosts && !isLoadingPosts && (
+          <InfiniteScroll buffer={200} data="posts" preserveUrl>
+            {({ loadingNext }) => (
+              <div className="flex flex-col gap-8">
+                {posts.data.map((post) => (
+                  <PostCard key={post.id} post={post} />
+                ))}
+
+                {loadingNext && (
+                  <div className="my-4">
+                    <div className="h-24 animate-pulse rounded bg-gray-200" />
+                  </div>
+                )}
+              </div>
+            )}
+          </InfiniteScroll>
+        )}
       </div>
 
       <PostDialog open={open} setOpen={setOpen} />

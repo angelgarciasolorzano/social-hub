@@ -8,6 +8,8 @@ import {
   DialogTitle,
 } from "@/shared/components/shadcn/ui/dialog";
 
+import { useTranslation } from "@/shared/hooks";
+
 import { cn } from "@/shared/lib/utils";
 
 interface ImageUploadModalProps {
@@ -18,15 +20,18 @@ interface ImageUploadModalProps {
 }
 
 function ProfileImageUploadDialog({ preview, type, onClose, onConfirm }: ImageUploadModalProps) {
+  const { t } = useTranslation();
+
   return (
     <Dialog onOpenChange={onClose} open>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Vista previa</DialogTitle>
+          <DialogTitle>{t("profile/page.upload_dialog.title")}</DialogTitle>
 
           <DialogDescription>
-            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nullam egestas, urna in
-            tincidunt venenatis, nisi risus tincidunt nisi,
+            {type === "profile"
+              ? t("profile/page.upload_dialog.profile_description")
+              : t("profile/page.upload_dialog.cover_description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -36,16 +41,16 @@ function ProfileImageUploadDialog({ preview, type, onClose, onConfirm }: ImageUp
               "object-cover",
               type === "profile" ? "h-72 w-72 rounded-full" : "max-h-100 rounded-md",
             )}
-            alt="Preview"
+            alt={t("profile/page.upload_dialog.preview_alt")}
             src={preview}
           />
         </div>
 
         <DialogFooter>
           <Button onClick={onClose} variant="outline">
-            Cancelar
+            {t("profile/page.upload_dialog.cancel")}
           </Button>
-          <Button onClick={onConfirm}>Confirmar</Button>
+          <Button onClick={onConfirm}>{t("profile/page.upload_dialog.confirm")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

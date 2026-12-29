@@ -93,7 +93,7 @@ function RecoveryCodesLoadError(props: RecoveryCodesLoadErrorProps): JSX.Element
         <Button
           type="button"
           variant="outline"
-          className="flex-1 cursor-pointer"
+          className="flex-1"
           onClick={handleRetry}
           disabled={isLoadingRecoveryCodes}
         >
@@ -102,7 +102,7 @@ function RecoveryCodesLoadError(props: RecoveryCodesLoadErrorProps): JSX.Element
             : t("setting/common.actions.retry")}
         </Button>
 
-        <Button type="button" className="flex-1 cursor-pointer" onClick={onClose}>
+        <Button type="button" className="flex-1" onClick={onClose}>
           {t("setting/two-factor.labels.understood")}
         </Button>
       </div>
@@ -189,7 +189,7 @@ function RecoveryCodesActions(props: RecoveryCodesActionsProps): JSX.Element {
       <Button
         type="button"
         variant="outline"
-        className="flex-1 cursor-pointer"
+        className="flex-1"
         onClick={handleDownload}
         disabled={!recoveryCodesList.length}
       >
@@ -197,7 +197,7 @@ function RecoveryCodesActions(props: RecoveryCodesActionsProps): JSX.Element {
         {t("setting/two-factor.labels.download_txt")}
       </Button>
 
-      <Button type="button" className="flex-1 cursor-pointer" onClick={onClose}>
+      <Button type="button" className="flex-1" onClick={onClose}>
         {t("setting/two-factor.labels.understood")}
       </Button>
     </div>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Post\Requests;
 
+use App\Support\Translation\TranslatedText;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use SanderMuller\FluentValidation\Contracts\FluentRuleContract;
@@ -37,12 +38,12 @@ class PostRequest extends FormRequest
     {
         return [
             'content' => FluentRule::string()
-                ->required(message: 'El contenido de la publicación es obligatorio')
-                ->min(10, message: 'El contenido de la publicación no debe ser menor a 10 caracteres'),
+                ->required(message: TranslatedText::of('post/form.validation.content_required'))
+                ->min(10, message: TranslatedText::of('post/form.validation.content_min')),
             'image_file' => FluentRule::file()
                 ->nullable()
-                ->mimes('png', 'jpg', 'webp')->message('El archivo debe ser de tipo png, jpg o webp')
-                ->max(5120, message: 'El archivo no debe ser mayor a 5MB'),
+                ->mimes('png', 'jpg', 'webp')->message(TranslatedText::of('post/form.validation.image_mimes'))
+                ->max(5120, message: TranslatedText::of('post/form.validation.image_max')),
         ];
     }
 }

@@ -5,3 +5,7 @@ export * from "./useDateTime";
 export * from "./useMobile";
 export * from "./useLikeToggle";
 export * from "./useTranslation";
+export * from "./useHistoryState";
+export * from "./useClampedText";
+export * from "./useCopyLink";
+export * from "./useDialogFocusRestoration";

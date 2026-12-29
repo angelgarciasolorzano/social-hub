@@ -99,3 +99,24 @@ it('serializes a saved target after its post and comment have been deleted witho
         ->and($payload['readAt'])->toBeNull()
         ->and($queries)->toBeEmpty();
 });
+
+it('exposes the reply of the target only when it is an integer', function (array $savedReply, array $exposedReply): void {
+    $databaseNotification = createUser()->notifications()->create([
+        'id' => Str::uuid()->toString(),
+        'type' => 'comment_reply',
+        'data' => [
+            'summary' => 'A user replied to your comment.',
+            'actors' => [],
+            'target' => ['postId' => 123, 'commentId' => 456, ...$savedReply],
+        ],
+    ]);
+
+    expect(new NotificationResource($databaseNotification)->toArray(request())['target'])
+        ->toBe(['postId' => 123, 'commentId' => 456, ...$exposedReply]);
+})->with([
+    'a new reply' => [['replyId' => 789], ['replyId' => 789]],
+    'an old notification' => [[], []],
+    'a null reply' => [['replyId' => null], []],
+    'a text' => [['replyId' => '789'], []],
+    'a list' => [['replyId' => [789]], []],
+]);

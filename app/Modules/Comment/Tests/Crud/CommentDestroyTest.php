@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Comment\Database\Factories\CommentFactory;
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Like\Models\Like;
+use App\Modules\User\Enums\PreferredLocale;
 use App\Modules\User\Models\User;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -40,7 +41,7 @@ it('deletes a comment without replies for good and flashes a success message', f
 
     $testResponse->assertRedirect();
     $testResponse->assertInertiaFlash('type', 'success');
-    $testResponse->assertInertiaFlash('message', 'Comentario eliminado correctamente');
+    $testResponse->assertInertiaFlash('deletedComment', ['id' => $comment->id, 'permanently' => true]);
 
     expect(Comment::withTrashed()->find($comment->id))->toBeNull();
 });
@@ -63,7 +64,9 @@ it('keeps a comment with replies as a deleted comment with its replies intact', 
     $comment = createComment($user);
     $reply = createCommentOn($comment);
 
-    deleteCommentAs($this, $user, $comment)->assertRedirect();
+    deleteCommentAs($this, $user, $comment)
+        ->assertRedirect()
+        ->assertInertiaFlash('deletedComment', ['id' => $comment->id, 'permanently' => false]);
 
     expect(Comment::withTrashed()->find($comment->id)?->trashed())->toBeTrue()
         ->and(Comment::query()->find($reply->id))->not->toBeNull();
@@ -166,3 +169,13 @@ it('keeps the likes when deleting the comment fails halfway', function (): void 
     expect(Comment::query()->find($comment->id))->not->toBeNull()
         ->and(Like::query()->count())->toBe(1);
 });
+
+it('confirms the deletion in the language of the person', function (PreferredLocale $preferredLocale): void {
+    $user = createUserPreferring($preferredLocale);
+
+    deleteCommentAs($this, $user, createComment($user))
+        ->assertInertiaFlash('message', translatedTextIn($preferredLocale, 'comment/thread.messages.deleted'));
+})->with([
+    'English' => [PreferredLocale::ENGLISH],
+    'Spanish' => [PreferredLocale::SPANISH],
+]);

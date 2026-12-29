@@ -61,7 +61,7 @@ function ChooseMethodStep(props: ChooseMethodStepProps): JSX.Element {
 
       <Button
         type="button"
-        className="h-auto cursor-pointer p-0 text-sm font-medium text-violet-700 dark:text-violet-400"
+        className="h-auto p-0 text-sm font-medium text-violet-700 dark:text-violet-400"
         onClick={onOpenManualSetup}
         variant="link"
       >
@@ -75,7 +75,7 @@ function ChooseMethodStep(props: ChooseMethodStepProps): JSX.Element {
       </Alert>
 
       <div className="flex w-full space-x-5">
-        <Button className="w-full cursor-pointer" onClick={onContinue}>
+        <Button className="w-full" onClick={onContinue}>
           {t("setting/two-factor.labels.continue")}
         </Button>
       </div>

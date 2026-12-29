@@ -48,8 +48,8 @@ it('records a published post without its content', function (): void {
 });
 
 it('records a comment on a post with the post id', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
 
     commentForActivityLog($this, $user, $post);
 
@@ -65,7 +65,7 @@ it('records a comment on a post with the post id', function (): void {
 it('records a reply to a root comment with its thread', function (): void {
     $rootComment = createComment();
 
-    commentForActivityLog($this, createUser(), $rootComment);
+    commentForActivityLog($this, createViewerOf($rootComment), $rootComment);
 
     expect(soleContentActivity('content.comment_replied')->properties?->only(['thread_comment_id', 'replied_to_comment_id'])->all())
         ->toBe(['thread_comment_id' => $rootComment->id, 'replied_to_comment_id' => $rootComment->id]);
@@ -75,7 +75,7 @@ it('records a reply to a reply under the root thread and the answered reply', fu
     $rootComment = createComment();
     $comment = createCommentOn($rootComment);
 
-    commentForActivityLog($this, createUser(), $comment);
+    commentForActivityLog($this, createViewerOf($comment), $comment);
 
     expect(soleContentActivity('content.comment_replied')->properties?->only(['thread_comment_id', 'replied_to_comment_id'])->all())
         ->toBe(['thread_comment_id' => $rootComment->id, 'replied_to_comment_id' => $comment->id]);

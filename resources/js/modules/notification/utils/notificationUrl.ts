@@ -13,7 +13,8 @@ export interface NotificationLink {
 /**
  * Builds the page a notification leads to and the translation key of its action, from its type.
  * A received request opens the received tab of the friends page, an accepted one the profile of
- * whoever accepted it, and the others the related post with its comment thread.
+ * whoever accepted it, and the others the related post. A comment or a reply is linked, so the post
+ * page shows it at the top; a reply notification from before `replyId` links its parent comment.
  *
  * @param notification - Notification to link.
  * @returns The link, or `null` when its post or actor is no longer known.
@@ -34,22 +35,20 @@ export function getNotificationLink(notification: Notification): NotificationLin
       : { url: showProfile(actor.id).url, labelKey: "notification/center.actions.open_profile" };
   }
 
-  const { commentId, postId } = notification.target;
+  const { commentId, postId, replyId } = notification.target;
 
   if (postId === null) {
     return null;
   }
 
+  const linkedCommentId = replyId ?? commentId;
+
+  if (linkedCommentId === null) {
+    return { url: showPost(postId).url, labelKey: "notification/center.actions.open_post" };
+  }
+
   return {
-    url: showPost(postId, {
-      query:
-        commentId === null
-          ? { comments_post: postId }
-          : { comments_post: postId, replies_comment: commentId },
-    }).url,
-    labelKey:
-      commentId === null
-        ? "notification/center.actions.open_post"
-        : "notification/center.actions.open_comment",
+    url: showPost(postId, { query: { comment: linkedCommentId } }).url,
+    labelKey: "notification/center.actions.open_comment",
   };
 }

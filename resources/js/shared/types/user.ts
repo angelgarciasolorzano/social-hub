@@ -1,12 +1,12 @@
 export interface Auth {
-  user: User;
+  user: User & { email: string };
 }
 
 export interface User {
   [key: string]: unknown;
   coverImage?: string;
   created_at: string;
-  email: string;
+  email?: string;
   email_verified_at: string | null;
   id: number;
   mustVerifyEmail?: boolean;

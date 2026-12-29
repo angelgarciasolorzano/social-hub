@@ -14,7 +14,7 @@ use Override;
 class UserResource extends JsonResource
 {
     /**
-     * Transform the resource into an array.
+     * Transform the resource into an array. The email is only for the person themselves, never for whoever visits their profile.
      *
      * @return array<string, mixed>
      */
@@ -24,7 +24,7 @@ class UserResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'email' => $this->email,
+            'email' => $this->when($request->user()?->id === $this->id, $this->email),
             'profilePicture' => $this->getFirstMediaUrl(UserImageType::PROFILE_PICTURE->value()),
             'coverImage' => $this->getFirstMediaUrl(UserImageType::COVER_IMAGE->value()),
         ];

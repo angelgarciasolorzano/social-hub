@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Post\Models\Post;
 use App\Modules\User\Models\User;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The ids of the posts in the home feed of the given user, oldest first.
@@ -12,7 +13,7 @@ use App\Modules\User\Models\User;
  */
 function feedPostIdsOf(User $user): array
 {
-    return array_values(Post::query()->visibleInFeedOf($user)->orderBy('id')->get()
+    return array_values(Post::query()->visibleTo($user)->orderBy('id')->get()
         ->map(fn (Post $post): int => $post->id)
         ->all());
 }
@@ -69,8 +70,43 @@ it('reads the friends with a subquery instead of loading their ids', function ()
     $user = createUser();
     createFriendship($user, createUser());
 
-    $sql = Post::query()->visibleInFeedOf($user)->toSql();
+    $sql = Post::query()->visibleTo($user)->toSql();
 
     expect($sql)->toContain('from `friendships`')
         ->and($sql)->toContain('`posts`.`user_id` in (select');
+});
+
+it('applies one rule in the scope, for an author and for a post', function (string $relation, bool $isVisible): void {
+    $viewer = createUser();
+    $author = authorRelatedTo($viewer, $relation);
+    $post = createPost($author);
+
+    expect(feedPostIdsOf($viewer))->toBe($isVisible ? [$post->id] : [])
+        ->and(Post::canSeePostsOf($viewer, $author))->toBe($isVisible)
+        ->and($post->isVisibleTo($viewer))->toBe($isVisible);
+})->with([
+    ['the viewer', true],
+    ['friend who received the request', true],
+    ['friend who sent the request', true],
+    ['stranger', false],
+    ['sent request', false],
+    ['received request', false],
+    ['removed friend', false],
+    ['suspended friend', false],
+]);
+
+it('checks a post with one query and an own post with none', function (): void {
+    $viewer = createUser();
+    $friend = createUser();
+    createFriendship($viewer, $friend);
+    $ownPost = createPost($viewer);
+    $friendPost = createPost($friend);
+
+    DB::enableQueryLog();
+    $ownPost->isVisibleTo($viewer);
+    $queriesForOwnPost = count(DB::getQueryLog());
+    $friendPost->isVisibleTo($viewer);
+
+    expect($queriesForOwnPost)->toBe(0)
+        ->and(DB::getQueryLog())->toHaveCount(1);
 });

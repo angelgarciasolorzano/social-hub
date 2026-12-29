@@ -95,7 +95,7 @@ export default function Register(): JSX.Element {
 
               <Button
                 type="submit"
-                className="mt-2 w-full cursor-pointer"
+                className="mt-2 w-full"
                 data-test="register-user-button"
                 tabIndex={5}
               >

@@ -239,6 +239,44 @@ function createFriendship(?User $first = null, ?User $second = null): Friendship
 }
 
 /**
+ * Create a user who can see the given post, or the post of the given comment or reply, as a friend of its author.
+ */
+function createViewerOf(Post|Comment $content): User
+{
+    $post = $content instanceof Post ? $content : $content->rootPost();
+
+    throw_unless($post?->user instanceof User, LogicException::class, 'The content has no post with an author to be a friend of.');
+
+    $viewer = createUser();
+    createFriendship($post->user, $viewer);
+
+    return $viewer;
+}
+
+/**
+ * Create an author that has the given relation with the viewer.
+ */
+function authorRelatedTo(User $viewer, string $relation): User
+{
+    if ($relation === 'the viewer') {
+        return $viewer;
+    }
+
+    $author = $relation === 'suspended friend' ? createSuspendedUser() : createUser();
+
+    match ($relation) {
+        'friend who received the request', 'suspended friend' => createFriendship($viewer, $author),
+        'friend who sent the request' => createFriendship($author, $viewer),
+        'sent request' => createFriendRequest($viewer, $author),
+        'received request' => createFriendRequest($author, $viewer),
+        'removed friend' => createFriendship($viewer, $author)->delete(),
+        default => null,
+    };
+
+    return $author;
+}
+
+/**
  * Headers of an Inertia partial reload that asks a page only for the given prop.
  * The caller must already be acting as a user, since the version is read from the home page.
  *

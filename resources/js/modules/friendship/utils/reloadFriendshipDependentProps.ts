@@ -15,13 +15,17 @@ const FRIENDSHIP_DEPENDENT_PROPS_OF_PAGE: Record<string, FriendshipDependentProp
     onlyWhenFriends: false,
     reset: ["friendships"],
   },
-  "profile/Profile": { only: ["profileFriendship"], onlyWhenFriends: false, reset: [] },
+  "profile/Profile": {
+    only: ["profileFriendship", "canSeePosts"],
+    onlyWhenFriends: false,
+    reset: [],
+  },
 };
 
 /**
  * Reloads the friend requests of the sidebars after a friendship changed, together with the props
  * of the open page that depend on it, in a single request. The feed only changes when both users
- * became friends.
+ * became friends. The profile loads its posts by itself when `canSeePosts` changes.
  *
  * @param component - Inertia component of the open page.
  * @param friendshipState - State of the friendship after the change.

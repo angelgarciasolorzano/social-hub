@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Providers;
 
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\HandlesSubresource;
+use App\Modules\Admin\Controllers\PostImageController;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -18,6 +20,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -59,6 +62,15 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+            ])
+            ->routes(function (Panel $panel): void {
+                Route::get('posts/{post}/image', PostImageController::class)
+                    ->middleware([
+                        HandlesSubresource::class,
+                        ...$panel->getAuthMiddleware(),
+                        $panel->getMultiFactorAuthenticationRequiredMiddleware(),
+                    ])
+                    ->name('posts.image');
+            });
     }
 }

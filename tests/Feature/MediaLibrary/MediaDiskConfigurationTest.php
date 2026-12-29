@@ -12,6 +12,7 @@ const MEDIA_DISK_ENVIRONMENT = [
     'AWS_URL' => 'http://localhost:4566/general-bucket',
     'MEDIA_S3_BUCKET' => 'media-bucket',
     'MEDIA_S3_URL' => 'http://localhost:4566/media-bucket',
+    'MEDIA_PRIVATE_S3_BUCKET' => 'private-media-bucket',
     'MEDIA_S3_ACCESS_KEY_ID' => null,
     'MEDIA_S3_SECRET_ACCESS_KEY' => null,
     'MEDIA_S3_DEFAULT_REGION' => null,
@@ -64,6 +65,27 @@ it('is a public S3 disk', function (): void {
         'driver' => 's3',
         'visibility' => 'public',
     ]);
+});
+
+it('keeps the private media in its own private bucket, without a public url', function (): void {
+    $disk = filesystemDiskWithEnvironment('private-media', MEDIA_DISK_ENVIRONMENT);
+
+    expect($disk)->toMatchArray(['bucket' => 'private-media-bucket', 'visibility' => 'private'])
+        ->not->toHaveKey('url');
+});
+
+it('never falls back to the public bucket for the private media', function (): void {
+    $disk = filesystemDiskWithEnvironment('private-media', [
+        ...MEDIA_DISK_ENVIRONMENT,
+        'MEDIA_PRIVATE_S3_BUCKET' => null,
+    ]);
+
+    expect($disk['bucket'])->toBeNull();
+});
+
+it('keeps the private media on the private local disk by default', function (): void {
+    expect(config('media-library.private_disk_name'))->toBe('local')
+        ->and(config('filesystems.disks.local.root'))->toBe(storage_path('app/private'));
 });
 
 it('keeps the tests on the public disk', function (): void {

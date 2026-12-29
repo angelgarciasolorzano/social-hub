@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Posts\Tables;
 
+use App\Modules\Admin\Filament\Concerns\ReadsPostImageUrl;
 use App\Modules\Admin\Filament\Resources\Posts\PostResource;
 use App\Modules\Post\Models\Post;
 use App\Support\Translation\TranslatedText;
@@ -20,6 +21,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class PostsTable
 {
+    use ReadsPostImageUrl;
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -29,11 +32,7 @@ class PostsTable
             ->columns([
                 ImageColumn::make('post_image')
                     ->label(TranslatedText::of('admin/posts.table.image'))
-                    ->state(function (Post $record): ?string {
-                        $imageUrl = $record->getFirstMediaUrl(Post::POSTS_IMAGES_MEDIA_COLLECTION);
-
-                        return filled($imageUrl) ? url($imageUrl) : null;
-                    })
+                    ->state(fn (Post $record): ?string => self::postImageUrl($record))
                     ->defaultImageUrl(asset('default-cover.svg'))
                     ->imageSize(64)
                     ->square()

@@ -72,7 +72,7 @@ it('lists only the selected users posts with detail links', function (): void {
 });
 
 it('shows the selected users post image from the posts_images collection', function (): void {
-    Storage::fake((string) config('media-library.disk_name'));
+    Storage::fake(config()->string('media-library.private_disk_name'));
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminUsersReader, AdminRole::AdminPostsReader);
 
     $targetUser = createUser();
@@ -82,7 +82,7 @@ it('shows the selected users post image from the posts_images collection', funct
 
     $testable = postsRelationManagerFor($targetUser)
         ->assertOk();
-    $imageUrl = url($targetPost->getFirstMediaUrl(Post::POSTS_IMAGES_MEDIA_COLLECTION));
+    $imageUrl = route('filament.admin.posts.image', $targetPost);
 
     expect($testable->html())->toContain($imageUrl);
 });
@@ -101,7 +101,7 @@ it('shows the fallback for selected users posts without images', function (): vo
 });
 
 it('loads post images with one media query as the relation page size grows', function (): void {
-    Storage::fake((string) config('media-library.disk_name'));
+    Storage::fake(config()->string('media-library.private_disk_name'));
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminUsersReader, AdminRole::AdminPostsReader);
 
     $targetUser = createUser();
@@ -114,7 +114,7 @@ it('loads post images with one media query as the relation page size grows', fun
     $postWithImage->addMedia(UploadedFile::fake()->image('relation-query-image.jpg'))
         ->toMediaCollection(Post::POSTS_IMAGES_MEDIA_COLLECTION);
 
-    $imageUrl = url($postWithImage->getFirstMediaUrl(Post::POSTS_IMAGES_MEDIA_COLLECTION));
+    $imageUrl = route('filament.admin.posts.image', $postWithImage);
     $mediaQueries = [];
 
     DB::listen(static function (QueryExecuted $queryExecuted) use (&$mediaQueries): void {

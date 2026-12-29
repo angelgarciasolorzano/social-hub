@@ -8,7 +8,6 @@ import {
   trustedDeviceGlobalShortcuts,
   trustedDeviceRowActions,
 } from "@/modules/setting/modules/trustedDevice/data/trustedDeviceOverview";
-import { useDialogFocusRestoration } from "@/modules/setting/shared/hooks/useDialogFocusRestoration";
 
 import { Button } from "@/shared/components/shadcn/ui/button";
 import {
@@ -24,7 +23,7 @@ import { Kbd, KbdGroup } from "@/shared/components/shadcn/ui/kbd";
 import { ScrollArea } from "@/shared/components/shadcn/ui/scroll-area";
 import { Separator } from "@/shared/components/shadcn/ui/separator";
 
-import { useTranslation } from "@/shared/hooks";
+import { useDialogFocusRestoration, useTranslation } from "@/shared/hooks";
 
 interface TrustedDeviceKeyboardShortcutsDialogProps {
   onClose: () => void;

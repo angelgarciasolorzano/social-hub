@@ -1,75 +1,48 @@
-import type { Dispatch, JSX, SetStateAction, SubmitEvent } from "react";
+import type { JSX, SubmitEvent } from "react";
 
 import type { InertiaFormProps } from "@inertiajs/react";
-
-import { store as storePost } from "@/shared/wayfinder/actions/App/Modules/Post/Controllers/PostController";
 
 import { LabelForm } from "@/shared/components/form";
 import InputError from "@/shared/components/form/InputError";
 import { Textarea } from "@/shared/components/shadcn/ui/textarea";
 
-import { useAppearance } from "@/shared/hooks";
+import { useTranslation } from "@/shared/hooks";
 
 import { usePostImage } from "../../hooks/usePostImage";
 import type { PostFormData } from "../../types/post";
 import PostImageCard from "./PostImageCard";
 
-interface PostFormtProps {
+interface PostFormProps {
   form: InertiaFormProps<PostFormData>;
-  setOpen: Dispatch<SetStateAction<boolean>>;
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
 }
 
-function PostForm({ form, setOpen }: PostFormtProps): JSX.Element {
-  const { submit, errors, setData } = form;
+function PostForm({ form, onSubmit }: PostFormProps): JSX.Element {
+  const { data, errors, setData } = form;
 
-  const { appearance } = useAppearance();
+  const { t } = useTranslation();
 
-  const {
-    fileInputRef,
-    imageUrl,
-    isHoverImage,
-    isLoadingImage,
-    handleImageError,
-    handleImageLoad,
-    handleImageBoxClick,
-    handleUpdateImage,
-    handleRemoveImage,
-    handleImageChange,
-    setIsHoverImage,
-    handleImageDrop,
-  } = usePostImage({ setData });
-
-  const handleSubmit = (e: SubmitEvent<HTMLFormElement>): void => {
-    e.preventDefault();
-
-    submit(storePost(), {
-      onSuccess: () => {
-        setOpen(false);
-        form.reset();
-      },
-      reset: ["posts"],
-    });
-  };
+  const postImage = usePostImage(form);
 
   return (
-    <form id="post-form" className="flex flex-col gap-5" onSubmit={handleSubmit}>
+    <form id="post-form" className="flex flex-col gap-5" onSubmit={onSubmit}>
       <>
         <div className="flex flex-col gap-2">
           <LabelForm error={errors.content} htmlFor="post-content">
-            Contenido
+            {t("post/form.fields.content")}
           </LabelForm>
 
           <Textarea
             id="post-content"
             name="content"
             className="min-h-32 resize-none"
-            onChange={(e) => {
-              setData("content", e.target.value);
+            onChange={(event) => {
+              setData("content", event.target.value);
             }}
             minLength={10}
-            placeholder="Escribe lo que quieres compartir"
+            placeholder={t("post/form.fields.content_placeholder")}
             required
-            value={form.data.content}
+            value={data.content}
           />
 
           <InputError message={errors.content} />
@@ -77,26 +50,12 @@ function PostForm({ form, setOpen }: PostFormtProps): JSX.Element {
 
         <div className="space-y-1">
           <LabelForm className="mb-2" error={errors.image_file} htmlFor="post-image">
-            Imagen (opcional)
+            {t("post/form.fields.image")}
           </LabelForm>
 
-          <PostImageCard
-            appearance={appearance}
-            fileInputRef={fileInputRef}
-            handleImageBoxClick={handleImageBoxClick}
-            handleImageChange={handleImageChange}
-            handleImageDrop={handleImageDrop}
-            handleImageError={handleImageError}
-            handleImageLoad={handleImageLoad}
-            handleRemoveImage={handleRemoveImage}
-            handleUpdateImage={handleUpdateImage}
-            imageUrl={imageUrl}
-            isHoverImage={isHoverImage}
-            isLoadingImage={isLoadingImage}
-            setIsHoverImage={setIsHoverImage}
-          />
+          <PostImageCard errorId="post-image-error" {...postImage} />
 
-          <InputError message={errors.image_file} />
+          <InputError id="post-image-error" message={errors.image_file} />
         </div>
       </>
     </form>

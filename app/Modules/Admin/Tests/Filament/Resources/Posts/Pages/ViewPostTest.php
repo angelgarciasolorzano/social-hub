@@ -126,7 +126,7 @@ it('renders translated post detail labels, author and locale dates', function (
 ]);
 
 it('shows the image from the posts_images collection on the post detail page', function (): void {
-    Storage::fake((string) config('media-library.disk_name'));
+    Storage::fake(config()->string('media-library.private_disk_name'));
 
     $authenticatedUser = createUser();
     $authenticatedUser->assignRole([
@@ -146,7 +146,7 @@ it('shows the image from the posts_images collection on the post detail page', f
         ->assertSeeText('Post image detail content sentinel')
         ->assertSeeText($user->name);
 
-    $imageUrl = url($post->getFirstMediaUrl(Post::POSTS_IMAGES_MEDIA_COLLECTION));
+    $imageUrl = route('filament.admin.posts.image', $post);
 
     expect($testable->html())->toContain($imageUrl);
 });

@@ -6,6 +6,7 @@ use App\Http\Middleware\AddRequestContext;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\HandlesSubresource;
 use App\Http\Middleware\SetApplicationLocale;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -35,6 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->prependToPriorityList(AuthenticatesRequests::class, EnsureAccountIsActive::class);
+        $middleware->prependToPriorityList(EnsureAccountIsActive::class, HandlesSubresource::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontReportDuplicates();

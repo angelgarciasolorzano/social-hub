@@ -79,7 +79,9 @@ class Post extends Model implements HasMedia
      */
     public function registerMediaCollections(): void
     {
-        $this->addMediaCollection(self::POSTS_IMAGES_MEDIA_COLLECTION)->singleFile();
+        $this->addMediaCollection(self::POSTS_IMAGES_MEDIA_COLLECTION)
+            ->useDisk(config()->string('media-library.private_disk_name'))
+            ->singleFile();
     }
 
     /**
@@ -145,22 +147,55 @@ class Post extends Model implements HasMedia
     }
 
     /**
-     * Limit the query to the home feed of the given user: their own posts and the posts of their
-     * accepted friends whose account is active. The friends stay a subquery of `User::friends()`,
-     * so no id is loaded into PHP and the `(user_id, id)` index of `posts` serves each author.
+     * Limit the query to the posts the given user may see: their own and the ones of their active friends.
+     * The friends stay a subquery, so no id is loaded into PHP and the `(user_id, id)` index of `posts`
+     * serves each author.
      *
      * @param  Builder<static>  $query
      */
     #[Scope]
-    protected function visibleInFeedOf(Builder $query, User $user): void
+    protected function visibleTo(Builder $query, User $viewer): void
     {
-        $activeFriendIds = $user->friends()
-            ->where('status', AccountStatus::Active)
-            ->select($user->qualifyColumn('id'));
+        $activeFriendIds = self::activeFriendsOf($viewer)->select($viewer->qualifyColumn('id'));
 
         $query->where(fn (Builder $builder): Builder => $builder
-            ->where($this->qualifyColumn('user_id'), $user->id)
+            ->where($this->qualifyColumn('user_id'), $viewer->id)
             ->orWhereIn($this->qualifyColumn('user_id'), $activeFriendIds));
+    }
+
+    /**
+     * Check if the viewer may see the posts of the given author, by the same rule as `visibleTo()`.
+     */
+    public static function canSeePostsOf(User $viewer, User $author): bool
+    {
+        return self::isAuthorVisibleTo($viewer, $author->id);
+    }
+
+    /**
+     * Check if the given user may see this post, by the same rule as `visibleTo()`.
+     */
+    public function isVisibleTo(User $viewer): bool
+    {
+        return self::isAuthorVisibleTo($viewer, $this->user_id);
+    }
+
+    /**
+     * Check if the author is the viewer or one of their active friends; the viewer's own posts need no query.
+     */
+    private static function isAuthorVisibleTo(User $viewer, int $authorId): bool
+    {
+        return $authorId === $viewer->id
+            || self::activeFriendsOf($viewer)->whereKey($authorId)->exists();
+    }
+
+    /**
+     * Query the accepted friends of the viewer whose account is active, the only other people whose posts they see.
+     *
+     * @return Builder<User>
+     */
+    private static function activeFriendsOf(User $viewer): Builder
+    {
+        return $viewer->friends()->where('status', AccountStatus::Active);
     }
 
     /**

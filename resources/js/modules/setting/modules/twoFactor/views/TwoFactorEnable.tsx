@@ -407,7 +407,7 @@ function TwoFactorSecuritySummary({
       }
       case "button":
         return (
-          <Button className="cursor-pointer gap-2" onClick={action.onClick}>
+          <Button className="gap-2" onClick={action.onClick}>
             {action.label}
             <ChevronRight className="h-4 w-4" />
           </Button>

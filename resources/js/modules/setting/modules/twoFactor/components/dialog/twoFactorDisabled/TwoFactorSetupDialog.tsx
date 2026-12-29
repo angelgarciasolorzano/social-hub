@@ -3,8 +3,6 @@ import { type JSX, type ReactNode, useEffect, useRef } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ArrowLeft, CircleCheck, Hash, ScanLine, Smartphone } from "lucide-react";
 
-import { useDialogFocusRestoration } from "@/modules/setting/shared/hooks/useDialogFocusRestoration";
-
 import { Button } from "@/shared/components/shadcn/ui/button";
 import {
   Dialog,
@@ -14,7 +12,7 @@ import {
   DialogTitle,
 } from "@/shared/components/shadcn/ui/dialog";
 
-import { useTranslation } from "@/shared/hooks";
+import { useDialogFocusRestoration, useTranslation } from "@/shared/hooks";
 
 import { cn } from "@/shared/lib";
 
@@ -149,7 +147,7 @@ export default function TwoFactorSetupDialog(props: TwoFactorSetupDialogProps): 
             aria-label={t("setting/two-factor.labels.back")}
             variant="outline"
             size="icon-sm"
-            className="absolute top-3 left-3 z-10 inline-flex cursor-pointer items-center justify-center rounded-md"
+            className="absolute top-3 left-3 z-10 inline-flex items-center justify-center rounded-md"
             onClick={handleManualSetupBack}
           >
             <ArrowLeft className="size-5" aria-hidden="true" />

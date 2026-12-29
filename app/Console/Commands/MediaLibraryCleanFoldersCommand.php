@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Modules\Post\Models\Post;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -11,7 +12,7 @@ use Illuminate\Console\Prohibitable;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Finder\SplFileInfo;
 
-#[Description('Deletes all folders and files inside storage/app/public and public/storage. For local development use only!')]
+#[Description('Deletes all folders and files inside storage/app/public, public/storage and storage/app/private/posts. For local development use only!')]
 #[Signature('app:clean-media-library-folders')]
 class MediaLibraryCleanFoldersCommand extends Command
 {
@@ -29,6 +30,7 @@ class MediaLibraryCleanFoldersCommand extends Command
         $paths = [
             storage_path('app/public'),
             public_path('storage'),
+            storage_path('app/private/'.Post::PATH),
         ];
 
         $totalDeletedFolder = 0;

@@ -20,7 +20,7 @@ function postListingUrl(string $routeName, ?User $user = null): string
 
 /**
  * The author whose posts the page lists to the given user: the user on their own profile, otherwise
- * someone else, who is a friend on the home page because the feed only shows friends.
+ * a friend, because nobody else's posts are visible.
  */
 function postListingAuthorFor(string $routeName, User $user): User
 {
@@ -29,10 +29,7 @@ function postListingAuthorFor(string $routeName, User $user): User
     }
 
     $author = createUser();
-
-    if ($routeName === 'home') {
-        createFriendship($user, $author);
-    }
+    createFriendship($user, $author);
 
     return $author;
 }
@@ -83,6 +80,27 @@ it('serves the real comments and likes of each post', function (string $routeNam
             ->where('posts.data.0.id', $post->id)
             ->where('posts.data.0.commentsCount', 2)
             ->where('posts.data.0.likesInfo', ['count' => 1, 'likedByMe' => true]));
+})->with('post listing pages');
+
+it('never delivers comments, whether the post is visible or not', function (string $routeName, string $component): void {
+    $user = createUser();
+    $profileOwner = postListingAuthorFor($routeName, $user);
+    $visibleComment = createCommentOn(createPost($profileOwner), attributes: ['content' => 'Comentario visible']);
+    $hiddenComment = createComment(attributes: ['content' => 'Comentario ajeno']);
+
+    $this->actingAs($user);
+    $headers = [...inertiaPartialHeaders($this, $component, 'comments'), 'X-Inertia-Partial-Data' => 'comments,replies'];
+
+    foreach ([$visibleComment, $hiddenComment] as $comment) {
+        $query = http_build_query(['comments_post' => $comment->commentable_id, 'replies_comment' => $comment->id]);
+
+        $this->get(postListingUrl($routeName, $profileOwner).'?'.$query, $headers)
+            ->assertOk()
+            ->assertJsonPath('component', $component)
+            ->assertJsonMissingPath('props.comments')
+            ->assertJsonMissingPath('props.replies')
+            ->assertDontSee($comment->content);
+    }
 })->with('post listing pages');
 
 it('serves each post with its own author, not the authenticated user', function (): void {

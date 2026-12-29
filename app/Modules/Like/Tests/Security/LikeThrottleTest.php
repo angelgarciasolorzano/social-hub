@@ -19,8 +19,8 @@ function throttledToggleAs(TestCase $testCase, User $user, Comment $comment): Te
 }
 
 it('allows 30 toggles per minute and then answers 429 with Retry-After', function (): void {
-    $user = createUser();
     $comment = createComment();
+    $user = createViewerOf($comment);
 
     foreach (range(1, 30) as $attempt) {
         throttledToggleAs($this, $user, $comment)->assertOk();
@@ -32,8 +32,8 @@ it('allows 30 toggles per minute and then answers 429 with Retry-After', functio
 });
 
 it('lets the user toggle again once the minute has passed', function (): void {
-    $user = createUser();
     $comment = createComment();
+    $user = createViewerOf($comment);
 
     foreach (range(1, 30) as $attempt) {
         throttledToggleAs($this, $user, $comment);
@@ -48,8 +48,8 @@ it('lets the user toggle again once the minute has passed', function (): void {
 
 it('throttles each user independently', function (): void {
     $comment = createComment();
-    $user = createUser();
-    $bystander = createUser();
+    $user = createViewerOf($comment);
+    $bystander = createViewerOf($comment);
 
     foreach (range(1, 31) as $attempt) {
         throttledToggleAs($this, $user, $comment);
@@ -60,8 +60,8 @@ it('throttles each user independently', function (): void {
 });
 
 it('does not share its budget with publishing comments', function (): void {
-    $user = createUser();
     $comment = createComment();
+    $user = createViewerOf($comment);
 
     foreach (range(1, 30) as $attempt) {
         throttledToggleAs($this, $user, $comment);
@@ -75,8 +75,8 @@ it('does not share its budget with publishing comments', function (): void {
 });
 
 it('throttles the likes of posts with their own budget of 30 per minute', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
 
     foreach (range(1, 30) as $attempt) {
         $this->actingAs($user)->postJson(route('posts.like', $post))->assertOk();
@@ -88,9 +88,9 @@ it('throttles the likes of posts with their own budget of 30 per minute', functi
 });
 
 it('does not share its budget between liking posts and liking comments', function (): void {
-    $user = createUser();
-    $comment = createComment();
     $post = createPost();
+    $comment = createCommentOn($post);
+    $user = createViewerOf($post);
 
     foreach (range(1, 30) as $attempt) {
         throttledToggleAs($this, $user, $comment);

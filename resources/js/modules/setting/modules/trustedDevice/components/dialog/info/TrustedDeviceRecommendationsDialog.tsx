@@ -8,7 +8,6 @@ import {
   trustedDevicePreviewRows,
   trustedDeviceRecommendations,
 } from "@/modules/setting/modules/trustedDevice/data/trustedDeviceRecommendations";
-import { useDialogFocusRestoration } from "@/modules/setting/shared/hooks/useDialogFocusRestoration";
 
 import { Alert, AlertDescription, AlertTitle } from "@/shared/components/shadcn/ui/alert";
 import { Button } from "@/shared/components/shadcn/ui/button";
@@ -23,7 +22,7 @@ import {
 } from "@/shared/components/shadcn/ui/dialog";
 import { Separator } from "@/shared/components/shadcn/ui/separator";
 
-import { useTranslation } from "@/shared/hooks";
+import { useDialogFocusRestoration, useTranslation } from "@/shared/hooks";
 
 import { cn } from "@/shared/lib";
 import { alertVariants, type IconColorVariant, iconColorVariants } from "@/shared/lib/styling";

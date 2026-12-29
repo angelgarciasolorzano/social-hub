@@ -123,7 +123,7 @@ function TrustedDeviceRecentActivity({
       {recentActivity.length > 0 && (
         <CardFooter className="mx-auto">
           <Button
-            className="cursor-pointer text-blue-700 dark:text-blue-500"
+            className="text-blue-700 dark:text-blue-500"
             onClick={onOpenActivity}
             variant="link"
           >

@@ -5,6 +5,10 @@ declare(strict_types=1);
 use App\Modules\Comment\Enums\CommentType;
 use App\Modules\Comment\Models\Comment;
 use App\Modules\Post\Models\Post;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Modules\User\Enums\UserImageType;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 it('redirects guests to the login page', function (): void {
     $post = createPost();
@@ -19,8 +23,8 @@ it('redirects guests to the login page', function (): void {
 });
 
 it('comments on a post as the authenticated user and flashes a success message', function (): void {
-    $user = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
 
     $testResponse = $this->actingAs($user)->post(route('comments.store'), [
         'content' => 'Un comentario',
@@ -30,7 +34,6 @@ it('comments on a post as the authenticated user and flashes a success message',
 
     $testResponse->assertRedirect();
     $testResponse->assertInertiaFlash('type', 'success');
-    $testResponse->assertInertiaFlash('message', 'Comentario publicado correctamente');
 
     $comment = Comment::query()->sole();
 
@@ -41,8 +44,8 @@ it('comments on a post as the authenticated user and flashes a success message',
 });
 
 it('replies to another comment', function (): void {
-    $user = createUser();
     $comment = createComment();
+    $user = createViewerOf($comment);
 
     $this->actingAs($user)
         ->post(route('comments.store'), [
@@ -61,8 +64,8 @@ it('replies to another comment', function (): void {
 });
 
 it('does not mention anyone when commenting on a post or replying to a root comment', function (): void {
-    $user = createUser();
     $comment = createComment();
+    $user = createViewerOf($comment);
 
     $this->actingAs($user)->post(route('comments.store'), [
         'content' => 'Un comentario',
@@ -79,9 +82,9 @@ it('does not mention anyone when commenting on a post or replying to a root comm
 });
 
 it('attaches a reply to a reply to the parent comment and mentions its author', function (): void {
-    $replierUser = createUser();
-    $replyAuthorUser = createUser();
     $comment = createComment();
+    $replierUser = createViewerOf($comment);
+    $replyAuthorUser = createUser();
     $reply = createCommentOn($comment, $replyAuthorUser);
 
     $this->actingAs($replierUser)
@@ -122,13 +125,14 @@ it('returns 404 and creates nothing when the parent of the replied comment no lo
 it('requires the content of the comment', function (): void {
     $post = createPost();
 
-    $this->actingAs(createUser())
+    $this->actingAs(createViewerOf($post))
         ->post(route('comments.store'), [
             'content' => '',
             'commentable_type' => Post::MORPH_NAME,
             'commentable_id' => $post->id,
         ])
-        ->assertSessionHasErrors(['content' => 'El comentario es obligatorio']);
+        ->assertSessionHasErrors('content')
+        ->assertInertiaFlashMissing('comment');
 
     expect(Comment::query()->count())->toBe(0);
 });
@@ -149,7 +153,7 @@ it('returns 404 and creates nothing when commenting directly on a deleted commen
     $deletedComment = createComment(null, ['deleted_at' => now()]);
     createCommentOn($deletedComment);
 
-    $this->actingAs(createUser())
+    $this->actingAs(createViewerOf($deletedComment))
         ->post(route('comments.store'), [
             'content' => 'Una respuesta',
             'commentable_type' => Comment::MORPH_NAME,
@@ -164,7 +168,7 @@ it('replies to a reply of a deleted comment keeping the thread under the deleted
     $deletedComment = createComment(null, ['deleted_at' => now()]);
     $replyAuthor = createUser();
     $comment = createCommentOn($deletedComment, $replyAuthor);
-    $user = createUser();
+    $user = createViewerOf($comment);
 
     $this->actingAs($user)
         ->post(route('comments.store'), [
@@ -184,7 +188,7 @@ it('replies to a reply of a deleted comment keeping the thread under the deleted
 it('comments on a comment that is not deleted exactly as before', function (): void {
     $comment = createComment();
 
-    $this->actingAs(createUser())
+    $this->actingAs(createViewerOf($comment))
         ->post(route('comments.store'), [
             'content' => 'Una respuesta',
             'commentable_type' => Comment::MORPH_NAME,
@@ -193,4 +197,63 @@ it('comments on a comment that is not deleted exactly as before', function (): v
         ->assertRedirect();
 
     expect($comment->comments()->count())->toBe(1);
+});
+
+it('confirms the new comment in the language of the person', function (PreferredLocale $preferredLocale): void {
+    $user = createUserPreferring($preferredLocale);
+
+    $this->actingAs($user)
+        ->post(route('comments.store'), [
+            'content' => 'Un comentario',
+            'commentable_type' => Post::MORPH_NAME,
+            'commentable_id' => createPost($user)->id,
+        ])
+        ->assertInertiaFlash('message', translatedTextIn($preferredLocale, 'comment/thread.messages.created'));
+})->with([
+    'English' => [PreferredLocale::ENGLISH],
+    'Spanish' => [PreferredLocale::SPANISH],
+]);
+
+it('returns the new comment with its author, ready to be added to the list', function (): void {
+    Storage::fake('public');
+
+    $post = createPost();
+    $user = createViewerOf($post);
+    $user->addMedia(UploadedFile::fake()->image('author.jpg'))->toMediaCollection(UserImageType::PROFILE_PICTURE->value());
+
+    $testResponse = $this->actingAs($user)->post(route('comments.store'), [
+        'content' => 'Un comentario',
+        'commentable_type' => Post::MORPH_NAME,
+        'commentable_id' => $post->id,
+    ]);
+
+    $comment = Comment::query()->sole();
+
+    $testResponse
+        ->assertInertiaFlash('comment.id', $comment->id)
+        ->assertInertiaFlash('comment.content', 'Un comentario')
+        ->assertInertiaFlash('comment.isMine', true)
+        ->assertInertiaFlash('comment.isDeleted', false)
+        ->assertInertiaFlash('comment.createdAt', $comment->created_at?->toIso8601String())
+        ->assertInertiaFlash('comment.repliedTo', null)
+        ->assertInertiaFlash('comment.repliesInfo', ['hasReplies' => false, 'repliesCount' => 0])
+        ->assertInertiaFlash('comment.likesInfo', ['count' => 0, 'likedByMe' => false])
+        ->assertInertiaFlash('comment.user', [
+            'id' => $user->id,
+            'name' => $user->name,
+            'profilePicture' => $user->getFirstMediaUrl(UserImageType::PROFILE_PICTURE->value()),
+        ]);
+});
+
+it('returns whom the new reply mentions when it answers another reply', function (): void {
+    $replyAuthor = createUser();
+    $reply = createCommentOn(createComment(), $replyAuthor);
+
+    $this->actingAs(createViewerOf($reply))
+        ->post(route('comments.store'), [
+            'content' => 'Una respuesta a una respuesta',
+            'commentable_type' => Comment::MORPH_NAME,
+            'commentable_id' => $reply->id,
+        ])
+        ->assertInertiaFlash('comment.repliedTo', ['id' => $replyAuthor->id, 'name' => $replyAuthor->name]);
 });

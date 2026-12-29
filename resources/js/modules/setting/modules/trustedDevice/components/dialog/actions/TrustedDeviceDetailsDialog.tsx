@@ -7,7 +7,6 @@ import TrustedDeviceSummaryCard, {
 } from "@/modules/setting/modules/trustedDevice/components/ui/TrustedDeviceSummaryCard";
 import type { TrustedDevice } from "@/modules/setting/modules/trustedDevice/types/trustedDevice";
 import { valueOrFallback } from "@/modules/setting/modules/trustedDevice/utils/valueOrFallback";
-import { useDialogFocusRestoration } from "@/modules/setting/shared/hooks/useDialogFocusRestoration";
 
 import { Alert, AlertDescription } from "@/shared/components/shadcn/ui/alert";
 import { Button } from "@/shared/components/shadcn/ui/button";
@@ -20,7 +19,7 @@ import {
   DialogTitle,
 } from "@/shared/components/shadcn/ui/dialog";
 
-import { useDateTime, useTranslation } from "@/shared/hooks";
+import { useDateTime, useDialogFocusRestoration, useTranslation } from "@/shared/hooks";
 
 import { cn } from "@/shared/lib";
 import { alertVariants } from "@/shared/lib/styling";

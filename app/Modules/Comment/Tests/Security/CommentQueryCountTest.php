@@ -3,31 +3,30 @@
 declare(strict_types=1);
 
 use App\Modules\Comment\Models\Comment;
-use App\Modules\Comment\Props\CommentThreadProps;
+use App\Modules\Comment\Props\PostCommentsProps;
 use App\Modules\Post\Models\Post;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Load the comments of a post, or the replies of a comment, the way the dialog does and return the serialized page plus the number of queries used.
+ * Load the comments of a post, or the replies of a comment, from the page of the post and return the serialized page plus the number of queries used.
  *
  * @return array{payload: array{data: list<array<string, mixed>>}, queries: int}
  */
 function listCommentsCountingQueries(TestCase $testCase, Post|Comment $thread): array
 {
     $prop = $thread instanceof Comment ? 'replies' : 'comments';
-    $parameter = $thread instanceof Comment ? CommentThreadProps::REPLIES_PARAMETER : CommentThreadProps::COMMENTS_PARAMETER;
+    $post = $thread instanceof Comment ? $thread->rootPost() : $thread;
+    $query = $thread instanceof Comment ? [PostCommentsProps::REPLIES_PARAMETER => $thread->id] : [];
 
-    $user = createUser();
+    $testCase->actingAs(createViewerOf($thread));
 
-    $testCase->actingAs($user);
-
-    $headers = inertiaPartialHeaders($testCase, 'home/Home', $prop);
+    $headers = inertiaPartialHeaders($testCase, 'post/Show', $prop);
 
     DB::flushQueryLog();
     DB::enableQueryLog();
 
-    $testResponse = $testCase->get(route('home', [$parameter => $thread->id]), $headers);
+    $testResponse = $testCase->get(route('posts.show', ['post' => $post, ...$query]), $headers);
 
     $queries = count(DB::connection()->getQueryLog());
     DB::disableQueryLog();

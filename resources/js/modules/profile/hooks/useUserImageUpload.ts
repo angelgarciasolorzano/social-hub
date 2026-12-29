@@ -64,6 +64,7 @@ export function useUserImageUpload({ typeImage }: UpdateImageParams): UseImageUp
         onError: (error) => {
           toast.error(error[typeImage]);
         },
+        preserveScroll: true,
       },
     );
   };

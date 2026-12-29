@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Users\RelationManagers;
 
+use App\Modules\Admin\Filament\Concerns\ReadsPostImageUrl;
 use App\Modules\Admin\Filament\Resources\Posts\PostResource;
 use App\Modules\Admin\Filament\Resources\Users\Pages\ViewUser;
 use App\Modules\Post\Models\Post;
@@ -27,6 +28,8 @@ use Override;
 
 class PostsRelationManager extends RelationManager
 {
+    use ReadsPostImageUrl;
+
     #[Override]
     protected static string $relationship = 'posts';
 
@@ -66,11 +69,7 @@ class PostsRelationManager extends RelationManager
             ->columns([
                 ImageColumn::make('post_image')
                     ->label(TranslatedText::of('admin/users.relations.posts.image'))
-                    ->state(function (Post $record): ?string {
-                        $imageUrl = $record->getFirstMediaUrl(Post::POSTS_IMAGES_MEDIA_COLLECTION);
-
-                        return filled($imageUrl) ? url($imageUrl) : null;
-                    })
+                    ->state(fn (Post $record): ?string => self::postImageUrl($record))
                     ->defaultImageUrl(asset('default-cover.svg'))
                     ->imageSize(64)
                     ->square()

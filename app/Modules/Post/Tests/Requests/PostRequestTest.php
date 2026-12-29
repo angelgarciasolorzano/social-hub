@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Modules\Post\Requests\PostRequest;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Support\Translation\TranslatedText;
 use Illuminate\Http\UploadedFile;
 use SanderMuller\FluentValidation\Testing\FluentRulesTester;
 
@@ -25,7 +27,7 @@ it('requires the content with a custom message', function (): void {
         ->with(['content' => ''])
         ->failsOnly('content', 'required');
 
-    expect($fluentRulesTester->errors()->first('content'))->toBe('El contenido de la publicación es obligatorio');
+    expect($fluentRulesTester->errors()->first('content'))->toBe(TranslatedText::of('post/form.validation.content_required'));
 });
 
 it('rejects content shorter than 10 characters with a custom message', function (): void {
@@ -34,7 +36,7 @@ it('rejects content shorter than 10 characters with a custom message', function 
         ->with(['content' => 'corto'])
         ->failsOnly('content', 'min');
 
-    expect($fluentRulesTester->errors()->first('content'))->toBe('El contenido de la publicación no debe ser menor a 10 caracteres');
+    expect($fluentRulesTester->errors()->first('content'))->toBe(TranslatedText::of('post/form.validation.content_min', ['min' => 10]));
 });
 
 it('accepts png, jpg and webp images', function (string $fileName): void {
@@ -56,7 +58,7 @@ it('rejects files that are not png, jpg or webp images', function (): void {
         ])
         ->failsOnly('image_file', 'mimes');
 
-    expect($fluentRulesTester->errors()->first('image_file'))->toBe('El archivo debe ser de tipo png, jpg o webp');
+    expect($fluentRulesTester->errors()->first('image_file'))->toBe(TranslatedText::of('post/form.validation.image_mimes'));
 });
 
 it('rejects images larger than 5MB with a custom message', function (): void {
@@ -68,5 +70,31 @@ it('rejects images larger than 5MB with a custom message', function (): void {
         ])
         ->failsOnly('image_file', 'max');
 
-    expect($fluentRulesTester->errors()->first('image_file'))->toBe('El archivo no debe ser mayor a 5MB');
+    expect($fluentRulesTester->errors()->first('image_file'))->toBe(TranslatedText::of('post/form.validation.image_max'));
 });
+
+it('explains why a post is rejected in the language of the person', function (Closure $input, string $field, string $messageKey, PreferredLocale $preferredLocale): void {
+    /** @var array<string, mixed> $data */
+    $data = $input();
+    $message = str_replace(':min', '10', translatedTextIn($preferredLocale, $messageKey));
+
+    $this->actingAs(createUserPreferring($preferredLocale))
+        ->post(route('posts.store'), $data)
+        ->assertSessionHasErrors([$field => $message]);
+})->with([
+    'without text' => [fn (): array => ['content' => ''], 'content', 'post/form.validation.content_required'],
+    'too short' => [fn (): array => ['content' => 'corto'], 'content', 'post/form.validation.content_min'],
+    'another type of file' => [
+        fn (): array => ['content' => 'Contenido de la publicación', 'image_file' => UploadedFile::fake()->create('document.pdf', 10, 'application/pdf')],
+        'image_file',
+        'post/form.validation.image_mimes',
+    ],
+    'an image that is too big' => [
+        fn (): array => ['content' => 'Contenido de la publicación', 'image_file' => UploadedFile::fake()->image('photo.jpg')->size(5121)],
+        'image_file',
+        'post/form.validation.image_max',
+    ],
+])->with([
+    'English' => [PreferredLocale::ENGLISH],
+    'Spanish' => [PreferredLocale::SPANISH],
+]);

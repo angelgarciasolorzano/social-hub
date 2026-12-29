@@ -28,8 +28,8 @@ return [
         'friends_since' => 'Amigos desde :date',
         'mutual_friends' => '{1} :count amigo en común|[2,*] :count amigos en común',
         'consequences' => [
-            'feed_title' => 'Sus publicaciones salen de tu inicio',
-            'feed' => 'Y las tuyas dejan de aparecer en el inicio de :name.',
+            'feed_title' => 'Dejarás de ver sus publicaciones',
+            'feed' => 'Y :name dejará de ver las tuyas.',
             'no_notification_title' => 'No se le avisará',
             'no_notification' => ':name no recibirá ninguna notificación.',
             'request_again_title' => 'Pueden volver a ser amigos',

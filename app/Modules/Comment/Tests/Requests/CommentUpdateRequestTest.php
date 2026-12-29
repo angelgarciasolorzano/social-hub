@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Modules\Comment\Models\Comment;
 use App\Modules\Comment\Requests\CommentUpdateRequest;
+use App\Modules\User\Enums\PreferredLocale;
+use App\Support\Translation\TranslatedText;
 use SanderMuller\FluentValidation\Testing\FluentRulesTester;
 
 it('passes with valid content', function (): void {
@@ -18,7 +21,7 @@ it('requires the content with the same message as when creating', function (): v
         ->with(['content' => ''])
         ->failsOnly('content', 'required');
 
-    expect($fluentRulesTester->errors()->first('content'))->toBe('El comentario es obligatorio');
+    expect($fluentRulesTester->errors()->first('content'))->toBe(TranslatedText::of('comment/thread.validation.content_required'));
 });
 
 it('rejects content made only of control characters or whitespace', function (string $submittedContent): void {
@@ -63,3 +66,21 @@ it('rejects content that is not a string without failing with a server error', f
 it('only validates the content', function (): void {
     expect(array_keys(new CommentUpdateRequest()->rules()))->toBe(['content']);
 });
+
+it('explains why an edited comment is rejected in the language of the person', function (string $content, string $messageKey, PreferredLocale $preferredLocale): void {
+    $user = createUserPreferring($preferredLocale);
+    $comment = createComment($user);
+    $message = str_replace(':max', (string) Comment::CONTENT_MAX_LENGTH, translatedTextIn($preferredLocale, $messageKey));
+
+    $this->actingAs($user)
+        ->patch(route('comments.update', $comment), ['content' => $content])
+        ->assertSessionHasErrors(['content' => $message]);
+})->with([
+    'without text' => ['', 'comment/thread.validation.content_required'],
+    'only spaces' => ["   \n\t  ", 'comment/thread.validation.content_required'],
+    'only control characters' => ["\0\x01\x02\x7F", 'comment/thread.validation.content_required'],
+    'too long' => [str_repeat('a', Comment::CONTENT_MAX_LENGTH + 1), 'comment/thread.validation.content_max'],
+])->with([
+    'English' => [PreferredLocale::ENGLISH],
+    'Spanish' => [PreferredLocale::SPANISH],
+]);

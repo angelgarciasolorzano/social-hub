@@ -25,7 +25,7 @@ class PostResource extends JsonResource
         return [
             'id' => $this->id,
             'content' => $this->content,
-            'image' => $this->getFirstMediaUrl('posts_images'),
+            'image' => $this->hasMedia(Post::POSTS_IMAGES_MEDIA_COLLECTION) ? route('posts.image', $this->id) : '',
             'createdAt' => $this->created_at?->toIso8601String(),
             'commentsCount' => $this->commentsTotal(),
             'likesInfo' => $this->likesInfo($request),

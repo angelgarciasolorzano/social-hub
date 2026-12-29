@@ -119,7 +119,7 @@ function TwoFactorTitle({ hasSetupData, onActivate }: TwoFactorTitleProps): JSX.
 
       <div className="w-full sm:w-auto">
         {hasSetupData ? (
-          <Button onClick={onActivate} className="w-full cursor-pointer sm:w-auto">
+          <Button onClick={onActivate} className="w-full sm:w-auto">
             <ShieldCheck />
             {t("setting/two-factor.disabled_view.continue_setup")}
           </Button>
@@ -131,11 +131,7 @@ function TwoFactorTitle({ hasSetupData, onActivate }: TwoFactorTitleProps): JSX.
             className="w-full cursor-pointer sm:w-auto"
           >
             {({ processing }) => (
-              <Button
-                type="submit"
-                className="w-full cursor-pointer sm:w-auto"
-                disabled={processing}
-              >
+              <Button type="submit" className="w-full sm:w-auto" disabled={processing}>
                 {processing
                   ? t("setting/two-factor.disabled_view.activating")
                   : t("setting/two-factor.disabled_view.activate")}

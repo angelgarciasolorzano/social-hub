@@ -117,3 +117,58 @@ it('keeps a deleted comment out of the default queries', function (): void {
     expect(Comment::query()->whereKey($comment->id)->exists())->toBeFalse()
         ->and($post->comments()->count())->toBe(0);
 });
+
+it('finds the post of a comment and of a reply', function (): void {
+    $post = createPost();
+    $comment = createCommentOn($post);
+    $reply = createCommentOn($comment);
+
+    expect($comment->rootPost()?->is($post))->toBeTrue()
+        ->and($reply->rootPost()?->is($post))->toBeTrue();
+});
+
+it('finds the post of a reply whose thread comment was deleted', function (): void {
+    $post = createPost();
+    $comment = createCommentOn($post);
+    $reply = createCommentOn($comment);
+
+    $comment->delete();
+
+    expect($reply->rootPost()?->is($post))->toBeTrue()
+        ->and($comment->rootPost()?->is($post))->toBeTrue();
+});
+
+it('has no post and nobody sees it when its post or its thread comment no longer exists', function (string $missing): void {
+    $author = createUser();
+    $post = createPost($author);
+    $comment = createCommentOn($post, $author);
+    $reply = createCommentOn($comment, $author);
+
+    match ($missing) {
+        'post' => Post::query()->whereKey($post->id)->delete(),
+        'thread comment' => Comment::query()->whereKey($comment->id)->forceDelete(),
+        default => throw new InvalidArgumentException($missing),
+    };
+
+    expect($reply->rootPost())->toBeNull()
+        ->and($reply->isVisibleTo($author))->toBeFalse();
+})->with(['post', 'thread comment']);
+
+it('is visible to whoever sees its post, not to whoever is a friend of its author', function (): void {
+    $postAuthor = createUser();
+    $postAuthorFriend = createUser();
+    $commentAuthor = createUser();
+    $commentAuthorFriend = createUser();
+    createFriendship($postAuthor, $postAuthorFriend);
+    createFriendship($postAuthor, $commentAuthor);
+    createFriendship($commentAuthor, $commentAuthorFriend);
+
+    $comment = createCommentOn(createPost($postAuthor), $commentAuthor);
+    $reply = createCommentOn($comment, $commentAuthor);
+
+    foreach ([$comment, $reply] as $visibleComment) {
+        expect($visibleComment->isVisibleTo($postAuthor))->toBeTrue()
+            ->and($visibleComment->isVisibleTo($postAuthorFriend))->toBeTrue()
+            ->and($visibleComment->isVisibleTo($commentAuthorFriend))->toBeFalse();
+    }
+});

@@ -95,7 +95,7 @@ function ManualSetupStep({
       </Field>
 
       <div className="flex w-full space-x-5">
-        <Button className="w-full cursor-pointer" onClick={onContinue}>
+        <Button className="w-full" onClick={onContinue}>
           {t("setting/two-factor.labels.understood")}
         </Button>
       </div>
@@ -143,7 +143,6 @@ function ManualSetupKeyInput({
               aria-label={t("setting/two-factor.manual_setup.copy")}
               onClick={onCopy}
               size="icon-sm"
-              className="cursor-pointer"
             >
               <Icon aria-hidden="true" className="size-4" />
             </InputGroupButton>

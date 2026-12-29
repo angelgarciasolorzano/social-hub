@@ -117,7 +117,7 @@ function VerifyOtpStep({ onBack, onSuccess }: VerifyOtpStepProps): JSX.Element {
             <div className="flex w-full space-x-5">
               <Button
                 type="button"
-                className="flex-1 cursor-pointer"
+                className="flex-1"
                 onClick={onBack}
                 disabled={processing}
                 variant="outline"
@@ -127,7 +127,7 @@ function VerifyOtpStep({ onBack, onSuccess }: VerifyOtpStepProps): JSX.Element {
 
               <Button
                 type="submit"
-                className="flex-1 cursor-pointer"
+                className="flex-1"
                 aria-busy={processing}
                 aria-live="polite"
                 disabled={processing || code.length < OTP_MAX_LENGTH}

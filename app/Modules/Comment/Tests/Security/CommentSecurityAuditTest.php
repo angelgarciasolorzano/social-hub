@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
 it('[H3] rejects whitespace-only content', function (): void {
     $post = createPost();
 
-    $this->actingAs(createUser())
+    $this->actingAs(createViewerOf($post))
         ->post(route('comments.store'), [
             'content' => "   \n\t  ",
             'commentable_type' => Post::MORPH_NAME,
@@ -50,9 +50,9 @@ it('[H8] exposes only the store, update, destroy and like routes for comments', 
 });
 
 it('[H8] ignores a forged user_id and attributes the comment to the authenticated user', function (): void {
-    $user = createUser();
-    $victimUser = createUser();
     $post = createPost();
+    $user = createViewerOf($post);
+    $victimUser = createUser();
 
     $this->actingAs($user)
         ->post(route('comments.store'), [
@@ -70,7 +70,7 @@ it('[H8] ignores a forged replied_to_user_id and mentions the author of the repl
     $victimUser = createUser();
     $replyComment = createCommentOn(createComment(), $replyAuthorUser);
 
-    $this->actingAs(createUser())
+    $this->actingAs(createViewerOf($replyComment))
         ->post(route('comments.store'), [
             'content' => 'Una respuesta a una respuesta',
             'commentable_type' => Comment::MORPH_NAME,
@@ -82,8 +82,8 @@ it('[H8] ignores a forged replied_to_user_id and mentions the author of the repl
 });
 
 it('[H8] never nests replies deeper than one level when replying in a chain', function (): void {
-    $user = createUser();
     $comment = createComment();
+    $user = createViewerOf($comment);
     $lastReply = createCommentOn($comment);
 
     foreach (range(1, 3) as $attempt) {
