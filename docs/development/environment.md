@@ -21,12 +21,14 @@ Environment variables and the services behind them. Everything is defined in `.e
 
 ## Images (MediaLibrary) and S3
 
-Profile pictures, cover images, post images and announcement images go to the disk named by `MEDIA_DISK` (`public` by default, in `storage/app/public`).
+Profile pictures, cover images and announcement images go to the disk named by `MEDIA_DISK` (`public` by default, in `storage/app/public`): anyone with the address can open them. Post images go to the disk named by `MEDIA_PRIVATE_DISK` (`local` by default, in `storage/app/private`), because only the author and their friends may see them; the application serves them after checking who asks.
 
 - With `MEDIA_DISK=media` they go to their own S3 bucket: `MEDIA_S3_BUCKET` is the bucket and `MEDIA_S3_URL` the base of the URLs the browser opens.
 - The credentials and connection (`MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY`, `MEDIA_S3_DEFAULT_REGION`, `MEDIA_S3_ENDPOINT`, `MEDIA_S3_USE_PATH_STYLE_ENDPOINT`) reuse the `AWS_*` ones: `.env.example` sets them to `"${AWS_...}"`, so change them only when images live with another provider or account.
 - For a local S3 emulator (LocalStack, MiniStack) use `AWS_ENDPOINT=http://localhost:4566`, `AWS_USE_PATH_STYLE_ENDPOINT=true` and `MEDIA_S3_URL=http://localhost:4566/<bucket>`, create the bucket before seeding, and run `php artisan migrate:fresh --seed` again so the images are uploaded.
-- `AWS_BUCKET` and `AWS_URL` only affect the general `s3` disk, which the application does not use. Tests are not affected: `.env.testing` defines no `MEDIA_DISK`.
+- With `MEDIA_PRIVATE_DISK=private-media` the post images go to the S3 bucket `MEDIA_PRIVATE_S3_BUCKET`, with the same `MEDIA_S3_*` credentials and connection. It must be a private bucket, never the one of `MEDIA_S3_BUCKET`, and it has no URL. Never point `MEDIA_PRIVATE_DISK` at `public` or `media`.
+- Post images saved before SOC-111 stay on the public disk, still open to anyone. In a local environment run `php artisan app:clean-media-library-folders`, which deletes every local image, and then `php artisan migrate:fresh --seed`, which creates them again.
+- `AWS_BUCKET` and `AWS_URL` only affect the general `s3` disk, which the application does not use. Tests are not affected: `.env.testing` defines neither `MEDIA_DISK` nor `MEDIA_PRIVATE_DISK`.
 
 How the disks are wired is described in [infrastructure.md](../architecture/infrastructure.md#media-uploads-and-storage-disks).
 

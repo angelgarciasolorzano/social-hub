@@ -85,7 +85,7 @@ it('shows an error without a connection, keeps the text and publishes on the nex
 it('keeps, removes and changes the image with the keyboard, and opens the new post from its notice', function (): void {
     /** @var TestCase $testCase */
     $testCase = $this;
-    Storage::fake('public');
+    Storage::fake(config()->string('media-library.private_disk_name'));
     $testCase->actingAs(createUser());
 
     $directory = storage_path('framework/testing/post-dialog');

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use App\Modules\Post\Models\Post;
 use App\Modules\User\Models\User;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\UploadedFile;
 use Pest\Browser\Api\AwaitableWebpage;
 use Pest\Browser\Api\Webpage;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\TestCase;
 
 const FEED_CONTAINER = 'document.querySelector("[data-index]").closest(".overflow-y-auto")';
@@ -32,7 +32,7 @@ const FEED_FIRST_POST_IN_VIEW = '(() => {
 /**
  * The images of the posts that are drawn, without the profile pictures.
  */
-const FEED_POST_IMAGES = '[...document.querySelectorAll("[data-index] img[src*=browser-test-media]")]';
+const FEED_POST_IMAGES = '[...document.querySelectorAll("[data-index] img[src*=\"/posts/\"]")]';
 
 /**
  * The largest gap or overlap, in pixels, between two consecutive posts of the list.
@@ -46,15 +46,18 @@ const FEED_LARGEST_GAP = '(() => {
 })()';
 
 /**
- * Keep the media files of the test in a fake disk, away from the ones in `storage/app/public`, and serve them.
+ * Keep the media files of the test in a fake disk, away from the ones in `storage/app/private`.
  * The browser may not store them, so the images load again, after their posts are measured, on every render.
  */
-function serveFakeMediaToBrowser(): void
+function keepFakeMediaUncached(): void
 {
-    Storage::fake('public', ['url' => '/browser-test-media']);
+    Storage::fake(config()->string('media-library.private_disk_name'));
 
-    Route::get('/browser-test-media/{path}', fn (string $path): StreamedResponse => Storage::disk('public')->response($path, headers: ['Cache-Control' => 'no-store']))
-        ->where('path', '.*');
+    Event::listen(function (RequestHandled $requestHandled): void {
+        if ($requestHandled->request->routeIs('posts.image')) {
+            $requestHandled->response->headers->set('Cache-Control', 'no-store');
+        }
+    });
 }
 
 /**
@@ -63,7 +66,7 @@ function serveFakeMediaToBrowser(): void
 function signInWithLongFeed(TestCase $testCase, bool $withImages = false): User
 {
     if ($withImages) {
-        serveFakeMediaToBrowser();
+        keepFakeMediaUncached();
     }
 
     $user = createUser();

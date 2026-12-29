@@ -4,7 +4,7 @@ Issue: [SOC-111](https://linear.app/social-hub-ang/issue/SOC-111/improvement-mov
 
 ## Overview
 
-Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la interfaz: la lógica de los componentes de `modules/post` y `modules/comment` pasa a hooks, los textos y números fijos a `data/` y `constants/`, y los componentes se agrupan por tipo de pieza. Lo que ve y puede hacer la persona no cambia, salvo el error sin conexión al publicar que el usuario añadió al final. La fase 7, añadida después, rediseña la página de la publicación.
+Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la interfaz: la lógica de los componentes de `modules/post` y `modules/comment` pasa a hooks, los textos y números fijos a `data/` y `constants/`, y los componentes se agrupan por tipo de pieza. Lo que ve y puede hacer la persona no cambia, salvo el error sin conexión al publicar que el usuario añadió al final. La fase 7, añadida después, rediseña la página de la publicación. La fase 8 responde a la revisión del PR: las imágenes de las publicaciones pasan a un disco privado y siguen la regla de amistad.
 
 **Forma de trabajo:** Dentro de `gitbutler/workspace`, sin cambiar de rama; el usuario hace los commits. Se para después de cada tarea, o de cada grupo que el usuario pida junto. Cada tarea pasa Prettier, ESLint, tipos y solo las pruebas de navegador que cubren lo que toca, en secuencia. La suite completa y `composer doctor` corren solo en la última.
 
@@ -1761,6 +1761,257 @@ Todas las puertas, la suite completa, las pruebas de navegador y, al final, `com
 composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build:ssr && composer test && composer test:browser && composer doctor
 ```
 
+**Fase 8. Imágenes de las publicaciones privadas**
+
+### TASK-061: Disco privado para las imágenes de las publicaciones
+
+La colección `posts_images` se guarda en `media-library.private_disk_name` (`MEDIA_PRIVATE_DISK`, `local` por defecto). `private-media` es un disco S3 privado con su propio bucket.
+
+**Type:** feature  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P0  
+**Review:** claude  
+**Depends on:** TASK-060  
+
+**Acceptance Criteria:**
+
+- [x] Una imagen nueva se guarda en `storage/app/private/posts/` y no en el disco público.
+- [x] Borde: el bucket privado nunca toma el valor del bucket público.
+
+**writeScope:**
+
+- modificar: `config/filesystems.php`
+- modificar: `config/media-library.php`
+- modificar: `app/Modules/Post/Models/Post.php`
+
+**validateCommand:**
+
+```bash
+php artisan test --compact tests/Feature/MediaLibrary
+```
+
+### TASK-062: Respuesta de una imagen privada
+
+`PrivateMediaResponse` envía el archivo con ETag y sin caché compartida; `HandlesSubresource` evita que la petición de una imagen quede como página anterior o como destino tras iniciar sesión.
+
+**Type:** feature  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P0  
+**Review:** claude  
+**Depends on:** TASK-061  
+
+**Acceptance Criteria:**
+
+- [x] Una imagen sin cambios responde 304.
+- [x] Borde: un archivo que falta en el disco responde 404.
+
+**writeScope:**
+
+- crear: `app/Support/MediaLibrary/PrivateMediaResponse.php`
+- crear: `app/Http/Middleware/HandlesSubresource.php`
+
+**validateCommand:**
+
+```bash
+php artisan test --compact app/Modules/Post/Tests/Crud/PostImageTest.php
+```
+
+### TASK-063: Ruta de la imagen con la regla de amistad
+
+`posts.image` responde solo a quien puede ver la publicación, y `PostResource` envía esa ruta.
+
+**Type:** feature  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P0  
+**Review:** claude  
+**Depends on:** TASK-062  
+
+**Acceptance Criteria:**
+
+- [x] El autor y sus amigos activos ven la imagen.
+- [x] Borde: quien dejó de ser amigo recibe 404 con la misma dirección.
+
+**writeScope:**
+
+- modificar: `app/Modules/Post/routes/routes.php`
+- modificar: `app/Modules/Post/Controllers/PostController.php`
+- modificar: `app/Modules/Post/Resources/PostResource.php`
+
+**validateCommand:**
+
+```bash
+php artisan test --compact app/Modules/Post/Tests/Crud/PostImageTest.php
+```
+
+### TASK-064: Ruta de la imagen en el panel
+
+`filament.admin.posts.image` usa el guard del panel, exige 2FA y pasa por `PostPolicy::view()`.
+
+**Type:** feature  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-062  
+
+**Acceptance Criteria:**
+
+- [x] Quien puede ver publicaciones en el panel ve la imagen.
+- [x] Borde: un administrador sin ese permiso recibe 403.
+
+**writeScope:**
+
+- crear: `app/Modules/Admin/Controllers/PostImageController.php`
+- crear: `app/Modules/Admin/Filament/Concerns/ReadsPostImageUrl.php`
+- modificar: `app/Modules/Admin/Providers/AdminPanelProvider.php`
+
+**validateCommand:**
+
+```bash
+php artisan test --compact app/Modules/Admin/Tests/Controllers
+```
+
+### TASK-065: Las tablas y la ficha del panel usan la ruta nueva
+
+Las tres pantallas leen la dirección de `ReadsPostImageUrl`.
+
+**Type:** refactor  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-064  
+
+**Acceptance Criteria:**
+
+- [x] Las tres pantallas muestran la imagen.
+- [x] Borde: sin imagen, sigue la imagen por defecto.
+
+**writeScope:**
+
+- modificar: `app/Modules/Admin/Filament/Resources/Posts/Tables/PostsTable.php`
+- modificar: `app/Modules/Admin/Filament/Resources/Posts/Schemas/PostInfolist.php`
+- modificar: `app/Modules/Admin/Filament/Resources/Users/RelationManagers/PostsRelationManager.php`
+
+**validateCommand:**
+
+```bash
+php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Posts
+```
+
+### TASK-066: Limpieza de imágenes locales
+
+`app:clean-media-library-folders` vacía también `storage/app/private/posts`.
+
+**Type:** chore  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P2  
+**Review:** claude  
+**Depends on:** TASK-061  
+
+**Acceptance Criteria:**
+
+- [x] Borra las imágenes privadas de las publicaciones.
+- [x] Borde: no toca nada más de `storage/app/private`, como los informes.
+
+**writeScope:**
+
+- modificar: `app/Console/Commands/MediaLibraryCleanFoldersCommand.php`
+- modificar: `tests/Feature/MediaLibrary/MediaLibraryCleanFoldersCommandTest.php`
+
+**validateCommand:**
+
+```bash
+php artisan test --compact tests/Feature/MediaLibrary
+```
+
+### TASK-067: Pruebas de acceso a las imágenes
+
+Quién ve la imagen en la aplicación y en el panel, y la configuración del disco. Las pruebas que ya guardan imágenes pasan al disco privado en el mismo cambio.
+
+**Type:** test  
+**Effort:** M  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-063, TASK-065, TASK-066  
+
+**Acceptance Criteria:**
+
+- [x] Cubre autor, amigo, desconocido, amigo suspendido e invitado.
+- [x] Borde: la petición de un invitado no cambia el destino tras iniciar sesión.
+
+**writeScope:**
+
+- crear: `app/Modules/Post/Tests/Crud/PostImageTest.php`
+- crear: `app/Modules/Admin/Tests/Controllers/PostImageControllerTest.php`
+- modificar: `tests/Feature/MediaLibrary/MediaDiskConfigurationTest.php`
+
+**validateCommand:**
+
+```bash
+php artisan test --compact app/Modules/Post/Tests/Crud/PostImageTest.php
+```
+
+### TASK-068: Documentación de las imágenes privadas
+
+Variables, discos y rutas.
+
+**Type:** docs  
+**Effort:** S  
+**Agent:** laravel-senior-engineer  
+**Priority:** P2  
+**Review:** claude  
+**Depends on:** TASK-067  
+
+**Acceptance Criteria:**
+
+- [x] Explica qué imágenes son públicas y cuáles privadas.
+- [x] Borde: avisa de que el bucket privado no puede ser el público.
+
+**writeScope:**
+
+- modificar: `.env.example`
+- modificar: `docs/development/environment.md`
+- modificar: `docs/architecture/infrastructure.md`
+
+**validateCommand:**
+
+```bash
+git diff --check -- docs .env.example
+```
+
+### TASK-069: Comprobación final de las imágenes privadas
+
+Todas las puertas, las dos suites y, al final, `composer doctor`. Los resultados se anotan en este plan.
+
+**Type:** test  
+**Effort:** M  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-068  
+
+**Acceptance Criteria:**
+
+- [x] Todas las puertas y las dos suites pasan.
+- [x] Borde: `composer doctor` es lo último que se ejecuta.
+
+**writeScope:**
+
+- modificar: `.ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.md`
+- modificar: `.ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.json`
+
+**validateCommand:**
+
+```bash
+composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build:ssr && composer test && composer test:browser && composer doctor
+```
+
 ## Failure Modes
 
 - **Un hook cambia el orden de los efectos:** el foco del comentario enlazado depende de cuándo cargan las respuestas. TASK-011 ejecuta `LinkedCommentBrowserTest`.
@@ -1786,8 +2037,8 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
 
 ## Execution Summary
 
-- Tareas: 60
-- Ruta crítica: TASK-011 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-046 → TASK-047 → TASK-051 → TASK-052 → TASK-053 → TASK-054 → TASK-058 → TASK-059 → TASK-060
+- Tareas: 69
+- Ruta crítica: TASK-011 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-046 → TASK-047 → TASK-051 → TASK-052 → TASK-053 → TASK-054 → TASK-058 → TASK-059 → TASK-060 → TASK-061 → TASK-062 → TASK-064 → TASK-065 → TASK-067 → TASK-068 → TASK-069
 - Capa 1: TASK-001, TASK-006, TASK-007, TASK-011, TASK-012, TASK-034, TASK-035, TASK-037
 - Capa 2: TASK-002, TASK-008, TASK-010, TASK-013, TASK-022, TASK-036, TASK-039
 - Capa 3: TASK-003, TASK-004, TASK-009, TASK-014, TASK-033, TASK-040
@@ -1817,6 +2068,13 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
 - Capa 27: TASK-058
 - Capa 28: TASK-059
 - Capa 29: TASK-060
+- Capa 30: TASK-061
+- Capa 31: TASK-062, TASK-066
+- Capa 32: TASK-063, TASK-064
+- Capa 33: TASK-065
+- Capa 34: TASK-067
+- Capa 35: TASK-068
+- Capa 36: TASK-069
 
 ## Task Dependencies
 
@@ -2004,6 +2262,35 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
   ],
   "TASK-060": [
     "TASK-059"
+  ],
+  "TASK-061": [
+    "TASK-060"
+  ],
+  "TASK-062": [
+    "TASK-061"
+  ],
+  "TASK-063": [
+    "TASK-062"
+  ],
+  "TASK-064": [
+    "TASK-062"
+  ],
+  "TASK-065": [
+    "TASK-064"
+  ],
+  "TASK-066": [
+    "TASK-061"
+  ],
+  "TASK-067": [
+    "TASK-063",
+    "TASK-065",
+    "TASK-066"
+  ],
+  "TASK-068": [
+    "TASK-067"
+  ],
+  "TASK-069": [
+    "TASK-068"
   ]
 }
 ```
@@ -2049,3 +2336,11 @@ Notas:
 - Las pruebas encontraron un fallo durante el cambio: con `overflow-hidden`, el recuadro se encogía a la altura de la pantalla y cortaba los comentarios. Está corregido y explicado en `content.md`.
 - TASK-050 tocó también `lang/{en,es}/post/card.php`, y TASK-053, `types/comment.ts`.
 - `CommentReplies` queda en 188 líneas y `CommentThread` en 182.
+
+### Fase 8
+
+- `composer test`: 4527 pruebas pasan. `composer test:browser`: 78 pasan.
+- Rector, Pint, PHPStan, Prettier, ESLint (0 errores y los 18 avisos de siempre), tipos y `build:ssr` pasan.
+- Después de las suites solo cambió el tipo de retorno de dos controladores, que pidió PHPStan; se repitieron las pruebas de imágenes.
+- Las imágenes guardadas antes siguen en el disco público: hacen falta `php artisan app:clean-media-library-folders`, que las borra, y `php artisan migrate:fresh --seed`.
+- Doce archivos de pruebas que ya guardaban imágenes de publicaciones, y `bootstrap/app.php` para el orden del middleware, cambiaron además de los archivos previstos.

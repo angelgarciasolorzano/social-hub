@@ -40,8 +40,8 @@ it('returns an empty image when the post has no media', function (): void {
     expect(new PostResource($post)->toArray(request())['image'])->toBe('');
 });
 
-it('returns the image url when the post has an image in posts_images', function (): void {
-    Storage::fake('public');
+it('returns the address that checks the access when the post has an image in posts_images', function (): void {
+    Storage::fake(config()->string('media-library.private_disk_name'));
 
     $post = createPost();
     $post->addMedia(UploadedFile::fake()->image('photo.jpg'))
@@ -49,9 +49,7 @@ it('returns the image url when the post has an image in posts_images', function 
 
     $image = new PostResource($post->refresh())->toArray(request())['image'];
 
-    expect($image)->toBeString()
-        ->and($image)->not->toBe('')
-        ->and($image)->toContain('photo.jpg');
+    expect($image)->toBe(route('posts.image', $post));
 });
 
 it('reports the number of comments of the post, counting replies', function (): void {

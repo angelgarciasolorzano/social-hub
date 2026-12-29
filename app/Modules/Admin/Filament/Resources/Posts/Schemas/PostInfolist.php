@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Filament\Resources\Posts\Schemas;
 
+use App\Modules\Admin\Filament\Concerns\ReadsPostImageUrl;
 use App\Modules\Post\Models\Post;
 use App\Support\Translation\TranslatedText;
 use Filament\Infolists\Components\ImageEntry;
@@ -14,6 +15,8 @@ use Filament\Support\Icons\Heroicon;
 
 class PostInfolist
 {
+    use ReadsPostImageUrl;
+
     public static function configure(Schema $schema): Schema
     {
         return $schema
@@ -49,11 +52,7 @@ class PostInfolist
                             ->columnSpanFull(),
                         ImageEntry::make('post_image')
                             ->label(TranslatedText::of('admin/posts.detail.image'))
-                            ->state(function (Post $record): ?string {
-                                $imageUrl = $record->getFirstMediaUrl(Post::POSTS_IMAGES_MEDIA_COLLECTION);
-
-                                return filled($imageUrl) ? url($imageUrl) : null;
-                            })
+                            ->state(fn (Post $record): ?string => self::postImageUrl($record))
                             ->defaultImageUrl(asset('default-cover.svg'))
                             ->imageHeight(320)
                             ->columnSpanFull()

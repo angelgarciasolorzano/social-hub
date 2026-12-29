@@ -44,7 +44,7 @@ it('creates the post for the authenticated user and flashes a success message', 
 });
 
 it('stores the uploaded image in the posts_images collection', function (): void {
-    Storage::fake('public');
+    Storage::fake(config()->string('media-library.private_disk_name'));
 
     $user = createUser();
 
@@ -64,7 +64,7 @@ it('stores the uploaded image in the posts_images collection', function (): void
 });
 
 it('says that the image failed but keeps the post, in the language of the person', function (PreferredLocale $preferredLocale): void {
-    Storage::fake('public');
+    Storage::fake(config()->string('media-library.private_disk_name'));
     config(['media-library.max_file_size' => 1024]);
 
     $user = createUserPreferring($preferredLocale);

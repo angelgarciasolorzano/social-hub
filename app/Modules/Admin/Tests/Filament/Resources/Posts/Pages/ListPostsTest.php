@@ -351,7 +351,7 @@ it('combines post date and comment filters and handles an empty result', functio
 });
 
 it('shows the image from the posts_images collection', function (): void {
-    Storage::fake((string) config('media-library.disk_name'));
+    Storage::fake(config()->string('media-library.private_disk_name'));
     AdminFilamentTestContext::actingAsAdminWithRoles($this, AdminRole::Admin, AdminRole::AdminPostsReader);
 
     $post = createPost();
@@ -361,7 +361,7 @@ it('shows the image from the posts_images collection', function (): void {
     $testable = postsListPageForTesting()
         ->assertOk();
 
-    $imageUrl = url($post->getFirstMediaUrl(Post::POSTS_IMAGES_MEDIA_COLLECTION));
+    $imageUrl = route('filament.admin.posts.image', $post);
 
     expect($testable->html())->toContain($imageUrl);
 });

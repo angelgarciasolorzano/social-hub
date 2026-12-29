@@ -9,7 +9,7 @@
   "planningMode": "HOLD",
   "reviewDefault": "claude",
   "executionStyle": "Dentro de `gitbutler/workspace`, sin cambiar de rama; el usuario hace los commits. Se para después de cada tarea, o de cada grupo que el usuario pida junto. Cada tarea pasa Prettier, ESLint, tipos y solo las pruebas de navegador que cubren lo que toca, en secuencia. La suite completa y `composer doctor` corren solo en la última.",
-  "overview": "Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la interfaz: la lógica de los componentes de `modules/post` y `modules/comment` pasa a hooks, los textos y números fijos a `data/` y `constants/`, y los componentes se agrupan por tipo de pieza. Lo que ve y puede hacer la persona no cambia, salvo el error sin conexión al publicar que el usuario añadió al final. La fase 7, añadida después, rediseña la página de la publicación.",
+  "overview": "Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la interfaz: la lógica de los componentes de `modules/post` y `modules/comment` pasa a hooks, los textos y números fijos a `data/` y `constants/`, y los componentes se agrupan por tipo de pieza. Lo que ve y puede hacer la persona no cambia, salvo el error sin conexión al publicar que el usuario añadió al final. La fase 7, añadida después, rediseña la página de la publicación. La fase 8 responde a la revisión del PR: las imágenes de las publicaciones pasan a un disco privado y siguen la regla de amistad.",
   "scopeChallenge": [
     "**Modo** HOLD y revisión `claude`, elegidos por el usuario el 2026-12-28.",
     "**Alcance (usuario):** los dos módulos y lo repetido: un hook para copiar enlace y `useDialogFocusRestoration` en `shared/hooks/`.",
@@ -2028,6 +2028,283 @@
       "dependsOn": [
         "TASK-059"
       ]
+    },
+    {
+      "id": "TASK-061",
+      "phase": "8. Imágenes de las publicaciones privadas",
+      "title": "Disco privado para las imágenes de las publicaciones",
+      "description": "La colección `posts_images` se guarda en `media-library.private_disk_name` (`MEDIA_PRIVATE_DISK`, `local` por defecto). `private-media` es un disco S3 privado con su propio bucket.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "config/filesystems.php",
+        "config/media-library.php",
+        "app/Modules/Post/Models/Post.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "config/filesystems.php",
+        "config/media-library.php",
+        "app/Modules/Post/Models/Post.php"
+      ],
+      "acceptanceCriteria": [
+        "Una imagen nueva se guarda en `storage/app/private/posts/` y no en el disco público.",
+        "Borde: el bucket privado nunca toma el valor del bucket público."
+      ],
+      "validateCommand": "php artisan test --compact tests/Feature/MediaLibrary",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-060"
+      ]
+    },
+    {
+      "id": "TASK-062",
+      "phase": "8. Imágenes de las publicaciones privadas",
+      "title": "Respuesta de una imagen privada",
+      "description": "`PrivateMediaResponse` envía el archivo con ETag y sin caché compartida; `HandlesSubresource` evita que la petición de una imagen quede como página anterior o como destino tras iniciar sesión.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "app/Support/MediaLibrary/PrivateMediaResponse.php",
+        "app/Http/Middleware/HandlesSubresource.php"
+      ],
+      "filesToModify": [],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Support/MediaLibrary/PrivateMediaResponse.php",
+        "app/Http/Middleware/HandlesSubresource.php"
+      ],
+      "acceptanceCriteria": [
+        "Una imagen sin cambios responde 304.",
+        "Borde: un archivo que falta en el disco responde 404."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Post/Tests/Crud/PostImageTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-061"
+      ]
+    },
+    {
+      "id": "TASK-063",
+      "phase": "8. Imágenes de las publicaciones privadas",
+      "title": "Ruta de la imagen con la regla de amistad",
+      "description": "`posts.image` responde solo a quien puede ver la publicación, y `PostResource` envía esa ruta.",
+      "type": "feature",
+      "priority": "P0",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Post/routes/routes.php",
+        "app/Modules/Post/Controllers/PostController.php",
+        "app/Modules/Post/Resources/PostResource.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Post/routes/routes.php",
+        "app/Modules/Post/Controllers/PostController.php",
+        "app/Modules/Post/Resources/PostResource.php"
+      ],
+      "acceptanceCriteria": [
+        "El autor y sus amigos activos ven la imagen.",
+        "Borde: quien dejó de ser amigo recibe 404 con la misma dirección."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Post/Tests/Crud/PostImageTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-062"
+      ]
+    },
+    {
+      "id": "TASK-064",
+      "phase": "8. Imágenes de las publicaciones privadas",
+      "title": "Ruta de la imagen en el panel",
+      "description": "`filament.admin.posts.image` usa el guard del panel, exige 2FA y pasa por `PostPolicy::view()`.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "app/Modules/Admin/Controllers/PostImageController.php",
+        "app/Modules/Admin/Filament/Concerns/ReadsPostImageUrl.php"
+      ],
+      "filesToModify": [
+        "app/Modules/Admin/Providers/AdminPanelProvider.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Admin/Controllers/PostImageController.php",
+        "app/Modules/Admin/Filament/Concerns/ReadsPostImageUrl.php",
+        "app/Modules/Admin/Providers/AdminPanelProvider.php"
+      ],
+      "acceptanceCriteria": [
+        "Quien puede ver publicaciones en el panel ve la imagen.",
+        "Borde: un administrador sin ese permiso recibe 403."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Controllers",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-062"
+      ]
+    },
+    {
+      "id": "TASK-065",
+      "phase": "8. Imágenes de las publicaciones privadas",
+      "title": "Las tablas y la ficha del panel usan la ruta nueva",
+      "description": "Las tres pantallas leen la dirección de `ReadsPostImageUrl`.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Admin/Filament/Resources/Posts/Tables/PostsTable.php",
+        "app/Modules/Admin/Filament/Resources/Posts/Schemas/PostInfolist.php",
+        "app/Modules/Admin/Filament/Resources/Users/RelationManagers/PostsRelationManager.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Admin/Filament/Resources/Posts/Tables/PostsTable.php",
+        "app/Modules/Admin/Filament/Resources/Posts/Schemas/PostInfolist.php",
+        "app/Modules/Admin/Filament/Resources/Users/RelationManagers/PostsRelationManager.php"
+      ],
+      "acceptanceCriteria": [
+        "Las tres pantallas muestran la imagen.",
+        "Borde: sin imagen, sigue la imagen por defecto."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Admin/Tests/Filament/Resources/Posts",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-064"
+      ]
+    },
+    {
+      "id": "TASK-066",
+      "phase": "8. Imágenes de las publicaciones privadas",
+      "title": "Limpieza de imágenes locales",
+      "description": "`app:clean-media-library-folders` vacía también `storage/app/private/posts`.",
+      "type": "chore",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Console/Commands/MediaLibraryCleanFoldersCommand.php",
+        "tests/Feature/MediaLibrary/MediaLibraryCleanFoldersCommandTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Console/Commands/MediaLibraryCleanFoldersCommand.php",
+        "tests/Feature/MediaLibrary/MediaLibraryCleanFoldersCommandTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Borra las imágenes privadas de las publicaciones.",
+        "Borde: no toca nada más de `storage/app/private`, como los informes."
+      ],
+      "validateCommand": "php artisan test --compact tests/Feature/MediaLibrary",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-061"
+      ]
+    },
+    {
+      "id": "TASK-067",
+      "phase": "8. Imágenes de las publicaciones privadas",
+      "title": "Pruebas de acceso a las imágenes",
+      "description": "Quién ve la imagen en la aplicación y en el panel, y la configuración del disco. Las pruebas que ya guardan imágenes pasan al disco privado en el mismo cambio.",
+      "type": "test",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [
+        "app/Modules/Post/Tests/Crud/PostImageTest.php",
+        "app/Modules/Admin/Tests/Controllers/PostImageControllerTest.php"
+      ],
+      "filesToModify": [
+        "tests/Feature/MediaLibrary/MediaDiskConfigurationTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Post/Tests/Crud/PostImageTest.php",
+        "app/Modules/Admin/Tests/Controllers/PostImageControllerTest.php",
+        "tests/Feature/MediaLibrary/MediaDiskConfigurationTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Cubre autor, amigo, desconocido, amigo suspendido e invitado.",
+        "Borde: la petición de un invitado no cambia el destino tras iniciar sesión."
+      ],
+      "validateCommand": "php artisan test --compact app/Modules/Post/Tests/Crud/PostImageTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-063",
+        "TASK-065",
+        "TASK-066"
+      ]
+    },
+    {
+      "id": "TASK-068",
+      "phase": "8. Imágenes de las publicaciones privadas",
+      "title": "Documentación de las imágenes privadas",
+      "description": "Variables, discos y rutas.",
+      "type": "docs",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        ".env.example",
+        "docs/development/environment.md",
+        "docs/architecture/infrastructure.md"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        ".env.example",
+        "docs/development/environment.md",
+        "docs/architecture/infrastructure.md"
+      ],
+      "acceptanceCriteria": [
+        "Explica qué imágenes son públicas y cuáles privadas.",
+        "Borde: avisa de que el bucket privado no puede ser el público."
+      ],
+      "validateCommand": "git diff --check -- docs .env.example",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-067"
+      ]
+    },
+    {
+      "id": "TASK-069",
+      "phase": "8. Imágenes de las publicaciones privadas",
+      "title": "Comprobación final de las imágenes privadas",
+      "description": "Todas las puertas, las dos suites y, al final, `composer doctor`. Los resultados se anotan en este plan.",
+      "type": "test",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.md",
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.json"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.md",
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.json"
+      ],
+      "acceptanceCriteria": [
+        "Todas las puertas y las dos suites pasan.",
+        "Borde: `composer doctor` es lo último que se ejecuta."
+      ],
+      "validateCommand": "composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build:ssr && composer test && composer test:browser && composer doctor",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-068"
+      ]
     }
   ],
   "dependencies": {
@@ -2213,10 +2490,39 @@
     ],
     "TASK-060": [
       "TASK-059"
+    ],
+    "TASK-061": [
+      "TASK-060"
+    ],
+    "TASK-062": [
+      "TASK-061"
+    ],
+    "TASK-063": [
+      "TASK-062"
+    ],
+    "TASK-064": [
+      "TASK-062"
+    ],
+    "TASK-065": [
+      "TASK-064"
+    ],
+    "TASK-066": [
+      "TASK-061"
+    ],
+    "TASK-067": [
+      "TASK-063",
+      "TASK-065",
+      "TASK-066"
+    ],
+    "TASK-068": [
+      "TASK-067"
+    ],
+    "TASK-069": [
+      "TASK-068"
     ]
   },
   "executionSummary": {
-    "taskCount": 60,
+    "taskCount": 69,
     "executionOrder": [
       "TASK-001",
       "TASK-002",
@@ -2277,7 +2583,16 @@
       "TASK-057",
       "TASK-058",
       "TASK-059",
-      "TASK-060"
+      "TASK-060",
+      "TASK-061",
+      "TASK-062",
+      "TASK-063",
+      "TASK-064",
+      "TASK-065",
+      "TASK-066",
+      "TASK-067",
+      "TASK-068",
+      "TASK-069"
     ],
     "criticalPath": [
       "TASK-011",
@@ -2308,7 +2623,14 @@
       "TASK-054",
       "TASK-058",
       "TASK-059",
-      "TASK-060"
+      "TASK-060",
+      "TASK-061",
+      "TASK-062",
+      "TASK-064",
+      "TASK-065",
+      "TASK-067",
+      "TASK-068",
+      "TASK-069"
     ],
     "parallelLayers": [
       [
@@ -2428,6 +2750,29 @@
       ],
       [
         "TASK-060"
+      ],
+      [
+        "TASK-061"
+      ],
+      [
+        "TASK-062",
+        "TASK-066"
+      ],
+      [
+        "TASK-063",
+        "TASK-064"
+      ],
+      [
+        "TASK-065"
+      ],
+      [
+        "TASK-067"
+      ],
+      [
+        "TASK-068"
+      ],
+      [
+        "TASK-069"
       ]
     ]
   },
@@ -2468,5 +2813,12 @@
       "TASK-050 tocó también `lang/{en,es}/post/card.php`, y TASK-053, `types/comment.ts`.",
       "`CommentReplies` queda en 188 líneas y `CommentThread` en 182."
     ]
-  }
+  },
+  "resultsPhase8": [
+    "`composer test`: 4527 pruebas pasan. `composer test:browser`: 78 pasan.",
+    "Rector, Pint, PHPStan, Prettier, ESLint (0 errores y los 18 avisos de siempre), tipos y `build:ssr` pasan.",
+    "Después de las suites solo cambió el tipo de retorno de dos controladores, que pidió PHPStan; se repitieron las pruebas de imágenes.",
+    "Las imágenes guardadas antes siguen en el disco público: hacen falta `php artisan app:clean-media-library-folders`, que las borra, y `php artisan migrate:fresh --seed`.",
+    "Doce archivos de pruebas que ya guardaban imágenes de publicaciones, y `bootstrap/app.php` para el orden del middleware, cambiaron además de los archivos previstos."
+  ]
 }

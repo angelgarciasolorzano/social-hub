@@ -79,7 +79,9 @@ class Post extends Model implements HasMedia
      */
     public function registerMediaCollections(): void
     {
-        $this->addMediaCollection(self::POSTS_IMAGES_MEDIA_COLLECTION)->singleFile();
+        $this->addMediaCollection(self::POSTS_IMAGES_MEDIA_COLLECTION)
+            ->useDisk(config()->string('media-library.private_disk_name'))
+            ->singleFile();
     }
 
     /**

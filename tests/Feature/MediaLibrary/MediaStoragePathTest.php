@@ -7,14 +7,17 @@ use App\Modules\User\Enums\UserImageType;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
-it('stores post images under posts/{media id}/', function (): void {
-    $localFilesystemAdapter = Storage::fake('public');
+it('stores post images under posts/{media id}/ of the private disk', function (): void {
+    $localFilesystemAdapter = Storage::fake(config()->string('media-library.private_disk_name'));
+    $publicFilesystemAdapter = Storage::fake('public');
 
     $post = createPost();
     $media = $post->addMedia(UploadedFile::fake()->image('photo.jpg'))
         ->toMediaCollection(Post::POSTS_IMAGES_MEDIA_COLLECTION);
 
     $localFilesystemAdapter->assertExists('posts/'.$media->id.'/photo.jpg');
+
+    expect($publicFilesystemAdapter->allFiles())->toBeEmpty();
 });
 
 it('stores user pictures under {media id}/ without a model folder', function (UserImageType $userImageType): void {

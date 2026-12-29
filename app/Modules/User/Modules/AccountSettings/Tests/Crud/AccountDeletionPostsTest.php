@@ -51,7 +51,7 @@ function deleteAccountOf(TestCase $testCase, User $user, string $password): void
 }
 
 beforeEach(function (): void {
-    Storage::fake('public');
+    Storage::fake(config()->string('media-library.private_disk_name'));
 });
 
 it('deletes the posts of the account with their likes, comments, replies and images', function (): void {
@@ -68,7 +68,7 @@ it('deletes the posts of the account with their likes, comments, replies and ima
             ->and(Comment::withTrashed()->whereKey($deletedPost['commentIds'])->exists())->toBeFalse()
             ->and(Like::query()->whereKey($deletedPost['likeIds'])->exists())->toBeFalse();
 
-        Storage::disk('public')->assertMissing($deletedPost['imagePath']);
+        Storage::disk(config()->string('media-library.private_disk_name'))->assertMissing($deletedPost['imagePath']);
     }
 
     expect(User::query()->whereKey($user->id)->exists())->toBeFalse();
@@ -90,7 +90,7 @@ it('keeps the comments and likes the deleted account left on the posts of others
         ->and(Comment::query()->whereKey($commentOnOtherPost->id)->exists())->toBeTrue()
         ->and(Like::query()->whereKey($likeOnOtherPost->id)->exists())->toBeTrue();
 
-    Storage::disk('public')->assertExists($otherPost['imagePath']);
+    Storage::disk(config()->string('media-library.private_disk_name'))->assertExists($otherPost['imagePath']);
 });
 
 it('deletes nothing when the password is wrong', function (): void {
@@ -106,5 +106,5 @@ it('deletes nothing when the password is wrong', function (): void {
         ->and(Comment::withTrashed()->whereKey($post['commentIds'])->count())->toBe(4)
         ->and(Like::query()->whereKey($post['likeIds'])->count())->toBe(3);
 
-    Storage::disk('public')->assertExists($post['imagePath']);
+    Storage::disk(config()->string('media-library.private_disk_name'))->assertExists($post['imagePath']);
 });

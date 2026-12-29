@@ -76,6 +76,19 @@ return [
             'report' => false,
         ],
 
+        'private-media' => [
+            'driver' => 's3',
+            'key' => env('MEDIA_S3_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),
+            'secret' => env('MEDIA_S3_SECRET_ACCESS_KEY', env('AWS_SECRET_ACCESS_KEY')),
+            'region' => env('MEDIA_S3_DEFAULT_REGION', env('AWS_DEFAULT_REGION')),
+            'bucket' => env('MEDIA_PRIVATE_S3_BUCKET'),
+            'endpoint' => env('MEDIA_S3_ENDPOINT', env('AWS_ENDPOINT')),
+            'use_path_style_endpoint' => env('MEDIA_S3_USE_PATH_STYLE_ENDPOINT', env('AWS_USE_PATH_STYLE_ENDPOINT', false)),
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => false,
+        ],
+
         'backups' => [
             'driver' => 's3',
             'key' => env('BACKUP_S3_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),

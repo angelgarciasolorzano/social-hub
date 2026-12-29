@@ -63,6 +63,20 @@ it('deletes the folders and files of both media paths and reports the totals', f
     });
 });
 
+it('deletes the private images of the posts and nothing else that is private', function (): void {
+    withTemporaryMediaPaths($this->app, function (string $root): void {
+        File::makeDirectory($root.'/storage/app/private/posts/1', 0755, true);
+        File::put($root.'/storage/app/private/posts/1/photo.jpg', 'image');
+        File::makeDirectory($root.'/storage/app/private/monitoring-reports', 0755, true);
+        File::put($root.'/storage/app/private/monitoring-reports/report.pdf', 'report');
+
+        $this->artisan('app:clean-media-library-folders')->assertSuccessful();
+
+        expect(File::exists($root.'/storage/app/private/posts/1'))->toBeFalse()
+            ->and(File::exists($root.'/storage/app/private/monitoring-reports/report.pdf'))->toBeTrue();
+    });
+});
+
 it('warns about a path that does not exist and still succeeds', function (): void {
     withTemporaryMediaPaths($this->app, function (string $root): void {
         File::put($root.'/storage/app/public/root.txt', 'file');

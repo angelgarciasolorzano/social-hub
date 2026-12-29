@@ -11,6 +11,7 @@ use App\Modules\Post\Models\Post;
 use App\Modules\Post\Requests\PostRequest;
 use App\Modules\Post\Resources\PostResource;
 use App\Modules\User\Models\User;
+use App\Support\MediaLibrary\PrivateMediaResponse;
 use App\Support\Translation\FrontendTranslations;
 use App\Support\Translation\TranslatedText;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -20,6 +21,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\MediaLibrary\MediaCollections\Exceptions\FileDoesNotExist;
 use Spatie\MediaLibrary\MediaCollections\Exceptions\FileIsTooBig;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PostController extends Controller
 {
@@ -70,11 +73,7 @@ class PostController extends Controller
         Post $post,
         FrontendTranslations $frontendTranslations,
     ): Response {
-        $viewer = $request->user();
-
-        abort_unless($viewer instanceof User, 401);
-
-        throw_unless($post->isVisibleTo($viewer), new ModelNotFoundException()->setModel(Post::class, [$post->id]));
+        $viewer = $this->viewerOf($request, $post);
 
         $frontendTranslations->use('notification/center', 'post/card', 'comment/thread');
 
@@ -84,5 +83,37 @@ class PostController extends Controller
             )->resolve($request),
             new PostCommentsProps($request, $post),
         ]);
+    }
+
+    /**
+     * Send the image of the post to its author and their friends.
+     *
+     * @throws ModelNotFoundException<Post> when the user may not see the post, as in `show()`
+     */
+    public function image(Request $request, Post $post): StreamedResponse
+    {
+        $this->viewerOf($request, $post);
+
+        $image = $post->getFirstMedia(Post::POSTS_IMAGES_MEDIA_COLLECTION);
+
+        abort_unless($image instanceof Media, 404);
+
+        return PrivateMediaResponse::make($request, $image);
+    }
+
+    /**
+     * Get the signed-in user when they may see the post.
+     *
+     * @throws ModelNotFoundException<Post>
+     */
+    private function viewerOf(Request $request, Post $post): User
+    {
+        $viewer = $request->user();
+
+        abort_unless($viewer instanceof User, 401);
+
+        throw_unless($post->isVisibleTo($viewer), new ModelNotFoundException()->setModel(Post::class, [$post->id]));
+
+        return $viewer;
     }
 }

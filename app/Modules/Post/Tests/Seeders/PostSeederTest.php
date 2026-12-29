@@ -18,7 +18,7 @@ const POST_SEEDER_SEED = 2024;
  */
 function seedPostCountsForUsers(TestCase $testCase, int $userCount): array
 {
-    Storage::fake('public');
+    Storage::fake(config()->string('media-library.private_disk_name'));
 
     $users = array_map(createUser(...), range(1, $userCount));
 
@@ -37,7 +37,7 @@ it('does not give every user the same number of posts', function (): void {
 });
 
 it('does not create posts without an owner', function (): void {
-    Storage::fake('public');
+    Storage::fake(config()->string('media-library.private_disk_name'));
     createUser();
 
     $this->seed(PostSeeder::class);

@@ -37,6 +37,12 @@ return [
     'disk_name' => env('MEDIA_DISK', 'public'),
 
     /*
+     * The disk of the files that only some people may see, such as the images of the
+     * posts. The application serves them after checking who asks: never use a public disk.
+     */
+    'private_disk_name' => env('MEDIA_PRIVATE_DISK', 'local'),
+
+    /*
      * The maximum file size of an item in bytes.
      * Adding a larger file will result in an exception.
      */
