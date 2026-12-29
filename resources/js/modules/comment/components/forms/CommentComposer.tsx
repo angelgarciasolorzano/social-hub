@@ -1,11 +1,8 @@
 import type { JSX } from "react";
+import { useState } from "react";
 
 import { usePage } from "@inertiajs/react";
 
-import { CharacterCounter, InputError } from "@/shared/components/form";
-import { Button } from "@/shared/components/shadcn/ui/button";
-import { Spinner } from "@/shared/components/shadcn/ui/spinner";
-import { Textarea } from "@/shared/components/shadcn/ui/textarea";
 import { UserProfilePicture } from "@/shared/components/UserProfileLink";
 
 import { useTranslation } from "@/shared/hooks";
@@ -17,9 +14,13 @@ import type { SharedData } from "@/shared/types";
 import { COMMENT_CONTENT_MAX_LENGTH } from "../../constants/commentContent";
 import { commentComposerTexts } from "../../data/commentComposerTexts";
 import { useCommentComposer } from "../../hooks/forms/useCommentComposer";
-import type { CommentComposerProps } from "../../types/commentComposer";
+import type { EditComposerProps, NewCommentComposerProps } from "../../types/commentComposer";
+import CommentComposerActions from "./CommentComposerActions";
+import CommentField from "./CommentField";
 
-function CommentComposer(props: CommentComposerProps): JSX.Element {
+type InlineCommentComposerProps = EditComposerProps | NewCommentComposerProps;
+
+function CommentComposer(props: InlineCommentComposerProps): JSX.Element {
   const { kind } = props;
 
   const { t } = useTranslation();
@@ -37,71 +38,44 @@ function CommentComposer(props: CommentComposerProps): JSX.Element {
     textareaRef,
   } = useCommentComposer(props);
 
+  // It stays open without the focus: closing it would move the page under the next click.
+  const [isExpanded, setIsExpanded] = useState<boolean>(kind === "edit");
+
   const texts = commentComposerTexts[kind];
-  const fieldId = kind === "comment" ? "comment-new" : `comment-${kind}-${String(props.commentId)}`;
+  const fieldId = kind === "comment" ? "comment-new" : `comment-edit-${String(props.commentId)}`;
   const counterId = `${fieldId}-count`;
-  const errorId = `${fieldId}-error`;
 
   return (
     <form className="flex items-start gap-3" onSubmit={handleSubmit}>
-      {kind !== "edit" && <UserProfilePicture className="size-9" user={auth.user} />}
+      {kind === "comment" && <UserProfilePicture className="size-9" user={auth.user} />}
 
-      <div
-        className={cn(
-          "flex min-w-0 flex-1 flex-col gap-2",
-          kind === "comment" && "sm:flex-row sm:items-start",
-        )}
-      >
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <Textarea
-            aria-describedby={cn(counterId, errorMessage !== undefined && errorId)}
-            aria-invalid={errorMessage !== undefined || contentLength > COMMENT_CONTENT_MAX_LENGTH}
-            aria-label={t(texts.label, kind === "reply" ? { name: props.authorName } : {})}
-            className="max-h-80 min-h-9 resize-none py-1.5 leading-normal md:text-[15px]"
-            name="content"
-            onChange={(event) => {
-              changeContent(event.target.value);
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder={t(texts.placeholder)}
-            readOnly={processing}
-            ref={textareaRef}
-            rows={1}
-            value={content}
-          />
+      <div className={cn("flex min-w-0 flex-1 gap-2", isExpanded && "flex-col")}>
+        <CommentField
+          className="max-h-80"
+          content={content}
+          counterId={counterId}
+          errorId={`${fieldId}-error`}
+          errorMessage={errorMessage}
+          isOverLimit={contentLength > COMMENT_CONTENT_MAX_LENGTH}
+          label={t(texts.label)}
+          onContentChange={changeContent}
+          onFocus={() => {
+            setIsExpanded(true);
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder={t(texts.placeholder)}
+          processing={processing}
+          textareaRef={textareaRef}
+        />
 
-          <CharacterCounter
-            className={cn(contentLength === 0 && "sr-only")}
-            current={contentLength}
-            id={counterId}
-            max={COMMENT_CONTENT_MAX_LENGTH}
-            text={t("comment/thread.composer.characters", {
-              current: contentLength,
-              max: COMMENT_CONTENT_MAX_LENGTH,
-            })}
-          />
-
-          <InputError id={errorId} message={errorMessage} role="alert" />
-        </div>
-
-        <div className="flex shrink-0 justify-end gap-2">
-          {kind !== "comment" && (
-            <Button
-              className="cursor-pointer"
-              disabled={processing}
-              onClick={props.onCancel}
-              type="button"
-              variant="ghost"
-            >
-              {t("comment/thread.composer.cancel")}
-            </Button>
-          )}
-
-          <Button className="cursor-pointer" disabled={!canSubmit || processing} type="submit">
-            {processing && <Spinner />}
-            {t(processing ? texts.submitting : texts.submit)}
-          </Button>
-        </div>
+        <CommentComposerActions
+          canSubmit={canSubmit}
+          contentLength={contentLength}
+          counterId={counterId}
+          kind={kind}
+          processing={processing}
+          {...(kind === "edit" ? { onCancel: props.onCancel } : {})}
+        />
       </div>
     </form>
   );

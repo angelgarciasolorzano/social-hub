@@ -1,20 +1,20 @@
 import type { Comment } from "./comment";
 
-interface NewCommentComposerProps {
+export interface NewCommentComposerProps {
   kind: "comment";
   onPublished: (comment: Comment) => void;
   postId: number;
 }
 
-interface ReplyComposerProps {
+export interface ReplyComposerProps {
   authorName: string;
   commentId: number;
+  initialContent: string;
   kind: "reply";
-  onCancel: () => void;
   onPublished: (reply: Comment) => void;
 }
 
-interface EditComposerProps {
+export interface EditComposerProps {
   commentId: number;
   initialContent: string;
   kind: "edit";

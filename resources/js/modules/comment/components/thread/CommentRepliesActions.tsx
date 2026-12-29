@@ -5,7 +5,7 @@ import { Spinner } from "@/shared/components/shadcn/ui/spinner";
 
 import { useTranslation } from "@/shared/hooks";
 
-import CommentThreadLine from "../ui/CommentThreadLine";
+import CommentThreadCurve from "../ui/CommentThreadCurve";
 
 interface CommentRepliesActionsProps {
   canLoadMore: boolean;
@@ -22,10 +22,8 @@ function CommentRepliesActions(props: CommentRepliesActionsProps): JSX.Element {
   const { t, tChoice } = useTranslation();
 
   return (
-    <div className="flex gap-3">
-      <span className="flex h-5 w-9 shrink-0 flex-col items-center">
-        <CommentThreadLine />
-      </span>
+    <div className="relative pl-12">
+      {!isOpen && <CommentThreadCurve />}
 
       <div className="flex flex-wrap gap-x-4">
         {canLoadMore && (

@@ -9,7 +9,7 @@
   "planningMode": "HOLD",
   "reviewDefault": "claude",
   "executionStyle": "Dentro de `gitbutler/workspace`, sin cambiar de rama; el usuario hace los commits. Se para después de cada tarea, o de cada grupo que el usuario pida junto. Cada tarea pasa Prettier, ESLint, tipos y solo las pruebas de navegador que cubren lo que toca, en secuencia. La suite completa y `composer doctor` corren solo en la última.",
-  "overview": "Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la interfaz: la lógica de los componentes de `modules/post` y `modules/comment` pasa a hooks, los textos y números fijos a `data/` y `constants/`, y los componentes se agrupan por tipo de pieza. Lo que ve y puede hacer la persona no cambia, salvo el error sin conexión al publicar que el usuario añadió al final.",
+  "overview": "Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la interfaz: la lógica de los componentes de `modules/post` y `modules/comment` pasa a hooks, los textos y números fijos a `data/` y `constants/`, y los componentes se agrupan por tipo de pieza. Lo que ve y puede hacer la persona no cambia, salvo el error sin conexión al publicar que el usuario añadió al final. La fase 7, añadida después, rediseña la página de la publicación.",
   "scopeChallenge": [
     "**Modo** HOLD y revisión `claude`, elegidos por el usuario el 2026-12-28.",
     "**Alcance (usuario):** los dos módulos y lo repetido: un hook para copiar enlace y `useDialogFocusRestoration` en `shared/hooks/`.",
@@ -17,7 +17,8 @@
     "**`data/` y `constants/`:** `data/` guarda listas y textos (claves de traducción); `constants/`, valores sueltos. Las dos carpetas ya existen en el proyecto.",
     "**Qué no se extrae:** un estado visual de una línea, como la imagen que falló o el menú abierto, se queda en su componente. Un hook por cada `useState` no aclara nada.",
     "**Mover un archivo** es crear el nuevo, cambiar los imports y borrar el antiguo en la misma tarea. Ningún archivo queda solo para reexportar otro (regla del usuario, en `.ai/rules/frontend.md`).",
-    "**Límite de archivos:** un archivo que se mueve cuenta como uno, así que borrar el antiguo no suma al máximo de 3."
+    "**Límite de archivos:** un archivo que se mueve cuenta como uno, así que borrar el antiguo no suma al máximo de 3.",
+    "**Rediseño (usuario, 2026-12-29):** la fase 7 sí cambia lo que ve la persona. Sigue dos mockups aprobados en el chat, con la línea A, tomando como modelo X y la línea de Reddit."
   ],
   "prerequisites": [
     "El plan original está terminado, con sus 64 tareas y `composer doctor` sin fallos.",
@@ -1626,6 +1627,407 @@
         "TASK-036",
         "TASK-046"
       ]
+    },
+    {
+      "id": "TASK-048",
+      "phase": "7. Rediseño al estilo de X",
+      "title": "Compartir `useClampedText`",
+      "description": "La ventana de comentar también recorta un texto largo, así que el hook pasa a `shared/hooks/` y se borra el antiguo.",
+      "type": "refactor",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/shared/hooks/useClampedText.ts"
+      ],
+      "filesToModify": [
+        "resources/js/shared/hooks/index.ts",
+        "resources/js/modules/post/components/card/PostText.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/post/hooks/useClampedText.ts"
+      ],
+      "writeScope": [
+        "resources/js/shared/hooks/useClampedText.ts",
+        "resources/js/shared/hooks/index.ts",
+        "resources/js/modules/post/components/card/PostText.tsx",
+        "resources/js/modules/post/hooks/useClampedText.ts"
+      ],
+      "acceptanceCriteria": [
+        "`PostText` funciona igual desde el nuevo import.",
+        "Borde: no queda ningún archivo en la ruta antigua."
+      ],
+      "validateCommand": "npx prettier --check resources/js/shared/hooks/useClampedText.ts resources/js/shared/hooks/index.ts resources/js/modules/post/components/card/PostText.tsx && npx eslint resources/js/shared/hooks/useClampedText.ts resources/js/shared/hooks/index.ts resources/js/modules/post/components/card/PostText.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-047"
+      ]
+    },
+    {
+      "id": "TASK-049",
+      "phase": "7. Rediseño al estilo de X",
+      "title": "La publicación, sin tarjeta propia",
+      "description": "`FullPostCard` pierde el borde y los contadores, y la fecha baja debajo del contenido. Los contadores pasan a `PostActions`: comentarios (un botón que avisa a quien lo usa) y me gusta.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/post/components/ui/PostActions.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/post/components/card/FullPostCard.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/components/ui/PostActions.tsx",
+        "resources/js/modules/post/components/card/FullPostCard.tsx"
+      ],
+      "acceptanceCriteria": [
+        "La fecha va después del texto y de la imagen.",
+        "Borde: sin comentarios ni me gusta, los botones no muestran un cero, pero su nombre accesible sí dice qué son."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/components/ui/PostActions.tsx resources/js/modules/post/components/card/FullPostCard.tsx && npx eslint resources/js/modules/post/components/ui/PostActions.tsx resources/js/modules/post/components/card/FullPostCard.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-047"
+      ]
+    },
+    {
+      "id": "TASK-050",
+      "phase": "7. Rediseño al estilo de X",
+      "title": "Textos nuevos",
+      "description": "Nombre accesible de abrir la ventana, su cierre y «Ver más», en los dos idiomas.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "lang/en/comment/thread.php",
+        "lang/es/comment/thread.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "lang/en/comment/thread.php",
+        "lang/es/comment/thread.php"
+      ],
+      "acceptanceCriteria": [
+        "Las pruebas de traducción pasan.",
+        "Borde: `en` y `es` tienen las mismas claves."
+      ],
+      "validateCommand": "php artisan test --compact tests/Feature/Translation",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-047"
+      ]
+    },
+    {
+      "id": "TASK-051",
+      "phase": "7. Rediseño al estilo de X",
+      "title": "Campo sin borde que se abre",
+      "description": "El campo de comentar ocupa una línea y, al recibir el foco, se abre y deja debajo el contador y el botón. Se queda abierto al perder el foco, para que la página no se mueva justo cuando se pulsa otra cosa. `CommentField` y `CommentComposerActions` se comparten con la ventana y con la edición.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/forms/CommentField.tsx",
+        "resources/js/modules/comment/components/forms/CommentComposerActions.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/forms/CommentComposer.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/forms/CommentField.tsx",
+        "resources/js/modules/comment/components/forms/CommentComposerActions.tsx",
+        "resources/js/modules/comment/components/forms/CommentComposer.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Comentar y editar funcionan igual, con sus errores y su contador.",
+        "El foco se nota por el cursor y el campo no tiene borde ni sombra en claro ni en oscuro.",
+        "Borde: pasar del límite muestra el contador en rojo y desactiva el botón."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/forms/CommentField.tsx resources/js/modules/comment/components/forms/CommentComposerActions.tsx resources/js/modules/comment/components/forms/CommentComposer.tsx && npx eslint resources/js/modules/comment/components/forms/CommentField.tsx resources/js/modules/comment/components/forms/CommentComposerActions.tsx resources/js/modules/comment/components/forms/CommentComposer.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-047"
+      ]
+    },
+    {
+      "id": "TASK-052",
+      "phase": "7. Rediseño al estilo de X",
+      "title": "El campo sirve para la ventana",
+      "description": "`useCommentComposer` acepta un texto inicial al comentar y responder, vacía el campo al publicar y deja el foco inicial de la ventana a quien la abre.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/comment/hooks/forms/useCommentComposer.ts",
+        "resources/js/modules/comment/types/commentComposer.ts"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/hooks/forms/useCommentComposer.ts",
+        "resources/js/modules/comment/types/commentComposer.ts"
+      ],
+      "acceptanceCriteria": [
+        "Editar sigue llevando el foco al campo.",
+        "Borde: Escape solo cancela la edición; en la ventana lo gestiona el diálogo."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/hooks/forms/useCommentComposer.ts resources/js/modules/comment/types/commentComposer.ts && npx eslint resources/js/modules/comment/hooks/forms/useCommentComposer.ts resources/js/modules/comment/types/commentComposer.ts && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-051"
+      ]
+    },
+    {
+      "id": "TASK-053",
+      "phase": "7. Rediseño al estilo de X",
+      "title": "Ventana de comentar y responder",
+      "description": "`CommentComposerDialog` muestra arriba el texto original, una línea hasta la foto propia, «Respondiendo a…» y el campo. `QuotedMessage` recorta el original a 6 líneas con «Ver más». En móvil ocupa toda la pantalla.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/dialog/CommentComposerDialog.tsx",
+        "resources/js/modules/comment/components/dialog/QuotedMessage.tsx"
+      ],
+      "filesToModify": [],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/dialog/CommentComposerDialog.tsx",
+        "resources/js/modules/comment/components/dialog/QuotedMessage.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Al abrir, el foco está en el campo; al cerrar, vuelve al botón.",
+        "Un error conserva el texto y se ve dentro de la ventana.",
+        "Borde: no se cierra mientras se publica."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/dialog/CommentComposerDialog.tsx resources/js/modules/comment/components/dialog/QuotedMessage.tsx && npx eslint resources/js/modules/comment/components/dialog/CommentComposerDialog.tsx resources/js/modules/comment/components/dialog/QuotedMessage.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-048",
+        "TASK-050",
+        "TASK-052"
+      ]
+    },
+    {
+      "id": "TASK-054",
+      "phase": "7. Rediseño al estilo de X",
+      "title": "Una sola columna",
+      "description": "`Show` junta la barra «Publicación», la publicación y los comentarios en un solo recuadro. El selector de orden pasa a la fila de contadores, el título «Comentarios» queda para lectores de pantalla y el icono de comentarios abre la ventana.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/post/Show.tsx",
+        "resources/js/modules/comment/components/thread/CommentThread.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/post/Show.tsx",
+        "resources/js/modules/comment/components/thread/CommentThread.tsx"
+      ],
+      "acceptanceCriteria": [
+        "El orden y el comentario enlazado funcionan igual.",
+        "Borde: sin comentarios, la fila no muestra el selector."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/post/Show.tsx resources/js/modules/comment/components/thread/CommentThread.tsx && npx eslint resources/js/modules/post/Show.tsx resources/js/modules/comment/components/thread/CommentThread.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-049",
+        "TASK-053"
+      ]
+    },
+    {
+      "id": "TASK-055",
+      "phase": "7. Rediseño al estilo de X",
+      "title": "Línea curva y foto más pequeña",
+      "description": "`CommentThreadCurve` une el comentario padre con lo primero que tiene debajo. Las respuestas llevan la foto de 32 px.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/components/ui/CommentThreadCurve.tsx"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/components/card/CommentCard.tsx",
+        "resources/js/modules/comment/components/card/DeletedCommentCard.tsx"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/components/ui/CommentThreadCurve.tsx",
+        "resources/js/modules/comment/components/card/CommentCard.tsx",
+        "resources/js/modules/comment/components/card/DeletedCommentCard.tsx"
+      ],
+      "acceptanceCriteria": [
+        "La curva acaba a la altura del centro de la foto.",
+        "Borde: un comentario eliminado conserva su línea."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/ui/CommentThreadCurve.tsx resources/js/modules/comment/components/card/CommentCard.tsx resources/js/modules/comment/components/card/DeletedCommentCard.tsx && npx eslint resources/js/modules/comment/components/ui/CommentThreadCurve.tsx resources/js/modules/comment/components/card/CommentCard.tsx resources/js/modules/comment/components/card/DeletedCommentCard.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-047"
+      ]
+    },
+    {
+      "id": "TASK-056",
+      "phase": "7. Rediseño al estilo de X",
+      "title": "Borradores de las respuestas",
+      "description": "`useCommentDrafts` guarda lo escrito al cerrar la ventana, por comentario, y `useCommentReplyThread` abre la ventana en vez del campo.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [
+        "resources/js/modules/comment/hooks/thread/useCommentDrafts.ts"
+      ],
+      "filesToModify": [
+        "resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "resources/js/modules/comment/hooks/thread/useCommentDrafts.ts",
+        "resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts"
+      ],
+      "acceptanceCriteria": [
+        "Cerrar y volver a abrir conserva el texto de cada comentario.",
+        "Borde: cambiar el orden no pierde los borradores; publicar borra el suyo."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/hooks/thread/useCommentDrafts.ts resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts && npx eslint resources/js/modules/comment/hooks/thread/useCommentDrafts.ts resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-052"
+      ]
+    },
+    {
+      "id": "TASK-057",
+      "phase": "7. Rediseño al estilo de X",
+      "title": "Respuestas a la derecha, línea A",
+      "description": "Las respuestas se alinean con el texto del padre: curva en la primera y línea recta entre las demás. «Mostrar respuestas», la carga y su error usan la curva cuando son lo primero. La ventana sustituye al campo del hilo.",
+      "type": "feature",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "resources/js/modules/comment/components/thread/CommentReplies.tsx",
+        "resources/js/modules/comment/components/thread/CommentRepliesActions.tsx",
+        "resources/js/modules/comment/components/thread/LinkedComment.tsx"
+      ],
+      "filesToDelete": [
+        "resources/js/modules/comment/components/thread/CommentReplyComposer.tsx"
+      ],
+      "writeScope": [
+        "resources/js/modules/comment/components/thread/CommentReplies.tsx",
+        "resources/js/modules/comment/components/thread/CommentRepliesActions.tsx",
+        "resources/js/modules/comment/components/thread/LinkedComment.tsx",
+        "resources/js/modules/comment/components/thread/CommentReplyComposer.tsx"
+      ],
+      "acceptanceCriteria": [
+        "La última respuesta no deja una línea suelta.",
+        "Borde: con una sola respuesta solo hay curva."
+      ],
+      "validateCommand": "npx prettier --check resources/js/modules/comment/components/thread/CommentReplies.tsx resources/js/modules/comment/components/thread/CommentRepliesActions.tsx resources/js/modules/comment/components/thread/LinkedComment.tsx && npx eslint resources/js/modules/comment/components/thread/CommentReplies.tsx resources/js/modules/comment/components/thread/CommentRepliesActions.tsx resources/js/modules/comment/components/thread/LinkedComment.tsx && npm run types",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-053",
+        "TASK-055",
+        "TASK-056"
+      ]
+    },
+    {
+      "id": "TASK-058",
+      "phase": "7. Rediseño al estilo de X",
+      "title": "Pruebas de navegador",
+      "description": "`PostThreadBrowserTest` responde desde la ventana y comprueba el icono, el foco y el borrador, en escritorio y móvil.",
+      "type": "test",
+      "priority": "P1",
+      "effort": "S",
+      "agent": "react-vite-tailwind-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        "app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php"
+      ],
+      "acceptanceCriteria": [
+        "Pasan en los dos tamaños.",
+        "Borde: cerrar la ventana con texto y volver a abrirla lo conserva."
+      ],
+      "validateCommand": "npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php app/Modules/Comment/Tests/Browser/LinkedCommentBrowserTest.php",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-054",
+        "TASK-057"
+      ]
+    },
+    {
+      "id": "TASK-059",
+      "phase": "7. Rediseño al estilo de X",
+      "title": "Documentar el rediseño",
+      "description": "`content.md` describe la columna, el campo, la ventana, los borradores y las líneas.",
+      "type": "docs",
+      "priority": "P2",
+      "effort": "S",
+      "agent": "general-purpose",
+      "filesToCreate": [],
+      "filesToModify": [
+        "docs/architecture/modules/content.md"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        "docs/architecture/modules/content.md"
+      ],
+      "acceptanceCriteria": [
+        "Las rutas citadas existen.",
+        "Borde: `CLAUDE.md` sigue siendo cierto."
+      ],
+      "validateCommand": "git diff --check -- docs",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-058"
+      ]
+    },
+    {
+      "id": "TASK-060",
+      "phase": "7. Rediseño al estilo de X",
+      "title": "Comprobación final del rediseño",
+      "description": "Todas las puertas, la suite completa, las pruebas de navegador y, al final, `composer doctor`, con revisión visual en claro, oscuro y móvil. Los resultados se anotan en este plan.",
+      "type": "test",
+      "priority": "P1",
+      "effort": "M",
+      "agent": "laravel-senior-engineer",
+      "filesToCreate": [],
+      "filesToModify": [
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.md",
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.json"
+      ],
+      "filesToDelete": [],
+      "writeScope": [
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.md",
+        ".ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.json"
+      ],
+      "acceptanceCriteria": [
+        "Todas las puertas pasan y ESLint no da más de 18 avisos.",
+        "`composer test` y `composer test:browser` pasan.",
+        "Borde: `composer doctor` es lo último que se ejecuta y termina sin fallos."
+      ],
+      "validateCommand": "composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build:ssr && composer test && composer test:browser && composer doctor",
+      "review": "claude",
+      "dependsOn": [
+        "TASK-059"
+      ]
     }
   ],
   "dependencies": {
@@ -1766,10 +2168,55 @@
       "TASK-009",
       "TASK-036",
       "TASK-046"
+    ],
+    "TASK-048": [
+      "TASK-047"
+    ],
+    "TASK-049": [
+      "TASK-047"
+    ],
+    "TASK-050": [
+      "TASK-047"
+    ],
+    "TASK-051": [
+      "TASK-047"
+    ],
+    "TASK-052": [
+      "TASK-051"
+    ],
+    "TASK-053": [
+      "TASK-048",
+      "TASK-050",
+      "TASK-052"
+    ],
+    "TASK-054": [
+      "TASK-049",
+      "TASK-053"
+    ],
+    "TASK-055": [
+      "TASK-047"
+    ],
+    "TASK-056": [
+      "TASK-052"
+    ],
+    "TASK-057": [
+      "TASK-053",
+      "TASK-055",
+      "TASK-056"
+    ],
+    "TASK-058": [
+      "TASK-054",
+      "TASK-057"
+    ],
+    "TASK-059": [
+      "TASK-058"
+    ],
+    "TASK-060": [
+      "TASK-059"
     ]
   },
   "executionSummary": {
-    "taskCount": 47,
+    "taskCount": 60,
     "executionOrder": [
       "TASK-001",
       "TASK-002",
@@ -1817,7 +2264,20 @@
       "TASK-044",
       "TASK-045",
       "TASK-046",
-      "TASK-047"
+      "TASK-047",
+      "TASK-048",
+      "TASK-049",
+      "TASK-050",
+      "TASK-051",
+      "TASK-052",
+      "TASK-053",
+      "TASK-054",
+      "TASK-055",
+      "TASK-056",
+      "TASK-057",
+      "TASK-058",
+      "TASK-059",
+      "TASK-060"
     ],
     "criticalPath": [
       "TASK-011",
@@ -1841,7 +2301,14 @@
       "TASK-031",
       "TASK-032",
       "TASK-046",
-      "TASK-047"
+      "TASK-047",
+      "TASK-051",
+      "TASK-052",
+      "TASK-053",
+      "TASK-054",
+      "TASK-058",
+      "TASK-059",
+      "TASK-060"
     ],
     "parallelLayers": [
       [
@@ -1934,6 +2401,33 @@
       ],
       [
         "TASK-047"
+      ],
+      [
+        "TASK-048",
+        "TASK-049",
+        "TASK-050",
+        "TASK-051",
+        "TASK-055"
+      ],
+      [
+        "TASK-052"
+      ],
+      [
+        "TASK-053",
+        "TASK-056"
+      ],
+      [
+        "TASK-054",
+        "TASK-057"
+      ],
+      [
+        "TASK-058"
+      ],
+      [
+        "TASK-059"
+      ],
+      [
+        "TASK-060"
       ]
     ]
   },
@@ -1954,6 +2448,25 @@
     ],
     "notes": [
       "TASK-021 pedía `CommentReplies` por debajo de unas 150 líneas y quedó en 176: lo que resta son props y valores del hook."
+    ]
+  },
+  "resultsPhase7": {
+    "date": "2026-12-29",
+    "gates": [
+      "Rector (caché, dry y apply), Pint, PHPStan, Prettier y tipos: sin fallos ni cambios. ESLint: 0 errores y 18 avisos.",
+      "`npm run build:ssr` (las dos compilaciones): correcto.",
+      "`composer test`: 4509 pruebas pasan.",
+      "`composer test:browser`: 78 de 78 pruebas pasan (2 nuevas: comentar desde el icono y el borrador al cambiar el orden).",
+      "`composer doctor`: termina sin fallos."
+    ],
+    "visualReview": [
+      "Con datos de prueba, en claro, oscuro y móvil: la publicación, el campo cerrado y abierto, las respuestas, el comentario enlazado, las dos ventanas, el error sin conexión y la edición. Coinciden con los mockups.",
+      "La fecha usa el formato largo de la aplicación («29 de diciembre del 2026, 3:52 PM»); el mockup ponía antes la hora."
+    ],
+    "notes": [
+      "Las pruebas encontraron un fallo durante el cambio: con `overflow-hidden`, el recuadro se encogía a la altura de la pantalla y cortaba los comentarios. Está corregido y explicado en `content.md`.",
+      "TASK-050 tocó también `lang/{en,es}/post/card.php`, y TASK-053, `types/comment.ts`.",
+      "`CommentReplies` queda en 188 líneas y `CommentThread` en 182."
     ]
   }
 }

@@ -4,9 +4,8 @@ import { Link } from "@inertiajs/react";
 
 import { show as showPost } from "@/shared/wayfinder/routes/posts";
 
-import { useTranslation } from "@/shared/hooks";
+import { useClampedText, useTranslation } from "@/shared/hooks";
 
-import { useClampedText } from "../../hooks/useClampedText";
 import { rememberOpenedPost } from "../../hooks/useOpenedPost";
 
 interface PostTextProps {

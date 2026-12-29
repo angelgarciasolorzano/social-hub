@@ -28,6 +28,7 @@ return [
     'comments' => [
         'open' => 'View the comments on the post by :name',
         'count' => '{1} :count comment|[0,*] :count comments',
+        'write' => 'Write a comment',
     ],
 
     'menu' => [

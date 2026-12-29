@@ -28,6 +28,7 @@ return [
     'comments' => [
         'open' => 'Ver los comentarios de la publicación de :name',
         'count' => '{1} :count comentario|[0,*] :count comentarios',
+        'write' => 'Escribir un comentario',
     ],
 
     'menu' => [

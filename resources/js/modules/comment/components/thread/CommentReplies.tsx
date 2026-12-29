@@ -3,16 +3,17 @@ import type { JSX } from "react";
 import { useTranslation } from "@/shared/hooks";
 
 import { MAX_REPLY_SKELETONS } from "../../constants/commentThread";
+import type { CommentDrafts } from "../../hooks/thread/useCommentDrafts";
 import { useCommentReplyThread } from "../../hooks/thread/useCommentReplyThread";
 import { useLinkedCommentFocus } from "../../hooks/thread/useLinkedCommentFocus";
 import type { Comment, DeletedComment } from "../../types/comment";
 import CommentCard from "../card/CommentCard";
+import CommentComposerDialog from "../dialog/CommentComposerDialog";
 import CommentSkeletonList from "../skeleton/CommentSkeletonList";
 import CommentLoadError from "../ui/CommentLoadError";
 import CommentRow from "../ui/CommentRow";
-import CommentThreadLine from "../ui/CommentThreadLine";
+import CommentThreadCurve from "../ui/CommentThreadCurve";
 import CommentRepliesActions from "./CommentRepliesActions";
-import CommentReplyComposer from "./CommentReplyComposer";
 
 interface CommentRepliesProps {
   comment: Comment;
@@ -24,6 +25,7 @@ interface CommentRepliesProps {
   onReplyUpdated?: (replyId: number, content: string) => void;
   onUpdated: (content: string) => void;
   postId: number;
+  replyDrafts: CommentDrafts;
 }
 
 function CommentReplies(props: CommentRepliesProps): JSX.Element {
@@ -37,12 +39,13 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
     onReplyUpdated,
     onUpdated,
     postId,
+    replyDrafts,
   } = props;
 
   const { t } = useTranslation();
 
   const {
-    closeComposer,
+    closeReplyDialog,
     handleReplyDeleted,
     handleReplyPublished,
     handleReplyUpdated,
@@ -51,11 +54,13 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
     hasMoreReplies,
     isLoading,
     isOpen,
+    isReplyDialogOpen,
     isRestored,
     loadMoreReplies,
-    openComposer,
+    openReplyDialog,
     replies,
-    replyTargetId,
+    replyButton,
+    replyTarget,
     retryLoad,
     toggleReplies,
   } = useCommentReplyThread({
@@ -65,6 +70,7 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
     onRepliesCountChange,
     onReplyDeleted,
     onReplyUpdated,
+    replyDrafts,
   });
 
   const linkedRowRef = useLinkedCommentFocus({ hasLoaded, isRestored });
@@ -78,38 +84,32 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
       <CommentRow isLinked={linkedId === comment.id} linkedRowRef={linkedRowRef}>
         <CommentCard
           comment={comment}
-          hasThreadLine={hasReplies || replyTargetId === comment.id}
+          hasThreadLine={hasReplies}
           onDeleted={onDeleted}
           onReply={(replyButton) => {
-            openComposer(comment.id, replyButton);
+            openReplyDialog(comment, replyButton);
           }}
           onUpdated={onUpdated}
           postId={postId}
         />
       </CommentRow>
 
-      {replyTargetId === comment.id && (
-        <CommentReplyComposer
-          hasThreadLine={hasReplies}
-          onCancel={closeComposer}
-          onPublished={handleReplyPublished}
-          target={comment}
-        />
-      )}
-
       {isOpen && (
         <>
           {replies.length > 0 && (
             <ul>
-              {replies.map((reply) => (
-                <li className="outline-none" key={reply.id} tabIndex={-1}>
+              {replies.map((reply, replyPosition) => (
+                <li className="relative pl-12 outline-none" key={reply.id} tabIndex={-1}>
+                  {replyPosition === 0 && <CommentThreadCurve />}
+
                   <CommentRow isLinked={linkedId === reply.id} linkedRowRef={linkedRowRef}>
                     <CommentCard
                       comment={reply}
-                      hasThreadLine
+                      hasThreadLine={replyPosition < replies.length - 1}
+                      isReply
                       onDeleted={handleReplyDeleted}
                       onReply={(replyButton) => {
-                        openComposer(reply.id, replyButton);
+                        openReplyDialog(reply, replyButton);
                       }}
                       onUpdated={(content) => {
                         handleReplyUpdated(reply.id, content);
@@ -117,36 +117,29 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
                       postId={postId}
                     />
                   </CommentRow>
-
-                  {replyTargetId === reply.id && (
-                    <CommentReplyComposer
-                      hasThreadLine={hasReplies}
-                      onCancel={closeComposer}
-                      onPublished={handleReplyPublished}
-                      target={reply}
-                    />
-                  )}
                 </li>
               ))}
             </ul>
           )}
 
           {isFirstLoad && (
-            <CommentSkeletonList
-              className="pb-3"
-              commentSkeletonCount={Math.min(repliesCount, MAX_REPLY_SKELETONS)}
-              label={t("comment/thread.replies.loading")}
-            />
+            <div className="relative pl-12">
+              {replies.length === 0 && <CommentThreadCurve className="h-6.25" />}
+
+              <CommentSkeletonList
+                className="pb-3"
+                commentSkeletonCount={Math.min(repliesCount, MAX_REPLY_SKELETONS)}
+                label={t("comment/thread.replies.loading")}
+              />
+            </div>
           )}
 
           {hasFailed && (
-            <div className="flex gap-3">
-              <span className="flex w-9 shrink-0 flex-col items-center">
-                <CommentThreadLine />
-              </span>
+            <div className="relative pl-12">
+              {replies.length === 0 && <CommentThreadCurve className="h-6.25" />}
 
               <CommentLoadError
-                className="mb-2 min-w-0 flex-1"
+                className="mb-2"
                 message={
                   hasLoaded
                     ? t("comment/thread.replies.load_more_failed")
@@ -167,6 +160,25 @@ function CommentReplies(props: CommentRepliesProps): JSX.Element {
           onLoadMore={loadMoreReplies}
           onToggle={toggleReplies}
           repliesCount={repliesCount}
+        />
+      )}
+
+      {replyTarget !== null && (
+        <CommentComposerDialog
+          key={replyTarget.id}
+          composer={{
+            authorName: replyTarget.user?.name ?? t("comment/thread.card.deleted_author"),
+            commentId: replyTarget.id,
+            initialContent: replyDrafts.drafts[replyTarget.id] ?? "",
+            kind: "reply",
+            onPublished: handleReplyPublished,
+          }}
+          isOpen={isReplyDialogOpen}
+          onClose={closeReplyDialog}
+          quotedAuthor={replyTarget.user}
+          quotedContent={replyTarget.content ?? ""}
+          quotedCreatedAt={replyTarget.createdAt}
+          returnFocusTarget={replyButton}
         />
       )}
     </>

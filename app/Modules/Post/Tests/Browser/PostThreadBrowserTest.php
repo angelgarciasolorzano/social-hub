@@ -85,15 +85,28 @@ it('comments, replies, edits, deletes and goes back to the same place of the fee
         ->assertSeeIn('[scroll-region] section > ul > li:first-child', 'My new comment')
         ->assertScript(THREAD_LISTED_COMMENTS, 13)
         ->assertSee('Old comment 01')
-        ->assertSee('13 comments');
+        ->assertPresent('button[aria-label^="13 comments. "]');
 
-    $replyForm = 'form:has(textarea[aria-label^="Your reply to"])';
+    $replyButton = 'article:has-text("My new comment") button[aria-label^="Reply to"]';
+    $replyField = '[role=dialog] textarea[aria-label^="Your reply to"]';
 
-    $webpage->click('article:has-text("My new comment") button[aria-label^="Reply to"]')
-        ->type($replyForm.' textarea', 'My answer')
-        ->click($replyForm.' button[type=submit]')
+    $webpage->click($replyButton)
+        ->assertSeeIn('[role=dialog]', 'My new comment')
+        ->assertScript('document.activeElement.matches('.json_encode($replyField, JSON_THROW_ON_ERROR).')')
+        ->type($replyField, 'My answer')
+        ->keys($replyField, 'Escape')
+        ->assertMissing('[role=dialog]')
+        ->assertScript('document.activeElement.getAttribute("aria-label")?.startsWith("Reply to")')
+        ->click($replyButton)
+        ->assertValue($replyField, 'My answer')
+        ->click('[role=dialog] button[type=submit]')
+        ->assertMissing('[role=dialog]')
         ->assertSeeIn('[scroll-region] section > ul > li:first-child li', 'My answer')
-        ->assertSee('14 comments');
+        ->assertPresent('button[aria-label^="14 comments. "]')
+        ->click($replyButton)
+        ->assertValue($replyField, '')
+        ->click('[role=dialog] button[aria-label="'.threadText('comment/thread.composer.close').'"]')
+        ->assertMissing('[role=dialog]');
 
     $editForm = 'form:has(textarea[aria-label="'.threadText('comment/thread.composer.edit_label').'"])';
 
@@ -108,7 +121,7 @@ it('comments, replies, edits, deletes and goes back to the same place of the fee
         ->click('[role=menuitem]:has-text("'.threadText('comment/thread.menu.delete').'")')
         ->click('[role=dialog] button[type=submit]')
         ->assertDontSee('My answer')
-        ->assertSee('13 comments')
+        ->assertPresent('button[aria-label^="13 comments. "]')
         ->assertScript(THREAD_LISTED_COMMENTS, 13)
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth');
 
@@ -129,3 +142,57 @@ it('comments, replies, edits, deletes and goes back to the same place of the fee
     'on a computer' => [1280, 800],
     'on a phone' => [390, 844],
 ]);
+
+it('comments from the button of the post, with the post in the dialog', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    $user = createUser();
+    $post = createPost($user, ['content' => 'A long post. '.str_repeat('Some words of the post. ', 60)]);
+
+    $testCase->actingAs($user);
+
+    $commentButton = '[scroll-region] button[aria-haspopup=dialog]';
+
+    visit(route('posts.show', $post, absolute: false))
+        ->assertSee(threadText('comment/thread.list.empty_title'))
+        ->click($commentButton)
+        ->assertSeeIn('[role=dialog]', 'A long post.')
+        ->click('[role=dialog] button:has-text("'.threadText('comment/thread.composer.show_more').'")')
+        ->assertSeeIn('[role=dialog]', threadText('comment/thread.composer.show_less'))
+        ->type('[role=dialog] textarea', 'A comment from the dialog')
+        ->keys('[role=dialog] textarea', 'ControlOrMeta+Enter')
+        ->assertMissing('[role=dialog]')
+        ->assertSeeIn('[scroll-region] section > ul > li:first-child', 'A comment from the dialog')
+        ->assertPresent('button[aria-label^="1 comment. "]')
+        ->assertScript('document.activeElement.matches('.json_encode($commentButton, JSON_THROW_ON_ERROR).')')
+        ->assertNoJavaScriptErrors();
+
+    expect(Comment::query()->sole()->content)->toBe('A comment from the dialog');
+});
+
+it('keeps the draft of a reply after the comments change their order', function (): void {
+    /** @var TestCase $testCase */
+    $testCase = $this;
+    $user = createUser();
+    $post = createPost($user);
+    createCommentOn($post, $user, ['content' => 'The first comment']);
+    createCommentOn($post, $user, ['content' => 'The second comment']);
+
+    $testCase->actingAs($user);
+
+    $replyButton = 'article:has-text("The first comment") button[aria-label^="Reply to"]';
+    $firstRow = '[scroll-region] section > ul > li:first-child';
+
+    visit(route('posts.show', $post, absolute: false))
+        ->assertSeeIn($firstRow, 'The second comment')
+        ->click($replyButton)
+        ->type('[role=dialog] textarea', 'A reply for later')
+        ->keys('[role=dialog] textarea', 'Escape')
+        ->assertMissing('[role=dialog]')
+        ->click('button[aria-label="'.threadText('comment/thread.sort.label').'"]')
+        ->click('[role=option]:has-text("'.threadText('comment/thread.sort.oldest').'")')
+        ->assertSeeIn($firstRow, 'The first comment')
+        ->click($replyButton)
+        ->assertValue('[role=dialog] textarea', 'A reply for later')
+        ->assertNoJavaScriptErrors();
+});

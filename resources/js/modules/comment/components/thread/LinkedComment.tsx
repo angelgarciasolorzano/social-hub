@@ -5,6 +5,7 @@ import { LuLink } from "react-icons/lu";
 
 import { useTranslation } from "@/shared/hooks";
 
+import type { CommentDrafts } from "../../hooks/thread/useCommentDrafts";
 import type { DeletedComment, LinkedCommentThread } from "../../types/comment";
 import CommentReplies from "./CommentReplies";
 
@@ -14,10 +15,11 @@ interface LinkedCommentProps {
   onRepliesCountChange: (commentId: number, delta: number) => void;
   onUpdated: (commentId: number, content: string) => void;
   postId: number;
+  replyDrafts: CommentDrafts;
 }
 
 function LinkedComment(props: LinkedCommentProps): JSX.Element {
-  const { linkedComment, onDeleted, onRepliesCountChange, onUpdated, postId } = props;
+  const { linkedComment, onDeleted, onRepliesCountChange, onUpdated, postId, replyDrafts } = props;
   const { comment, reply } = linkedComment;
 
   const { t } = useTranslation();
@@ -50,6 +52,7 @@ function LinkedComment(props: LinkedCommentProps): JSX.Element {
               onUpdated(comment.id, content);
             }}
             postId={postId}
+            replyDrafts={replyDrafts}
           />
         </li>
       </ul>

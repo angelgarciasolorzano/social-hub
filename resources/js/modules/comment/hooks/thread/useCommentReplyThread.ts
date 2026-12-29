@@ -1,8 +1,9 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { useHistoryState } from "@/shared/hooks";
 
 import type { Comment, DeletedComment } from "../../types/comment";
+import type { CommentDrafts } from "./useCommentDrafts";
 import { useCommentReplies } from "./useCommentReplies";
 
 interface UseCommentReplyThreadOptions {
@@ -12,10 +13,11 @@ interface UseCommentReplyThreadOptions {
   onRepliesCountChange: (delta: number) => void;
   onReplyDeleted?: ((deletedReply: DeletedComment) => void) | undefined;
   onReplyUpdated?: ((replyId: number, content: string) => void) | undefined;
+  replyDrafts: CommentDrafts;
 }
 
 interface UseCommentReplyThreadReturn {
-  closeComposer: () => void;
+  closeReplyDialog: (content: string) => void;
   handleReplyDeleted: (deletedReply: DeletedComment) => void;
   handleReplyPublished: (reply: Comment) => void;
   handleReplyUpdated: (replyId: number, content: string) => void;
@@ -24,17 +26,20 @@ interface UseCommentReplyThreadReturn {
   hasMoreReplies: boolean;
   isLoading: boolean;
   isOpen: boolean;
+  isReplyDialogOpen: boolean;
   isRestored: boolean;
   loadMoreReplies: () => void;
-  openComposer: (targetId: number, replyButton: HTMLButtonElement) => void;
+  openReplyDialog: (target: Comment, replyButton: HTMLButtonElement) => void;
   replies: Comment[];
-  replyTargetId: null | number;
+  replyButton: HTMLButtonElement | null;
+  replyTarget: Comment | null;
   retryLoad: () => void;
   toggleReplies: () => void;
 }
 
 /**
- * Open and close the replies of a comment, and the field to reply to it or to one of its replies (only one at a time).
+ * Open and close the replies of a comment, and the dialog to reply to it or to one of its replies.
+ * The last target stays after closing, so the dialog keeps its content while it goes away.
  * Whether the thread is open is saved in the history entry, so it is the same after going to another page and back.
  *
  * @param options.isLinkedThread Whether the link of the page points to this comment or to one of its replies: it starts open.
@@ -50,6 +55,7 @@ export function useCommentReplyThread(
     onRepliesCountChange,
     onReplyDeleted,
     onReplyUpdated,
+    replyDrafts,
   } = options;
 
   const {
@@ -75,9 +81,10 @@ export function useCommentReplyThread(
     (isCurrentlyOpen) => isCurrentlyOpen || isLinkedThread,
   );
 
-  const [replyTargetId, setReplyTargetId] = useState<null | number>(null);
+  const [replyTarget, setReplyTarget] = useState<Comment | null>(null);
+  const [isReplyDialogOpen, setIsReplyDialogOpen] = useState<boolean>(false);
 
-  const replyButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [replyButton, setReplyButton] = useState<HTMLButtonElement | null>(null);
 
   const { repliesCount } = comment.repliesInfo;
   const hasReplies = repliesCount > 0;
@@ -104,25 +111,25 @@ export function useCommentReplyThread(
     }
 
     setIsOpen(false);
-
-    if (replyTargetId !== comment.id) setReplyTargetId(null);
   };
 
-  const openComposer = (targetId: number, replyButton: HTMLButtonElement) => {
-    replyButtonRef.current = replyButton;
-    setReplyTargetId(targetId);
+  const openReplyDialog = (target: Comment, openingButton: HTMLButtonElement) => {
+    setReplyButton(openingButton);
+    setReplyTarget(target);
+    setIsReplyDialogOpen(true);
   };
 
-  const closeComposer = () => {
-    setReplyTargetId(null);
-    replyButtonRef.current?.focus();
+  const closeReplyDialog = (content: string) => {
+    if (replyTarget !== null) replyDrafts.saveDraft(replyTarget.id, content);
+
+    setIsReplyDialogOpen(false);
   };
 
   const handleReplyPublished = (reply: Comment) => {
     addReply(reply);
     onRepliesCountChange(1);
     openReplies();
-    closeComposer();
+    closeReplyDialog("");
   };
 
   const handleReplyUpdated = (replyId: number, content: string) => {
@@ -140,7 +147,7 @@ export function useCommentReplyThread(
   };
 
   return {
-    closeComposer,
+    closeReplyDialog,
     handleReplyDeleted,
     handleReplyPublished,
     handleReplyUpdated,
@@ -149,11 +156,13 @@ export function useCommentReplyThread(
     hasMoreReplies,
     isLoading,
     isOpen,
+    isReplyDialogOpen,
     isRestored,
     loadMoreReplies,
-    openComposer,
+    openReplyDialog,
     replies,
-    replyTargetId,
+    replyButton,
+    replyTarget,
     retryLoad: hasLoaded ? loadMoreReplies : loadReplies,
     toggleReplies,
   };

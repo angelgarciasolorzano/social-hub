@@ -71,6 +71,9 @@ return [
         'saving' => 'Saving...',
         'cancel' => 'Cancel',
         'characters' => ':current / :max characters',
+        'close' => 'Close',
+        'show_more' => 'Show more',
+        'show_less' => 'Show less',
     ],
 
     'delete_dialog' => [

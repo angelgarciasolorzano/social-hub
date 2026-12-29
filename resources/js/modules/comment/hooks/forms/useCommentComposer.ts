@@ -30,8 +30,8 @@ interface UseCommentComposerReturn {
 /**
  * Publish a comment, reply to one or edit one. A failed request never loses the text.
  * It only asks the server for `post`, so the counters of the post change without loading the comments again.
- * To reply or edit, the field takes the focus when it opens, and whoever opens it gives the focus back to its button
- * on cancel or success.
+ * To edit, the field takes the focus when it opens, and whoever opens it gives the focus back to its button on cancel
+ * or success. A new comment or a reply empties the field when it is published.
  */
 export function useCommentComposer(props: CommentComposerProps): UseCommentComposerReturn {
   const { kind } = props;
@@ -40,7 +40,7 @@ export function useCommentComposer(props: CommentComposerProps): UseCommentCompo
 
   const { clearErrors, data, errors, processing, setData, submit, transform } = useForm<{
     content: string;
-  }>({ content: kind === "edit" ? props.initialContent : "" });
+  }>({ content: kind === "comment" ? "" : props.initialContent });
 
   const { clearRequestError, requestError, requestErrorHandlers } = useCommentRequestError({
     failedKey,
@@ -57,7 +57,7 @@ export function useCommentComposer(props: CommentComposerProps): UseCommentCompo
   const canSubmit = contentLength > 0 && contentLength <= COMMENT_CONTENT_MAX_LENGTH;
 
   useEffect(() => {
-    if (kind === "comment" || textareaRef.current === null) return;
+    if (kind !== "edit" || textareaRef.current === null) return;
 
     const textarea = textareaRef.current;
 
@@ -78,10 +78,8 @@ export function useCommentComposer(props: CommentComposerProps): UseCommentCompo
 
     if (savedComment !== undefined) props.onPublished(savedComment);
 
-    if (kind === "comment") {
-      changeContent("");
-      textareaRef.current?.focus();
-    }
+    changeContent("");
+    textareaRef.current?.focus();
   };
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -132,7 +130,7 @@ export function useCommentComposer(props: CommentComposerProps): UseCommentCompo
       event.currentTarget.form?.requestSubmit();
     }
 
-    if (event.key === "Escape" && kind !== "comment" && !processing) {
+    if (event.key === "Escape" && kind === "edit" && !processing) {
       event.preventDefault();
       event.stopPropagation();
       props.onCancel();

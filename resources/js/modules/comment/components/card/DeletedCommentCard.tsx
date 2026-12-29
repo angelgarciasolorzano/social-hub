@@ -8,9 +8,10 @@ import CommentThreadLine from "../ui/CommentThreadLine";
 
 interface DeletedCommentCardProps {
   hasThreadLine: boolean;
+  isReply: boolean;
 }
 
-function DeletedCommentCard({ hasThreadLine }: DeletedCommentCardProps): JSX.Element {
+function DeletedCommentCard({ hasThreadLine, isReply }: DeletedCommentCardProps): JSX.Element {
   const { t } = useTranslation();
 
   return (
@@ -18,7 +19,10 @@ function DeletedCommentCard({ hasThreadLine }: DeletedCommentCardProps): JSX.Ele
       <div className="flex flex-col items-center">
         <span
           aria-hidden="true"
-          className="size-9 shrink-0 rounded-full border border-dashed border-muted-foreground"
+          className={cn(
+            "shrink-0 rounded-full border border-dashed border-muted-foreground",
+            isReply ? "size-8" : "size-9",
+          )}
         />
 
         {hasThreadLine && <CommentThreadLine className="mt-1.5" />}

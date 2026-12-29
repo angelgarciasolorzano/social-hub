@@ -20,6 +20,7 @@ import DeletedCommentCard from "./DeletedCommentCard";
 interface CommentCardProps {
   comment: Comment;
   hasThreadLine?: boolean;
+  isReply?: boolean;
   onDeleted: (deletedComment: DeletedComment) => void;
   onReply: (replyButton: HTMLButtonElement) => void;
   onUpdated: (content: string) => void;
@@ -27,10 +28,10 @@ interface CommentCardProps {
 }
 
 function CommentCard(props: CommentCardProps): JSX.Element {
-  const { comment, hasThreadLine = false } = props;
+  const { comment, hasThreadLine = false, isReply = false } = props;
 
   if (comment.isDeleted || comment.content === null) {
-    return <DeletedCommentCard hasThreadLine={hasThreadLine} />;
+    return <DeletedCommentCard hasThreadLine={hasThreadLine} isReply={isReply} />;
   }
 
   return <LiveCommentCard {...props} content={comment.content} />;
@@ -41,7 +42,16 @@ interface LiveCommentCardProps extends CommentCardProps {
 }
 
 function LiveCommentCard(props: LiveCommentCardProps): JSX.Element {
-  const { comment, content, hasThreadLine = false, onDeleted, onReply, onUpdated, postId } = props;
+  const {
+    comment,
+    content,
+    hasThreadLine = false,
+    isReply = false,
+    onDeleted,
+    onReply,
+    onUpdated,
+    postId,
+  } = props;
 
   const { t } = useTranslation();
   const { formatLongDate, fromNow } = useDateTime();
@@ -61,7 +71,7 @@ function LiveCommentCard(props: LiveCommentCardProps): JSX.Element {
   return (
     <article className="flex gap-3">
       <div className="flex flex-col items-center">
-        <UserProfilePicture className="size-9" user={comment.user} />
+        <UserProfilePicture className={isReply ? "size-8" : "size-9"} user={comment.user} />
 
         {hasThreadLine && <CommentThreadLine className="mt-1.5" />}
       </div>

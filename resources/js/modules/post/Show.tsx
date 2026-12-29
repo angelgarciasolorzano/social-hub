@@ -14,6 +14,7 @@ import { useTranslation } from "@/shared/hooks";
 
 import { HomeLayout } from "../home";
 import PostCard from "./components/card/PostCard";
+import PostActions from "./components/ui/PostActions";
 import { useOpenedPost } from "./hooks/useOpenedPost";
 import type { Post } from "./types/post";
 
@@ -31,8 +32,8 @@ function Show({ post }: ShowProps): JSX.Element {
     <HomeLayout>
       <Head title={t("post/card.page.title", { name: authorName })} />
 
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-        <div className="flex items-center gap-2">
+      <div className="mx-auto w-full max-w-2xl rounded-xl border bg-card text-card-foreground">
+        <div className="flex items-center gap-2 border-b px-2 py-2 sm:px-3">
           <Button asChild size="icon" variant="ghost">
             <Link aria-label={t("post/card.page.back")} href={home()} onClick={goBack}>
               <LuArrowLeft aria-hidden="true" className="size-5" />
@@ -44,7 +45,13 @@ function Show({ post }: ShowProps): JSX.Element {
 
         <PostCard key={`post-${String(post.id)}`} isFullView post={post} />
 
-        <CommentThread key={`comments-${String(post.id)}`} postId={post.id} />
+        <CommentThread
+          key={`comments-${String(post.id)}`}
+          post={post}
+          renderPostActions={(openCommentDialog) => (
+            <PostActions onComment={openCommentDialog} post={post} />
+          )}
+        />
       </div>
     </HomeLayout>
   );

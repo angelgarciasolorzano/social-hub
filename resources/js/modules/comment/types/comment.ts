@@ -11,7 +11,7 @@ interface CommentRepliedTo {
   name: string;
 }
 
-interface CommentAuthor {
+export interface CommentAuthor {
   id: number;
   name: string;
   profilePicture: string;
@@ -27,6 +27,13 @@ export interface Comment {
   likesInfo: LikesInfo;
   repliedTo?: CommentRepliedTo | null;
   repliesInfo: CommentReplies;
+  user: CommentAuthor | null;
+}
+
+export interface CommentedPost {
+  content: string;
+  createdAt: string;
+  id: number;
   user: CommentAuthor | null;
 }
 

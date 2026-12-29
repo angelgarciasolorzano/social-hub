@@ -4,7 +4,7 @@ Issue: [SOC-111](https://linear.app/social-hub-ang/issue/SOC-111/improvement-mov
 
 ## Overview
 
-Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la interfaz: la lógica de los componentes de `modules/post` y `modules/comment` pasa a hooks, los textos y números fijos a `data/` y `constants/`, y los componentes se agrupan por tipo de pieza. Lo que ve y puede hacer la persona no cambia, salvo el error sin conexión al publicar que el usuario añadió al final.
+Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la interfaz: la lógica de los componentes de `modules/post` y `modules/comment` pasa a hooks, los textos y números fijos a `data/` y `constants/`, y los componentes se agrupan por tipo de pieza. Lo que ve y puede hacer la persona no cambia, salvo el error sin conexión al publicar que el usuario añadió al final. La fase 7, añadida después, rediseña la página de la publicación.
 
 **Forma de trabajo:** Dentro de `gitbutler/workspace`, sin cambiar de rama; el usuario hace los commits. Se para después de cada tarea, o de cada grupo que el usuario pida junto. Cada tarea pasa Prettier, ESLint, tipos y solo las pruebas de navegador que cubren lo que toca, en secuencia. La suite completa y `composer doctor` corren solo en la última.
 
@@ -17,6 +17,7 @@ Continúa el plan `soc-111-post-page-comments-redesign`. Es solo refactor de la 
 - **Qué no se extrae:** un estado visual de una línea, como la imagen que falló o el menú abierto, se queda en su componente. Un hook por cada `useState` no aclara nada.
 - **Mover un archivo** es crear el nuevo, cambiar los imports y borrar el antiguo en la misma tarea. Ningún archivo queda solo para reexportar otro (regla del usuario, en `.ai/rules/frontend.md`).
 - **Límite de archivos:** un archivo que se mueve cuenta como uno, así que borrar el antiguo no suma al máximo de 3.
+- **Rediseño (usuario, 2026-12-29):** la fase 7 sí cambia lo que ve la persona. Sigue dos mockups aprobados en el chat, con la línea A, tomando como modelo X y la línea de Reddit.
 
 ## Prerequisites
 
@@ -1400,6 +1401,366 @@ Todas las puertas, la suite completa, las pruebas de navegador y, al final, `com
 composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build:ssr && composer test && composer test:browser && composer doctor
 ```
 
+### Fase 7. Rediseño al estilo de X
+
+### TASK-048: Compartir `useClampedText`
+
+La ventana de comentar también recorta un texto largo, así que el hook pasa a `shared/hooks/` y se borra el antiguo.
+
+**Type:** refactor  
+**Effort:** S  
+**Agent:** react-vite-tailwind-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-047  
+
+**Acceptance Criteria:**
+
+- [ ] `PostText` funciona igual desde el nuevo import.
+- [ ] Borde: no queda ningún archivo en la ruta antigua.
+
+**writeScope:**
+
+- crear: `resources/js/shared/hooks/useClampedText.ts`
+- modificar: `resources/js/shared/hooks/index.ts`
+- modificar: `resources/js/modules/post/components/card/PostText.tsx`
+- eliminar: `resources/js/modules/post/hooks/useClampedText.ts`
+
+**validateCommand:**
+
+```bash
+npx prettier --check resources/js/shared/hooks/useClampedText.ts resources/js/shared/hooks/index.ts resources/js/modules/post/components/card/PostText.tsx && npx eslint resources/js/shared/hooks/useClampedText.ts resources/js/shared/hooks/index.ts resources/js/modules/post/components/card/PostText.tsx && npm run types
+```
+
+### TASK-049: La publicación, sin tarjeta propia
+
+`FullPostCard` pierde el borde y los contadores, y la fecha baja debajo del contenido. Los contadores pasan a `PostActions`: comentarios (un botón que avisa a quien lo usa) y me gusta.
+
+**Type:** feature  
+**Effort:** S  
+**Agent:** react-vite-tailwind-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-047  
+
+**Acceptance Criteria:**
+
+- [ ] La fecha va después del texto y de la imagen.
+- [ ] Borde: sin comentarios ni me gusta, los botones no muestran un cero, pero su nombre accesible sí dice qué son.
+
+**writeScope:**
+
+- crear: `resources/js/modules/post/components/ui/PostActions.tsx`
+- modificar: `resources/js/modules/post/components/card/FullPostCard.tsx`
+
+**validateCommand:**
+
+```bash
+npx prettier --check resources/js/modules/post/components/ui/PostActions.tsx resources/js/modules/post/components/card/FullPostCard.tsx && npx eslint resources/js/modules/post/components/ui/PostActions.tsx resources/js/modules/post/components/card/FullPostCard.tsx && npm run types
+```
+
+### TASK-050: Textos nuevos
+
+Nombre accesible de abrir la ventana, su cierre y «Ver más», en los dos idiomas.
+
+**Type:** feature  
+**Effort:** S  
+**Agent:** react-vite-tailwind-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-047  
+
+**Acceptance Criteria:**
+
+- [ ] Las pruebas de traducción pasan.
+- [ ] Borde: `en` y `es` tienen las mismas claves.
+
+**writeScope:**
+
+- modificar: `lang/en/comment/thread.php`
+- modificar: `lang/es/comment/thread.php`
+
+**validateCommand:**
+
+```bash
+php artisan test --compact tests/Feature/Translation
+```
+
+### TASK-051: Campo sin borde que se abre
+
+El campo de comentar ocupa una línea y, al recibir el foco, se abre y deja debajo el contador y el botón. Se queda abierto al perder el foco, para que la página no se mueva justo cuando se pulsa otra cosa. `CommentField` y `CommentComposerActions` se comparten con la ventana y con la edición.
+
+**Type:** feature  
+**Effort:** S  
+**Agent:** react-vite-tailwind-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-047  
+
+**Acceptance Criteria:**
+
+- [ ] Comentar y editar funcionan igual, con sus errores y su contador.
+- [ ] El foco se nota por el cursor y el campo no tiene borde ni sombra en claro ni en oscuro.
+- [ ] Borde: pasar del límite muestra el contador en rojo y desactiva el botón.
+
+**writeScope:**
+
+- crear: `resources/js/modules/comment/components/forms/CommentField.tsx`
+- crear: `resources/js/modules/comment/components/forms/CommentComposerActions.tsx`
+- modificar: `resources/js/modules/comment/components/forms/CommentComposer.tsx`
+
+**validateCommand:**
+
+```bash
+npx prettier --check resources/js/modules/comment/components/forms/CommentField.tsx resources/js/modules/comment/components/forms/CommentComposerActions.tsx resources/js/modules/comment/components/forms/CommentComposer.tsx && npx eslint resources/js/modules/comment/components/forms/CommentField.tsx resources/js/modules/comment/components/forms/CommentComposerActions.tsx resources/js/modules/comment/components/forms/CommentComposer.tsx && npm run types
+```
+
+### TASK-052: El campo sirve para la ventana
+
+`useCommentComposer` acepta un texto inicial al comentar y responder, vacía el campo al publicar y deja el foco inicial de la ventana a quien la abre.
+
+**Type:** feature  
+**Effort:** S  
+**Agent:** react-vite-tailwind-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-051  
+
+**Acceptance Criteria:**
+
+- [ ] Editar sigue llevando el foco al campo.
+- [ ] Borde: Escape solo cancela la edición; en la ventana lo gestiona el diálogo.
+
+**writeScope:**
+
+- modificar: `resources/js/modules/comment/hooks/forms/useCommentComposer.ts`
+- modificar: `resources/js/modules/comment/types/commentComposer.ts`
+
+**validateCommand:**
+
+```bash
+npx prettier --check resources/js/modules/comment/hooks/forms/useCommentComposer.ts resources/js/modules/comment/types/commentComposer.ts && npx eslint resources/js/modules/comment/hooks/forms/useCommentComposer.ts resources/js/modules/comment/types/commentComposer.ts && npm run types
+```
+
+### TASK-053: Ventana de comentar y responder
+
+`CommentComposerDialog` muestra arriba el texto original, una línea hasta la foto propia, «Respondiendo a…» y el campo. `QuotedMessage` recorta el original a 6 líneas con «Ver más». En móvil ocupa toda la pantalla.
+
+**Type:** feature  
+**Effort:** M  
+**Agent:** react-vite-tailwind-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-048, TASK-050, TASK-052  
+
+**Acceptance Criteria:**
+
+- [ ] Al abrir, el foco está en el campo; al cerrar, vuelve al botón.
+- [ ] Un error conserva el texto y se ve dentro de la ventana.
+- [ ] Borde: no se cierra mientras se publica.
+
+**writeScope:**
+
+- crear: `resources/js/modules/comment/components/dialog/CommentComposerDialog.tsx`
+- crear: `resources/js/modules/comment/components/dialog/QuotedMessage.tsx`
+
+**validateCommand:**
+
+```bash
+npx prettier --check resources/js/modules/comment/components/dialog/CommentComposerDialog.tsx resources/js/modules/comment/components/dialog/QuotedMessage.tsx && npx eslint resources/js/modules/comment/components/dialog/CommentComposerDialog.tsx resources/js/modules/comment/components/dialog/QuotedMessage.tsx && npm run types
+```
+
+### TASK-054: Una sola columna
+
+`Show` junta la barra «Publicación», la publicación y los comentarios en un solo recuadro. El selector de orden pasa a la fila de contadores, el título «Comentarios» queda para lectores de pantalla y el icono de comentarios abre la ventana.
+
+**Type:** feature  
+**Effort:** M  
+**Agent:** react-vite-tailwind-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-049, TASK-053  
+
+**Acceptance Criteria:**
+
+- [ ] El orden y el comentario enlazado funcionan igual.
+- [ ] Borde: sin comentarios, la fila no muestra el selector.
+
+**writeScope:**
+
+- modificar: `resources/js/modules/post/Show.tsx`
+- modificar: `resources/js/modules/comment/components/thread/CommentThread.tsx`
+
+**validateCommand:**
+
+```bash
+npx prettier --check resources/js/modules/post/Show.tsx resources/js/modules/comment/components/thread/CommentThread.tsx && npx eslint resources/js/modules/post/Show.tsx resources/js/modules/comment/components/thread/CommentThread.tsx && npm run types
+```
+
+### TASK-055: Línea curva y foto más pequeña
+
+`CommentThreadCurve` une el comentario padre con lo primero que tiene debajo. Las respuestas llevan la foto de 32 px.
+
+**Type:** feature  
+**Effort:** S  
+**Agent:** react-vite-tailwind-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-047  
+
+**Acceptance Criteria:**
+
+- [ ] La curva acaba a la altura del centro de la foto.
+- [ ] Borde: un comentario eliminado conserva su línea.
+
+**writeScope:**
+
+- crear: `resources/js/modules/comment/components/ui/CommentThreadCurve.tsx`
+- modificar: `resources/js/modules/comment/components/card/CommentCard.tsx`
+- modificar: `resources/js/modules/comment/components/card/DeletedCommentCard.tsx`
+
+**validateCommand:**
+
+```bash
+npx prettier --check resources/js/modules/comment/components/ui/CommentThreadCurve.tsx resources/js/modules/comment/components/card/CommentCard.tsx resources/js/modules/comment/components/card/DeletedCommentCard.tsx && npx eslint resources/js/modules/comment/components/ui/CommentThreadCurve.tsx resources/js/modules/comment/components/card/CommentCard.tsx resources/js/modules/comment/components/card/DeletedCommentCard.tsx && npm run types
+```
+
+### TASK-056: Borradores de las respuestas
+
+`useCommentDrafts` guarda lo escrito al cerrar la ventana, por comentario, y `useCommentReplyThread` abre la ventana en vez del campo.
+
+**Type:** feature  
+**Effort:** S  
+**Agent:** react-vite-tailwind-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-052  
+
+**Acceptance Criteria:**
+
+- [ ] Cerrar y volver a abrir conserva el texto de cada comentario.
+- [ ] Borde: cambiar el orden no pierde los borradores; publicar borra el suyo.
+
+**writeScope:**
+
+- crear: `resources/js/modules/comment/hooks/thread/useCommentDrafts.ts`
+- modificar: `resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts`
+
+**validateCommand:**
+
+```bash
+npx prettier --check resources/js/modules/comment/hooks/thread/useCommentDrafts.ts resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts && npx eslint resources/js/modules/comment/hooks/thread/useCommentDrafts.ts resources/js/modules/comment/hooks/thread/useCommentReplyThread.ts && npm run types
+```
+
+### TASK-057: Respuestas a la derecha, línea A
+
+Las respuestas se alinean con el texto del padre: curva en la primera y línea recta entre las demás. «Mostrar respuestas», la carga y su error usan la curva cuando son lo primero. La ventana sustituye al campo del hilo.
+
+**Type:** feature  
+**Effort:** M  
+**Agent:** react-vite-tailwind-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-053, TASK-055, TASK-056  
+
+**Acceptance Criteria:**
+
+- [ ] La última respuesta no deja una línea suelta.
+- [ ] Borde: con una sola respuesta solo hay curva.
+
+**writeScope:**
+
+- modificar: `resources/js/modules/comment/components/thread/CommentReplies.tsx`
+- modificar: `resources/js/modules/comment/components/thread/CommentRepliesActions.tsx`
+- modificar: `resources/js/modules/comment/components/thread/LinkedComment.tsx`
+- eliminar: `resources/js/modules/comment/components/thread/CommentReplyComposer.tsx`
+
+**validateCommand:**
+
+```bash
+npx prettier --check resources/js/modules/comment/components/thread/CommentReplies.tsx resources/js/modules/comment/components/thread/CommentRepliesActions.tsx resources/js/modules/comment/components/thread/LinkedComment.tsx && npx eslint resources/js/modules/comment/components/thread/CommentReplies.tsx resources/js/modules/comment/components/thread/CommentRepliesActions.tsx resources/js/modules/comment/components/thread/LinkedComment.tsx && npm run types
+```
+
+### TASK-058: Pruebas de navegador
+
+`PostThreadBrowserTest` responde desde la ventana y comprueba el icono, el foco y el borrador, en escritorio y móvil.
+
+**Type:** test  
+**Effort:** S  
+**Agent:** react-vite-tailwind-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-054, TASK-057  
+
+**Acceptance Criteria:**
+
+- [ ] Pasan en los dos tamaños.
+- [ ] Borde: cerrar la ventana con texto y volver a abrirla lo conserva.
+
+**writeScope:**
+
+- modificar: `app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php`
+
+**validateCommand:**
+
+```bash
+npm run build && vendor/bin/pest --compact app/Modules/Post/Tests/Browser/PostThreadBrowserTest.php app/Modules/Comment/Tests/Browser/LinkedCommentBrowserTest.php
+```
+
+### TASK-059: Documentar el rediseño
+
+`content.md` describe la columna, el campo, la ventana, los borradores y las líneas.
+
+**Type:** docs  
+**Effort:** S  
+**Agent:** general-purpose  
+**Priority:** P2  
+**Review:** claude  
+**Depends on:** TASK-058  
+
+**Acceptance Criteria:**
+
+- [ ] Las rutas citadas existen.
+- [ ] Borde: `CLAUDE.md` sigue siendo cierto.
+
+**writeScope:**
+
+- modificar: `docs/architecture/modules/content.md`
+
+**validateCommand:**
+
+```bash
+git diff --check -- docs
+```
+
+### TASK-060: Comprobación final del rediseño
+
+Todas las puertas, la suite completa, las pruebas de navegador y, al final, `composer doctor`, con revisión visual en claro, oscuro y móvil. Los resultados se anotan en este plan.
+
+**Type:** test  
+**Effort:** M  
+**Agent:** laravel-senior-engineer  
+**Priority:** P1  
+**Review:** claude  
+**Depends on:** TASK-059  
+
+**Acceptance Criteria:**
+
+- [x] Todas las puertas pasan y ESLint no da más de 18 avisos.
+- [x] `composer test` y `composer test:browser` pasan.
+- [x] Borde: `composer doctor` es lo último que se ejecuta y termina sin fallos.
+
+**writeScope:**
+
+- modificar: `.ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.md`
+- modificar: `.ulpi/plans/soc-111-post-page-comments-redesign/soc-111-post-comment-modules-refactor.json`
+
+**validateCommand:**
+
+```bash
+composer rector-clear-cache && composer rector-dry && composer rector && vendor/bin/pint --format agent && composer phpstan && npm run format:check && npm run lint:check && npm run types && npm run build:ssr && composer test && composer test:browser && composer doctor
+```
+
 ## Failure Modes
 
 - **Un hook cambia el orden de los efectos:** el foco del comentario enlazado depende de cuándo cargan las respuestas. TASK-011 ejecuta `LinkedCommentBrowserTest`.
@@ -1425,8 +1786,8 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
 
 ## Execution Summary
 
-- Tareas: 47
-- Ruta crítica: TASK-011 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-046 → TASK-047
+- Tareas: 60
+- Ruta crítica: TASK-011 → TASK-013 → TASK-014 → TASK-015 → TASK-016 → TASK-017 → TASK-018 → TASK-019 → TASK-020 → TASK-021 → TASK-023 → TASK-024 → TASK-025 → TASK-026 → TASK-027 → TASK-028 → TASK-029 → TASK-030 → TASK-031 → TASK-032 → TASK-046 → TASK-047 → TASK-051 → TASK-052 → TASK-053 → TASK-054 → TASK-058 → TASK-059 → TASK-060
 - Capa 1: TASK-001, TASK-006, TASK-007, TASK-011, TASK-012, TASK-034, TASK-035, TASK-037
 - Capa 2: TASK-002, TASK-008, TASK-010, TASK-013, TASK-022, TASK-036, TASK-039
 - Capa 3: TASK-003, TASK-004, TASK-009, TASK-014, TASK-033, TASK-040
@@ -1449,6 +1810,13 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
 - Capa 20: TASK-032
 - Capa 21: TASK-046
 - Capa 22: TASK-047
+- Capa 23: TASK-048, TASK-049, TASK-050, TASK-051, TASK-055
+- Capa 24: TASK-052
+- Capa 25: TASK-053, TASK-056
+- Capa 26: TASK-054, TASK-057
+- Capa 27: TASK-058
+- Capa 28: TASK-059
+- Capa 29: TASK-060
 
 ## Task Dependencies
 
@@ -1591,6 +1959,51 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
     "TASK-009",
     "TASK-036",
     "TASK-046"
+  ],
+  "TASK-048": [
+    "TASK-047"
+  ],
+  "TASK-049": [
+    "TASK-047"
+  ],
+  "TASK-050": [
+    "TASK-047"
+  ],
+  "TASK-051": [
+    "TASK-047"
+  ],
+  "TASK-052": [
+    "TASK-051"
+  ],
+  "TASK-053": [
+    "TASK-048",
+    "TASK-050",
+    "TASK-052"
+  ],
+  "TASK-054": [
+    "TASK-049",
+    "TASK-053"
+  ],
+  "TASK-055": [
+    "TASK-047"
+  ],
+  "TASK-056": [
+    "TASK-052"
+  ],
+  "TASK-057": [
+    "TASK-053",
+    "TASK-055",
+    "TASK-056"
+  ],
+  "TASK-058": [
+    "TASK-054",
+    "TASK-057"
+  ],
+  "TASK-059": [
+    "TASK-058"
+  ],
+  "TASK-060": [
+    "TASK-059"
   ]
 }
 ```
@@ -1615,3 +2028,24 @@ Comparación visual:
 Notas:
 
 - TASK-021 pedía `CommentReplies` por debajo de unas 150 líneas y quedó en 176: lo que resta son props y valores del hook.
+
+### Fase 7
+
+Comprobación final del 2026-12-29.
+
+- Rector (caché, dry y apply), Pint, PHPStan, Prettier y tipos: sin fallos ni cambios. ESLint: 0 errores y 18 avisos.
+- `npm run build:ssr` (las dos compilaciones): correcto.
+- `composer test`: 4509 pruebas pasan.
+- `composer test:browser`: 78 de 78 pruebas pasan (2 nuevas: comentar desde el icono y el borrador al cambiar el orden).
+- `composer doctor`: termina sin fallos.
+
+Revisión visual:
+
+- Con datos de prueba, en claro, oscuro y móvil: la publicación, el campo cerrado y abierto, las respuestas, el comentario enlazado, las dos ventanas, el error sin conexión y la edición. Coinciden con los mockups.
+- La fecha usa el formato largo de la aplicación («29 de diciembre del 2026, 3:52 PM»); el mockup ponía antes la hora.
+
+Notas:
+
+- Las pruebas encontraron un fallo durante el cambio: con `overflow-hidden`, el recuadro se encogía a la altura de la pantalla y cortaba los comentarios. Está corregido y explicado en `content.md`.
+- TASK-050 tocó también `lang/{en,es}/post/card.php`, y TASK-053, `types/comment.ts`.
+- `CommentReplies` queda en 188 líneas y `CommentThread` en 182.
