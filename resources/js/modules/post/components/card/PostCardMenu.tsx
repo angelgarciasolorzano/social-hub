@@ -32,7 +32,7 @@ function PostCardMenu({ authorName, postId }: PostCardMenuProps): JSX.Element {
       <DropdownMenuTrigger asChild>
         <Button
           aria-label={t("post/card.menu.label", { name: authorName })}
-          className="cursor-pointer text-muted-foreground"
+          className="text-muted-foreground"
           size="icon-sm"
           type="button"
           variant="ghost"

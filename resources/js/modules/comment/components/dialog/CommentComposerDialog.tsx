@@ -104,7 +104,6 @@ function CommentComposerDialog(props: CommentComposerDialogProps): JSX.Element {
           <DialogClose asChild>
             <Button
               aria-label={t("comment/thread.composer.close")}
-              className="cursor-pointer"
               disabled={processing}
               size="icon"
               type="button"

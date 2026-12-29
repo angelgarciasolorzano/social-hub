@@ -84,7 +84,7 @@ export default function Login({ status, canResetPassword }: LoginProps): JSX.Ele
 
               <Button
                 type="submit"
-                className="mt-4 w-full cursor-pointer"
+                className="mt-4 w-full"
                 data-test="login-button"
                 disabled={processing}
                 tabIndex={4}

@@ -46,7 +46,7 @@ export default function ForgotPassword({ status }: ForgotPasswordProps) {
 
               <div className="my-6 flex items-center justify-start">
                 <Button
-                  className="w-full cursor-pointer"
+                  className="w-full"
                   data-test="email-password-reset-link-button"
                   disabled={processing}
                 >

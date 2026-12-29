@@ -155,7 +155,7 @@ function LiveCommentCard(props: LiveCommentCardProps): JSX.Element {
 
               <Button
                 aria-label={t("comment/thread.card.reply_label", { name: authorName })}
-                className="cursor-pointer gap-1.5 px-2.5 text-muted-foreground"
+                className="gap-1.5 px-2.5 text-muted-foreground"
                 onClick={(event) => {
                   onReply(event.currentTarget);
                 }}

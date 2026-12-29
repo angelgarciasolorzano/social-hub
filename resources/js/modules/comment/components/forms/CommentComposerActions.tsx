@@ -43,18 +43,12 @@ function CommentComposerActions(props: CommentComposerActionsProps): JSX.Element
       />
 
       {onCancel && (
-        <Button
-          className="cursor-pointer"
-          disabled={processing}
-          onClick={onCancel}
-          type="button"
-          variant="ghost"
-        >
+        <Button disabled={processing} onClick={onCancel} type="button" variant="ghost">
           {t("comment/thread.composer.cancel")}
         </Button>
       )}
 
-      <Button className="cursor-pointer" disabled={!canSubmit || processing} type="submit">
+      <Button disabled={!canSubmit || processing} type="submit">
         {processing && <Spinner />}
         {t(processing ? texts.submitting : texts.submit)}
       </Button>

@@ -112,7 +112,7 @@ function Profile(props: ProfileProps): JSX.Element {
           {pageProps.auth.user.id === user.id && (
             <>
               <Button
-                className="cursor-pointer bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700"
+                className="bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-700"
                 onClick={() => {
                   setOpen(true);
                 }}
@@ -121,7 +121,7 @@ function Profile(props: ProfileProps): JSX.Element {
                 {t("profile/page.actions.add_post")}
               </Button>
 
-              <Button className="cursor-pointer" variant="secondary">
+              <Button variant="secondary">
                 <MdOutlineEditNote className="h-4 w-4" />
                 {t("profile/page.actions.edit_profile")}
               </Button>

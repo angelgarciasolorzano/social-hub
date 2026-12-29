@@ -40,7 +40,7 @@ function PostLikeButton(props: PostLikeButtonProps): JSX.Element {
         aria-label={isCompact ? likesText : undefined}
         aria-pressed={likesInfo.likedByMe}
         className={cn(
-          "h-11 cursor-pointer gap-2 px-3 text-[15px] text-muted-foreground tabular-nums hover:text-rose-700 dark:hover:text-rose-400",
+          "h-11 gap-2 px-3 text-[15px] text-muted-foreground tabular-nums hover:text-rose-700 dark:hover:text-rose-400",
           isCompact && "px-2.5",
           likesInfo.likedByMe && "text-rose-700 dark:text-rose-400",
         )}

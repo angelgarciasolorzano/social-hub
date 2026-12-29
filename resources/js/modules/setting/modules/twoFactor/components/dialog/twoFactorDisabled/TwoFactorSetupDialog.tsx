@@ -147,7 +147,7 @@ export default function TwoFactorSetupDialog(props: TwoFactorSetupDialogProps): 
             aria-label={t("setting/two-factor.labels.back")}
             variant="outline"
             size="icon-sm"
-            className="absolute top-3 left-3 z-10 inline-flex cursor-pointer items-center justify-center rounded-md"
+            className="absolute top-3 left-3 z-10 inline-flex items-center justify-center rounded-md"
             onClick={handleManualSetupBack}
           >
             <ArrowLeft className="size-5" aria-hidden="true" />

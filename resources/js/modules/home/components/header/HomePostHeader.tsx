@@ -22,7 +22,7 @@ function HomePostHeader({ isOpenModal, setIsOpenModal }: HomePostHeaderProps): J
         <TooltipTrigger asChild>
           <button
             aria-label={t("post/form.dialog.open")}
-            className="cursor-pointer rounded-md border border-gray-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-gray-700"
+            className="rounded-md border border-gray-200 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-gray-700"
             onClick={() => {
               setIsOpenModal(true);
             }}

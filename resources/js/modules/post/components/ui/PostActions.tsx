@@ -26,7 +26,7 @@ function PostActions({ onComment, post }: PostActionsProps): JSX.Element {
       <Button
         aria-haspopup="dialog"
         aria-label={`${commentsCountText}. ${t("post/card.comments.write")}`}
-        className="h-11 cursor-pointer gap-2 px-2.5 text-[15px] text-muted-foreground tabular-nums"
+        className="h-11 gap-2 px-2.5 text-[15px] text-muted-foreground tabular-nums"
         onClick={(event) => {
           onComment(event.currentTarget);
         }}

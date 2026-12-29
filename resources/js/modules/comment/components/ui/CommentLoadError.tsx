@@ -27,7 +27,7 @@ function CommentLoadError(props: CommentLoadErrorProps): JSX.Element {
       <AlertDescription className="text-foreground">{message}</AlertDescription>
 
       <Button
-        className="col-start-2 mt-2 cursor-pointer justify-self-start"
+        className="col-start-2 mt-2 justify-self-start"
         onClick={onRetry}
         size="sm"
         type="button"

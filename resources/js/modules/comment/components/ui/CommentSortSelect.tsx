@@ -40,7 +40,7 @@ function CommentSortSelect(props: CommentSortSelectProps): JSX.Element {
       <SelectTrigger
         aria-disabled={isSorting}
         aria-label={t("comment/thread.sort.label")}
-        className="cursor-pointer aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
         size="sm"
       >
         <SelectValue />

@@ -20,7 +20,7 @@ function PostImageEmptyState(props: PostImageEmptyStateProps): JSX.Element {
       aria-describedby={`post-image-requirements ${errorId}`}
       aria-label={t("post/form.image.add")}
       autoFocus={shouldFocus}
-      className="flex flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-md p-4 text-center outline-none hover:bg-gray-50 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:hover:bg-[#1D1D1D]/30"
+      className="flex flex-1 flex-col items-center justify-center gap-2 rounded-md p-4 text-center outline-none hover:bg-gray-50 focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:hover:bg-[#1D1D1D]/30"
       onClick={openFilePicker}
       type="button"
     >

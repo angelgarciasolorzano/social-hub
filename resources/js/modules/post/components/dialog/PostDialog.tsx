@@ -78,22 +78,12 @@ function PostDialog({ open, setOpen }: PostDialogProps): JSX.Element {
 
         <DialogFooter>
           <DialogClose asChild>
-            <Button
-              type="button"
-              className="cursor-pointer"
-              disabled={form.processing}
-              variant="outline"
-            >
+            <Button type="button" disabled={form.processing} variant="outline">
               {t("post/form.dialog.cancel")}
             </Button>
           </DialogClose>
 
-          <Button
-            type="submit"
-            className="cursor-pointer"
-            disabled={form.processing}
-            form="post-form"
-          >
+          <Button type="submit" disabled={form.processing} form="post-form">
             {form.processing ? (
               <>
                 <Spinner />

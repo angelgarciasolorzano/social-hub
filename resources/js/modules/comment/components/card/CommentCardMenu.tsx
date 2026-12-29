@@ -45,7 +45,7 @@ function CommentCardMenu(props: CommentCardMenuProps): JSX.Element {
         <DropdownMenuTrigger asChild>
           <Button
             aria-label={t("comment/thread.menu.label", { name: authorName })}
-            className="cursor-pointer text-muted-foreground"
+            className="text-muted-foreground"
             ref={menuButtonRef}
             size="icon-sm"
             type="button"

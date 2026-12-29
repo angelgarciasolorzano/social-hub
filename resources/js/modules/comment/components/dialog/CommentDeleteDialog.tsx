@@ -82,18 +82,12 @@ function CommentDeleteDialogBody(props: CommentDeleteDialogBodyProps): JSX.Eleme
 
       <DialogFooter>
         <DialogClose asChild>
-          <Button className="cursor-pointer" disabled={processing} type="button" variant="outline">
+          <Button disabled={processing} type="button" variant="outline">
             {t("comment/thread.delete_dialog.cancel")}
           </Button>
         </DialogClose>
 
-        <Button
-          className="cursor-pointer"
-          disabled={processing}
-          form={formId}
-          type="submit"
-          variant="destructive"
-        >
+        <Button disabled={processing} form={formId} type="submit" variant="destructive">
           {processing ? (
             <>
               <Spinner />

@@ -50,7 +50,7 @@ function QuotedMessage({ authorName, content, createdAt }: QuotedMessageProps): 
       {(isClamped || isExpanded) && (
         <button
           aria-expanded={isExpanded}
-          className="mt-1 cursor-pointer rounded-sm text-[15px] font-medium text-blue-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-400"
+          className="mt-1 rounded-sm text-[15px] font-medium text-blue-700 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-400"
           onClick={() => {
             setIsExpanded(!isExpanded);
           }}

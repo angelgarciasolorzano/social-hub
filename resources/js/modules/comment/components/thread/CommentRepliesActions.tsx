@@ -29,7 +29,7 @@ function CommentRepliesActions(props: CommentRepliesActionsProps): JSX.Element {
         {canLoadMore && (
           <Button
             aria-disabled={isLoading}
-            className="cursor-pointer px-0"
+            className="px-0"
             onClick={onLoadMore}
             type="button"
             variant="link"
@@ -43,7 +43,7 @@ function CommentRepliesActions(props: CommentRepliesActionsProps): JSX.Element {
 
         <Button
           aria-expanded={isOpen}
-          className="cursor-pointer px-0"
+          className="px-0"
           onClick={onToggle}
           type="button"
           variant="link"
