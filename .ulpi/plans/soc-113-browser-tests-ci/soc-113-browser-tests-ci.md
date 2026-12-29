@@ -106,6 +106,8 @@ php artisan test --compact tests/Feature/Console/ComposerSetupTest.php && PHP_BI
 
 `ReportsLayoutTest` falló en una de cinco pasadas con «1400px: 5 is equal to 0 or is less than 0» (español, oscuro): la tabla se pasa 5 px. Sospecha sin confirmar: el nombre aleatorio del usuario que pidió el informe cambia el ancho. En esa pasada otra sesión usaba la misma base de datos, así que también pudo ser eso. Reproducirlo primero con un nombre largo y fijo. Si la tabla no aguanta un nombre largo real, es un fallo del panel y se corrige allí, añadiendo antes al plan el archivo que haga falta; si solo depende del dato, se fija el dato en la prueba.
 
+**Resultado (2026-12-29):** la causa es el nombre de quien pidió el informe, que no se partía: con 28 caracteres cabía y con 32 la tabla se salía 22 px en inglés y 33 en español. Es un fallo del panel, así que la columna ahora parte el nombre. La prueba usa nombres largos fijos y el caso más ancho: un informe propio de 30 días con «Descargar» y «Borrar», y otro pedido hace 40 segundos.
+
 **Type:** bug  
 **Effort:** S  
 **Agent:** laravel-senior-engineer  
@@ -116,12 +118,13 @@ php artisan test --compact tests/Feature/Console/ComposerSetupTest.php && PHP_BI
 **writeScope:**
 
 - `app/Modules/Admin/Tests/Browser/ReportsLayoutTest.php` (modificar)
+- `app/Modules/Admin/Filament/Resources/MonitoringReports/Tables/MonitoringReportsTable.php` (modificar)
 
 **Acceptance Criteria:**
 
-- [ ] La causa queda reproducida y anotada en los resultados del plan, no supuesta.
-- [ ] La prueba usa datos fijos y pasa 5 veces seguidas.
-- [ ] Falla: no se sube el margen permitido (sigue siendo 0 px) ni se omite ningún caso.
+- [x] La causa queda reproducida y anotada en los resultados del plan, no supuesta.
+- [x] La prueba usa datos fijos y pasa 5 veces seguidas.
+- [x] Falla: no se sube el margen permitido (sigue siendo 0 px) ni se omite ningún caso.
 
 **validateCommand:**
 

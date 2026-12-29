@@ -124,7 +124,10 @@ class MonitoringReportsTable
                     ->url(static fn (MonitoringReport $monitoringReport): ?string => $monitoringReport->requestedBy instanceof User && UserResource::canView($monitoringReport->requestedBy)
                         ? UserResource::getUrl('view', ['record' => $monitoringReport->requestedBy])
                         : null)
-                    ->color(static fn (MonitoringReport $monitoringReport): ?string => $monitoringReport->requestedBy instanceof User && UserResource::canView($monitoringReport->requestedBy) ? 'primary' : null),
+                    ->color(static fn (MonitoringReport $monitoringReport): ?string => $monitoringReport->requestedBy instanceof User && UserResource::canView($monitoringReport->requestedBy) ? 'primary' : null)
+                    ->wrap()
+                    ->extraAttributes(['class' => 'wrap-anywhere'])
+                    ->extraCellAttributes(['class' => 'min-w-24']),
                 TextColumn::make('created_at')
                     ->label(TranslatedText::of('admin/reports.columns.requested_at'))
                     ->since()
