@@ -1,0 +1,110 @@
+name: Backend Code Quality Browser
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-browser-shard:
+    name: backend-browser-shard (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          MYSQL_DATABASE: social-hub-testing
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: mbstring, xml, ctype, iconv, intl, bcmath, pdo_mysql
+          coverage: none
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Get Composer Cache Directory
+        id: composer-cache
+        run: |
+          echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-code-quality-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-code-quality-composer-
+
+      - name: Install Composer dependencies
+        run: composer install -q --no-ansi --no-interaction --no-progress --prefer-dist
+
+      - name: Install npm dependencies
+        run: npm run install:ci
+
+      # --no-install keeps the Playwright version of package-lock.json instead of downloading another one.
+      - name: Install Chromium
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Setup testing environment
+        run: |
+          cp .env.testing.example .env.testing
+          php artisan key:generate --env=testing --ansi
+
+      # Echo throws on every page without a Reverb key at build time. These are dummy values: no Reverb server runs.
+      - name: Build frontend assets
+        run: npm run build
+        env:
+          VITE_REVERB_APP_KEY: browser-tests
+          VITE_REVERB_HOST: localhost
+          VITE_REVERB_PORT: "8080"
+          VITE_REVERB_SCHEME: http
+
+      - name: Execute browser tests
+        run: composer test:browser-run -- --shard=${{ matrix.shard }}/3
+
+      - name: Upload screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-screenshots-${{ matrix.shard }}
+          path: tests/Browser/Screenshots
+          retention-days: 7
+
+  # One check for the three parts, so the branch protection does not depend on how many there are.
+  backend-browser:
+    needs: backend-browser-shard
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check every part passed
+        run: test "${{ needs.backend-browser-shard.result }}" = "success"

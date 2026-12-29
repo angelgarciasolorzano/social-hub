@@ -13,33 +13,40 @@
         </testsuite>
         <testsuite name="Comment">
             <directory>app/Modules/Comment/Tests</directory>
+            <exclude>app/Modules/Comment/Tests/Browser</exclude>
         </testsuite>
         <testsuite name="Like">
             <directory>app/Modules/Like/Tests</directory>
         </testsuite>
         <testsuite name="Post">
             <directory>app/Modules/Post/Tests</directory>
+            <exclude>app/Modules/Post/Tests/Browser</exclude>
         </testsuite>
         <testsuite name="Admin">
             <directory>app/Modules/Admin/Tests</directory>
+            <exclude>app/Modules/Admin/Tests/Browser</exclude>
         </testsuite>
         <testsuite name="ActivityLog">
             <directory>app/Modules/ActivityLog/Tests</directory>
         </testsuite>
         <testsuite name="Announcement">
             <directory>app/Modules/Announcement/Tests</directory>
+            <exclude>app/Modules/Announcement/Tests/Browser</exclude>
         </testsuite>
         <testsuite name="Notification">
             <directory>app/Modules/Notification/Tests</directory>
+            <exclude>app/Modules/Notification/Tests/Browser</exclude>
         </testsuite>
         <testsuite name="Friendship">
             <directory>app/Modules/Friendship/Tests</directory>
+            <exclude>app/Modules/Friendship/Tests/Browser</exclude>
         </testsuite>
         <testsuite name="Home">
             <directory>app/Modules/Home/Tests</directory>
         </testsuite>
         <testsuite name="Login">
             <directory>app/Modules/Auth/Modules/Login/Tests</directory>
+            <exclude>app/Modules/Auth/Modules/Login/Tests/Browser</exclude>
         </testsuite>
         <testsuite name="Register">
             <directory>app/Modules/Auth/Modules/Register/Tests</directory>
@@ -55,6 +62,7 @@
         </testsuite>
         <testsuite name="TwoFactor">
             <directory>app/Modules/User/Modules/TwoFactor/Tests</directory>
+            <exclude>app/Modules/User/Modules/TwoFactor/Tests/Browser</exclude>
         </testsuite>
         <testsuite name="AccountSettings">
             <directory>app/Modules/User/Modules/AccountSettings/Tests</directory>
@@ -64,6 +72,11 @@
         </testsuite>
         <testsuite name="User">
             <directory>app/Modules/User/Tests</directory>
+            <exclude>app/Modules/User/Tests/Browser</exclude>
+        </testsuite>
+        <testsuite name="Browser">
+            <directory>app/Modules/*/Tests/Browser</directory>
+            <directory>app/Modules/*/Modules/*/Tests/Browser</directory>
         </testsuite>
     </testsuites>
     <source>

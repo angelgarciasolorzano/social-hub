@@ -14,6 +14,12 @@ const REPORTS_DESKTOP = [1400, 900];
 const REPORTS_MOBILE = [375, 812];
 
 /**
+ * Names that do not fit on one line of the table: with spaces, and as a single long word.
+ */
+const REPORTS_LONG_NAME = 'María Fernanda de los Ángeles Rodríguez-Santamaría Villavicencio';
+const REPORTS_LONG_WORD_NAME = 'Wolfeschlegelsteinhausenbergerdorffwelchevoralternwarengewissenhaft';
+
+/**
  * Whether the notice of the failed report has a color of its own, so the theme's build has its class.
  */
 const REPORTS_FAILED_NOTICE_IS_PAINTED = '(() => { const notice = document.querySelector("[data-report-failed-notice]"); return notice !== null && getComputedStyle(notice).color !== getComputedStyle(notice.parentElement).color; })()';
@@ -45,11 +51,11 @@ it('shows the reports in a table without overflowing the page, and the form with
     AdminFilamentTestContext::configure($testCase);
     $user = AdminFilamentTestContext::actingAsAdminWithRoles($testCase, AdminRole::Admin, AdminRole::AdminMonitoringReader);
     $user->saveAppAuthenticationSecret('filament-test-secret');
-    $user->forceFill(['preferred_locale' => $preferredLocale])->save();
+    $user->forceFill(['name' => REPORTS_LONG_NAME, 'preferred_locale' => $preferredLocale])->save();
 
-    MonitoringFactories::report()->failed()->createOne(['type' => MonitoringReportType::ScheduledTask, 'target_key' => 'horizon:snapshot', 'created_at' => now()->subDays(5)]);
-    MonitoringFactories::report()->ready()->createOne(['type' => MonitoringReportType::HealthCheck, 'target_key' => 'Redis', 'period_days' => 7, 'created_at' => now()->subHours(2)]);
-    MonitoringFactories::report()->createOne(['requested_by_user_id' => $user->id]);
+    MonitoringFactories::report()->failed()->createOne(['type' => MonitoringReportType::ScheduledTask, 'target_key' => 'horizon:snapshot', 'requested_by_user_id' => createUserNamed(REPORTS_LONG_WORD_NAME)->id, 'created_at' => now()->subDays(5)]);
+    MonitoringFactories::report()->ready()->createOne(['type' => MonitoringReportType::HealthCheck, 'target_key' => 'Redis', 'requested_by_user_id' => $user->id, 'period_days' => 30, 'created_at' => now()->subHours(2)]);
+    MonitoringFactories::report()->createOne(['requested_by_user_id' => $user->id, 'created_at' => now()->subSeconds(40)]);
 
     $text = static fn (string $key): string => translatedTextIn($preferredLocale, 'admin/reports.'.$key);
     $typeDescriptions = array_map(

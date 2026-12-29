@@ -64,9 +64,9 @@ Añadir a `phpunit.xml` la suite `Browser`, con los dos comodines que ya usa `te
 
 **Acceptance Criteria:**
 
-- [ ] `--testsuite=Browser` lista las mismas pruebas que `--group=browser`, y `--exclude-testsuite=Browser` las mismas que `--exclude-group=browser` (referencia del 2026-12-29 con SOC-111: 78 y 4509).
-- [ ] Falla: una carpeta `Tests/Browser` de un módulo o submódulo sin `<exclude>` en su suite hace fallar la prueba, con un mensaje que nombra la carpeta y dice qué añadir.
-- [ ] Borde: una ruta con comodines es válida si coincide con alguna carpeta y se avisa si no coincide con ninguna; los avisos que ya existían siguen funcionando.
+- [x] `--testsuite=Browser` lista las mismas pruebas que `--group=browser`, y `--exclude-testsuite=Browser` las mismas que `--exclude-group=browser` (referencia del 2026-12-29 con SOC-111: 78 y 4509).
+- [x] Falla: una carpeta `Tests/Browser` de un módulo o submódulo sin `<exclude>` en su suite hace fallar la prueba, con un mensaje que nombra la carpeta y dice qué añadir.
+- [x] Borde: una ruta con comodines es válida si coincide con alguna carpeta y se avisa si no coincide con ninguna; los avisos que ya existían siguen funcionando.
 
 **validateCommand:**
 
@@ -92,9 +92,9 @@ Añadir `--exclude-testsuite=Browser` al script `test`, conservando `--exclude-g
 
 **Acceptance Criteria:**
 
-- [ ] `composer test:browser` sigue compilando y ejecutando todas las pruebas de navegador, y `composer test:browser-run -- --shard=1/3` ejecuta solo una parte. `test:recreate` hereda el cambio de `test`.
-- [ ] Una prueba comprueba que `test` excluye la suite `Browser` y que `test:browser` la ejecuta.
-- [ ] Borde: sin Node en el `PATH`, Pest arranca con las opciones nuevas y pasa las pruebas de un módulo que tiene carpeta `Browser`; hoy termina con «Playwright is not installed».
+- [x] `composer test:browser` sigue compilando y ejecutando todas las pruebas de navegador, y `composer test:browser-run -- --shard=1/3` ejecuta solo una parte. `test:recreate` hereda el cambio de `test`.
+- [x] Una prueba comprueba que `test` excluye la suite `Browser` y que `test:browser` la ejecuta.
+- [x] Borde: sin Node en el `PATH`, Pest arranca con las opciones nuevas y pasa las pruebas de un módulo que tiene carpeta `Browser`; hoy termina con «Playwright is not installed».
 
 **validateCommand:**
 
@@ -106,6 +106,8 @@ php artisan test --compact tests/Feature/Console/ComposerSetupTest.php && PHP_BI
 
 `ReportsLayoutTest` falló en una de cinco pasadas con «1400px: 5 is equal to 0 or is less than 0» (español, oscuro): la tabla se pasa 5 px. Sospecha sin confirmar: el nombre aleatorio del usuario que pidió el informe cambia el ancho. En esa pasada otra sesión usaba la misma base de datos, así que también pudo ser eso. Reproducirlo primero con un nombre largo y fijo. Si la tabla no aguanta un nombre largo real, es un fallo del panel y se corrige allí, añadiendo antes al plan el archivo que haga falta; si solo depende del dato, se fija el dato en la prueba.
 
+**Resultado (2026-12-29):** la causa es el nombre de quien pidió el informe, que no se partía: con 28 caracteres cabía y con 32 la tabla se salía 22 px en inglés y 33 en español. Es un fallo del panel, así que la columna ahora parte el nombre. La prueba usa nombres largos fijos y el caso más ancho: un informe propio de 30 días con «Descargar» y «Borrar», y otro pedido hace 40 segundos.
+
 **Type:** bug  
 **Effort:** S  
 **Agent:** laravel-senior-engineer  
@@ -116,12 +118,13 @@ php artisan test --compact tests/Feature/Console/ComposerSetupTest.php && PHP_BI
 **writeScope:**
 
 - `app/Modules/Admin/Tests/Browser/ReportsLayoutTest.php` (modificar)
+- `app/Modules/Admin/Filament/Resources/MonitoringReports/Tables/MonitoringReportsTable.php` (modificar)
 
 **Acceptance Criteria:**
 
-- [ ] La causa queda reproducida y anotada en los resultados del plan, no supuesta.
-- [ ] La prueba usa datos fijos y pasa 5 veces seguidas.
-- [ ] Falla: no se sube el margen permitido (sigue siendo 0 px) ni se omite ningún caso.
+- [x] La causa queda reproducida y anotada en los resultados del plan, no supuesta.
+- [x] La prueba usa datos fijos y pasa 5 veces seguidas.
+- [x] Falla: no se sube el margen permitido (sigue siendo 0 px) ni se omite ningún caso.
 
 **validateCommand:**
 
@@ -146,8 +149,8 @@ Quitar de `backend-code-quality-test.yml` los pasos «Setup Node.js» e «Instal
 
 **Acceptance Criteria:**
 
-- [ ] El workflow no nombra Node ni npm y sigue ejecutando `composer test`.
-- [ ] Borde: el job se sigue llamando `backend-test`; con otro nombre, la protección de `main` esperaría una comprobación que nunca llega.
+- [x] El workflow no nombra Node ni npm y sigue ejecutando `composer test`.
+- [x] Borde: el job se sigue llamando `backend-test`; con otro nombre, la protección de `main` esperaría una comprobación que nunca llega.
 
 **validateCommand:**
 
@@ -172,9 +175,9 @@ Crear `backend-code-quality-browser.yml` con los mismos disparadores que los dem
 
 **Acceptance Criteria:**
 
-- [ ] Las tres partes suman todas las pruebas de la suite `Browser`, sin repetir ninguna (referencia: 22 + 25 + 31 = 78).
-- [ ] Falla: si una parte falla o se cancela, `backend-browser` falla (usa `if: always()` y revisa `needs.*.result`), y la parte fallida guarda sus capturas en un artefacto con su número.
-- [ ] Borde: el archivo no usa `@latest` ni secretos; las variables de Reverb son valores de prueba escritos en el workflow.
+- [x] Las tres partes suman todas las pruebas de la suite `Browser`, sin repetir ninguna (referencia: 22 + 25 + 31 = 78).
+- [x] Falla: si una parte falla o se cancela, `backend-browser` falla (usa `if: always()` y revisa `needs.*.result`), y la parte fallida guarda sus capturas en un artefacto con su número.
+- [x] Borde: el archivo no usa `@latest` ni secretos; las variables de Reverb son valores de prueba escritos en el workflow.
 
 **validateCommand:**
 
@@ -201,8 +204,8 @@ Explicar en `backend-commands.md` los scripts nuevos, por qué `composer test` y
 
 **Acceptance Criteria:**
 
-- [ ] Los tres documentos describen los dos workflows y los scripts tal como quedaron.
-- [ ] Borde: ninguno sigue diciendo que el CI no ejecuta las pruebas de navegador.
+- [x] Los tres documentos describen los dos workflows y los scripts tal como quedaron.
+- [x] Borde: ninguno sigue diciendo que el CI no ejecuta las pruebas de navegador.
 
 **validateCommand:**
 
@@ -228,8 +231,8 @@ En `enforce-tests.blade.php`, la sección «Pest Browser» dice que no hay workf
 
 **Acceptance Criteria:**
 
-- [ ] Las dos guías explican qué hacer al añadir pruebas de navegador a un módulo.
-- [ ] Borde: no queda ninguna frase que niegue el workflow de CI.
+- [x] Las dos guías explican qué hacer al añadir pruebas de navegador a un módulo.
+- [x] Borde: no queda ninguna frase que niegue el workflow de CI.
 
 **validateCommand:**
 
@@ -255,8 +258,8 @@ Ejecutar `php artisan boost:update` y revisar el diff. Los bloques de Boost nunc
 
 **Acceptance Criteria:**
 
-- [ ] Los bloques de Boost de los dos archivos contienen los textos de TASK-007.
-- [ ] Borde: el diff solo toca esos bloques; las secciones propias de `CLAUDE.md` quedan igual.
+- [x] Los bloques de Boost de los dos archivos contienen los textos de TASK-007.
+- [x] Borde: el diff solo toca esos bloques; las secciones propias de `CLAUDE.md` quedan igual.
 
 **validateCommand:**
 
@@ -267,6 +270,8 @@ Ejecutar `php artisan boost:update` y revisar el diff. Los bloques de Boost nunc
 ### TASK-009: Comprobación final
 
 Pasar todas las comprobaciones sobre el conjunto y anotar los resultados y las casillas en el plan. `composer doctor` va el último. No lanzar pruebas en otra sesión a la vez: comparten la base `social-hub-testing` y se rompen entre ellas.
+
+**Resultado (2026-12-29):** `composer test` pasa 4535 pruebas (las 4527 que había tras fusionar SOC-111 más las 8 de este plan) y `composer test:browser` las mismas 78 de antes. Rector, Pint y PHPStan pasan sin cambios, y `composer doctor` cierra el plan. Queda la parte de GitHub, en «Pull Request Checks».
 
 **Type:** test  
 **Effort:** S  
@@ -282,9 +287,9 @@ Pasar todas las comprobaciones sobre el conjunto y anotar los resultados y las c
 
 **Acceptance Criteria:**
 
-- [ ] `composer test` ejecuta las mismas pruebas que antes más las añadidas por este plan, y `composer test:browser` las mismas que antes.
-- [ ] Rector (caché, dry y apply), Pint y PHPStan pasan sin cambios pendientes.
-- [ ] Falla: cualquier prueba de navegador que falle se investiga; no se repite hasta que pase ni se omite.
+- [x] `composer test` ejecuta las mismas pruebas que antes más las añadidas por este plan, y `composer test:browser` las mismas que antes.
+- [x] Rector (caché, dry y apply), Pint y PHPStan pasan sin cambios pendientes.
+- [x] Falla: cualquier prueba de navegador que falle se investiga; no se repite hasta que pase ni se omite.
 
 **validateCommand:**
 

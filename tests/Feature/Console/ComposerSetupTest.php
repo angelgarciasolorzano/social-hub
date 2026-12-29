@@ -30,3 +30,20 @@ it('creates the application MySQL database before migrations for a new project',
         ->and(array_search($applicationDatabaseCommand, $projectCreationCommands, true))
         ->toBeLessThan(array_search($migrationCommand, $projectCreationCommands, true));
 });
+
+it('leaves the browser tests out of the normal suite', function (): void {
+    /** @var array{scripts: array{test: list<string>}} $composerConfiguration */
+    $composerConfiguration = json_decode(File::get(base_path('composer.json')), true, 512, JSON_THROW_ON_ERROR);
+
+    expect(implode(PHP_EOL, $composerConfiguration['scripts']['test']))
+        ->toContain('--exclude-testsuite=Browser');
+});
+
+it('builds the assets before running the browser suite', function (): void {
+    /** @var array{scripts: array{'test:browser': list<string>, 'test:browser-run': string}} $composerConfiguration */
+    $composerConfiguration = json_decode(File::get(base_path('composer.json')), true, 512, JSON_THROW_ON_ERROR);
+    $scripts = $composerConfiguration['scripts'];
+
+    expect($scripts['test:browser'])->toBe(['npm run build', '@test:browser-run'])
+        ->and($scripts['test:browser-run'])->toContain('--testsuite=Browser', '--fail-on-empty-test-suite');
+});
