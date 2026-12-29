@@ -6,8 +6,8 @@ import { show as showPost } from "@/shared/wayfinder/routes/posts";
 
 import { useTranslation } from "@/shared/hooks";
 
-import { useClampedText } from "../hooks/useClampedText";
-import { rememberOpenedPost } from "../hooks/useOpenedPost";
+import { useClampedText } from "../../hooks/useClampedText";
+import { rememberOpenedPost } from "../../hooks/useOpenedPost";
 
 interface PostTextProps {
   authorName: string;

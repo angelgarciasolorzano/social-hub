@@ -17,8 +17,8 @@ import { Spinner } from "@/shared/components/shadcn/ui/spinner";
 
 import { useDialogFocusRestoration, useTranslation } from "@/shared/hooks";
 
-import { usePostForm } from "../hooks/usePostForm";
-import PostForm from "./forms/PostForm";
+import { usePostForm } from "../../hooks/usePostForm";
+import PostForm from "../forms/PostForm";
 
 interface PostDialogProps {
   open: boolean;

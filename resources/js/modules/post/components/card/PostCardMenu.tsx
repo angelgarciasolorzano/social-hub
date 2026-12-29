@@ -2,8 +2,6 @@ import type { JSX } from "react";
 
 import { LuEllipsis, LuLink } from "react-icons/lu";
 
-import { toast } from "sonner";
-
 import { show as showPost } from "@/shared/wayfinder/routes/posts";
 
 import { Button } from "@/shared/components/shadcn/ui/button";
@@ -14,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/shared/components/shadcn/ui/dropdown-menu";
 
-import { useClipboard, useTranslation } from "@/shared/hooks";
+import { useCopyLink, useTranslation } from "@/shared/hooks";
 
 interface PostCardMenuProps {
   authorName: string;
@@ -23,19 +21,11 @@ interface PostCardMenuProps {
 
 function PostCardMenu({ authorName, postId }: PostCardMenuProps): JSX.Element {
   const { t } = useTranslation();
-  const [, copyToClipboard] = useClipboard();
 
-  const copyLink = async () => {
-    const isCopied = await copyToClipboard(
-      new URL(showPost.url(postId), window.location.origin).href,
-    );
-
-    if (isCopied) {
-      toast.success(t("post/card.menu.link_copied"));
-    } else {
-      toast.error(t("post/card.menu.copy_failed"));
-    }
-  };
+  const { copyLink } = useCopyLink({
+    copiedKey: "post/card.menu.link_copied",
+    failedKey: "post/card.menu.copy_failed",
+  });
 
   return (
     <DropdownMenu>
@@ -55,7 +45,7 @@ function PostCardMenu({ authorName, postId }: PostCardMenuProps): JSX.Element {
         <DropdownMenuItem
           className="cursor-pointer"
           onSelect={() => {
-            void copyLink();
+            copyLink(showPost.url(postId));
           }}
         >
           <LuLink aria-hidden="true" />

@@ -13,7 +13,7 @@ import { Button } from "@/shared/components/shadcn/ui/button";
 import { useTranslation } from "@/shared/hooks";
 
 import { HomeLayout } from "../home";
-import PostCard from "./components/PostCard";
+import PostCard from "./components/card/PostCard";
 import { useOpenedPost } from "./hooks/useOpenedPost";
 import type { Post } from "./types/post";
 
