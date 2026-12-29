@@ -175,9 +175,9 @@ Crear `backend-code-quality-browser.yml` con los mismos disparadores que los dem
 
 **Acceptance Criteria:**
 
-- [ ] Las tres partes suman todas las pruebas de la suite `Browser`, sin repetir ninguna (referencia: 22 + 25 + 31 = 78).
-- [ ] Falla: si una parte falla o se cancela, `backend-browser` falla (usa `if: always()` y revisa `needs.*.result`), y la parte fallida guarda sus capturas en un artefacto con su número.
-- [ ] Borde: el archivo no usa `@latest` ni secretos; las variables de Reverb son valores de prueba escritos en el workflow.
+- [x] Las tres partes suman todas las pruebas de la suite `Browser`, sin repetir ninguna (referencia: 22 + 25 + 31 = 78).
+- [x] Falla: si una parte falla o se cancela, `backend-browser` falla (usa `if: always()` y revisa `needs.*.result`), y la parte fallida guarda sus capturas en un artefacto con su número.
+- [x] Borde: el archivo no usa `@latest` ni secretos; las variables de Reverb son valores de prueba escritos en el workflow.
 
 **validateCommand:**
 
