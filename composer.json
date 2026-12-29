@@ -122,7 +122,7 @@
         "test": [
             "@php artisan config:clear --ansi",
             "@putenv LARAVEL_PARALLEL_TESTING=1",
-            "@php -d memory_limit=2G vendor/bin/pest --parallel --max-processes=5 --exclude-group=browser --passthru-php=\"'-d' 'memory_limit=1G'\""
+            "@php -d memory_limit=2G vendor/bin/pest --parallel --max-processes=5 --exclude-testsuite=Browser --exclude-group=browser --passthru-php=\"'-d' 'memory_limit=1G'\""
         ],
         "test:recreate": [
             "@putenv LARAVEL_PARALLEL_TESTING_RECREATE_DATABASES=1",
@@ -130,8 +130,9 @@
         ],
         "test:browser": [
             "npm run build",
-            "@php -d memory_limit=2G vendor/bin/pest --compact --group=browser --fail-on-empty-test-suite"
+            "@test:browser-run"
         ],
+        "test:browser-run": "@php -d memory_limit=2G vendor/bin/pest --compact --testsuite=Browser --fail-on-empty-test-suite",
         "doctor": "@php artisan doctor",
         "doctor-ci": "@php artisan doctor --format=github --no-interaction",
         "ide-helper": [
@@ -151,9 +152,10 @@
     },
     "script-descriptions": {
         "dev": "Start the development environment with hot reloading and concurrent processes.",
-        "test": "Run the test suite in parallel, excluding the browser group (at most 5 processes with one database each, 2G for the coordinator and 1G per worker).",
+        "test": "Run the test suite in parallel, without reading the browser tests, so it does not need Node (at most 5 processes with one database each, 2G for the coordinator and 1G per worker).",
         "test:recreate": "Run the parallel test suite after recreating every worker's test database (after changing migrations).",
-        "test:browser": "Build frontend assets and run the Pest Browser group with Chromium.",
+        "test:browser": "Build frontend assets and run the Pest Browser suite with Chromium.",
+        "test:browser-run": "Run the Pest Browser suite with the assets already built; add -- --shard=1/3 to run one part.",
         "pint-ci": "Run Laravel Pint in CI mode to check code style across the whole codebase.",
         "pint-fix": "Run Laravel Pint to fix code style issues.",
         "pint-dirty": "Run Laravel Pint only on changed files.",
