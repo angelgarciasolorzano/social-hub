@@ -1385,9 +1385,9 @@ Todas las puertas, la suite completa, las pruebas de navegador y, al final, `com
 
 **Acceptance Criteria:**
 
-- [ ] Pint, Rector (caché, dry y apply), PHPStan, Prettier, ESLint, tipos y las dos compilaciones pasan, y ESLint no da más avisos que los 18 de antes.
-- [ ] `composer test` y `composer test:browser` pasan sin cambiar ninguna prueba salvo la de TASK-006 y la que añade el error sin conexión, y las capturas son iguales.
-- [ ] Borde: `composer doctor` es lo último que se ejecuta y termina sin fallos.
+- [x] Pint, Rector (caché, dry y apply), PHPStan, Prettier, ESLint, tipos y las dos compilaciones pasan, y ESLint no da más avisos que los 18 de antes.
+- [x] `composer test` y `composer test:browser` pasan sin cambiar ninguna prueba salvo la de TASK-006 y la que añade el error sin conexión, y las capturas son iguales.
+- [x] Borde: `composer doctor` es lo último que se ejecuta y termina sin fallos.
 
 **writeScope:**
 
@@ -1594,3 +1594,24 @@ Se puede parar al terminar cualquier tarea, porque todas dejan la aplicación ig
   ]
 }
 ```
+
+## Results
+
+Comprobación final del 2026-12-29.
+
+- Rector (caché, dry y apply), Pint, PHPStan, Prettier y tipos: sin fallos ni cambios.
+- ESLint: 0 errores y 18 avisos, los mismos que antes.
+- `npm run build:ssr` (las dos compilaciones): correcto.
+- `composer test`: 4509 pruebas pasan.
+- `composer test:browser`: 76 de 76 pruebas pasan (74 de antes y la del error sin conexión en dos idiomas).
+- `composer doctor`: termina sin fallos. La primera vez falló por 2 avisos de seguridad en dependencias; con la aprobación del usuario se actualizaron `livewire/livewire` 4.4.14 y `nette/php-generator` 4.2.7, y se repitieron Rector, Pint, PHPStan y las dos suites.
+
+Comparación visual:
+
+- Tras la fase 5, en la sesión del usuario: la publicación en claro y el inicio en claro, iguales a las capturas de antes.
+- Tras TASK-045, con datos de prueba porque la sesión había caducado: publicación, inicio y diálogo de crear en claro, oscuro y móvil claro. El aspecto es el mismo; la comparación es visual, no píxel a píxel.
+- Única diferencia, buscada: el error sin conexión encima de los botones del diálogo.
+
+Notas:
+
+- TASK-021 pedía `CommentReplies` por debajo de unas 150 líneas y quedó en 176: lo que resta son props y valores del hook.
