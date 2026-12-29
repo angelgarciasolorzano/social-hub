@@ -71,7 +71,7 @@ function PostSummaryCard({ post }: PostSummaryCardProps): JSX.Element {
 
           <Button
             asChild
-            className="h-11 gap-2 px-2.5 text-[15px] text-muted-foreground tabular-nums"
+            className="h-11 gap-2 px-2.5 text-[15px] text-muted-foreground tabular-nums hover:bg-blue-500/10 hover:text-blue-700 dark:hover:bg-blue-400/10 dark:hover:text-blue-400"
             variant="ghost"
           >
             <Link

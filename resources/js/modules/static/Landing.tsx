@@ -96,7 +96,7 @@ function LandingHeader() {
         transition={{ duration: 0.7, ease: "easeInOut" }}
       >
         {headerOptions.map((option) => (
-          <Button className="cursor-pointer" asChild key={option.href} variant={option.variant}>
+          <Button asChild key={option.href} variant={option.variant}>
             <Link href={option.href} viewTransition>
               {option.label}
             </Link>

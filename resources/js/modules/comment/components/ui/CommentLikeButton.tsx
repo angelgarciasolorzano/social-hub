@@ -40,7 +40,7 @@ function CommentLikeButton(props: CommentLikeButtonProps): JSX.Element {
         }
         aria-pressed={likesInfo.likedByMe}
         className={cn(
-          "h-9 gap-1.5 px-2.5 text-sm text-muted-foreground tabular-nums hover:text-rose-700 dark:hover:text-rose-400",
+          "h-9 gap-1.5 px-2.5 text-sm text-muted-foreground tabular-nums hover:bg-rose-500/10 hover:text-rose-700 dark:hover:bg-rose-400/10 dark:hover:text-rose-400",
           likesInfo.likedByMe && "text-rose-700 dark:text-rose-400",
         )}
         onClick={toggleLike}
